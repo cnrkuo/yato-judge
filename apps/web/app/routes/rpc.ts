@@ -1,3 +1,4 @@
+import { currentClientAddress } from '~/lib/client-address.server';
 import { apiUrl } from '~/lib/orpc';
 import { getToken } from '~/lib/session.server';
 import type { Route } from './+types/rpc';
@@ -7,9 +8,10 @@ import type { Route } from './+types/rpc';
  *
  * The browser cannot reach the API and must not hold the session token, so
  * it calls `/rpc/<namespace>/<procedure>` here. This route attaches the
- * token from the http-only cookie and relays the call unchanged; validation
- * and authorization still happen in the API. Responses are passed on as
- * they arrive, so event streams work like any other call.
+ * token from the http-only cookie and the visitor's address, and relays the
+ * call unchanged; validation and authorization still happen in the API.
+ * Responses are passed on as they arrive, so event streams work like any
+ * other call.
  */
 
 /**
@@ -36,6 +38,10 @@ export async function action({ request, params }: Route.ActionArgs) {
   const token = await getToken(request);
   const headers = new Headers({ 'Content-Type': request.headers.get('Content-Type') ?? 'application/json' });
   if (token) headers.set('Authorization', `Bearer ${token}`);
+  // The API believes X-Forwarded-For from this server: send the address the
+  // server resolved, never the one the browser sent.
+  const address = currentClientAddress();
+  if (address) headers.set('X-Forwarded-For', address);
 
   const upstream = await fetch(`${apiUrl()}/${procedure}`, {
     method: 'POST',

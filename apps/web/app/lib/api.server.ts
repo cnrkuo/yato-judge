@@ -1,6 +1,7 @@
 import { ORPCError } from '@orpc/client';
 import { type DehydratedState, dehydrate, type FetchQueryOptions, QueryClient } from '@tanstack/react-query';
 import { data, redirect } from 'react-router';
+import { currentClientAddress } from './client-address.server';
 import { api, type ClientContext } from './orpc';
 import { getToken } from './session.server';
 
@@ -12,9 +13,9 @@ type CallOptions = { context: ClientContext };
 const CREATION_WAIT_ATTEMPTS = 25;
 const CREATION_WAIT_STEP_MS = 200;
 
-/** Call options that make `api` act as the user who sent `request`. */
+/** Call options that make `api` act as the user who sent `request`, from the address it came from. */
 export async function as(request: Request): Promise<CallOptions> {
-  return { context: { token: await getToken(request) } };
+  return { context: { token: await getToken(request), clientAddress: currentClientAddress() } };
 }
 
 /**

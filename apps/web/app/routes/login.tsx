@@ -1,5 +1,5 @@
 import { Form, Link, redirect, useNavigation } from 'react-router';
-import { api, submit } from '~/lib/api.server';
+import { api, as, submit } from '~/lib/api.server';
 import { getToken, startSession } from '~/lib/session.server';
 import { Button, Card, Field, Measure, Muted, Notice, Stack } from '~/ui';
 import type { Route } from './+types/login';
@@ -12,7 +12,7 @@ function safeNext(value: FormDataEntryValue | string | null): string {
 export async function loader({ request }: Route.LoaderArgs) {
   const next = safeNext(new URL(request.url).searchParams.get('next'));
   if (await getToken(request)) {
-    const user = await api.auth.me(undefined, { context: { token: await getToken(request) } });
+    const user = await api.auth.me(undefined, await as(request));
     if (user) throw redirect(next);
   }
   return { next };

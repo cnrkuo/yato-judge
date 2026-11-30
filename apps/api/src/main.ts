@@ -4,6 +4,7 @@ import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { AppModule } from './app.module.js';
 import { limitRequestBodies } from './common/body-limit.js';
+import { TRUSTED_PROXIES } from './common/client-address.js';
 import { config } from './config.js';
 
 const MiB = 1024 * 1024;
@@ -13,6 +14,9 @@ async function bootstrap() {
     // Outlive the idle timeout of HTTP clients (the web server, judges) so a
     // pooled connection is never closed underneath a request in flight.
     keepAliveTimeout: 65_000,
+    // `request.ip` is the client the web server forwards in X-Forwarded-For,
+    // believed only from a loopback or private address like its own.
+    trustProxy: TRUSTED_PROXIES,
   });
   const app = await NestFactory.create<NestFastifyApplication>(AppModule, adapter, { bodyParser: false });
   const fastify = app.getHttpAdapter().getInstance();

@@ -5,9 +5,11 @@ import { OpenAPILink } from '@orpc/openapi-client/fetch';
 import { createTanstackQueryUtils } from '@orpc/tanstack-query';
 import { contract } from '@yato/contract';
 
-/** Per-call context: whose session a server-side call is made with. */
+/** Per-call context: whose session a server-side call is made with, and from where. */
 export interface ClientContext {
   token?: string;
+  /** The visitor's address, sent as `X-Forwarded-For`: the API limits logins by it. */
+  clientAddress?: string;
 }
 
 /** Base URL of the NestJS API as reachable from the web server; server side only. */
@@ -20,7 +22,8 @@ export function apiUrl(): string {
  * contract. It is the same object on both sides; only its transport differs:
  *
  * - **On the web server** (loaders, actions, SSR) it calls the NestJS API
- *   directly and authenticates with the token passed as call context.
+ *   directly, authenticates with the token passed as call context and
+ *   tells the API the visitor's address.
  * - **In the browser** it calls this site's own `/rpc/*` route, which adds
  *   the token from the http-only session cookie and forwards the call
  *   (`routes/rpc.ts`). The browser never sees the token or the API's address.
@@ -30,7 +33,12 @@ const link = new OpenAPILink<ClientContext>(
   typeof window === 'undefined'
     ? {
         url: apiUrl(),
-        headers: ({ context }) => (context.token ? { authorization: `Bearer ${context.token}` } : {}),
+        headers: ({ context }) => {
+          const headers: Record<string, string> = {};
+          if (context.token) headers.authorization = `Bearer ${context.token}`;
+          if (context.clientAddress) headers['x-forwarded-for'] = context.clientAddress;
+          return headers;
+        },
       }
     : { url: `${window.location.origin}/rpc` },
 );

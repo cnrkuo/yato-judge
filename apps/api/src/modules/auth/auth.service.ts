@@ -2,9 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { UserLevel } from '@yato/contract';
 import { type Actor, GUEST, toActor } from '../../common/actor.js';
 import { hashPassword, isLegacyHash, randomToken, sha256, verifyPassword } from '../../common/crypto.js';
-import { ConflictError, ForbiddenError, UnauthorizedError } from '../../common/errors.js';
+import { ConflictError, ForbiddenError, TooManyRequestsError, UnauthorizedError } from '../../common/errors.js';
 import { config } from '../../config.js';
 import { UserRepository, type UserRow } from '../user/user.repository.js';
+import { AuthLimits } from './auth-limits.js';
 import { SessionRepository } from './session.repository.js';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -14,28 +15,52 @@ export class AuthService {
   constructor(
     private readonly users: UserRepository,
     private readonly sessions: SessionRepository,
+    private readonly limits: AuthLimits,
   ) {}
 
-  async register(input: { email: string; username: string; password: string }) {
-    const taken = await this.users.registrationClash(input.email, input.username);
-    if (taken) throw new ConflictError(`This ${taken} is already registered`);
+  async register(input: { email: string; username: string; password: string }, address: string) {
+    this.limits.admitRegistration(address);
+    let user: UserRow;
+    try {
+      const taken = await this.users.registrationClash(input.email, input.username);
+      if (taken) throw new ConflictError(`This ${taken} is already registered`);
 
-    // The very first account becomes the site owner.
-    const level = (await this.users.count()) === 0 ? UserLevel.ROOT : UserLevel.USER;
-    const user = await this.users.create({
-      email: input.email,
-      username: input.username,
-      passwordHash: await hashPassword(input.password),
-      level,
-    });
+      // The very first account becomes the site owner.
+      const level = (await this.users.count()) === 0 ? UserLevel.ROOT : UserLevel.USER;
+      user = await this.users.create({
+        email: input.email,
+        username: input.username,
+        passwordHash: await hashPassword(input.password),
+        level,
+      });
+    } catch (error) {
+      // No account was made, so the registration does not count.
+      this.limits.registrationFailed(address);
+      throw error;
+    }
     return this.openSession(user);
   }
 
-  async login(input: { identifier: string; password: string }) {
-    const user = await this.users.findByIdentifier(input.identifier);
-    if (!user || !(await verifyPassword(input.password, user.passwordHash))) {
-      throw new UnauthorizedError('Wrong account or password');
+  async login(input: { identifier: string; password: string }, address: string) {
+    // Counted as a failed login until the password proves right.
+    this.limits.admitLogin(address, input.identifier);
+    let user: UserRow | undefined;
+    try {
+      user = await this.users.findByIdentifier(input.identifier);
+      // And under the account's id, whichever of its names was given.
+      if (user) this.limits.admitAccount(address, user.id);
+      if (!user || !(await verifyPassword(input.password, user.passwordHash))) {
+        throw new UnauthorizedError('Wrong account or password');
+      }
+    } catch (error) {
+      // A server error says nothing about the password: the attempt is not a
+      // failed login. A wrong password or a refusal stands as counted.
+      if (!(error instanceof UnauthorizedError || error instanceof TooManyRequestsError)) {
+        this.limits.loginAborted(address, input.identifier, user?.id);
+      }
+      throw error;
     }
+    this.limits.loginSucceeded(address, input.identifier, user.id);
     if (user.level <= UserLevel.BANNED) throw new ForbiddenError('This account has been banned');
     // Accounts imported from the PHP system upgrade to the current scheme on first login.
     if (isLegacyHash(user.passwordHash)) {

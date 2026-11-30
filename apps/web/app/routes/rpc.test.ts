@@ -1,15 +1,18 @@
-import { createServer, type Server } from 'node:http';
+import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { withClientAddress } from '~/lib/client-address.server';
 import { action } from './rpc';
 
-/** Stands in for the API: answers every call with `{}` and records its path. */
+/** Stands in for the API: answers every call with `{}` and records its path and headers. */
 let api: Server;
 const relayed: string[] = [];
+const received: IncomingHttpHeaders[] = [];
 
 beforeAll(async () => {
   api = createServer((request, response) => {
     relayed.push(request.url ?? '');
+    received.push(request.headers);
     request.resume().on('end', () => response.writeHead(200, { 'Content-Type': 'application/json' }).end('{}'));
   });
   await new Promise<void>((resolve) => api.listen(0, '127.0.0.1', resolve));
@@ -18,9 +21,9 @@ beforeAll(async () => {
 
 afterAll(() => new Promise((resolve) => api.close(resolve)));
 
-const call = (procedure: string) =>
+const call = (procedure: string, headers: HeadersInit = {}) =>
   action({
-    request: new Request(`http://judge.test/rpc/${procedure}`, { method: 'POST', body: '{}' }),
+    request: new Request(`http://judge.test/rpc/${procedure}`, { method: 'POST', headers, body: '{}' }),
     params: { '*': procedure },
   } as never);
 
@@ -38,5 +41,15 @@ describe('the /rpc gateway', () => {
     const response = await call('problem/listAttachments');
     expect(response.status).toBe(200);
     expect(relayed).toContain('/problem/listAttachments');
+  });
+
+  it("relays the caller's address to the API", async () => {
+    await withClientAddress('203.0.113.7', () => call('problem/listAttachments'));
+    expect(received.at(-1)?.['x-forwarded-for']).toBe('203.0.113.7');
+  });
+
+  it('never passes on an X-Forwarded-For the browser sent', async () => {
+    await withClientAddress('203.0.113.7', () => call('problem/listAttachments', { 'X-Forwarded-For': '6.6.6.6' }));
+    expect(received.at(-1)?.['x-forwarded-for']).toBe('203.0.113.7');
   });
 });

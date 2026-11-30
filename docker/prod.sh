@@ -24,6 +24,7 @@ JUDGE_TOKEN=yato_judge_$(secret)
 
 # Where the web app is published. Serve it through a TLS reverse proxy;
 # set COOKIE_SECURE=false only to try it out over plain HTTP.
+# With the proxy on this host, use 127.0.0.1: see "Running behind a reverse proxy" in README.md.
 WEB_BIND=0.0.0.0
 WEB_PORT=3000
 COOKIE_SECURE=true

@@ -2,6 +2,7 @@ import { type CanActivate, createParamDecorator, type ExecutionContext, Injectab
 import type { FastifyRequest } from 'fastify';
 import { AuthService } from '../modules/auth/auth.service.js';
 import { type Actor, GUEST } from './actor.js';
+import { clientAddressOf } from './client-address.js';
 
 type AuthedRequest = FastifyRequest & { actor?: Actor; bearerToken?: string };
 
@@ -30,6 +31,14 @@ export class AuthGuard implements CanActivate {
 /** Injects the actor resolved by {@link AuthGuard}. */
 export const CurrentActor = createParamDecorator((_: unknown, context: ExecutionContext): Actor => {
   return context.switchToHttp().getRequest<AuthedRequest>().actor ?? GUEST;
+});
+
+/**
+ * Injects the client's address: the one the web server forwards when the
+ * request comes through it (see `TRUSTED_PROXIES`), else the peer's own.
+ */
+export const ClientAddress = createParamDecorator((_: unknown, context: ExecutionContext): string => {
+  return clientAddressOf(context.switchToHttp().getRequest<FastifyRequest>());
 });
 
 /** Injects the raw bearer token, if any. */

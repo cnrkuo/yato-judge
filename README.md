@@ -25,6 +25,29 @@ Although YATO is expected to behave properly in any Docker-compatible x86_64 env
 
 Manual installation is possible, but not yet practical at this stage of development. Detailed documentation on this will be available soon.
 
+## Running behind a reverse proxy
+
+Serve the site through a TLS reverse proxy, such as [Caddy](https://caddyserver.com/). The proxy must reach the Web container from a loopback or private address and set `X-Forwarded-For` to the visitor's address: YATO believes that header only from such addresses, and without it every visitor appears to come from the proxy. Caddy does this out of the box, and so does nginx with `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` (included in Debian's `proxy_params`).
+
+If the proxy runs on the same host, set `WEB_BIND=127.0.0.1` in `.env.production` and have the proxy connect to `127.0.0.1:3000` (or your `WEB_PORT`), so that the Web port cannot be reached directly. Otherwise, clients on a campus or other private network can connect to it themselves, are taken for a proxy, and can choose the address they are counted under.
+
+Logins and registrations are rate-limited by these rules, where an IPv6 address counts by its /64 network:
+
+| Limit | Allowed |
+| --- | --- |
+| Failed logins to one account from one address | 10 in 15 minutes; a successful login clears them |
+| Failed logins to one account from any address | 100 in an hour |
+| Logins from one address | 300 in 10 minutes |
+| Registrations from one address | 100 in an hour |
+
+A refused attempt gets HTTP 429 (Too Many Requests), with a message saying how many minutes to wait. The counts are kept in the API's memory, so restarting the API clears them all, for instance to let a locked-out administrator back in:
+
+```sh
+docker compose -f compose.prod.yaml --env-file .env.production restart api
+```
+
+**The limits rely on the visitor's real address reaching YATO.** Setups that hide it from the proxy make visitors share an address: rootless Docker or Podman port forwarding, a TCP load balancer that does not preserve client addresses, or a CDN in front that the proxy does not trust. Where visitors appear to come from a private address, they all share it, and anyone can choose the address they are counted under. Configure the proxy, and whatever forwards traffic to it, to pass on the visitor's real address.
+
 ## Credits
 
 &copy; 2026 Conor Kuo et al. Licensed under [Apache 2.0](https://github.com/cnrkuo/yato-judge/blob/master/LICENSE).  

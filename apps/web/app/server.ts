@@ -1,4 +1,3 @@
-import { isIP } from 'node:net';
 import { getConnInfo } from '@hono/node-server/conninfo';
 import { UserLevel } from '@yato/contract';
 import { Hono } from 'hono';
@@ -8,6 +7,7 @@ import { trimTrailingSlash } from 'hono/trailing-slash';
 import { createHonoServer } from 'react-router-hono-server/node';
 import { api, as } from './lib/api.server';
 import { limitRequestBodies } from './lib/body-limit.server';
+import { clientAddress, trusted, withClientAddress } from './lib/client-address.server';
 
 const MiB = 1024 * 1024;
 
@@ -15,13 +15,6 @@ const MiB = 1024 * 1024;
 async function isAdministrator(request: Request): Promise<boolean> {
   const user = await api.auth.me(undefined, await as(request)).catch(() => null);
   return (user?.level ?? UserLevel.GUEST) >= UserLevel.ADMIN;
-}
-
-function trusted(address: string | undefined): boolean {
-  const ip = (address ?? '').replace(/^::ffff:/, '');
-  if (isIP(ip) === 6) return ip === '::1' || /^f[cd]/i.test(ip) || /^fe80:/i.test(ip);
-
-  return /^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
 }
 
 const app = new Hono({
@@ -33,7 +26,12 @@ app.use(trimTrailingSlash({ alwaysRedirect: true }));
 export default await createHonoServer({
   app,
   beforeAll(server) {
-    // First, so nothing reads an oversized body. 2 MiB covers every form and
+    // First, so that every API call made for the request, the body limit's
+    // included, carries the visitor's address: the API limits logins by it.
+    server.use((c, next) =>
+      withClientAddress(clientAddress(getConnInfo(c).remote.address, c.req.header('X-Forwarded-For')), next),
+    );
+    // Next, so nothing reads an oversized body. 2 MiB covers every form and
     // API call outside the problem editor: the largest, a submission of up
     // to 100 000 characters, is under 1 MiB even URL-encoded.
     server.use(
