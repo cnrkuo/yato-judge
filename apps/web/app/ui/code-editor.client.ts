@@ -3,50 +3,121 @@
  * Router never loads `.client` modules on the server), and loaded on
  * demand: pages without a code input never download it.
  *
- * Only the editor itself and the grammars of the judge's languages are
- * bundled: no TypeScript/CSS/HTML/JSON language services, no LSP client.
+ * The code is coloured by Shiki, with the grammars and the theme the server
+ * highlights submissions with (lib/highlight.server), so code looks the same
+ * in the editor as everywhere else on the site. Monaco's own language
+ * definitions are kept for what they do besides colours: comments,
+ * brackets, indentation. No TypeScript/CSS/HTML/JSON language services and
+ * no LSP client are bundled.
  */
+import { shikiToMonaco, textmateThemeToMonacoTheme } from '@shikijs/monaco';
 import * as monaco from 'monaco-editor/editor';
 import 'monaco-editor/features/register.all';
 import 'monaco-editor/languages/definitions/cpp/register';
 import 'monaco-editor/languages/definitions/python/register';
 import EditorWorker from 'monaco-editor/editor/editor.worker?worker';
+import { createHighlighterCore } from 'shiki/core';
+import { createOnigurumaEngine } from 'shiki/engine/oniguruma';
+import { highlightTheme, resolveTheme } from '~/lib/highlight-theme';
+import { code as codeCss } from './classes';
 
 // Diffing, links and word suggestions run in a worker, bundled and served
 // from this site like everything else.
 self.MonacoEnvironment = { getWorker: () => new EditorWorker() };
 
-const THEME = 'yato-dark';
+const THEME = highlightTheme.name ?? 'yato';
 
-/** `rgb(13, 17, 23)` or `rgba(…)` as Monaco wants colours: `#0d1117`. */
-function hex(color: string): string | undefined {
-  const [r, g, b] = color.match(/\d+(\.\d+)?/g)?.map(Number) ?? [];
-  if (r === undefined || g === undefined || b === undefined) return undefined;
-  return `#${[r, g, b].map((part) => Math.round(part).toString(16).padStart(2, '0')).join('')}`;
+let canvas: HTMLCanvasElement | undefined;
+/**
+ * Any CSS colour (`rgb(…)`, `#fff`, a keyword, with or without alpha) as
+ * Monaco wants it, `#rrggbb`: painted on a one-pixel canvas over `under`.
+ */
+function paint(color: string, under = '#000'): string | undefined {
+  const value = color.trim();
+  if (!value || !CSS.supports('color', value)) return undefined;
+  canvas ??= document.createElement('canvas');
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  if (!context) return undefined;
+  context.clearRect(0, 0, 1, 1);
+  context.fillStyle = under;
+  context.fillRect(0, 0, 1, 1);
+  context.fillStyle = value;
+  context.fillRect(0, 0, 1, 1);
+  const [r = 0, g = 0, b = 0] = context.getImageData(0, 0, 1, 1).data;
+  return `#${[r, g, b].map((part) => part.toString(16).padStart(2, '0')).join('')}`;
 }
 
-/** Monaco's dark theme on the site's own colours, as the page's stylesheet sets them. */
-function defineTheme(from: HTMLElement): void {
-  const style = getComputedStyle(from);
-  const root = getComputedStyle(document.documentElement);
-  const variable = (name: string) => hex(root.getPropertyValue(name).trim()) ?? '';
-  const colors: Record<string, string> = {
-    'editor.background': hex(style.backgroundColor) ?? '',
-    'editor.foreground': hex(style.color) ?? '',
-    'editorLineNumber.foreground': variable('--bs-secondary-color'),
-    'editorGutter.background': hex(style.backgroundColor) ?? '',
-    'editorWidget.background': variable('--bs-tertiary-bg'),
-    'editorWidget.border': variable('--bs-border-color'),
+/**
+ * The site's syntax theme with the colours the stylesheet gives it on
+ * `.oj-code`, framed like the textarea the editor replaces.
+ */
+function editorTheme(frame: HTMLElement) {
+  const probe = document.createElement('div');
+  probe.className = codeCss.code;
+  probe.hidden = true;
+  document.body.append(probe);
+  const style = getComputedStyle(frame);
+  const background = paint(style.backgroundColor) ?? '#000000';
+  const variables = getComputedStyle(probe);
+  const theme = resolveTheme(highlightTheme, (name) => paint(variables.getPropertyValue(name), background));
+  probe.remove();
+
+  const page = getComputedStyle(document.documentElement);
+  const colour = (name: string) => paint(page.getPropertyValue(name), background);
+  const frameColours: Record<string, string | undefined> = {
+    'editor.background': background,
+    'editor.foreground': paint(style.color, background),
+    // As line numbers look next to highlighted code elsewhere (.oj-code-numbered).
+    'editorLineNumber.foreground': colour('--bs-secondary-color'),
+    'editorGutter.background': background,
+    'editorWidget.background': colour('--bs-tertiary-bg'),
+    'editorWidget.border': colour('--bs-border-color'),
   };
-  monaco.editor.defineTheme(THEME, {
-    base: 'vs-dark',
-    inherit: true,
-    rules: [],
-    colors: Object.fromEntries(Object.entries(colors).filter(([, value]) => value !== '')),
-  });
+  return {
+    ...theme,
+    colors: {
+      ...theme.colors,
+      ...Object.fromEntries(Object.entries(frameColours).filter((entry): entry is [string, string] => !!entry[1])),
+    },
+  };
 }
 
-/** Monaco's language for a judge language: `c`, `cpp` or `python`. */
+let highlighting: Promise<void> | undefined;
+/**
+ * Loads Shiki's grammars for the judge's languages and hands Monaco their
+ * tokens. Done once, before the first editor exists: a language then never
+ * reaches Monaco's own tokenizer.
+ */
+function setUpHighlighting(frame: HTMLElement): Promise<void> {
+  highlighting ??= (async () => {
+    const theme = editorTheme(frame);
+    const highlighter = await createHighlighterCore({
+      themes: [theme],
+      langs: [import('shiki/langs/c.mjs'), import('shiki/langs/cpp.mjs'), import('shiki/langs/python.mjs')],
+      // The Oniguruma engine, as on the server: Shiki's JavaScript engine
+      // cannot run every pattern of the C++ grammar.
+      engine: createOnigurumaEngine(import('shiki/wasm')),
+    });
+    shikiToMonaco(highlighter, monaco);
+    // The same token colours, over Monaco's dark theme for everything else
+    // (selection, cursor, indent guides), as before. (@shikijs/monaco types
+    // against monaco-editor-core, which this app does not install.)
+    const tokens = textmateThemeToMonacoTheme(highlighter.getTheme(THEME)) as monaco.editor.IStandaloneThemeData;
+    monaco.editor.defineTheme(THEME, { ...tokens, inherit: true });
+  })();
+  return highlighting;
+}
+
+/**
+ * Highlighted code elsewhere does not colour brackets by depth. The text
+ * model reads this from Monaco's configuration, where only the dotted key
+ * exists: the `bracketPairColorization` editor option never reaches it.
+ */
+const plainBrackets = {
+  'bracketPairColorization.enabled': false,
+} as monaco.editor.IStandaloneEditorConstructionOptions;
+
+/** Monaco's language for a judge language: `c`, `cpp` or `python` (Shiki's names too). */
 export type EditorLanguage = 'c' | 'cpp' | 'python';
 
 export interface CodeEditor {
@@ -62,8 +133,12 @@ export interface CodeEditor {
  * the editor loaded, or restored by the browser). `source` keeps receiving
  * every change, so the surrounding form submits it as before.
  */
-export function mountCodeEditor(host: HTMLElement, source: HTMLTextAreaElement, language: EditorLanguage): CodeEditor {
-  defineTheme(source);
+export async function mountCodeEditor(
+  host: HTMLElement,
+  source: HTMLTextAreaElement,
+  language: EditorLanguage,
+): Promise<CodeEditor> {
+  await setUpHighlighting(source);
   const style = getComputedStyle(source);
   const lineHeight = Number.parseFloat(style.lineHeight);
   const editor = monaco.editor.create(host, {
@@ -83,6 +158,7 @@ export function mountCodeEditor(host: HTMLElement, source: HTMLTextAreaElement, 
     // Suggestions and hovers may reach beyond the editor's box.
     fixedOverflowWidgets: true,
     tabSize: 4,
+    ...plainBrackets,
   });
   const changes = editor.onDidChangeModelContent(() => {
     source.value = editor.getValue();

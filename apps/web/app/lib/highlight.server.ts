@@ -1,25 +1,24 @@
 import type { Language } from '@yato/contract';
 import type { Root } from 'hast';
-import { createCssVariablesTheme, createHighlighterCore, type HighlighterCore } from 'shiki/core';
+import { createHighlighterCore, type HighlighterCore } from 'shiki/core';
 import { createOnigurumaEngine } from 'shiki/engine/oniguruma';
+import { highlightTheme } from './highlight-theme';
 
 /**
- * Syntax highlighting with Shiki, on the server only. Loaders call
- * `highlight()` and send finished HTML; no highlighter, grammar or theme is
- * part of the browser bundle.
+ * Syntax highlighting with Shiki, on the server. Loaders call `highlight()`
+ * and send finished HTML, so pages that only show code download no
+ * highlighter. (The code editor runs the same grammars and theme in the
+ * browser: see ui/code-editor.client.)
  *
- * The theme does not contain colours. It emits CSS variables
- * (`--shiki-token-keyword`, …) which `styles/app.css` defines for the light
- * and the dark colour mode, so code follows the mode like everything else.
+ * The theme (lib/highlight-theme) does not contain colours. It emits CSS
+ * variables (`--shiki-token-keyword`, …) which `styles/app.css` defines.
  */
-
-const theme = createCssVariablesTheme({ name: 'yato', variablePrefix: '--shiki-', fontStyle: true });
 
 /** Grammars are loaded once, on first use. */
 let highlighter: Promise<HighlighterCore> | undefined;
 function getHighlighter(): Promise<HighlighterCore> {
   highlighter ??= createHighlighterCore({
-    themes: [theme],
+    themes: [highlightTheme],
     langs: [
       import('shiki/langs/c.mjs'),
       import('shiki/langs/cpp.mjs'),
@@ -72,11 +71,14 @@ const resolve = (language: string | undefined) => (language && ALIASES[language.
 /** Highlights source code to HTML (`<pre class="shiki"><code>…`). */
 export async function highlight(code: string, language: Language | string | undefined): Promise<string> {
   const shiki = await getHighlighter();
-  return shiki.codeToHtml(code.replace(/\n$/, ''), { lang: resolve(language), theme: 'yato' });
+  return shiki.codeToHtml(code.replace(/\n$/, ''), { lang: resolve(language), theme: highlightTheme.name ?? '' });
 }
 
 /** Same, as a syntax tree — used when splicing code blocks into Markdown. */
 export async function highlightToHast(code: string, language: string | undefined): Promise<Root> {
   const shiki = await getHighlighter();
-  return shiki.codeToHast(code.replace(/\n$/, ''), { lang: resolve(language), theme: 'yato' }) as Root;
+  return shiki.codeToHast(code.replace(/\n$/, ''), {
+    lang: resolve(language),
+    theme: highlightTheme.name ?? '',
+  }) as Root;
 }

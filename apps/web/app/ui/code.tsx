@@ -89,9 +89,15 @@ export function CodeInput({
 
     let cancelled = false;
     import('./code-editor.client')
-      .then(({ mountCodeEditor }) => {
-        if (cancelled) return;
-        editor.current = mountCodeEditor(mount, source, language());
+      .then(({ mountCodeEditor }) => (cancelled ? null : mountCodeEditor(mount, source, language())))
+      .then((created) => {
+        if (!created) return;
+        // Unmounted while the editor was loading.
+        if (cancelled) {
+          created.dispose();
+          return;
+        }
+        editor.current = created;
         select?.addEventListener('change', follow);
         form?.addEventListener('submit', refuseEmpty);
         setReady(true);
