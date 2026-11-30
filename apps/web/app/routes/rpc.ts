@@ -12,8 +12,12 @@ import type { Route } from './+types/rpc';
  * they arrive, so event streams work like any other call.
  */
 
-/** Sessions are managed by form actions; judges do not go through the site. */
-const BLOCKED = /^(auth|judge)\//;
+/**
+ * Sessions are managed by form actions; judges do not go through the site;
+ * files are uploaded through the problem editor's form actions, the only
+ * requests allowed bodies larger than a few MiB (`lib/body-limit.server`).
+ */
+const BLOCKED = /^(auth\/|judge\/|problem\/upload)/;
 const PROCEDURE = /^[A-Za-z]+\/[A-Za-z]+$/;
 
 const refuse = (status: number, code: string, message: string) => Response.json({ code, status, message }, { status });

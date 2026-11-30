@@ -2,7 +2,6 @@ import { type DehydratedState, HydrationBoundary, QueryClient, QueryClientProvid
 import { UserLevel } from '@yato/contract';
 import { type ReactNode, useState } from 'react';
 import {
-  data,
   Form,
   isRouteErrorResponse,
   Link,
@@ -27,21 +26,6 @@ import './styles/app.css';
 import { Button, ButtonLink, css } from './ui';
 import { shell } from './ui/classes';
 import { TooltipProvider } from './ui/overlays';
-
-const MAX_BODY_BYTES = Number(process.env.MAX_UPLOAD_MB ?? 256) * 1024 * 1024;
-
-/**
- * Runs before every loader and action. Uploads are buffered in memory, so
- * oversized requests are turned away before anything reads the body.
- */
-export const middleware: Route.MiddlewareFunction[] = [
-  async ({ request }, next) => {
-    if (Number(request.headers.get('Content-Length') ?? 0) > MAX_BODY_BYTES) {
-      throw data('The upload is too large', { status: 413 });
-    }
-    return next();
-  },
-];
 
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await api.auth.me(undefined, await as(request));

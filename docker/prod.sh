@@ -33,6 +33,8 @@ API_PORT=3001
 
 SITE_NAME=YATO Judge
 SITE_TIMEZONE=Asia/Taipei
+# Largest testdata archive or attachment upload; every other request body is
+# held to 2 MiB.
 # MAX_UPLOAD_MB=256
 # JUDGE_TIMEOUT_SEC=600
 # Seconds a user must wait between two submissions (administrators are exempt; 0 = no limit).
