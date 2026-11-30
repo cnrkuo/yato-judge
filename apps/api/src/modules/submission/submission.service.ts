@@ -19,7 +19,7 @@ import { type SubmissionFilter, SubmissionRepository } from './submission.reposi
  */
 const WATCH_RECHECK_MS = 10_000;
 
-const isPending = (verdict: Verdict) => verdict === Verdict.WAIT || verdict === Verdict.JUDGING;
+const isPending = (verdict: Verdict) => verdict === Verdict.WJ || verdict === Verdict.JUDGING;
 
 /**
  * Why a submission made at `now` is refused, when the previous one was at

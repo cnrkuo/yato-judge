@@ -418,9 +418,9 @@ describe('SubmissionService.watch', () => {
   });
 
   it('follows a run: claimed, each testcase, then the stored result', async () => {
-    const { submissions, events, state, judged } = watched(Verdict.WAIT);
+    const { submissions, events, state, judged } = watched(Verdict.WJ);
     const stream = submissions.watch(user, 5);
-    expect((await stream.next()).value).toMatchObject({ type: 'snapshot', submission: { verdict: Verdict.WAIT } });
+    expect((await stream.next()).value).toMatchObject({ type: 'snapshot', submission: { verdict: Verdict.WJ } });
 
     state.verdict = Verdict.JUDGING;
     events.changed(5);
@@ -459,9 +459,9 @@ describe('SubmissionService.watch', () => {
 
   it('refuses viewers who may not see the submission, also once the stream runs', async () => {
     const stranger = actor(30);
-    await expect(watched(Verdict.WAIT, false).submissions.watch(stranger, 5).next()).rejects.toThrow(ForbiddenError);
+    await expect(watched(Verdict.WJ, false).submissions.watch(stranger, 5).next()).rejects.toThrow(ForbiddenError);
 
-    const { submissions, events, access } = watched(Verdict.WAIT);
+    const { submissions, events, access } = watched(Verdict.WJ);
     const stream = submissions.watch(stranger, 5);
     await stream.next();
     access.readable = false;
@@ -470,7 +470,7 @@ describe('SubmissionService.watch', () => {
   });
 
   it('stops listening when the viewer leaves', async () => {
-    const { submissions, events } = watched(Verdict.WAIT);
+    const { submissions, events } = watched(Verdict.WJ);
     const leave = new AbortController();
     const stream = submissions.watch(user, 5, leave.signal);
     await stream.next();

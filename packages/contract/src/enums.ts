@@ -32,7 +32,7 @@ export type AccessLevel = (typeof AccessLevel)[keyof typeof AccessLevel];
  * per-testcase verdicts, so the ordering is significant.
  */
 export const Verdict = {
-  WAIT: 0,
+  WJ: 0,
   JUDGING: 10,
   AC: 20,
   PE: 25,
@@ -50,7 +50,7 @@ export const Verdict = {
 export type Verdict = (typeof Verdict)[keyof typeof Verdict];
 
 export const VERDICT_LABEL: Record<Verdict, string> = {
-  [Verdict.WAIT]: 'Waiting',
+  [Verdict.WJ]: 'Waiting for Judging',
   [Verdict.JUDGING]: 'Judging',
   [Verdict.AC]: 'Accepted',
   [Verdict.PE]: 'Presentation Error',
@@ -66,7 +66,7 @@ export const VERDICT_LABEL: Record<Verdict, string> = {
 };
 
 export const VERDICT_SHORT: Record<Verdict, string> = {
-  [Verdict.WAIT]: 'WAIT',
+  [Verdict.WJ]: 'WJ',
   [Verdict.JUDGING]: 'JUDGING',
   [Verdict.AC]: 'AC',
   [Verdict.PE]: 'PE',

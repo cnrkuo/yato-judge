@@ -54,7 +54,7 @@ describe('verdict colours', () => {
       RE: 'runtime',
       CE: 'compile',
       RF: 'restricted',
-      WAIT: 'neutral',
+      WJ: 'neutral',
       JUDGING: 'neutral',
       JE: 'neutral',
       SE: 'neutral',

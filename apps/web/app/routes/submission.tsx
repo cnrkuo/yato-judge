@@ -59,7 +59,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 
 export const meta: Route.MetaFunction = ({ loaderData }) => [{ title: `Submission #${loaderData?.id ?? ''}` }];
 
-const isPending = (verdict: Verdict) => verdict === Verdict.WAIT || verdict === Verdict.JUDGING;
+const isPending = (verdict: Verdict) => verdict === Verdict.WJ || verdict === Verdict.JUDGING;
 
 type Submission = Awaited<ReturnType<typeof api.submission.get>>;
 type Result = Submission['results'][number];
@@ -92,7 +92,7 @@ function useLiveRun(id: number, pending: boolean, onSnapshot: (submission: Submi
         for await (const event of events) {
           if (event.type === 'snapshot') {
             // Back to waiting (rejudged, or its judge was lost): that run is over.
-            if (event.submission.verdict === Verdict.WAIT) setRun(null);
+            if (event.submission.verdict === Verdict.WJ) setRun(null);
             onSnapshot(event.submission);
           } else {
             setRun((current) => ({
@@ -257,7 +257,7 @@ export default function Submission({ loaderData, actionData }: Route.ComponentPr
 
         {pending && (
           <Callout>
-            {submission.verdict === Verdict.WAIT
+            {submission.verdict === Verdict.WJ
               ? 'Waiting for a judge…'
               : run
                 ? `Judging… ${run.results.length} of ${run.total} testcases done.`
