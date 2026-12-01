@@ -11,6 +11,9 @@ const entry = (endAt: Date, overrides: Partial<ContestEntry> = {}): ContestEntry
   problemState: ContestProblemState.NORMAL,
   languages: [],
   submitCooldownSec: null,
+  problemId: 12,
+  variantProblemIds: [12],
+  host: null,
   ...overrides,
 });
 
@@ -82,5 +85,12 @@ describe('contestGrant cooldowns', () => {
       entry(ended, { submitCooldownSec: 300 }),
     ];
     expect(contestGrant(entries, now).cooldowns).toEqual([30, null]);
+  });
+
+  it("grants a slot's problem only to the participants whose variant it is", () => {
+    const odd = { problemId: 15, variantProblemIds: [12, 15] };
+    expect(contestGrant([entry(running, { ...odd, host: 37 })], now)).toMatchObject({ read: true, submit: true });
+    expect(contestGrant([entry(running, { ...odd, host: 36 })], now)).toEqual(NO_GRANT);
+    expect(contestGrant([entry(running, { ...odd, host: null })], now)).toEqual(NO_GRANT);
   });
 });

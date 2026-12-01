@@ -22,6 +22,7 @@ const contestRow = (overrides: Record<string, unknown> = {}) => ({
   penaltySec: 1200,
   languages: [] as string[],
   submitCooldownSec: null as number | null,
+  labNetworks: [] as string[],
   ...overrides,
 });
 
@@ -34,6 +35,8 @@ function service(contest = contestRow(), repo: Partial<Record<keyof ContestRepos
   const contests = fake<ContestRepository>({
     findById: async () => ({ contest, owner: { id: admin.id, username: admin.username } }),
     stateOf: async () => undefined,
+    registrationOf: async () => undefined,
+    listProblems: async () => [],
     setParticipant: async (...args: unknown[]) => void calls.setParticipant.push(args),
     create: async (...args: unknown[]) => {
       calls.create.push(args);
@@ -94,6 +97,7 @@ describe('ContestService.create', () => {
     penaltySec: 0,
     languages: [] as Language[],
     submitCooldownSec: null as number | null,
+    labNetworks: [] as string[],
     problems: [
       { problemId: 1, tag: 'A', state: ContestProblemState.NORMAL },
       { problemId: 2, tag: 'B', state: ContestProblemState.NORMAL },
@@ -116,13 +120,28 @@ describe('ContestService.create', () => {
     const twice = [...input.problems, { problemId: 1, tag: 'C', state: ContestProblemState.NORMAL }];
     await expect(contests.create(admin, { ...input, problems: twice })).rejects.toThrow(/only appear once/);
     const sameTag = [...input.problems, { problemId: 3, tag: 'A', state: ContestProblemState.NORMAL }];
-    await expect(contests.create(admin, { ...input, problems: sameTag })).rejects.toThrow(/tags must be unique/);
+    await expect(contests.create(admin, { ...input, problems: sameTag })).rejects.toThrow(
+      'Several problems share tag A. Lab addresses decide who gets which; add them, or give each problem its own tag.',
+    );
     const unknown = [...input.problems, { problemId: 404, tag: 'C', state: ContestProblemState.NORMAL }];
     await expect(contests.create(admin, { ...input, problems: unknown })).rejects.toThrow(/Problem 404 does not exist/);
   });
 
   it('is for administrators only', async () => {
     await expect(service().service.create(user, input)).rejects.toThrow(ForbiddenError);
+  });
+
+  it('lets problems share a tag, as variants, when there are lab addresses', async () => {
+    const { service: contests, calls } = service();
+    const variants = [...input.problems, { problemId: 3, tag: 'A', state: ContestProblemState.NORMAL }];
+    await contests.create(admin, { ...input, labNetworks: ['10.1.5.0/24'], problems: variants });
+    expect(calls.create[0]?.[1]).toEqual(variants);
+  });
+
+  it('stores lab addresses in their normal form, once each', async () => {
+    const { service: contests, calls } = service();
+    await contests.create(admin, { ...input, labNetworks: ['10.1.5.7/24', '10.1.6.17', '10.1.5.0/24'] });
+    expect(calls.create[0]?.[0]).toMatchObject({ labNetworks: ['10.1.5.0/24', '10.1.6.17/32'] });
   });
 
   it('stores the allowed languages once each, in menu order; none means any', async () => {
@@ -132,6 +151,20 @@ describe('ContestService.create', () => {
     expect(calls.create[0]?.[0]).toMatchObject({ languages: [Language.CPP, Language.PYTHON3] });
     await contests.create(admin, input);
     expect(calls.create[1]?.[0]).toMatchObject({ languages: [] });
+  });
+});
+
+describe('ContestService.update and variants', () => {
+  const shared = [
+    { problemId: 1, tag: 'A', state: ContestProblemState.NORMAL, title: 'One' },
+    { problemId: 2, tag: 'A', state: ContestProblemState.NORMAL, title: 'Two' },
+  ];
+
+  it('refuses to drop the lab addresses of a contest whose problems share a tag', async () => {
+    const lab = contestRow({ labNetworks: ['10.1.5.0/24'] });
+    const contests = service(lab, { listProblems: async () => shared, update: async () => undefined }).service;
+    await expect(contests.update(admin, 1, { labNetworks: [] })).rejects.toThrow(/Several problems share tag A/);
+    await expect(contests.update(admin, 1, { title: 'Renamed' })).resolves.toBeUndefined();
   });
 });
 
@@ -178,6 +211,47 @@ describe('ContestService.get and settings', () => {
     });
     await expect(service(contestRow(), repo).service.settings(admin, 1)).resolves.toMatchObject({
       submitCooldownSec: null,
+    });
+  });
+
+  describe('with variants', () => {
+    const lab = contestRow({ labNetworks: ['10.1.5.0/24'] });
+    const problems = [
+      { problemId: 12, tag: 'A', state: ContestProblemState.NORMAL, title: 'Even' },
+      { problemId: 9, tag: 'B', state: ContestProblemState.NORMAL, title: 'Only' },
+      { problemId: 15, tag: 'A', state: ContestProblemState.NORMAL, title: 'Odd' },
+    ];
+    const as = (host: number | null) =>
+      service(lab, {
+        listParticipants: async () => [],
+        listProblems: async () => problems,
+        registrationOf: async () => ({ state: TeamState.ACCEPTED, host }),
+      }).service;
+
+    it("shows a participant one problem per slot: their host's variant", async () => {
+      const contest = await as(37).get(user, 1);
+      expect(contest.problems.map((p) => [p.tag, p.problemId, p.variant, p.variants])).toEqual([
+        ['A', 15, 1, 1],
+        ['B', 9, 1, 1],
+      ]);
+      expect((await as(36).get(user, 1)).problems.map((p) => p.problemId)).toEqual([12, 9]);
+    });
+
+    it('leaves out a slot with variants until the host is known', async () => {
+      expect((await as(null).get(user, 1)).problems.map((p) => p.problemId)).toEqual([9]);
+    });
+
+    it('shows managers every variant, numbered within its slot', async () => {
+      const contest = await as(null).get(admin, 1);
+      expect(contest.problems.map((p) => [p.problemId, p.variant, p.variants])).toEqual([
+        [12, 1, 2],
+        [9, 1, 1],
+        [15, 2, 2],
+      ]);
+    });
+
+    it('reads the lab addresses back to administrators', async () => {
+      await expect(as(null).settings(admin, 1)).resolves.toMatchObject({ labNetworks: ['10.1.5.0/24'] });
     });
   });
 

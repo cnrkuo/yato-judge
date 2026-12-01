@@ -100,6 +100,16 @@ export class ContestRepository {
   }
 
   /** `host`: a number sets it, `null` clears it, `undefined` leaves it as it is. */
+  /** The user's registration in the contest: state and host number. */
+  async registrationOf(contestId: number, userId: number): Promise<{ state: number; host: number | null } | undefined> {
+    if (userId === GUEST.id) return undefined;
+    const [row] = await this.db
+      .select({ state: contestUsers.state, host: contestUsers.host })
+      .from(contestUsers)
+      .where(and(eq(contestUsers.contestId, contestId), eq(contestUsers.userId, userId)));
+    return row;
+  }
+
   async setParticipant(
     contestId: number,
     userId: number,
@@ -141,8 +151,11 @@ export class ContestRepository {
    */
   async entriesFor(userId: number, problemId: number, now: Date): Promise<ContestEntry[]> {
     if (userId === GUEST.id) return [];
-    return this.db
+    const rows = await this.db
       .select({
+        contestId: contests.id,
+        tag: contestProblems.tag,
+        host: contestUsers.host,
         endAt: contests.endAt,
         problemState: contestProblems.state,
         languages: contests.languages,
@@ -159,5 +172,22 @@ export class ContestRepository {
           lte(contests.startAt, now),
         ),
       );
+    if (rows.length === 0) return [];
+    // Every problem sharing the tag in those contests, hidden ones too: they pick the variant.
+    const slots = await this.db
+      .select({ contestId: contestProblems.contestId, tag: contestProblems.tag, problemId: contestProblems.problemId })
+      .from(contestProblems)
+      .where(
+        inArray(
+          contestProblems.contestId,
+          rows.map((row) => row.contestId),
+        ),
+      )
+      .orderBy(asc(contestProblems.priority));
+    return rows.map(({ contestId, tag, ...row }) => ({
+      ...row,
+      problemId,
+      variantProblemIds: slots.filter((p) => p.contestId === contestId && p.tag === tag).map((p) => p.problemId),
+    }));
   }
 }

@@ -6,6 +6,7 @@ import {
   LANGUAGES,
   type Language,
   PARTICIPATING_STATES,
+  parseNetwork,
   RegisterType,
   TeamState,
 } from '@yato/contract';
@@ -20,6 +21,7 @@ import { SubmissionRepository } from '../submission/submission.repository.js';
 import { UserRepository } from '../user/user.repository.js';
 import { type ContestProblemInput, ContestRepository, type ContestRow } from './contest.repository.js';
 import { buildScoreboard } from './scoreboard.js';
+import { repeatedTagWithoutLab, slotsOf, variantOf } from './variants.js';
 
 export interface ContestInput {
   title: string;
@@ -35,6 +37,8 @@ export interface ContestInput {
   languages: Language[];
   /** Seconds between a participant's submissions while it runs; null for the site's default. */
   submitCooldownSec: number | null;
+  /** Where participants may use their accounts while it runs; empty for anywhere. */
+  labNetworks: string[];
   problems: ContestProblemInput[];
 }
 
@@ -43,6 +47,11 @@ const isParticipating = (state: number) => PARTICIPATING_STATES.includes(state a
 /** Allowed languages as stored: once each, in menu order. */
 const normalizeLanguages = (languages: readonly Language[]): Language[] =>
   LANGUAGES.filter((language) => languages.includes(language));
+
+/** Lab networks as stored: normal form (`10.1.5.0/24`), once each, in the order given. */
+const normalizeLabNetworks = (networks: readonly string[]): string[] => [
+  ...new Set(networks.flatMap((text) => parseNetwork(text)?.cidr ?? [])),
+];
 
 function checkWindow({ startAt, endAt }: TimeWindow): void {
   if (endAt <= startAt) throw new BadRequestError('The contest must end after it starts');
@@ -94,12 +103,12 @@ export class ContestService {
   async get(actor: Actor, id: number) {
     const now = new Date();
     const { contest, owner } = await this.load(id);
-    const [state, participants, problemRows] = await Promise.all([
-      this.contests.stateOf(id, actor.id),
+    const [registration, participants, problemRows] = await Promise.all([
+      this.contests.registrationOf(id, actor.id),
       this.contests.listParticipants(id),
       this.contests.listProblems(id),
     ]);
-    const myState = (state ?? TeamState.NOT_REGISTERED) as TeamState;
+    const myState = (registration?.state ?? TeamState.NOT_REGISTERED) as TeamState;
     const canManage = isAdmin(actor);
     // Participants get in once the contest has started; managers always do.
     const canEnter = canManage || (isParticipating(myState) && phaseOf(contest, now) !== ContestPhase.PREPARING);
@@ -115,12 +124,36 @@ export class ContestService {
       myState,
       canManage,
       canEnter,
-      problems: canEnter
-        ? problemRows
-            .filter((p) => canManage || p.state !== ContestProblemState.HIDDEN)
-            .map((p) => ({ ...p, state: p.state as ContestProblemState }))
-        : [],
+      problems: canEnter ? this.problemsFor(problemRows, canManage, registration?.host ?? null) : [],
     };
+  }
+
+  /**
+   * Managers see every problem, each numbered within its slot. Anyone else
+   * sees one problem per slot: their host's variant, unless it is hidden.
+   */
+  private problemsFor(
+    rows: Awaited<ReturnType<ContestRepository['listProblems']>>,
+    manager: boolean,
+    host: number | null,
+  ) {
+    const shown = (row: (typeof rows)[number], variant: number, variants: number) => ({
+      ...row,
+      state: row.state as ContestProblemState,
+      variant,
+      variants,
+    });
+    if (manager) {
+      const slots = slotsOf(rows);
+      return rows.map((row) => {
+        const variants = slots.find((slot) => slot.tag === row.tag)?.variants ?? [row];
+        return shown(row, variants.indexOf(row) + 1, variants.length);
+      });
+    }
+    return slotsOf(rows).flatMap(({ variants }) => {
+      const own = variantOf(variants, host);
+      return own && own.state !== ContestProblemState.HIDDEN ? [shown(own, 1, 1)] : [];
+    });
   }
 
   async settings(actor: Actor, id: number) {
@@ -140,18 +173,20 @@ export class ContestService {
       penaltySec: contest.penaltySec,
       languages: contest.languages as Language[],
       submitCooldownSec: contest.submitCooldownSec,
+      labNetworks: contest.labNetworks,
       problems: problems.map(({ problemId, tag, state }) => ({ problemId, tag, state: state as ContestProblemState })),
     };
   }
 
   async create(actor: Actor, input: ContestInput): Promise<{ id: number }> {
     requireAdmin(actor);
-    const { problems, startAt, endAt, languages, ...fields } = input;
+    const { problems, startAt, endAt, languages, labNetworks, ...fields } = input;
     const { window } = resolveWindow({ startAt, endAt });
     checkWindow(window);
-    await this.checkProblems(problems);
+    const lab = normalizeLabNetworks(labNetworks);
+    await this.checkProblems(problems, lab);
     const id = await this.contests.create(
-      { ...fields, ...window, languages: normalizeLanguages(languages), ownerId: actor.id },
+      { ...fields, ...window, languages: normalizeLanguages(languages), labNetworks: lab, ownerId: actor.id },
       problems,
     );
     return { id };
@@ -160,25 +195,42 @@ export class ContestService {
   async update(actor: Actor, id: number, input: Partial<ContestInput>): Promise<void> {
     requireAdmin(actor);
     const { contest } = await this.load(id);
-    const { problems, startAt, endAt, languages, ...fields } = input;
+    const { problems, startAt, endAt, languages, labNetworks, ...fields } = input;
     const { patch, window } = resolveWindow({ startAt, endAt }, contest);
     checkWindow(window);
-    if (problems) await this.checkProblems(problems);
+    const lab = labNetworks && normalizeLabNetworks(labNetworks);
+    if (problems) await this.checkProblems(problems, lab ?? contest.labNetworks);
+    // Without lab networks, problems that already share a tag would have no host numbers.
+    else if (lab) this.checkVariants(await this.contests.listProblems(id), lab);
     await this.contests.update(
       id,
-      { ...fields, ...patch, ...(languages && { languages: normalizeLanguages(languages) }) },
+      {
+        ...fields,
+        ...patch,
+        ...(languages && { languages: normalizeLanguages(languages) }),
+        ...(lab && { labNetworks: lab }),
+      },
       problems,
     );
   }
 
-  private async checkProblems(problems: ContestProblemInput[]): Promise<void> {
+  private async checkProblems(problems: ContestProblemInput[], labNetworks: readonly string[]): Promise<void> {
     if (hasDuplicates(problems.map((p) => p.problemId))) {
       throw new BadRequestError('A problem can only appear once in a contest');
     }
-    if (hasDuplicates(problems.map((p) => p.tag)))
-      throw new BadRequestError('Problem tags must be unique within a contest');
+    this.checkVariants(problems, labNetworks);
     const [missing] = await this.problems.missingIds(problems.map((p) => p.problemId));
     if (missing !== undefined) throw new BadRequestError(`Problem ${missing} does not exist`);
+  }
+
+  /** A tag on several problems makes variants, which lab networks hand out by host number. */
+  private checkVariants(problems: readonly { tag: string }[], labNetworks: readonly string[]): void {
+    const tag = repeatedTagWithoutLab(problems, labNetworks);
+    if (tag !== null) {
+      throw new BadRequestError(
+        `Several problems share tag ${tag}. Lab addresses decide who gets which; add them, or give each problem its own tag.`,
+      );
+    }
   }
 
   async register(actor: Actor, id: number, password?: string): Promise<{ state: TeamState }> {
