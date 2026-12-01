@@ -15,6 +15,9 @@ const running: ContestEntry = {
   problemState: ContestProblemState.NORMAL,
   languages: [],
   submitCooldownSec: null,
+  problemId: 7,
+  variantProblemIds: [7],
+  host: null,
 };
 
 function service(found: ReturnType<typeof problem> | undefined, entries?: ContestEntry[]) {

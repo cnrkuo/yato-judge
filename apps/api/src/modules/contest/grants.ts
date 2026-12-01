@@ -1,4 +1,5 @@
 import { ContestProblemState, LANGUAGES, type Language } from '@yato/contract';
+import { variantOf } from './variants.js';
 
 /** A contest that lists a problem and that a user takes part in. */
 export interface ContestEntry {
@@ -9,6 +10,12 @@ export interface ContestEntry {
   languages: readonly string[];
   /** Seconds between a participant's submissions; null for the site's default. */
   submitCooldownSec: number | null;
+  /** The problem asked about. */
+  problemId: number;
+  /** Every problem of its slot (its tag) in the contest, in order; just `problemId` for most. */
+  variantProblemIds: readonly number[];
+  /** The participant's host number in the contest, which picks their variant. */
+  host: number | null;
 }
 
 export interface ContestGrant {
@@ -32,15 +39,21 @@ export const NO_GRANT: ContestGrant = { read: false, submit: false, languages: L
  * `entries` only holds contests that have started, list the problem
  * visibly and have the user as a participant.
  *
+ * In a slot with variants (one tag on several problems), only the
+ * participant's own variant counts as listing the problem.
+ *
  * Languages are the other way round. A submission counts for every running
  * contest that lists the problem, whichever page it came from, so it must
  * use a language each of them allows, and wait out each one's submission
  * cooldown. Contests that have ended no longer restrict anything.
  */
 export function contestGrant(entries: readonly ContestEntry[], now: Date): ContestGrant {
-  const running = entries.filter((entry) => now < entry.endAt);
+  // A slot with variants opens only the participant's own problem.
+  const own = entries.filter((entry) => variantOf(entry.variantProblemIds, entry.host) === entry.problemId);
+  if (own.length === 0) return NO_GRANT;
+  const running = own.filter((entry) => now < entry.endAt);
   return {
-    read: entries.length > 0,
+    read: true,
     submit: running.some((entry) => entry.problemState === ContestProblemState.NORMAL),
     languages: LANGUAGES.filter((language) =>
       running.every((entry) => entry.languages.length === 0 || entry.languages.includes(language)),

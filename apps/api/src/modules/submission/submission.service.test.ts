@@ -1,4 +1,4 @@
-import { AccessLevel, LANGUAGES, Language, UserLevel, Verdict } from '@yato/contract';
+import { AccessLevel, ContestProblemState, LANGUAGES, Language, TeamState, UserLevel, Verdict } from '@yato/contract';
 import { describe, expect, it, vi } from 'vitest';
 import {
   ForbiddenError,
@@ -68,6 +68,14 @@ function service(
     /** Waits the next publish should go through first; one that throws fails it. */
     publishWaits: [] as (() => Promise<void>)[],
   };
+  // What the contest repository holds: contest 9's problems and the user's registration in it.
+  const contest = {
+    problems: [
+      { problemId: 3, tag: 'A', state: ContestProblemState.NORMAL },
+      { problemId: 4, tag: 'B', state: ContestProblemState.NORMAL },
+    ],
+    registration: undefined as { state: number; host: number | null } | undefined,
+  };
   const submissions = new SubmissionService(
     fake<SubmissionRepository>({
       takeSubmitSlot: async (_userId: number, at: Date, intervalMs: number) => {
@@ -103,7 +111,8 @@ function service(
     fake<ContestRepository>({
       findById: async (id: number) =>
         id === 9 ? { contest: { startAt: contestStart, endAt: contestEnd, languages: [Language.CPP] } } : undefined,
-      listProblems: async () => [{ problemId: 3 }, { problemId: 4 }],
+      listProblems: async () => contest.problems,
+      registrationOf: async () => contest.registration,
     }),
     fake<MessageBroker>({
       publish: async (queue: string, message: unknown) => {
@@ -117,7 +126,7 @@ function service(
       push: async (submissionId: number) => void published.push([Queue.JUDGE, { submissionId }]),
     }),
   );
-  return { submissions, published, filters, slot };
+  return { submissions, published, filters, slot, contest };
 }
 const publicCode = { contentAccess: AccessLevel.OPEN, codeviewAccess: AccessLevel.OPEN };
 const privateCode = { contentAccess: AccessLevel.OPEN, codeviewAccess: AccessLevel.HIDDEN };
@@ -359,6 +368,22 @@ describe('SubmissionService.list', () => {
         username: 'alice',
         within: { problemIds: [3, 4], from: contestStart, to: contestEnd, languages: [Language.CPP] },
       },
+    ]);
+  });
+
+  it("shows a participant only their own variant of a slot, so other variants' titles stay hidden", async () => {
+    const { submissions, filters, contest } = service(publicCode);
+    contest.problems = [
+      { problemId: 12, tag: 'A', state: ContestProblemState.NORMAL },
+      { problemId: 15, tag: 'A', state: ContestProblemState.NORMAL },
+      { problemId: 4, tag: 'B', state: ContestProblemState.NORMAL },
+    ];
+    contest.registration = { state: TeamState.ACCEPTED, host: 37 };
+    await submissions.list(user, { page: 1, pageSize: 20, contestId: 9 });
+    await submissions.list(admin, { page: 1, pageSize: 20, contestId: 9 });
+    expect(filters.map((filter) => filter.within?.problemIds)).toEqual([
+      [15, 4],
+      [12, 15, 4],
     ]);
   });
 

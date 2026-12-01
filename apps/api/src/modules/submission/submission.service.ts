@@ -8,6 +8,7 @@ import type { WriteCommand } from '../../messaging/commands.js';
 import { JudgeQueue } from '../../messaging/judge-queue.js';
 import { MessageBroker, Queue } from '../../messaging/message-broker.js';
 import { ContestRepository } from '../contest/contest.repository.js';
+import { slotsOf, variantOf } from '../contest/variants.js';
 import { ProblemRepository } from '../problem/problem.repository.js';
 import { mayEdit, ProblemService } from '../problem/problem.service.js';
 import { Mailbox, type SubmissionBusEvent, SubmissionEvents } from './submission.events.js';
@@ -116,21 +117,28 @@ export class SubmissionService {
 
   async list(actor: Actor, input: PageInput & Omit<SubmissionFilter, 'within'> & { contestId?: number }) {
     const { contestId, page, pageSize, ...filter } = input;
-    const within = contestId === undefined ? undefined : await this.contestWindow(contestId);
+    const within = contestId === undefined ? undefined : await this.contestWindow(contestId, actor);
     const { rows, total } = await this.submissions.list(actor, { ...filter, within }, { page, pageSize });
     return pageOf(rows.map(toSummary), total, { page, pageSize });
   }
 
   /**
    * What counts for a contest: its problems, during `[startAt, endAt)`, in
-   * the languages it allows, as on its scoreboard.
+   * the languages it allows, as on its scoreboard. A participant sees only
+   * their own variant of each slot, so other variants' titles stay hidden.
    */
-  private async contestWindow(contestId: number): Promise<NonNullable<SubmissionFilter['within']>> {
+  private async contestWindow(contestId: number, actor: Actor): Promise<NonNullable<SubmissionFilter['within']>> {
     const found = await this.contests.findById(contestId);
     if (!found) throw new NotFoundError('Contest');
-    const problems = await this.contests.listProblems(contestId);
+    const [problems, registration] = await Promise.all([
+      this.contests.listProblems(contestId),
+      isAdmin(actor) ? undefined : this.contests.registrationOf(contestId, actor.id),
+    ]);
+    const shown = registration
+      ? slotsOf(problems).flatMap(({ variants }) => variantOf(variants, registration.host) ?? [])
+      : problems;
     const { startAt, endAt, languages } = found.contest;
-    return { problemIds: problems.map((p) => p.problemId), from: startAt, to: endAt, languages };
+    return { problemIds: shown.map((p) => p.problemId), from: startAt, to: endAt, languages };
   }
 
   async get(actor: Actor, id: number) {
