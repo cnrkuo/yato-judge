@@ -72,6 +72,13 @@ describe('seatMap', () => {
     expect(tile(map, 5)?.accounts).toEqual([]);
   });
 
+  it('does not flag a student who simply changed seats, one machine after the other', () => {
+    // Left .27 a minute ago and sat down at .31 since.
+    const ken = participant('ken', 27, [sighting('192.168.222.27', 1, 40), sighting('192.168.222.31', 0, 0.5)]);
+    const map = seatMap(data({ participants: [ken] }));
+    expect(map.flags.map((flag) => flag.kind)).toEqual(['moved']);
+  });
+
   it('dims an account not seen for more than two minutes', () => {
     const map = seatMap(data({ participants: [participant('pat', 8, [sighting('192.168.222.8', 3)])] }));
     expect(tile(map, 8)?.accounts[0]?.dimmed).toBe(true);

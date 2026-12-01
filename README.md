@@ -25,6 +25,16 @@ Although YATO is expected to behave properly in any Docker-compatible x86_64 env
 
 Manual installation is possible, but not yet practical at this stage of development. Detailed documentation on this will be available soon.
 
+## Lab exams
+
+A contest can be held as an exam in a computer lab. In its settings:
+
+- **Lab addresses**: one IP address or network per line, such as `192.168.222.0/24`. While the contest runs, its participants (pending, accepted, unofficial or hidden) can log in and use the site only from these addresses. A session opened elsewhere counts as logged out until the exam ends, and a login from outside is refused with the exam's name. Administrators are never held back. Before and after the exam, accounts work from anywhere.
+- **Variants**: write one tag on several lines of the problem list (`A 12`, `A 15`) and each participant gets one of those problems by their machine's host number, its position in the lab network (`192.168.222.27` is 27): even hosts the first, odd hosts the second, and `host mod 3` and so on for more. A student's host number is fixed by the first machine they use during the exam, so changing seats does not change their problems. Teachers can change it on the participants page; clearing it numbers the student again from their next machine. Variants need lab addresses.
+- **Seat map** (on the contest page, for administrators): every lab machine, ten to a row, with the account last seen on it. It flags students who moved from the machine they started on, two accounts on one machine, one account on two machines, and accounts in the lab that are not registered.
+
+**Each lab machine must reach YATO under its own address.** If the lab sits behind NAT, the restriction still works, but every student shares one host number and so gets the same variants, and the seat map shows them all on one machine.
+
 ## Running behind a reverse proxy
 
 Serve the site through a TLS reverse proxy, such as [Caddy](https://caddyserver.com/). The proxy must reach the Web container from a loopback or private address and set `X-Forwarded-For` to the visitor's address: YATO believes that header only from such addresses, and without it every visitor appears to come from the proxy. Caddy does this out of the box, and so does nginx with `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` (included in Debian's `proxy_params`).

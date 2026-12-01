@@ -109,8 +109,9 @@ export function seatMap(data: SeatMapData, now = Date.parse(data.now)) {
       tileAt(seat, account.host).left.push({ user: account.user, to: latest.address });
       flags.push({ kind: 'moved', user: account.user, from: account.host, to: latest.address });
     }
+    // At once, not one after the other: the other machine was still in use after this one was first.
     const elsewhere = account.sightings.filter(
-      (s) => s.address !== latest.address && latest.last - s.last <= TOGETHER_MS,
+      (s) => s.address !== latest.address && s.last > latest.first && latest.last - s.last <= TOGETHER_MS,
     );
     if (elsewhere.length > 0) {
       flags.push({
