@@ -27,6 +27,8 @@ them fairer:
   during the exam, and stays when they move seats.
 - Teachers can see and change each student's host number, and so their
   variants, on the participants page.
+- Teachers have a seat map of the lab: who is at which address now, and who
+  has moved from the machine they started on.
 
 ## Non-goals
 
@@ -178,6 +180,51 @@ Decided in conversation:
   managers the tooltip lists all variants.
 - The CSV export keeps one column per slot.
 
+### Seat map
+
+A page for teachers showing which account is at which lab address, and who
+moved. A student's seat is the machine they first used in the exam (their
+host number): `192.168.222.27` belongs to whoever started the exam there.
+
+- **Sightings.** New table `contest_sightings (contest_id, user_id, address,
+  first_seen_at, last_seen_at)`, key `(contest_id, user_id, address)`. The
+  per-request step records one for every logged-in account (administrators
+  excepted) whose address is inside the lab addresses of a running contest,
+  participant or not. `last_seen_at` is written at most every 30 seconds per
+  row (an in-memory throttle), not on every request. Sightings are kept after
+  the exam, so the map can be read afterwards.
+- **Page.** `/contests/:id/seats`, administrators only, linked from the
+  contest page's actions when the contest has lab addresses. It refreshes
+  itself every 10 seconds while the contest runs.
+- **Layout.** One grid per lab network, one tile per address in host order,
+  ten to a row (`.1`–`.10`, `.11`–`.20`, …), so `.27` is row 3, column 7. A
+  network with more than 256 addresses shows only the addresses that have
+  sightings; a bare address is a single tile.
+- **A tile** shows its host number and the account(s) whose latest sighting is
+  that address, with their nickname. An account not seen for 2 minutes is
+  dimmed (machine left or switched off).
+- **Flags**, each also listed under the map:
+  - *Moved*: a participant whose latest address is not their seat (host
+    number). Their tile says "moved from .27"; the tile at `.27` says
+    "ken → .31".
+  - *Shared machine*: two or more accounts last seen at one address within
+    2 minutes of each other.
+  - *Two machines*: one account seen at two addresses within 2 minutes.
+  - *Not registered*: an account seen in the lab that is not a participant.
+- **Below the map:** participants never seen in the lab.
+
+      Lab 192.168.222.0/24 · 41 of 60 participants seen · 10:42:05
+      .1 alice   .2 bob   .3 —   .4 carol  …  .10 dave
+      …
+      .27 — (ken → .31)
+      .31 ken · moved from .27 ⚠
+      .33 lily, mia ⚠ shared machine
+      Not seen in the lab: nora, oscar
+
+- API: `contest.seats({ id })` (administrators only) returns the networks,
+  each participant's seat and latest sighting, and the sightings of
+  non-participants; the page lays them out.
+
 ### Contract and API changes (summary)
 
 - `ContestFieldsSchema.labNetworks: string[]` (≤ 32, each a valid address or
@@ -187,7 +234,9 @@ Decided in conversation:
 - `contest.get` problems: per slot for participants; for managers each row
   carries `variant` and `variants` (1-based index, count).
 - `ScoreboardSchema` columns: `problemIds: number[]` added.
-- Migration `0005_lab_exams`: `contests.lab_networks`, `contest_users.host`.
+- Migration `0005_lab_exams`: `contests.lab_networks`, `contest_users.host`,
+  `contest_sightings`.
+- `contest.seats` (above).
 - New module `common/networks.ts`: parse, normalise, contain, offset.
   Shared parsing for the web form can live in the contract.
 
@@ -199,6 +248,7 @@ Decided in conversation:
 - Participants page (contest edit): **Host** column with an inline number
   field; clearing it is allowed.
 - Scoreboard: unchanged layout; tooltips list variants for managers.
+- Seat map page (above), linked from the contest page for managers.
 - README: a "Lab exams" section: how to set lab addresses and variants, and
   the one-address-per-machine requirement.
 
@@ -216,6 +266,8 @@ Decided in conversation:
   first solve and statistics.
 - Contest form parsing: lab addresses, repeated tags, the refusal without
   lab addresses.
+- Sightings: recorded for lab addresses only, throttled, kept after the exam;
+  the seat map's flags (moved, shared machine, two machines, not registered).
 
 ## Left to the builder
 
