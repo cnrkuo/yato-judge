@@ -96,10 +96,14 @@ const contest = {
         userId: s.IdSchema,
         state: s.TeamStateSchema,
         'note?': 'string <= 500',
+        /** Changes the participant's host number, and so their variants; null clears it. */
+        'host?': s.HostSchema.or('null'),
       }),
     )
     .output(s.OkSchema),
   scoreboard: base.input(byId).output(s.ScoreboardSchema),
+  /** Administrators only: who was seen at which lab address. */
+  seats: base.input(byId).output(s.SeatMapSchema),
 };
 
 /** Training scoreboards: progress of a group of users on a problem set. */
