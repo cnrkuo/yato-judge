@@ -48,6 +48,6 @@ describe('repeatedTagWithoutLab', () => {
 
   it('accepts shared tags with lab networks, and unique tags without', () => {
     expect(repeatedTagWithoutLab(rows, ['10.1.5.0/24'])).toBeNull();
-    expect(repeatedTagWithoutLab([rows[0], rows[1]], [])).toBeNull();
+    expect(repeatedTagWithoutLab(rows.slice(0, 2), [])).toBeNull();
   });
 });

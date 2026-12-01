@@ -20,6 +20,7 @@ import { ProblemRepository } from '../problem/problem.repository.js';
 import { SubmissionRepository } from '../submission/submission.repository.js';
 import { UserRepository } from '../user/user.repository.js';
 import { type ContestProblemInput, ContestRepository, type ContestRow } from './contest.repository.js';
+import { LabRepository } from './lab.repository.js';
 import { buildScoreboard } from './scoreboard.js';
 import { repeatedTagWithoutLab, slotsOf, variantOf } from './variants.js';
 
@@ -69,6 +70,7 @@ export class ContestService {
     private readonly problems: ProblemRepository,
     private readonly submissions: SubmissionRepository,
     private readonly users: UserRepository,
+    private readonly lab: LabRepository,
   ) {}
 
   private async load(id: number) {
@@ -269,16 +271,70 @@ export class ContestService {
       state: row.state as TeamState,
       note: row.note,
       registeredAt: row.createdAt.toISOString(),
+      host: row.host,
     }));
   }
 
-  /** Approves, rejects, hides or adds a participant. */
-  async setParticipant(actor: Actor, id: number, userId: number, state: TeamState, note?: string): Promise<void> {
+  /**
+   * Approves, rejects, hides or adds a participant. `host` changes their host
+   * number, and so their variants; `null` clears it, and their next request
+   * from the lab numbers them afresh.
+   */
+  async setParticipant(
+    actor: Actor,
+    id: number,
+    userId: number,
+    state: TeamState,
+    note?: string,
+    host?: number | null,
+  ): Promise<void> {
     requireAdmin(actor);
     await this.load(id);
     if (state === TeamState.NOT_REGISTERED) throw new BadRequestError('Invalid participant state');
     if (!(await this.users.findById(userId))) throw new NotFoundError('User');
-    await this.contests.setParticipant(id, userId, state, note);
+    await this.contests.setParticipant(id, userId, state, note, host);
+  }
+
+  /** The seat map's data: each participant's seat and where every account was seen in the lab. */
+  async seats(actor: Actor, id: number) {
+    requireAdmin(actor);
+    const now = new Date();
+    const { contest } = await this.load(id);
+    const [participantRows, sightingRows] = await Promise.all([
+      this.contests.listParticipants(id),
+      this.lab.sightings(id),
+    ]);
+    const sightingsOf = (userId: number) =>
+      sightingRows
+        .filter((row) => row.userId === userId)
+        .map((row) => ({
+          address: row.address,
+          firstSeenAt: row.firstSeenAt.toISOString(),
+          lastSeenAt: row.lastSeenAt.toISOString(),
+        }));
+    const registered = new Set(participantRows.map((row) => row.userId));
+    const others = new Map<number, { id: number; username: string; nickname: string | null }>();
+    for (const row of sightingRows) {
+      if (!registered.has(row.userId))
+        others.set(row.userId, { id: row.userId, username: row.username, nickname: row.nickname });
+    }
+    return {
+      labNetworks: contest.labNetworks,
+      running: phaseOf(contest, now) === ContestPhase.RUNNING,
+      now: now.toISOString(),
+      participants: participantRows.map((row) => ({
+        user: { id: row.userId, username: row.username },
+        nickname: row.nickname,
+        state: row.state as TeamState,
+        host: row.host,
+        sightings: sightingsOf(row.userId),
+      })),
+      others: [...others.values()].map(({ id: userId, username, nickname }) => ({
+        user: { id: userId, username },
+        nickname,
+        sightings: sightingsOf(userId),
+      })),
+    };
   }
 
   /**

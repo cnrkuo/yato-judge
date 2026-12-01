@@ -131,6 +131,7 @@ export class ContestRepository {
       .select({
         userId: users.id,
         username: users.username,
+        nickname: users.nickname,
         state: contestUsers.state,
         note: contestUsers.note,
         host: contestUsers.host,
