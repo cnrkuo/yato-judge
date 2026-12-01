@@ -416,6 +416,8 @@ export const ContestSchema = ContestSummarySchema.merge({
    * contest runs: its own setting, or else the site's default.
    */
   submitCooldownSec: 'number.integer',
+  /** Whether participants may use their accounts only from the lab while it runs. */
+  lab: 'boolean',
   myState: TeamStateSchema,
   canManage: 'boolean',
   /** Whether the viewer may currently see the problem set. */

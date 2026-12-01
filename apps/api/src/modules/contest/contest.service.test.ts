@@ -259,6 +259,14 @@ describe('ContestService.get and settings', () => {
       ]);
     });
 
+    it('tells everyone whether the contest is held in the lab, without the addresses', async () => {
+      const contest = await as(null).get(guest, 1);
+      expect(contest.lab).toBe(true);
+      expect(contest).not.toHaveProperty('labNetworks');
+      const anywhere = service(contestRow(), { listParticipants: async () => [] }).service;
+      expect((await anywhere.get(guest, 1)).lab).toBe(false);
+    });
+
     it('reads the lab addresses back to administrators', async () => {
       await expect(as(null).settings(admin, 1)).resolves.toMatchObject({ labNetworks: ['10.1.5.0/24'] });
     });

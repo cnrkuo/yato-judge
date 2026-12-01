@@ -123,6 +123,7 @@ export class ContestService {
       penaltySec: contest.penaltySec,
       languages: contest.languages as Language[],
       submitCooldownSec: contest.submitCooldownSec ?? config.submitIntervalSec,
+      lab: contest.labNetworks.length > 0,
       myState,
       canManage,
       canEnter,

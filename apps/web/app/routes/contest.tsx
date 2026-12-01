@@ -98,7 +98,22 @@ function Registration({ contest, loggedIn }: { contest: Contest; loggedIn: boole
 
 /** The contest's problems; titles open them inside the contest. */
 const problemColumns = (contestId: number): Column<Contest['problems'][number]>[] => [
-  { id: 'tag', header: '#', cell: (p) => <strong>{p.tag}</strong> },
+  {
+    id: 'tag',
+    header: '#',
+    // Managers see every variant of a slot; participants only their own.
+    cell: (p) => (
+      <span className={css.nowrap}>
+        <strong>{p.tag}</strong>
+        {p.variants > 1 && (
+          <Muted small>
+            {' '}
+            · {p.variant} of {p.variants}
+          </Muted>
+        )}
+      </span>
+    ),
+  },
   {
     id: 'title',
     header: 'Title',
@@ -149,6 +164,7 @@ export default function Contest({ loaderData: contest, actionData }: Route.Compo
             <span>
               {contest.participants} participant{contest.participants === 1 ? '' : 's'}
             </span>
+            {contest.lab && <span>Only from the computer lab while it runs</span>}
             <span>
               by <UserLink user={contest.owner} />
             </span>
@@ -160,6 +176,7 @@ export default function Contest({ loaderData: contest, actionData }: Route.Compo
             {user && contest.canEnter && (
               <ButtonLink to={`/submissions?contest=${contest.id}&user=${user.id}`}>My submissions</ButtonLink>
             )}
+            {contest.canManage && contest.lab && <ButtonLink to="seats">Seat map</ButtonLink>}
             {contest.canManage && <ButtonLink to="edit">Edit</ButtonLink>}
           </>
         }

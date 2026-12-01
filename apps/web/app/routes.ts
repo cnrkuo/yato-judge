@@ -27,6 +27,7 @@ export default [
     route(':id/edit', 'routes/contest-edit.tsx'),
     route(':id/scoreboard', 'routes/contest-scoreboard.tsx'),
     route(':id/scoreboard.csv', 'routes/contest-scoreboard-csv.ts'),
+    route(':id/seats', 'routes/contest-seats.tsx'),
   ]),
 
   ...prefix('scoreboards', [
