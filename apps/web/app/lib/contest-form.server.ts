@@ -1,4 +1,11 @@
-import { ContestProblemState, ContestStyle, LANGUAGES, RegisterType, SUBMIT_COOLDOWN_MAX_SEC } from '@yato/contract';
+import {
+  ContestProblemState,
+  ContestStyle,
+  LANGUAGES,
+  parseNetwork,
+  RegisterType,
+  SUBMIT_COOLDOWN_MAX_SEC,
+} from '@yato/contract';
 import { SITE_TIMEZONE } from './site.server';
 import { parseLocalInput } from './time';
 
@@ -63,6 +70,22 @@ export function parseContestForm(form: FormData) {
     };
   }
 
+  // Lab addresses: one address or network per line, stored in normal form.
+  const labNetworks: string[] = [];
+  for (const line of text('labNetworks')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)) {
+    const network = parseNetwork(line);
+    if (!network) {
+      return {
+        ok: false as const,
+        error: `Lab addresses: "${line}" is not an IP address or network, like 10.1.5.0/24`,
+      };
+    }
+    if (!labNetworks.includes(network.cidr)) labNetworks.push(network.cidr);
+  }
+
   const registerType = Object.values(RegisterType).find((type) => String(type) === text('registerType'));
   return {
     ok: true as const,
@@ -78,6 +101,7 @@ export function parseContestForm(form: FormData) {
       penaltySec: Math.round(Number(text('penaltyMin')) * 60) || 0,
       languages: languages.length === LANGUAGES.length ? [] : languages,
       submitCooldownSec,
+      labNetworks,
       problems,
     },
   };

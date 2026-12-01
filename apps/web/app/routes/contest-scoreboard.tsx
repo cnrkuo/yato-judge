@@ -182,7 +182,10 @@ export default function Scoreboard({ loaderData }: Route.ComponentProps) {
           id: `p${problem.problemId}`,
           header: problem.tag,
           headerNode: (
-            <Tip label={`${problem.accepted} solved / ${problem.attempts} attempts`}>
+            <Tip
+              label={`${problem.accepted} solved / ${problem.attempts} attempts${
+                problem.problemIds.length > 1 ? ` · variants ${problem.problemIds.join(', ')}` : ''
+              }`}>
               <Link to={`/problems/${problem.problemId}?contest=${id}`}>{problem.tag}</Link>
             </Tip>
           ),
