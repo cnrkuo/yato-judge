@@ -8,6 +8,7 @@ import type { SubmissionRepository } from '../submission/submission.repository.j
 import type { UserRepository } from '../user/user.repository.js';
 import type { ContestRepository } from './contest.repository.js';
 import { ContestService } from './contest.service.js';
+import type { LabRepository } from './lab.repository.js';
 
 const now = new Date();
 const contestRow = (overrides: Record<string, unknown> = {}) => ({
@@ -26,7 +27,12 @@ const contestRow = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-function service(contest = contestRow(), repo: Partial<Record<keyof ContestRepository, unknown>> = {}, extra = {}) {
+function service(
+  contest = contestRow(),
+  repo: Partial<Record<keyof ContestRepository, unknown>> = {},
+  extra = {},
+  lab: Partial<Record<keyof LabRepository, unknown>> = {},
+) {
   const calls: { setParticipant: unknown[][]; create: unknown[][]; forScoreboard: unknown[][] } = {
     setParticipant: [],
     create: [],
@@ -51,7 +57,10 @@ function service(contest = contestRow(), repo: Partial<Record<keyof ContestRepos
     },
   });
   const problems = fake<ProblemRepository>({ missingIds: async (ids: number[]) => ids.filter((id) => id > 100) });
-  return { service: new ContestService(contests, problems, submissions, fake<UserRepository>(extra)), calls };
+  return {
+    service: new ContestService(contests, problems, submissions, fake<UserRepository>(extra), fake<LabRepository>(lab)),
+    calls,
+  };
 }
 
 describe('ContestService.register', () => {
@@ -326,5 +335,79 @@ describe('ContestService.scoreboard', () => {
     const open = boardOf();
     await open.service.scoreboard(user, 1);
     expect(open.calls.forScoreboard[0]?.[4]).toEqual([]);
+  });
+});
+
+describe('ContestService seats and host numbers', () => {
+  const lab = contestRow({ labNetworks: ['192.168.222.0/24'] });
+  const seen = (minutesAgo: number) => minutesFrom(now, -minutesAgo);
+  const participants = [
+    { userId: 7, username: 'ken', nickname: 'Ken', state: TeamState.ACCEPTED, note: '', host: 27, createdAt: now },
+    { userId: 8, username: 'nora', nickname: null, state: TeamState.ACCEPTED, note: '', host: null, createdAt: now },
+  ];
+  const sightings = [
+    {
+      userId: 7,
+      username: 'ken',
+      nickname: 'Ken',
+      address: '192.168.222.27',
+      firstSeenAt: seen(50),
+      lastSeenAt: seen(20),
+    },
+    {
+      userId: 7,
+      username: 'ken',
+      nickname: 'Ken',
+      address: '192.168.222.31',
+      firstSeenAt: seen(19),
+      lastSeenAt: seen(0),
+    },
+    {
+      userId: 9,
+      username: 'guest42',
+      nickname: null,
+      address: '192.168.222.45',
+      firstSeenAt: seen(5),
+      lastSeenAt: seen(1),
+    },
+  ];
+  const seating = () =>
+    service(lab, { listParticipants: async () => participants }, {}, { sightings: async () => sightings }).service;
+
+  it('is for administrators only', async () => {
+    await expect(seating().seats(user, 1)).rejects.toThrow(ForbiddenError);
+  });
+
+  it("gives each participant's seat and sightings, and the accounts seen that are not participants", async () => {
+    const map = await seating().seats(admin, 1);
+    expect(map).toMatchObject({ labNetworks: ['192.168.222.0/24'], running: true });
+    expect(
+      map.participants.map((p) => [p.user.username, p.nickname, p.host, p.sightings.map((s) => s.address)]),
+    ).toEqual([
+      ['ken', 'Ken', 27, ['192.168.222.27', '192.168.222.31']],
+      ['nora', null, null, []],
+    ]);
+    expect(map.others).toEqual([
+      {
+        user: { id: 9, username: 'guest42' },
+        nickname: null,
+        sightings: [
+          { address: '192.168.222.45', firstSeenAt: seen(5).toISOString(), lastSeenAt: seen(1).toISOString() },
+        ],
+      },
+    ]);
+  });
+
+  it("lists participants' host numbers", async () => {
+    const list = await seating().participants(admin, 1);
+    expect(list.map((p) => p.host)).toEqual([27, null]);
+  });
+
+  it('sets or clears a host number, and leaves it alone when not given', async () => {
+    const { service: contests, calls } = service(lab, {}, { findById: async () => ({ id: 7 }) });
+    await contests.setParticipant(admin, 1, 7, TeamState.ACCEPTED, undefined, 31);
+    await contests.setParticipant(admin, 1, 7, TeamState.ACCEPTED, undefined, null);
+    await contests.setParticipant(admin, 1, 7, TeamState.ACCEPTED);
+    expect(calls.setParticipant.map((args) => args[4])).toEqual([31, null, undefined]);
   });
 });
