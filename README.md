@@ -33,6 +33,8 @@ A contest can be held as an exam in a computer lab. In its settings:
 - **Variants**: write one tag on several lines of the problem list (`A 12`, `A 15`) and each participant gets one of those problems by their machine's host number, its position in the lab network (`192.168.222.27` is 27): even hosts the first, odd hosts the second, and `host mod 3` and so on for more. A student's host number is fixed by the first machine they use during the exam, so changing seats does not change their problems. Teachers can change it on the participants page; clearing it numbers the student again from their next machine. Variants need lab addresses.
 - **Seat map** (on the contest page, for administrators): every lab machine, ten to a row, with the account last seen on it. It flags students who moved from the machine they started on, two accounts on one machine, one account on two machines, and accounts in the lab that are not registered.
 
+**Set `TRUSTED_PROXIES` for lab exams** (in `.env.production`): the address or network your reverse proxy reaches the Web app from, such as `127.0.0.1`, or with Docker Compose the gateway of its network (often `172.18.0.1`). The Web app believes `X-Forwarded-For` only from those. Without it, any private address counts as a proxy, so a student at a lab machine could send their own header and claim another machine's address, and with it another host number and variant.
+
 **Each lab machine must reach YATO under its own address.** If the lab sits behind NAT, the restriction still works, but every student shares one host number and so gets the same variants, and the seat map shows them all on one machine.
 
 ## Running behind a reverse proxy

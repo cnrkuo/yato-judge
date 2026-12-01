@@ -63,6 +63,7 @@ services:
       SITE_TIMEZONE: ${SITE_TIMEZONE:-Asia/Taipei}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-256}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
     ports: ["${WEB_BIND:-0.0.0.0}:${WEB_PORT:-3000}:3000"]
     depends_on:
       api: { condition: service_healthy }
