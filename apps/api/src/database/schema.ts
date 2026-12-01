@@ -189,6 +189,11 @@ export const contests = pgTable('contests', {
   languages: varchar({ length: 16 }).array().notNull().default([]),
   /** Seconds between a participant's submissions while it runs; null for the site's default. */
   submitCooldownSec: integer(),
+  /**
+   * Networks (`10.1.5.0/24`) its participants may use their accounts from
+   * while it runs; empty for anywhere. They also number the seats.
+   */
+  labNetworks: varchar({ length: 64 }).array().notNull().default([]),
   createdAt: createdAt(),
 });
 
@@ -219,9 +224,31 @@ export const contestUsers = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     state: integer().notNull(),
     note: text().notNull().default(''),
+    /**
+     * Host number of the machine the participant first used during the
+     * contest, within its lab networks; picks their problem variants.
+     */
+    host: integer(),
     createdAt: createdAt(),
   },
   (t) => [primaryKey({ columns: [t.contestId, t.userId] }), index('contest_users_user_idx').on(t.userId)],
+);
+
+/** Accounts seen at a contest's lab addresses while it ran, for the seat map. */
+export const contestSightings = pgTable(
+  'contest_sightings',
+  {
+    contestId: integer()
+      .notNull()
+      .references(() => contests.id, { onDelete: 'cascade' }),
+    userId: integer()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    address: varchar({ length: 45 }).notNull(),
+    firstSeenAt: timestamp({ withTimezone: true }).notNull(),
+    lastSeenAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.contestId, t.userId, t.address] })],
 );
 
 export const judges = pgTable(

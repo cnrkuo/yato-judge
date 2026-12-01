@@ -99,13 +99,20 @@ export class ContestRepository {
     return row?.state;
   }
 
-  async setParticipant(contestId: number, userId: number, state: number, note?: string): Promise<void> {
+  /** `host`: a number sets it, `null` clears it, `undefined` leaves it as it is. */
+  async setParticipant(
+    contestId: number,
+    userId: number,
+    state: number,
+    note?: string,
+    host?: number | null,
+  ): Promise<void> {
     await this.db
       .insert(contestUsers)
-      .values({ contestId, userId, state, note: note ?? '' })
+      .values({ contestId, userId, state, note: note ?? '', host: host ?? null })
       .onConflictDoUpdate({
         target: [contestUsers.contestId, contestUsers.userId],
-        set: note === undefined ? { state } : { state, note },
+        set: { state, ...(note === undefined ? {} : { note }), ...(host === undefined ? {} : { host }) },
       });
   }
 
@@ -116,6 +123,7 @@ export class ContestRepository {
         username: users.username,
         state: contestUsers.state,
         note: contestUsers.note,
+        host: contestUsers.host,
         createdAt: contestUsers.createdAt,
       })
       .from(contestUsers)
