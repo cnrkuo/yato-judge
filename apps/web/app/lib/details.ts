@@ -17,11 +17,15 @@ export function contestDetails(contest: {
   lab: boolean;
   participants: number;
 }): Fact[] {
-  const penalty = Math.round(contest.penaltySec / 60);
   return [
     [
       'Rules',
-      contest.style === ContestStyle.IOI ? 'IOI' : penalty > 0 ? `ICPC, ${penalty} min penalty` : 'ICPC, no penalty',
+      contest.style === ContestStyle.IOI
+        ? 'IOI'
+        : // Exactly as the scoreboard counts it: "20 min", or "90 s" when not whole minutes.
+          contest.penaltySec > 0
+          ? `ICPC, ${formatSeconds(contest.penaltySec)} penalty`
+          : 'ICPC, no penalty',
     ],
     ['Languages', contest.languages.length > 0 ? contest.languages.map(languageName).join(', ') : 'Any'],
     ['Cooldown', contest.submitCooldownSec > 0 ? formatSeconds(contest.submitCooldownSec) : 'None'],
