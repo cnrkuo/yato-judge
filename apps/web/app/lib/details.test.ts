@@ -24,11 +24,11 @@ describe('contestDetails', () => {
     ]);
   });
 
-  it('gives ICPC its penalty in whole minutes, or none', () => {
+  it('gives ICPC its penalty exactly as the scoreboard counts it, or none', () => {
     const rules = (penaltySec: number) =>
       new Map(contestDetails({ ...contest, style: ContestStyle.ICPC, penaltySec })).get('Rules');
     expect(rules(1200)).toBe('ICPC, 20 min penalty');
-    expect(rules(90)).toBe('ICPC, 2 min penalty');
+    expect(rules(90)).toBe('ICPC, 90 s penalty');
     expect(rules(0)).toBe('ICPC, no penalty');
   });
 
