@@ -1,11 +1,12 @@
-import { ContestPhase, ContestProblemState, ContestStyle, RegisterType, TeamState } from '@yato/contract';
+import { ContestPhase, ContestProblemState, RegisterType, TeamState } from '@yato/contract';
 import { Form, Link } from 'react-router';
 import { Markdown } from '~/components/markdown';
 import { api, load, submit } from '~/lib/api.server';
+import { contestDetails } from '~/lib/details';
 import { renderMarkdown } from '~/lib/markdown.server';
 import { idParam } from '~/lib/params';
 import { useRefreshAt } from '~/lib/revalidate';
-import { formatDuration, formatSeconds } from '~/lib/time';
+import { formatDuration } from '~/lib/time';
 import {
   Badge,
   Button,
@@ -14,18 +15,19 @@ import {
   Card,
   Cluster,
   css,
+  Details,
   Empty,
   Field,
   Muted,
   Notice,
   PageHeader,
   PhaseBadge,
+  Split,
   Stack,
   Time,
   UserLink,
   useRoot,
 } from '~/ui';
-import { languageName } from '~/ui/code';
 import { type Column, DataTable } from '~/ui/data-table';
 import type { Route } from './+types/contest';
 
@@ -151,22 +153,10 @@ export default function Contest({ loaderData: contest, actionData }: Route.Compo
           <Cluster>
             <PhaseBadge phase={contest.phase} />
             <span>
-              <Time value={contest.startAt} /> → <Time value={contest.endAt} /> (
-              {formatDuration((Date.parse(contest.endAt) - Date.parse(contest.startAt)) / 1000)})
-            </span>
-            <span>{contest.style === ContestStyle.IOI ? 'IOI rules' : 'ICPC rules'}</span>
-            {contest.languages.length > 0 && <span>{contest.languages.map(languageName).join(', ')} only</span>}
-            <span>
-              {contest.submitCooldownSec > 0
-                ? `${formatSeconds(contest.submitCooldownSec)} between submissions`
-                : 'No wait between submissions'}
-            </span>
-            <span>
-              {contest.participants} participant{contest.participants === 1 ? '' : 's'}
-            </span>
-            {contest.lab && <span>Only from the computer lab while it runs</span>}
-            <span>
-              by <UserLink user={contest.owner} />
+              <Time value={contest.startAt} precision="minute" /> → <Time value={contest.endAt} precision="minute" />{' '}
+              <span className={css.nowrap}>
+                ({formatDuration((Date.parse(contest.endAt) - Date.parse(contest.startAt)) / 1000)})
+              </span>
             </span>
           </Cluster>
         }
@@ -182,29 +172,34 @@ export default function Contest({ loaderData: contest, actionData }: Route.Compo
         }
       />
 
-      <Stack gap="lg">
-        <Stack gap="sm">
-          <Notice result={actionData} />
-          <Registration contest={contest} loggedIn={user !== null} />
+      <Split>
+        <Stack gap="lg">
+          <Stack gap="sm">
+            <Notice result={actionData} />
+            <Registration contest={contest} loggedIn={user !== null} />
+          </Stack>
+
+          {contest.canEnter && (
+            <Card flush title="Problems">
+              <DataTable
+                data={contest.problems}
+                columns={problemColumns(contest.id)}
+                rowKey={(p) => p.problemId}
+                empty={<Empty>This contest has no problems yet.</Empty>}
+              />
+            </Card>
+          )}
+
+          {contest.description && (
+            <Card>
+              <Markdown html={contest.description} />
+            </Card>
+          )}
         </Stack>
-
-        {contest.description && (
-          <Card>
-            <Markdown html={contest.description} />
-          </Card>
-        )}
-
-        {contest.canEnter && (
-          <Card flush title="Problems">
-            <DataTable
-              data={contest.problems}
-              columns={problemColumns(contest.id)}
-              rowKey={(p) => p.problemId}
-              empty={<Empty>This contest has no problems yet.</Empty>}
-            />
-          </Card>
-        )}
-      </Stack>
+        <Card title="Details">
+          <Details items={[...contestDetails(contest), ['Organizer', <UserLink key="owner" user={contest.owner} />]]} />
+        </Card>
+      </Split>
     </>
   );
 }
