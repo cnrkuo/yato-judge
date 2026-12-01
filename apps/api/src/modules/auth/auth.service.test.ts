@@ -9,6 +9,7 @@ import { fake } from '../../testing/fixtures.js';
 import type { UserRepository } from '../user/user.repository.js';
 import { AuthService } from './auth.service.js';
 import { AuthLimits } from './auth-limits.js';
+import type { LabGate } from './lab-gate.js';
 import type { SessionRepository } from './session.repository.js';
 
 const HOME = '203.0.113.7';
@@ -36,7 +37,19 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function service(users: Partial<Record<keyof UserRepository, unknown>>, limits = newLimits()) {
+/** The lab gate of a site with no running exam, or one that blocks everything but `lab`. */
+const openGate = fake<LabGate>({ check: async () => ({ blockedBy: null }) });
+const examGate = (lab: string) =>
+  fake<LabGate>({
+    check: async (_user: unknown, address: string) => ({ blockedBy: address === lab ? null : 'Midterm' }),
+  });
+
+function service(
+  users: Partial<Record<keyof UserRepository, unknown>>,
+  limits = newLimits(),
+  gate = openGate,
+  sessionUser?: ReturnType<typeof stored>,
+) {
   const sessions: string[] = [];
   const updates: unknown[][] = [];
   const auth = new AuthService(
@@ -44,9 +57,11 @@ function service(users: Partial<Record<keyof UserRepository, unknown>>, limits =
     fake<SessionRepository>({
       create: async (hash: string) => void sessions.push(hash),
       deleteExpired: async () => undefined,
-      findUser: async () => undefined,
+      findUser: async () => sessionUser,
+      delete: async () => undefined,
     }),
     limits,
+    gate,
   );
   return { auth, sessions, updates };
 }
@@ -240,7 +255,29 @@ describe('AuthService.login', () => {
 describe('AuthService.resolve', () => {
   it('treats a missing or unknown token as the guest', async () => {
     const { auth } = service({});
-    await expect(auth.resolve(undefined)).resolves.toBe(GUEST);
-    await expect(auth.resolve('nope')).resolves.toBe(GUEST);
+    await expect(auth.resolve(undefined, HOME)).resolves.toBe(GUEST);
+    await expect(auth.resolve('nope', HOME)).resolves.toBe(GUEST);
+  });
+
+  it('treats a session outside the lab during its exam as logged out, without deleting it', async () => {
+    const { auth } = service({}, newLimits(), examGate('10.1.5.37'), stored('x'));
+    await expect(auth.resolve('token', HOME)).resolves.toBe(GUEST);
+    await expect(auth.resolve('token', '10.1.5.37')).resolves.toMatchObject({ id: 7, username: 'ann' });
+  });
+});
+
+describe('AuthService.login during an exam', () => {
+  it('refuses the right password outside the lab, naming the exam', async () => {
+    const hash = await hashPassword('right');
+    const { auth, sessions } = service(
+      { findByIdentifier: async () => stored(hash) },
+      newLimits(),
+      examGate('10.1.5.37'),
+    );
+    await expect(auth.login({ identifier: 'ann', password: 'right' }, HOME)).rejects.toThrow(
+      new ForbiddenError('During Midterm, this account can only be used in the computer lab.'),
+    );
+    expect(sessions).toEqual([]);
+    await expect(auth.login({ identifier: 'ann', password: 'right' }, '10.1.5.37')).resolves.toHaveProperty('token');
   });
 });

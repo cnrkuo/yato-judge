@@ -23,7 +23,7 @@ export class AuthGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<AuthedRequest>();
     request.bearerToken = bearerTokenOf(request);
-    request.actor = await this.auth.resolve(request.bearerToken);
+    request.actor = await this.auth.resolve(request.bearerToken, clientAddressOf(request));
     return true;
   }
 }
