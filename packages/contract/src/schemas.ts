@@ -15,6 +15,7 @@ import {
   UserLevel,
   Verdict,
 } from './enums.js';
+import { parseNetwork } from './networks.js';
 
 /** Builds a literal union from one of the `as const` enum objects. */
 function valuesOf<const T extends Record<string, string | number>>(obj: T): Type<T[keyof T]> {
@@ -383,6 +384,13 @@ export const ContestProblemSchema = type({
   tag: 'string',
   title: 'string',
   state: ContestProblemStateSchema,
+  /**
+   * Which of its slot's problems this is (from 1), of `variants`. A slot
+   * with several problems gives each participant one, by their host
+   * number; participants only ever see their own, with `variants` 1.
+   */
+  variant: 'number.integer',
+  variants: 'number.integer',
 });
 
 export const ContestSummarySchema = type({
@@ -422,6 +430,18 @@ export const ContestProblemInputSchema = type({
   state: ContestProblemStateSchema.default(ContestProblemState.NORMAL),
 });
 
+/**
+ * The addresses a contest may be taken from: IPv4 or IPv6 addresses or
+ * networks (`10.1.5.0/24`), at most 32. Empty for anywhere.
+ */
+export const LabNetworksSchema = type('string')
+  .narrow((text, ctx) => parseNetwork(text) !== null || ctx.mustBe('an IP address or network, like 10.1.5.0/24'))
+  .array()
+  .atMostLength(32);
+
+/** A participant's host number: their machine's position in the lab network. */
+export const HostSchema = type('0 <= number.integer <= 4294967295');
+
 const SubmitCooldownSchema = type(`0 <= number.integer <= ${SUBMIT_COOLDOWN_MAX_SEC}`).or('null');
 
 /** Every editable contest field, without defaults (updates are partial). */
@@ -447,6 +467,13 @@ const ContestFieldsSchema = type({
    * (`SUBMIT_INTERVAL_SEC`). Administrators are never held back.
    */
   submitCooldownSec: SubmitCooldownSchema,
+  /**
+   * While the contest runs, its participants may use their accounts only
+   * from these addresses; empty for anywhere. They also number the seats:
+   * a slot with several problems (one tag on several of `problems`) gives
+   * each participant one by their host number, so it needs lab addresses.
+   */
+  labNetworks: LabNetworksSchema,
   problems: ContestProblemInputSchema.array().atMostLength(52),
 });
 
@@ -461,6 +488,7 @@ export const ContestCreateInputSchema = ContestFieldsSchema.merge({
     .atMostLength(64)
     .default(() => []),
   submitCooldownSec: SubmitCooldownSchema.default(null),
+  labNetworks: LabNetworksSchema.default(() => []),
   problems: ContestProblemInputSchema.array()
     .atMostLength(52)
     .default(() => []),
@@ -476,6 +504,35 @@ export const ParticipantSchema = type({
   state: TeamStateSchema,
   note: 'string',
   registeredAt: TimestampSchema,
+  /**
+   * Host number of the machine the participant first used in the exam (in
+   * the lab networks); null until then. It picks their problem variants.
+   */
+  host: 'number.integer | null',
+});
+
+/** Where an account was seen during an exam: one row per address. */
+export const SightingSchema = type({
+  address: 'string',
+  firstSeenAt: TimestampSchema,
+  lastSeenAt: TimestampSchema,
+});
+
+/** What the seat map is drawn from; the page lays it out. */
+export const SeatMapSchema = type({
+  labNetworks: 'string[]',
+  running: 'boolean',
+  /** The API's clock, so ages are not measured against the browser's. */
+  now: TimestampSchema,
+  participants: type({
+    user: UserRefSchema,
+    nickname: 'string | null',
+    state: TeamStateSchema,
+    host: 'number.integer | null',
+    sightings: SightingSchema.array(),
+  }).array(),
+  /** Accounts seen at lab addresses that are not participants. */
+  others: type({ user: UserRefSchema, nickname: 'string | null', sightings: SightingSchema.array() }).array(),
 });
 
 export const ScoreboardCellSchema = type({
@@ -494,8 +551,12 @@ export const ScoreboardSchema = type({
   style: ContestStyleSchema,
   /** True when results after the freeze point are withheld from this view. */
   frozen: 'boolean',
+  /** One column per slot (tag). */
   problems: type({
+    /** The viewer's own problem of the slot, or its first for anyone else. */
     problemId: 'number.integer',
+    /** Every problem of the slot, in order; several when it has variants. */
+    problemIds: 'number.integer[]',
     tag: 'string',
     attempts: 'number.integer',
     accepted: 'number.integer',

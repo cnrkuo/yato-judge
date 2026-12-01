@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CODE_MAX_LENGTH, INTRODUCTION_MAX_LENGTH, Language } from './enums.js';
 import {
   IdSchema,
+  LabNetworksSchema,
   PageInputSchema,
   PasswordSchema,
   SubmitInputSchema,
@@ -108,5 +109,17 @@ describe('TimestampSchema', () => {
     ]) {
       rejects(TimestampSchema(value));
     }
+  });
+});
+
+describe('LabNetworksSchema', () => {
+  it('accepts addresses and networks, IPv4 and IPv6', () => {
+    expect(ok(LabNetworksSchema(['10.1.5.0/24', '10.1.6.17', 'fd00::/64']))).toHaveLength(3);
+  });
+
+  it('rejects anything else, and more than 32 lines', () => {
+    rejects(LabNetworksSchema(['10.1.5.0/33']));
+    rejects(LabNetworksSchema(['lab 301']));
+    rejects(LabNetworksSchema(Array.from({ length: 33 }, (_, i) => `10.1.${i}.0/24`)));
   });
 });
