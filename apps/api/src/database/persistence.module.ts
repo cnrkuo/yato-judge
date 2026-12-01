@@ -2,6 +2,7 @@ import { Global, Module } from '@nestjs/common';
 import { SessionRepository } from '../modules/auth/session.repository.js';
 import { BoardRepository } from '../modules/board/board.repository.js';
 import { ContestRepository } from '../modules/contest/contest.repository.js';
+import { LabRepository } from '../modules/contest/lab.repository.js';
 import { JudgeRepository } from '../modules/judge/judge.repository.js';
 import { ProblemRepository } from '../modules/problem/problem.repository.js';
 import { SubmissionRepository } from '../modules/submission/submission.repository.js';
@@ -13,6 +14,7 @@ const repositories = [
   ProblemRepository,
   SubmissionRepository,
   ContestRepository,
+  LabRepository,
   BoardRepository,
   JudgeRepository,
 ];
