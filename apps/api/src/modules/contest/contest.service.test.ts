@@ -301,6 +301,24 @@ describe('ContestService.scoreboard', () => {
     expect(managed.calls.forScoreboard[0]?.[3]).toEqual(contest.endAt);
   });
 
+  it("links each column to the viewer's own variant, and lists every variant", async () => {
+    const variants = [
+      { problemId: 12, tag: 'A', state: ContestProblemState.NORMAL, title: 'Even' },
+      { problemId: 15, tag: 'A', state: ContestProblemState.NORMAL, title: 'Odd' },
+    ];
+    const seated = [{ userId: user.id, username: 'me', state: TeamState.ACCEPTED, note: '', host: 37, createdAt: now }];
+    const board = (registration: { state: number; host: number | null } | undefined) =>
+      service(contestRow({ labNetworks: ['10.1.5.0/24'] }), {
+        listProblems: async () => variants,
+        listParticipants: async () => seated,
+        registrationOf: async () => registration,
+      }).service;
+    const mine = await board({ state: TeamState.ACCEPTED, host: 37 }).scoreboard(user, 1);
+    expect(mine.problems).toMatchObject([{ tag: 'A', problemId: 15, problemIds: [12, 15] }]);
+    const theirs = await board(undefined).scoreboard(admin, 1);
+    expect(theirs.problems).toMatchObject([{ tag: 'A', problemId: 12, problemIds: [12, 15] }]);
+  });
+
   it("counts only submissions in the contest's allowed languages", async () => {
     const restricted = boardOf(contestRow({ languages: [Language.C, Language.CPP] }));
     await restricted.service.scoreboard(user, 1);

@@ -1,13 +1,19 @@
 import { ContestStyle, Language, Verdict } from '@yato/contract';
+import { slotsOf, variantOf } from './variants.js';
 
+/** A contest problem; problems sharing a tag are one slot's variants. */
 export interface ScoreboardProblem {
   problemId: number;
   tag: string;
+  /** Hidden from participants: counts as a variant, but scores nothing. */
+  hidden?: boolean;
 }
 export interface ScoreboardUser {
   id: number;
   username: string;
   state: number;
+  /** Picks the participant's variant of each slot; null until known. */
+  host?: number | null;
 }
 export interface ScoreboardSubmission {
   id: number;
@@ -69,8 +75,15 @@ export interface ScoreboardRow {
   /** Per problem; null where nothing counts. Internal to ranking. */
   counted: (Counted | null)[];
 }
+/** A column: one slot, with every problem it holds. */
+export interface ScoreboardColumn {
+  tag: string;
+  problemIds: number[];
+  attempts: number;
+  accepted: number;
+}
 export interface Scoreboard {
-  problems: (ScoreboardProblem & { attempts: number; accepted: number })[];
+  problems: ScoreboardColumn[];
   rows: ScoreboardRow[];
 }
 
@@ -140,6 +153,8 @@ function compare(style: string, a: ScoreboardRow, b: ScoreboardRow): number {
  * - ICPC penalty = minutes to AC + `penaltySec` per earlier rejected attempt.
  * - A cell's score is the best score among counted submissions; the cell
  *   counts the first submission that reached it.
+ * - A slot (problems sharing a tag) is one column; each participant's cell
+ *   counts only their own variant, and first to solve is per slot.
  * - Ties (equal on every criterion of `compare`) share a rank, and the next
  *   rank follows directly ("1, 1, 2"), as the legacy scoreboard did.
  */
@@ -149,22 +164,39 @@ export function buildScoreboard(
   users: ScoreboardUser[],
   submissions: ScoreboardSubmission[],
 ): Scoreboard {
-  const column = new Map(problems.map((p, index) => [p.problemId, index]));
-  const totals = problems.map((p) => ({ ...p, attempts: 0, accepted: 0 }));
-  const rows = new Map(users.map((user) => [user.id, emptyRow(user, problems.length)]));
-  const solvedProblems = new Set<number>();
+  // One column per slot (tag) that participants can see some variant of.
+  const slots = slotsOf(problems).filter((slot) => slot.variants.some((p) => !p.hidden));
+  const totals = slots.map((slot) => ({
+    tag: slot.tag,
+    problemIds: slot.variants.map((p) => p.problemId),
+    attempts: 0,
+    accepted: 0,
+  }));
+  const rows = new Map(users.map((user) => [user.id, emptyRow(user, slots.length)]));
+  // The column each participant's own problems count in: their variant of each slot.
+  const columns = new Map(
+    users.map((user) => {
+      const own = new Map<number, number>();
+      slots.forEach((slot, index) => {
+        const variant = variantOf(slot.variants, user.host ?? null);
+        if (variant && !variant.hidden) own.set(variant.problemId, index);
+      });
+      return [user.id, own];
+    }),
+  );
+  const solvedSlots = new Set<number>();
 
   for (const submission of submissions) {
     const row = rows.get(submission.userId);
-    const index = column.get(submission.problemId);
+    const index = columns.get(submission.userId)?.get(submission.problemId);
     const cell = index === undefined ? undefined : row?.cells[index];
     const total = index === undefined ? undefined : totals[index];
     if (!row || index === undefined || !cell || !total || IGNORED.has(submission.verdict) || cell.accepted) continue;
 
     total.attempts++;
-    const firstBlood = !solvedProblems.has(submission.problemId);
+    const firstBlood = !solvedSlots.has(index);
     if (countAttempt(contest, row, cell, index, submission, firstBlood)) {
-      solvedProblems.add(submission.problemId);
+      solvedSlots.add(index);
       total.accepted++;
     }
   }

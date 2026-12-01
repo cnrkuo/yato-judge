@@ -305,17 +305,19 @@ export class ContestService {
     const freezeAt = new Date(Math.max(contest.startAt.getTime(), contest.endAt.getTime() - contest.freezeSec * 1000));
     const frozen = !canManage && contest.freezeSec > 0 && now >= freezeAt;
 
-    const [problemRows, participantRows] = await Promise.all([
+    const [problemRows, participantRows, registration] = await Promise.all([
       this.contests.listProblems(id),
       this.contests.listParticipants(id),
+      this.contests.registrationOf(id, actor.id),
     ]);
-    const problems = problemRows.filter((p) => p.state !== ContestProblemState.HIDDEN);
+    // Hidden problems still count as variants (they pick who gets which), but score nothing.
+    const problems = problemRows.map((p) => ({ ...p, hidden: p.state === ContestProblemState.HIDDEN }));
     const users = participantRows
       .filter((p) => isParticipating(p.state))
       .filter((p) => p.state !== TeamState.HIDDEN || canManage || p.userId === actor.id)
-      .map((p) => ({ id: p.userId, username: p.username, state: p.state }));
+      .map((p) => ({ id: p.userId, username: p.username, state: p.state, host: p.host }));
     const submissions = await this.submissions.forScoreboard(
-      problems.map((p) => p.problemId),
+      problems.filter((p) => !p.hidden).map((p) => p.problemId),
       users.map((u) => u.id),
       contest.startAt,
       frozen ? freezeAt : contest.endAt,
@@ -323,11 +325,14 @@ export class ContestService {
     );
 
     const board = buildScoreboard(contest, problems, users, submissions);
+    const viewerHost = registration?.host ?? null;
     return {
       style: contest.style as ContestStyle,
       frozen,
-      problems: board.problems.map(({ problemId, tag, attempts, accepted }) => ({
-        problemId,
+      problems: board.problems.map(({ problemIds, tag, attempts, accepted }) => ({
+        // Where the column's header leads: the viewer's own variant, else the first.
+        problemId: (canManage ? null : variantOf(problemIds, viewerHost)) ?? problemIds[0] ?? 0,
+        problemIds,
         tag,
         attempts,
         accepted,

@@ -67,8 +67,8 @@ describe('buildScoreboard (ICPC)', () => {
 
   it('aggregates per-problem totals', () => {
     expect(board.problems).toEqual([
-      { problemId: 10, tag: 'A', attempts: 3, accepted: 2 },
-      { problemId: 20, tag: 'B', attempts: 2, accepted: 1 },
+      { tag: 'A', problemIds: [10], attempts: 3, accepted: 2 },
+      { tag: 'B', problemIds: [20], attempts: 2, accepted: 1 },
     ]);
   });
 });
@@ -226,5 +226,62 @@ describe('buildScoreboard: ties', () => {
       ['alice', 1],
       ['bob', 1],
     ]);
+  });
+});
+
+describe('buildScoreboard with variants', () => {
+  const contest = { style: ContestStyle.ICPC, startAt, penaltySec: 1200 };
+  // Slot A has two variants: even hosts get 10, odd hosts 11.
+  const slots = [
+    { problemId: 10, tag: 'A' },
+    { problemId: 11, tag: 'A' },
+    { problemId: 20, tag: 'B' },
+  ];
+  const seated = [
+    { id: 1, username: 'even', state: TeamState.ACCEPTED, host: 36 },
+    { id: 2, username: 'odd', state: TeamState.ACCEPTED, host: 37 },
+    { id: 3, username: 'unseated', state: TeamState.ACCEPTED, host: null },
+  ];
+
+  it('has one column per slot, listing its variants', () => {
+    const board = buildScoreboard(contest, slots, seated, []);
+    expect(board.problems.map((p) => [p.tag, p.problemIds])).toEqual([
+      ['A', [10, 11]],
+      ['B', [20]],
+    ]);
+    expect(board.rows[0]?.cells).toHaveLength(2);
+  });
+
+  it("counts a participant's submissions to their own variant only", () => {
+    const board = buildScoreboard(contest, slots, seated, [
+      sub(1, 11, Verdict.AC, 5), // not even's variant
+      sub(2, 11, Verdict.AC, 6),
+      sub(3, 10, Verdict.AC, 7), // no host yet: no variant
+    ]);
+    const cellsOf = (name: string) => board.rows.find((r) => r.user.username === name)?.cells[0];
+    expect(cellsOf('even')).toMatchObject({ attempts: 0, accepted: false });
+    expect(cellsOf('odd')).toMatchObject({ attempts: 1, accepted: true });
+    expect(cellsOf('unseated')).toMatchObject({ attempts: 0, accepted: false });
+    expect(board.problems[0]).toMatchObject({ attempts: 1, accepted: 1 });
+  });
+
+  it('gives first to solve per slot, across its variants', () => {
+    const board = buildScoreboard(contest, slots, seated, [sub(2, 11, Verdict.AC, 5), sub(1, 10, Verdict.AC, 6)]);
+    const cellsOf = (name: string) => board.rows.find((r) => r.user.username === name)?.cells[0];
+    expect(cellsOf('odd')?.firstBlood).toBe(true);
+    expect(cellsOf('even')?.firstBlood).toBe(false);
+  });
+
+  it('leaves the cell of a participant assigned a hidden variant empty, and drops slots that are all hidden', () => {
+    const hidden = [
+      { problemId: 10, tag: 'A' },
+      { problemId: 11, tag: 'A', hidden: true },
+      { problemId: 20, tag: 'B', hidden: true },
+    ];
+    const board = buildScoreboard(contest, hidden, seated, [sub(2, 11, Verdict.AC, 5), sub(1, 10, Verdict.AC, 6)]);
+    expect(board.problems.map((p) => p.tag)).toEqual(['A']);
+    const cellsOf = (name: string) => board.rows.find((r) => r.user.username === name)?.cells[0];
+    expect(cellsOf('odd')).toMatchObject({ attempts: 0 });
+    expect(cellsOf('even')).toMatchObject({ accepted: true });
   });
 });
