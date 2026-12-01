@@ -1,9 +1,11 @@
+import { m } from '~/paraglide/messages';
+
 /** Helpers for reading route and query parameters in loaders and pages. */
 
 /** Positive integer route/query parameter, or a 404. */
 export function idParam(value: string | undefined | null): number {
   const id = Number(value);
-  if (!Number.isInteger(id) || id <= 0) throw new Response('Not found', { status: 404 });
+  if (!Number.isInteger(id) || id <= 0) throw new Response(m.error_not_found(), { status: 404 });
   return id;
 }
 

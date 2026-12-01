@@ -5,13 +5,14 @@ import { api, load, submit } from '~/lib/api.server';
 import { parseContestForm } from '~/lib/contest-form.server';
 import { SITE_TIMEZONE } from '~/lib/site.server';
 import { defaultContestWindow } from '~/lib/time';
+import { m } from '~/paraglide/messages';
 import { Measure, PageHeader } from '~/ui';
 import type { Route } from './+types/contest-new';
 
 export async function loader({ request }: Route.LoaderArgs) {
   const me = await load(request, (o) => api.auth.me(undefined, o));
   if (!me) throw redirect('/login?next=/contests/new');
-  if (me.level < UserLevel.ADMIN) throw new Response('Administrator permission required', { status: 403 });
+  if (me.level < UserLevel.ADMIN) throw new Response(m.error_admin_required(), { status: 403 });
   return defaultContestWindow(SITE_TIMEZONE);
 }
 
@@ -22,14 +23,14 @@ export async function action({ request }: Route.ActionArgs) {
   return result.ok ? redirect(`/contests/${result.data.id}`) : result;
 }
 
-export const meta: Route.MetaFunction = () => [{ title: 'New contest' }];
+export const meta: Route.MetaFunction = () => [{ title: m.contest_new_title() }];
 
 export default function ContestNew({ loaderData, actionData }: Route.ComponentProps) {
   return (
     <Measure size="page">
-      <PageHeader title="New contest" />
+      <PageHeader title={m.contest_new_title()} />
       <ContestForm
-        submitLabel="Create contest"
+        submitLabel={m.contest_new_submit()}
         result={actionData}
         values={{
           title: '',

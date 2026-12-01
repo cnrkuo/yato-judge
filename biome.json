@@ -8,7 +8,7 @@
     "defaultBranch": "master"
   },
   "files": {
-    "includes": ["apps/**", "packages/**", "!apps/web/public", "!apps/api/migrations"]
+    "includes": ["apps/**", "packages/**", "!apps/web/public", "!apps/api/migrations", "!apps/web/app/paraglide"]
   },
   "assist": {
     "actions": {

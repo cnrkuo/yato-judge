@@ -1,10 +1,11 @@
-import { UserLevel } from '@yato/contract';
+import { Locale, UserLevel } from '@yato/contract';
 import { describe, expect, it } from 'vitest';
 import { sha256 } from '../../common/crypto.js';
 import { ConflictError, ForbiddenError } from '../../common/errors.js';
 import { actor, admin, fake, root, user } from '../../testing/fixtures.js';
 import type { SessionRepository } from '../auth/session.repository.js';
 import type { JudgeRepository } from '../judge/judge.repository.js';
+import type { SiteSettingsRepository } from '../site/site.repository.js';
 import type { UserRepository } from '../user/user.repository.js';
 import { AdminService } from './admin.service.js';
 
@@ -14,6 +15,7 @@ function service(stored = target, repo: Partial<Record<keyof UserRepository, unk
   const updates: unknown[][] = [];
   const loggedOut: number[] = [];
   const judgesCreated: unknown[][] = [];
+  const siteSaved: unknown[] = [];
   const admin = new AdminService(
     fake<UserRepository>({
       findById: async (id: number) => (id === stored.id ? stored : undefined),
@@ -29,8 +31,9 @@ function service(stored = target, repo: Partial<Record<keyof UserRepository, unk
         return { id: 2, name, enabled: true, languages: [], lastSeenAt: null, createdAt: new Date(0) };
       },
     }),
+    fake<SiteSettingsRepository>({ save: async (settings: unknown) => void siteSaved.push(settings) }),
   );
-  return { admin, updates, loggedOut, judgesCreated };
+  return { admin, updates, loggedOut, judgesCreated, siteSaved };
 }
 
 describe('AdminService.setUserLevel', () => {
@@ -95,5 +98,19 @@ describe('AdminService.createJudge', () => {
   it('refuses a duplicate name and non-administrators', async () => {
     await expect(service().admin.createJudge(admin, 'taken')).rejects.toThrow(ConflictError);
     await expect(service().admin.createJudge(actor(9, UserLevel.USER), 'x')).rejects.toThrow(ForbiddenError);
+  });
+});
+
+describe('AdminService.updateSiteSettings', () => {
+  it('lets administrators choose the interface language for the whole site', async () => {
+    const { admin: service_, siteSaved } = service();
+    await service_.updateSiteSettings(admin, { locale: Locale.ZH_TW });
+    expect(siteSaved).toEqual([{ locale: Locale.ZH_TW }]);
+  });
+
+  it('refuses everyone else', async () => {
+    const { admin: service_, siteSaved } = service();
+    await expect(service_.updateSiteSettings(user, { locale: Locale.ZH_TW })).rejects.toThrow(ForbiddenError);
+    expect(siteSaved).toEqual([]);
   });
 });

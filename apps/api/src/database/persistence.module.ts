@@ -4,6 +4,7 @@ import { BoardRepository } from '../modules/board/board.repository.js';
 import { ContestRepository } from '../modules/contest/contest.repository.js';
 import { JudgeRepository } from '../modules/judge/judge.repository.js';
 import { ProblemRepository } from '../modules/problem/problem.repository.js';
+import { SiteSettingsRepository } from '../modules/site/site.repository.js';
 import { SubmissionRepository } from '../modules/submission/submission.repository.js';
 import { UserRepository } from '../modules/user/user.repository.js';
 
@@ -15,6 +16,7 @@ const repositories = [
   ContestRepository,
   BoardRepository,
   JudgeRepository,
+  SiteSettingsRepository,
 ];
 
 /**

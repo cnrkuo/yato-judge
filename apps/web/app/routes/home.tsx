@@ -3,6 +3,8 @@ import { ContestPhase } from '@yato/contract';
 import { Link } from 'react-router';
 import { prefetch } from '~/lib/api.server';
 import { orpc } from '~/lib/orpc';
+import { rich } from '~/lib/rich';
+import { m } from '~/paraglide/messages';
 import { Card, css, Empty, Muted, PhaseBadge, Split, Time, VerdictBadge } from '~/ui';
 import type { Route } from './+types/home';
 
@@ -25,9 +27,9 @@ export default function Home() {
 
   return (
     <Split aside="half">
-      <Card flush title="Problems" footer={<Link to="/problems">All problems →</Link>}>
+      <Card flush title={m.nav_problems()} footer={<Link to="/problems">{m.home_all_problems()}</Link>}>
         {problems.length === 0 ? (
-          <Empty>No problems have been published yet.</Empty>
+          <Empty>{m.home_no_problems()}</Empty>
         ) : (
           <ul className={css.list}>
             {problems.map((problem) => (
@@ -43,9 +45,9 @@ export default function Home() {
         )}
       </Card>
 
-      <Card flush title="Running and upcoming contests" footer={<Link to="/contests">All contests →</Link>}>
+      <Card flush title={m.home_contests()} footer={<Link to="/contests">{m.home_all_contests()}</Link>}>
         {contests.length === 0 ? (
-          <Empty>No contests are scheduled.</Empty>
+          <Empty>{m.home_no_contests()}</Empty>
         ) : (
           <ul className={css.list}>
             {contests.map((contest) => (
@@ -54,8 +56,9 @@ export default function Home() {
                   <Link to={`/contests/${contest.id}`}>{contest.title}</Link>
                   <div>
                     <Muted small>
-                      {contest.phase === ContestPhase.RUNNING ? 'Ends ' : 'Starts '}
-                      <Time value={contest.phase === ContestPhase.RUNNING ? contest.endAt : contest.startAt} />
+                      {contest.phase === ContestPhase.RUNNING
+                        ? rich(m.home_contest_ends, { time: <Time value={contest.endAt} /> })
+                        : rich(m.home_contest_starts, { time: <Time value={contest.startAt} /> })}
                     </Muted>
                   </div>
                 </div>

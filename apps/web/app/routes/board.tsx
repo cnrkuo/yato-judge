@@ -1,12 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { VERDICT_LABEL, VERDICT_SHORT, Verdict } from '@yato/contract';
+import { VERDICT_SHORT, Verdict } from '@yato/contract';
 import { useMemo } from 'react';
 import { Link } from 'react-router';
 import { Markdown } from '~/components/markdown';
 import { api, load, seed } from '~/lib/api.server';
+import { verdictName } from '~/lib/labels';
 import { renderMarkdown } from '~/lib/markdown.server';
 import { orpc } from '~/lib/orpc';
 import { idParam } from '~/lib/params';
+import { rich } from '~/lib/rich';
+import { m } from '~/paraglide/messages';
 import { Button, ButtonLink, Card, css, Empty, Muted, Notice, PageHeader, Stack, Time, UserLink, useRoot } from '~/ui';
 import { table } from '~/ui/classes';
 import { type Column, DataTable } from '~/ui/data-table';
@@ -23,7 +26,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   };
 }
 
-export const meta: Route.MetaFunction = () => [{ title: 'Scoreboard' }];
+export const meta: Route.MetaFunction = () => [{ title: m.common_scoreboard() }];
 
 type Board = Awaited<ReturnType<typeof api.board.get>>;
 type Row = Board['rows'][number];
@@ -53,14 +56,14 @@ export default function Board({ loaderData }: Route.ComponentProps) {
     return [
       {
         id: 'user',
-        header: 'User',
+        header: m.column_user,
         fixed: true,
         sortValue: (r) => r.user.username.toLowerCase(),
         cell: (r) => <UserLink user={r.user} />,
       },
       {
         id: 'score',
-        header: 'Score',
+        header: m.column_score,
         align: 'right',
         descFirst: true,
         sortValue: (r) => r.score,
@@ -68,7 +71,7 @@ export default function Board({ loaderData }: Route.ComponentProps) {
       },
       {
         id: 'ac',
-        header: 'AC',
+        header: m.column_ac,
         align: 'right',
         descFirst: true,
         sortValue: (r) => r.accepted,
@@ -76,7 +79,7 @@ export default function Board({ loaderData }: Route.ComponentProps) {
       },
       {
         id: 'rate',
-        header: 'Rate',
+        header: m.column_rate,
         align: 'right',
         descFirst: true,
         hidden: true,
@@ -100,7 +103,7 @@ export default function Board({ loaderData }: Route.ComponentProps) {
             const cell = r.cells[index];
             if (!cell || cell.verdict === null) return <Muted>·</Muted>;
             return (
-              <Tip label={VERDICT_LABEL[cell.verdict]}>
+              <Tip label={verdictName(cell.verdict)}>
                 <Link to={`/submissions?user=${encodeURIComponent(r.user.username)}&problem=${problem.problemId}`}>
                   <strong>{VERDICT_SHORT[cell.verdict]}</strong>
                   <span className={table.scoreCellSub}>{round(cell.score)}</span>
@@ -118,26 +121,25 @@ export default function Board({ loaderData }: Route.ComponentProps) {
     <>
       <PageHeader
         title={board.title}
-        meta={
-          <>
-            Submissions from <Time value={board.startAt} /> to <Time value={board.endAt} /> · by{' '}
-            <UserLink user={board.owner} />
-          </>
-        }
+        meta={rich(m.board_meta, {
+          from: <Time value={board.startAt} />,
+          to: <Time value={board.endAt} />,
+          owner: <UserLink user={board.owner} />,
+        })}
         actions={
           <>
             {board.canJoin && (
               <Button busy={join.isPending} onClick={() => join.mutate({ id })}>
-                Join
+                {m.board_join()}
               </Button>
             )}
-            {board.canManage && <ButtonLink to="edit">Edit</ButtonLink>}
+            {board.canManage && <ButtonLink to="edit">{m.common_edit()}</ButtonLink>}
           </>
         }
       />
       <Stack gap="lg">
         {join.isError && <Notice result={{ ok: false, error: join.error.message }} />}
-        {join.isSuccess && <Notice result={{ ok: true, message: 'You have joined this scoreboard.' }} />}
+        {join.isSuccess && <Notice result={{ ok: true, message: m.board_joined() }} />}
         {announce && (
           <Card>
             <Markdown html={announce} />
@@ -151,7 +153,7 @@ export default function Board({ loaderData }: Route.ComponentProps) {
             rowKey={(r) => r.user.id}
             columnMenu
             highlight={(r) => r.user.id === user?.id}
-            empty={<Empty>Nobody is on this scoreboard yet.</Empty>}
+            empty={<Empty>{m.board_empty()}</Empty>}
           />
         </Card>
       </Stack>

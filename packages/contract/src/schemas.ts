@@ -8,6 +8,7 @@ import {
   ContestStyle,
   INTRODUCTION_MAX_LENGTH,
   Language,
+  Locale,
   RegisterType,
   ScoreMode,
   SUBMIT_COOLDOWN_MAX_SEC,
@@ -33,6 +34,7 @@ export const ContestStyleSchema = valuesOf(ContestStyle);
 export const RegisterTypeSchema = valuesOf(RegisterType);
 export const TeamStateSchema = valuesOf(TeamState);
 export const ContestProblemStateSchema = valuesOf(ContestProblemState);
+export const LocaleSchema = valuesOf(Locale);
 export const ContestPhaseSchema = valuesOf(ContestPhase);
 
 // ---------------------------------------------------------------- primitives
@@ -630,3 +632,10 @@ export const JudgeReportInputSchema = type({
   compileMessage: type('string <= 65536').default(''),
   results: JudgeTestResultSchema.array().default(() => []),
 });
+
+/** Settings of the whole site that administrators change at run time. */
+export const SiteSettingsSchema = type({
+  /** The language of the interface, for every visitor. */
+  locale: LocaleSchema,
+});
+export type SiteSettings = typeof SiteSettingsSchema.infer;

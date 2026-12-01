@@ -1,5 +1,6 @@
 import { Form, redirect } from 'react-router';
 import { api, load, submit } from '~/lib/api.server';
+import { m } from '~/paraglide/messages';
 import { Button, ButtonLink, Card, Field, Measure, Notice, PageHeader, Stack } from '~/ui';
 import type { Route } from './+types/admin-user';
 
@@ -30,25 +31,25 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (result.ok && username.toLowerCase() !== user.username) {
     throw redirect(`/admin/users/${encodeURIComponent(username.toLowerCase())}`);
   }
-  return { ...result, message: newPassword ? 'Saved. The user has been logged out everywhere.' : 'Saved.' };
+  return { ...result, message: newPassword ? m.admin_user_saved_logged_out() : m.common_saved() };
 }
 
-export const meta: Route.MetaFunction = ({ loaderData }) => [{ title: `Edit user ${loaderData?.username ?? ''}` }];
+export const meta: Route.MetaFunction = ({ loaderData }) => [
+  { title: m.admin_user_meta({ username: loaderData?.username ?? '' }) },
+];
 
 export default function AdminUser({ loaderData: user, actionData }: Route.ComponentProps) {
   return (
     <Measure size="page">
       <PageHeader
-        title={`Edit ${user.username}`}
-        actions={<ButtonLink to="/admin">Back to administration</ButtonLink>}
+        title={m.admin_user_title({ username: user.username })}
+        actions={<ButtonLink to="/admin">{m.admin_user_back()}</ButtonLink>}
       />
       <Card>
         <Form method="post">
           <Stack>
             <Notice result={actionData} />
-            <Field
-              label="Username"
-              hint="2–30 lowercase letters, digits, dots and underscores; not only digits, and at most two dots in a row. Your changes do not count against the user's yearly limit.">
+            <Field label={m.form_username()} hint={m.admin_user_username_hint()}>
               <input
                 name="username"
                 defaultValue={user.username}
@@ -59,14 +60,14 @@ export default function AdminUser({ loaderData: user, actionData }: Route.Compon
                 required
               />
             </Field>
-            <Field label="Nickname">
+            <Field label={m.form_nickname()}>
               <input name="nickname" defaultValue={user.nickname ?? ''} maxLength={30} />
             </Field>
-            <Field label="New password" hint="Leave empty to keep the current one. The old password is not needed.">
+            <Field label={m.form_new_password()} hint={m.admin_user_new_password_hint()}>
               <input name="newPassword" type="password" autoComplete="new-password" minLength={6} />
             </Field>
             <div>
-              <Button>Save</Button>
+              <Button>{m.common_save()}</Button>
             </div>
           </Stack>
         </Form>

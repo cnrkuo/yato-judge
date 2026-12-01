@@ -7,7 +7,8 @@
     "build": "react-router build",
     "dev": "node --env-file-if-exists=.env ./node_modules/@react-router/dev/bin.cjs dev",
     "start": "node ./build/server/index.js",
-    "typecheck": "react-router typegen && tsc",
+    "i18n": "paraglide-js compile --project ./project.inlang --outdir ./app/paraglide --strategy custom-site baseLocale --silent",
+    "typecheck": "pnpm run i18n && react-router typegen && tsc",
     "test": "vitest run --passWithNoTests",
     "audit:contrast": "node scripts/audit-contrast.mjs",
     "test:e2e": "node scripts/e2e.mjs"
@@ -51,6 +52,8 @@
     "unist-util-visit": "^5.2.0"
   },
   "devDependencies": {
+    "@inlang/paraglide-js": "3.2.2",
+    "@inlang/plugin-message-format": "4.5.0",
     "@react-router/dev": "^8.5.1",
     "@types/hast": "^3.0.5",
     "@types/mdast": "^4.0.4",

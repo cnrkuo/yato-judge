@@ -123,6 +123,12 @@ const admin = {
     .output(type({ judge: s.JudgeMachineSchema, token: 'string' })),
   setJudgeEnabled: base.input(type({ id: s.IdSchema, enabled: 'boolean' })).output(s.OkSchema),
   deleteJudge: base.input(byId).output(s.OkSchema),
+  updateSiteSettings: base.input(s.SiteSettingsSchema).output(s.OkSchema),
+};
+
+/** Site-wide settings, readable by anyone: the web server needs them for every page. */
+const site = {
+  settings: base.output(s.SiteSettingsSchema),
 };
 
 /**
@@ -164,6 +170,7 @@ const judge = {
  * `@orpc/nest` and the web app consumes it through one typed client.
  */
 export const contract = populateContractRouterPaths({
+  site,
   auth,
   user,
   problem,

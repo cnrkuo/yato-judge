@@ -7,12 +7,14 @@
  * Rule of thumb: controls inside a <form> that must work without JavaScript
  * stay native; these are for toolbars and one-click actions.
  */
+
 import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { Menu as BaseMenu } from '@base-ui/react/menu';
 import { Select } from '@base-ui/react/select';
 import { Tabs as BaseTabs } from '@base-ui/react/tabs';
 import { Tooltip } from '@base-ui/react/tooltip';
 import { type ReactElement, type ReactNode, useId, useState } from 'react';
+import { m } from '~/paraglide/messages';
 import { overlay as css, css as kit } from './classes';
 
 // ---------------------------------------------------------------- tooltip
@@ -202,7 +204,9 @@ export function Confirm({
             <AlertDialog.Title className={css.dialogTitle}>{title}</AlertDialog.Title>
             <AlertDialog.Description render={<div />}>{children}</AlertDialog.Description>
             <div className={css.dialogActions}>
-              <AlertDialog.Close className={kit.button({ variant: 'secondary' })}>Cancel</AlertDialog.Close>
+              <AlertDialog.Close className={kit.button({ variant: 'secondary' })}>
+                {m.common_cancel()}
+              </AlertDialog.Close>
               <AlertDialog.Close className={kit.button({ variant: 'danger' })} onClick={onConfirm}>
                 {confirmLabel}
               </AlertDialog.Close>

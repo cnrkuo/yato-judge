@@ -4,6 +4,7 @@ import { ContestForm } from '~/components/contest-form';
 import { api, load, submit } from '~/lib/api.server';
 import { parseContestForm, stateWord } from '~/lib/contest-form.server';
 import { idParam } from '~/lib/params';
+import { m } from '~/paraglide/messages';
 import {
   Button,
   ButtonLink,
@@ -24,13 +25,13 @@ import {
 import { type Column, DataTable } from '~/ui/data-table';
 import type { Route } from './+types/contest-edit';
 
-const TEAM_STATES: [TeamState, string][] = [
-  [TeamState.PENDING, 'Pending approval'],
-  [TeamState.ACCEPTED, 'Accepted'],
-  [TeamState.UNOFFICIAL, 'Unofficial'],
-  [TeamState.HIDDEN, 'Hidden (test account)'],
-  [TeamState.REJECTED, 'Rejected'],
-  [TeamState.DROPPED, 'Disqualified'],
+const TEAM_STATES: [TeamState, () => string][] = [
+  [TeamState.PENDING, m.contest_edit_state_pending],
+  [TeamState.ACCEPTED, m.contest_edit_state_accepted],
+  [TeamState.UNOFFICIAL, m.contest_edit_state_unofficial],
+  [TeamState.HIDDEN, m.contest_edit_state_hidden],
+  [TeamState.REJECTED, m.contest_edit_state_rejected],
+  [TeamState.DROPPED, m.contest_edit_state_dropped],
 ];
 
 export async function loader({ request, params }: Route.LoaderArgs) {
@@ -54,17 +55,17 @@ export async function action({ request, params }: Route.ActionArgs) {
     const result = await submit(request, (o) =>
       api.contest.setParticipant({ id, userId: Number(form.get('userId')), state }, o),
     );
-    return { intent: 'participant', ...result, message: 'Participant updated.' };
+    return { intent: 'participant', ...result, message: m.contest_edit_participant_updated() };
   }
 
   const parsed = parseContestForm(form);
   if (!parsed.ok) return { intent: 'settings', ...parsed };
   const result = await submit(request, (o) => api.contest.update({ id, ...parsed.value }, o));
-  return { intent: 'settings', ...result, message: 'Contest saved.' };
+  return { intent: 'settings', ...result, message: m.contest_edit_saved() };
 }
 
 export const meta: Route.MetaFunction = ({ loaderData }) => [
-  { title: `Edit: ${loaderData?.settings.title ?? 'contest'}` },
+  { title: loaderData ? m.meta_edit({ title: loaderData.settings.title }) : m.contest_edit_title() },
 ];
 
 type Participant = Route.ComponentProps['loaderData']['participants'][number];
@@ -72,7 +73,7 @@ type Participant = Route.ComponentProps['loaderData']['participants'][number];
 const participantColumns: Column<Participant>[] = [
   {
     id: 'user',
-    header: 'User',
+    header: m.column_user,
     sortValue: (p) => p.user.username.toLowerCase(),
     cell: (p) => (
       <Cluster>
@@ -82,7 +83,7 @@ const participantColumns: Column<Participant>[] = [
   },
   {
     id: 'registered',
-    header: 'Registered',
+    header: m.contest_edit_registered,
     sortValue: (p) => p.registeredAt,
     cell: (p) => (
       <Muted>
@@ -92,7 +93,7 @@ const participantColumns: Column<Participant>[] = [
   },
   {
     id: 'state',
-    header: 'State',
+    header: m.contest_edit_state,
     sortValue: (p) => p.state,
     // A native form per row: changing a participant works without JavaScript.
     cell: (p) => (
@@ -104,15 +105,15 @@ const participantColumns: Column<Participant>[] = [
             className={`${css.select} ${css.inputWidth.auto}`}
             name="state"
             defaultValue={p.state}
-            aria-label={`State of ${p.user.username}`}>
+            aria-label={m.contest_edit_state_of({ username: p.user.username })}>
             {TEAM_STATES.map(([value, label]) => (
               <option key={value} value={value}>
-                {label}
+                {label()}
               </option>
             ))}
           </select>
           <Button variant="secondary" size="sm">
-            Set
+            {m.contest_edit_set()}
           </Button>
         </Cluster>
       </Form>
@@ -125,17 +126,17 @@ export default function ContestEdit({ loaderData, actionData }: Route.ComponentP
   return (
     <Measure size="page">
       <PageHeader
-        title="Edit contest"
-        actions={<ButtonLink to={`/contests/${settings.id}`}>View contest</ButtonLink>}
+        title={m.contest_edit_title()}
+        actions={<ButtonLink to={`/contests/${settings.id}`}>{m.contest_edit_view()}</ButtonLink>}
       />
       <Stack gap="lg">
         <ContestForm
           values={settings}
-          submitLabel="Save contest"
+          submitLabel={m.contest_edit_submit()}
           result={actionData?.intent === 'settings' ? actionData : null}
         />
 
-        <Card flush title={`Participants (${participants.length})`}>
+        <Card flush title={m.contest_edit_participants({ count: participants.length })}>
           <CardBody>
             <Stack gap="sm">
               {actionData?.intent === 'participant' && <Notice result={actionData} />}
@@ -143,10 +144,10 @@ export default function ContestEdit({ loaderData, actionData }: Route.ComponentP
                 <Cluster align="end" gap="md">
                   <input type="hidden" name="intent" value="participant" />
                   <input type="hidden" name="state" value={TeamState.ACCEPTED} />
-                  <Field label="Add a user by id">
+                  <Field label={m.contest_edit_add_user()}>
                     <input className={css.inputWidth.sm} name="userId" inputMode="numeric" required />
                   </Field>
-                  <Button variant="secondary">Add as accepted</Button>
+                  <Button variant="secondary">{m.contest_edit_add_accepted()}</Button>
                 </Cluster>
               </Form>
             </Stack>
@@ -155,7 +156,7 @@ export default function ContestEdit({ loaderData, actionData }: Route.ComponentP
             data={participants}
             columns={participantColumns}
             rowKey={(p) => p.user.id}
-            empty={<Empty>Nobody has registered yet.</Empty>}
+            empty={<Empty>{m.contest_edit_no_participants()}</Empty>}
           />
         </Card>
       </Stack>

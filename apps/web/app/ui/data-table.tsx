@@ -10,6 +10,7 @@ import {
 } from '@tanstack/react-table';
 import { type ReactNode, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import { m } from '~/paraglide/messages';
 import { table as css, css as kit } from './classes';
 import { Menu, MenuCheck, MenuLabel, SelectBox } from './overlays';
 
@@ -23,10 +24,18 @@ import { Menu, MenuCheck, MenuLabel, SelectBox } from './overlays';
  * is the only place that touches its API.
  */
 
+/**
+ * Text, or a message to call when the table renders. Columns are usually
+ * defined once per module, before any request's language is known, so they
+ * hold the message itself (`m.user_column`), not its text.
+ */
+export type Label = string | (() => string);
+const text = (label: Label) => (typeof label === 'function' ? label() : label);
+
 export interface Column<T> {
   id: string;
   /** Text label; also used in the column menu. */
-  header: string;
+  header: Label;
   /** Rich header content when the label alone is not enough. */
   headerNode?: ReactNode;
   cell: (row: T) => ReactNode;
@@ -91,7 +100,7 @@ export function DataTable<T extends RowData>({
     () =>
       columns.map((column) => ({
         id: column.id,
-        header: column.header,
+        header: text(column.header),
         accessorFn: (row: T) => column.sortValue?.(row) ?? null,
         enableSorting: column.sortValue !== undefined,
         sortDescFirst: column.descFirst ?? false,
@@ -121,14 +130,14 @@ export function DataTable<T extends RowData>({
         <div className={css.toolbar}>
           <div className={kit.grow}>{toolbar}</div>
           {columnMenu && hideable.length > 0 && (
-            <Menu label="Columns">
-              <MenuLabel>Show columns</MenuLabel>
+            <Menu label={m.table_columns()}>
+              <MenuLabel>{m.table_show_columns()}</MenuLabel>
               {hideable.map((column) => (
                 <MenuCheck
                   key={column.id}
                   checked={column.getIsVisible()}
                   onChange={(visible) => column.toggleVisibility(visible)}>
-                  {byId.get(column.id)?.header}
+                  {text(byId.get(column.id)?.header ?? '')}
                 </MenuCheck>
               ))}
             </Menu>
@@ -148,7 +157,7 @@ export function DataTable<T extends RowData>({
                   {group.headers.map((header) => {
                     const column = columnOf(header.column.id);
                     const sorted = header.column.getIsSorted();
-                    const label = column.headerNode ?? column.header;
+                    const label = column.headerNode ?? text(column.header);
                     return (
                       <th
                         key={header.id}
@@ -227,16 +236,14 @@ export function Pager({
   const last = Math.min(total, page * pageSize);
 
   return (
-    <nav aria-label="Pagination" className={css.footer}>
-      <span>
-        {first}–{last} of {total}
-      </span>
+    <nav aria-label={m.table_pagination()} className={css.footer}>
+      <span>{m.table_range({ first, last, total })}</span>
       {sizes && (
         <SelectBox
           size="sm"
-          label="Rows per page"
+          label={m.table_rows_per_page()}
           value={String(pageSize) as (typeof PAGE_SIZES)[number]}
-          options={PAGE_SIZES.map((size) => ({ value: size, label: `${size} per page` }))}
+          options={PAGE_SIZES.map((size) => ({ value: size, label: m.table_per_page({ size }) }))}
           onChange={(size) => {
             const next = new URLSearchParams(params);
             next.set('size', size);
@@ -248,20 +255,18 @@ export function Pager({
       <span className={css.pager}>
         {page > 1 ? (
           <Link className={css.pagerLink} to={to(page - 1)} rel="prev" preventScrollReset>
-            ← Previous
+            {m.table_previous()}
           </Link>
         ) : (
-          <span aria-disabled="true">← Previous</span>
+          <span aria-disabled="true">{m.table_previous()}</span>
         )}
-        <span>
-          Page {page} of {pages}
-        </span>
+        <span>{m.table_page_of({ page, pages })}</span>
         {page < pages ? (
           <Link className={css.pagerLink} to={to(page + 1)} rel="next" preventScrollReset>
-            Next →
+            {m.table_next()}
           </Link>
         ) : (
-          <span aria-disabled="true">Next →</span>
+          <span aria-disabled="true">{m.table_next()}</span>
         )}
       </span>
     </nav>

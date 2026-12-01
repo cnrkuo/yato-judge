@@ -6,6 +6,8 @@ import { api, load, submit } from '~/lib/api.server';
 import { contestNav } from '~/lib/contest-nav.server';
 import { renderMarkdown } from '~/lib/markdown.server';
 import { idParam, positive } from '~/lib/params';
+import { rich } from '~/lib/rich';
+import { m } from '~/paraglide/messages';
 import {
   Badge,
   Button,
@@ -60,23 +62,23 @@ export async function action({ request, params }: Route.ActionArgs) {
 }
 
 export const meta: Route.MetaFunction = ({ loaderData }) => [
-  { title: loaderData ? `${loaderData.problem.id}. ${loaderData.problem.title}` : 'Problem' },
+  { title: loaderData ? `${loaderData.problem.id}. ${loaderData.problem.title}` : m.problem_meta_fallback() },
 ];
 
 type Stats = Route.ComponentProps['loaderData']['stats'];
 
 const subtaskColumns: Column<{ index: number; points: number; count: number }>[] = [
   { id: 'n', header: '#', cell: (g) => g.index + 1 },
-  { id: 'count', header: 'Testcases', align: 'right', cell: (g) => g.count },
-  { id: 'points', header: 'Points', align: 'right', cell: (g) => g.points },
+  { id: 'count', header: m.column_testcases, align: 'right', cell: (g) => g.count },
+  { id: 'points', header: m.column_points, align: 'right', cell: (g) => g.points },
 ];
 
 const fastestColumns: Column<Stats['fastest'][number]>[] = [
-  { id: 'user', header: 'User', cell: (r) => <UserLink user={r.user} /> },
-  { id: 'language', header: 'Language', cell: (r) => <Muted>{languageName(r.language)}</Muted> },
+  { id: 'user', header: m.column_user, cell: (r) => <UserLink user={r.user} /> },
+  { id: 'language', header: m.column_language, cell: (r) => <Muted>{languageName(r.language)}</Muted> },
   {
     id: 'time',
-    header: 'Time',
+    header: m.column_time,
     align: 'right',
     cell: (r) => <Link to={`/submissions/${r.submissionId}`}>{r.timeMs} ms</Link>,
   },
@@ -88,11 +90,11 @@ export default function Problem({ loaderData, actionData }: Route.ComponentProps
   const busy = useNavigation().state === 'submitting';
   const total = stats.verdicts.reduce((sum, row) => sum + row.count, 0);
   const verdictColumns: Column<Stats['verdicts'][number]>[] = [
-    { id: 'verdict', header: 'Verdict', cell: (r) => <VerdictBadge verdict={r.verdict} long /> },
-    { id: 'count', header: 'Count', align: 'right', cell: (r) => r.count },
+    { id: 'verdict', header: m.column_verdict, cell: (r) => <VerdictBadge verdict={r.verdict} long /> },
+    { id: 'count', header: m.column_count, align: 'right', cell: (r) => r.count },
     {
       id: 'share',
-      header: 'Share',
+      header: m.column_share,
       align: 'right',
       cell: (r) => <Muted>{Math.round((100 * r.count) / total)}%</Muted>,
     },
@@ -109,29 +111,29 @@ export default function Problem({ loaderData, actionData }: Route.ComponentProps
         }
         meta={
           <Cluster>
-            <span>Time limit {problem.timeLimitMs} ms</span>
-            <span>Memory limit {Math.round(problem.memoryLimitKb / 1024)} MB</span>
-            <span>{problem.scoreMode === ScoreMode.GROUP_MIN ? 'Subtask scoring' : 'Per-testcase scoring'}</span>
-            {problem.hasChecker && <span>Special judge</span>}
+            <span>{m.problem_time_limit({ ms: problem.timeLimitMs })}</span>
+            <span>{m.problem_memory_limit({ mb: Math.round(problem.memoryLimitKb / 1024) })}</span>
             <span>
-              by <UserLink user={problem.owner} />
+              {problem.scoreMode === ScoreMode.GROUP_MIN ? m.problem_scoring_subtask() : m.problem_scoring_testcase()}
             </span>
-            {problem.contentAccess !== AccessLevel.OPEN && <Badge>hidden</Badge>}
+            {problem.hasChecker && <span>{m.problem_special_judge()}</span>}
+            <span>{rich(m.common_by, { owner: <UserLink user={problem.owner} /> })}</span>
+            {problem.contentAccess !== AccessLevel.OPEN && <Badge>{m.problems_hidden_badge()}</Badge>}
           </Cluster>
         }
         actions={
           <>
-            <ButtonLink to={`/submissions?problem=${problem.id}`}>Submissions</ButtonLink>
-            {problem.canEdit && <ButtonLink to="edit">Edit</ButtonLink>}
+            <ButtonLink to={`/submissions?problem=${problem.id}`}>{m.nav_submissions()}</ButtonLink>
+            {problem.canEdit && <ButtonLink to="edit">{m.common_edit()}</ButtonLink>}
           </>
         }
       />
 
       <Split>
         <Stack gap="lg">
-          <Card>{statement ? <Markdown html={statement} /> : <Muted>This problem has no statement yet.</Muted>}</Card>
+          <Card>{statement ? <Markdown html={statement} /> : <Muted>{m.problem_no_statement()}</Muted>}</Card>
 
-          <Card title="Submit a solution">
+          <Card title={m.problem_submit_title()}>
             {problem.canSubmit ? (
               <Form method="post">
                 <Stack gap="sm">
@@ -139,18 +141,20 @@ export default function Problem({ loaderData, actionData }: Route.ComponentProps
                   <CodeInput />
                   <Cluster>
                     <LanguageSelect languages={problem.languages} />
-                    <Button busy={busy}>Submit</Button>
+                    <Button busy={busy}>{m.problem_submit()}</Button>
                     {problem.languages.length < LANGUAGES.length && (
-                      <Muted small>A contest you are taking part in allows only these languages.</Muted>
+                      <Muted small>{m.problem_languages_restricted()}</Muted>
                     )}
                   </Cluster>
                 </Stack>
               </Form>
             ) : user ? (
-              <Muted>Submissions are closed for this problem.</Muted>
+              <Muted>{m.problem_submissions_closed()}</Muted>
             ) : (
               <Muted>
-                <Link to={`/login?next=/problems/${problem.id}`}>Log in</Link> to submit a solution.
+                {rich(m.problem_log_in_to_submit, {
+                  login: <Link to={`/login?next=/problems/${problem.id}`}>{m.nav_log_in()}</Link>,
+                })}
               </Muted>
             )}
           </Card>
@@ -158,7 +162,7 @@ export default function Problem({ loaderData, actionData }: Route.ComponentProps
 
         <Stack gap="lg">
           {problem.scoreMode === ScoreMode.GROUP_MIN && problem.scoreGroups.length > 0 && (
-            <Card flush title="Subtasks">
+            <Card flush title={m.problem_subtasks()}>
               <DataTable
                 data={problem.scoreGroups.map(([points, count], index) => ({ index, points, count }))}
                 columns={subtaskColumns}
@@ -169,7 +173,7 @@ export default function Problem({ loaderData, actionData }: Route.ComponentProps
           )}
 
           {attachments.length > 0 && (
-            <Card title="Attachments">
+            <Card title={m.problem_attachments()}>
               <Stack gap="xs">
                 {attachments.map((file) => (
                   <Cluster key={file.name} justify="between">
@@ -181,21 +185,21 @@ export default function Problem({ loaderData, actionData }: Route.ComponentProps
             </Card>
           )}
 
-          <Card flush title="Statistics">
+          <Card flush title={m.problem_statistics()}>
             <DataTable
               data={stats.verdicts}
               columns={verdictColumns}
               rowKey={(r) => r.verdict}
               empty={
                 <CardBody>
-                  <Muted>No submissions yet.</Muted>
+                  <Muted>{m.problem_no_submissions()}</Muted>
                 </CardBody>
               }
             />
           </Card>
 
           {stats.fastest.length > 0 && (
-            <Card flush title="Fastest solutions">
+            <Card flush title={m.problem_fastest()}>
               <DataTable data={stats.fastest} columns={fastestColumns} rowKey={(r) => r.submissionId} empty={null} />
             </Card>
           )}

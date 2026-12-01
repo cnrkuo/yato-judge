@@ -1,13 +1,14 @@
 import { api, load } from '~/lib/api.server';
 import { downloadDisposition } from '~/lib/files';
 import { idParam } from '~/lib/params';
+import { m } from '~/paraglide/messages';
 import type { Route } from './+types/problem-testcase-file';
 
 /** `/problems/:id/testcases/:testcaseId/input` or `…/answer`. */
 function kindOf(file: string): 'input' | 'output' {
   if (file === 'input') return 'input';
   if (file === 'answer') return 'output';
-  throw new Response('Not found', { status: 404 });
+  throw new Response(m.error_not_found(), { status: 404 });
 }
 
 /**

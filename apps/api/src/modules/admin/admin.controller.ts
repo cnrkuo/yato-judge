@@ -34,6 +34,10 @@ export class AdminController {
         await this.admin.deleteJudge(actor, input.id);
         return OK;
       }),
+      updateSiteSettings: os.updateSiteSettings.handler(async ({ input }) => {
+        await this.admin.updateSiteSettings(actor, input);
+        return OK;
+      }),
     };
   }
 }

@@ -1,10 +1,11 @@
 import { AccessLevel } from '@yato/contract';
+import { m } from '~/paraglide/messages';
 
 /** Who may read a statement, as offered by the problem editor. */
 export const ACCESS_OPTIONS = [
-  [AccessLevel.OPEN, 'Everyone'],
-  [AccessLevel.ADMIN, 'Administrators'],
-  [AccessLevel.HIDDEN, 'Only me and higher-ranked admins'],
+  [AccessLevel.OPEN, m.access_everyone],
+  [AccessLevel.ADMIN, m.access_admins],
+  [AccessLevel.HIDDEN, m.access_hidden],
 ] as const;
 
 /** A submitted access level; anything unexpected falls back to the most private one. */

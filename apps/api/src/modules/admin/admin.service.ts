@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { Language, UserLevel } from '@yato/contract';
+import { Language, type SiteSettings, UserLevel } from '@yato/contract';
 import { type Actor, requireAdmin } from '../../common/actor.js';
 import { hashPassword, randomToken, sha256 } from '../../common/crypto.js';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../common/errors.js';
 import { type PageInput, pageOf } from '../../common/pagination.js';
 import { SessionRepository } from '../auth/session.repository.js';
 import { JudgeRepository, type JudgeRow } from '../judge/judge.repository.js';
+import { SiteSettingsRepository } from '../site/site.repository.js';
 import { UserRepository } from '../user/user.repository.js';
 
 const LANGUAGES = new Set<string>(Object.values(Language));
@@ -32,7 +33,14 @@ export class AdminService {
     private readonly users: UserRepository,
     private readonly sessions: SessionRepository,
     private readonly judges: JudgeRepository,
+    private readonly site: SiteSettingsRepository,
   ) {}
+
+  /** Site-wide settings, such as the interface language. Administrators only. */
+  async updateSiteSettings(actor: Actor, settings: SiteSettings): Promise<void> {
+    requireAdmin(actor);
+    await this.site.save(settings);
+  }
 
   async listUsers(actor: Actor, input: PageInput & { search?: string }) {
     requireAdmin(actor);

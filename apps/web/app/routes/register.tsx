@@ -1,13 +1,15 @@
 import { Form, Link, redirect, useNavigation } from 'react-router';
 import { api, submit } from '~/lib/api.server';
+import { rich } from '~/lib/rich';
 import { startSession } from '~/lib/session.server';
+import { m } from '~/paraglide/messages';
 import { Button, Card, Field, Measure, Muted, Notice, Stack } from '~/ui';
 import type { Route } from './+types/register';
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
   const password = String(form.get('password') ?? '');
-  if (password !== form.get('repeat')) return { ok: false as const, error: 'The two passwords do not match' };
+  if (password !== form.get('repeat')) return { ok: false as const, error: m.form_error_password_mismatch() };
   const result = await submit(request, (o) =>
     api.auth.register(
       { email: String(form.get('email') ?? ''), username: String(form.get('username') ?? ''), password },
@@ -18,24 +20,22 @@ export async function action({ request }: Route.ActionArgs) {
   return redirect('/', { headers: { 'Set-Cookie': await startSession(result.data.token) } });
 }
 
-export const meta: Route.MetaFunction = () => [{ title: 'Register' }];
+export const meta: Route.MetaFunction = () => [{ title: m.nav_register() }];
 
 export default function Register({ actionData }: Route.ComponentProps) {
   const busy = useNavigation().state !== 'idle';
   return (
     <Measure size="form">
       <Stack>
-        <h1>Create an account</h1>
+        <h1>{m.register_heading()}</h1>
         <Card>
           <Form method="post">
             <Stack>
               <Notice result={actionData} />
-              <Field label="E-mail">
+              <Field label={m.form_email()}>
                 <input name="email" type="email" autoComplete="email" maxLength={64} required />
               </Field>
-              <Field
-                label="Username"
-                hint="Your unique handle, shown on scoreboards and in your profile's address: 2–30 lowercase letters, digits, dots and underscores; not only digits, and at most two dots in a row.">
+              <Field label={m.form_username()} hint={m.register_username_hint()}>
                 <input
                   name="username"
                   autoComplete="username"
@@ -46,21 +46,19 @@ export default function Register({ actionData }: Route.ComponentProps) {
                   required
                 />
               </Field>
-              <Field label="Password" hint="At least 6 characters.">
+              <Field label={m.form_password()} hint={m.register_password_hint()}>
                 <input name="password" type="password" autoComplete="new-password" minLength={6} required />
               </Field>
-              <Field label="Repeat password">
+              <Field label={m.form_repeat_password()}>
                 <input name="repeat" type="password" autoComplete="new-password" minLength={6} required />
               </Field>
               <Button block busy={busy}>
-                Register
+                {m.register_submit()}
               </Button>
             </Stack>
           </Form>
         </Card>
-        <Muted small>
-          Already registered? <Link to="/login">Log in</Link>
-        </Muted>
+        <Muted small>{rich(m.register_have_account, { login: <Link to="/login">{m.nav_log_in()}</Link> })}</Muted>
       </Stack>
     </Measure>
   );

@@ -1,5 +1,7 @@
+import { sql } from 'drizzle-orm';
 import {
   boolean,
+  check,
   index,
   integer,
   jsonb,
@@ -279,4 +281,20 @@ export const boardUsers = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
   },
   (t) => [primaryKey({ columns: [t.boardId, t.userId] })],
+);
+
+/**
+ * Settings of the whole site that administrators change at run time. One
+ * row (id 1), written the first time they are saved; until then the
+ * defaults apply.
+ */
+export const siteSettings = pgTable(
+  'site_settings',
+  {
+    id: integer().primaryKey().default(1),
+    /** The language of the interface (`Locale`), for every visitor. */
+    locale: varchar({ length: 16 }).notNull().default('en'),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow().$defaultFn(now),
+  },
+  (t) => [check('site_settings_single_row', sql`${t.id} = 1`)],
 );

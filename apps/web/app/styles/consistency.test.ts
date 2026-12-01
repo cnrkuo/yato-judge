@@ -107,6 +107,29 @@ describe('interface consistency', () => {
     expect(baseUi).toEqual(['ui/overlays.tsx']);
   });
 
+  it('writes no English into code: what a reader sees is a message in messages/en.json', () => {
+    const attribute =
+      /\b(?:label|title|placeholder|aria-label|hint|caption|confirmLabel|submitLabel|meta|alt)=["'`][^"'`]*[A-Za-z]{2}/;
+    const property = /\b(?:header|label|title|message|error):\s*['"`](?!\$\{)[^'"`]*[A-Za-z]{2}/;
+    const textBetweenTags = />[^<>{}()=;]*[A-Za-z]{2,}[^<>{}()=;]*<\//;
+    const textOnItsOwnLine = /^\s*[A-Z][a-z]*( [a-z]+)+[.!?]?\s*$/;
+    // Class names, and errors in the API's own shape, which the API keeps in English too.
+    const exempt = new Set(['ui/classes.ts', 'lib/body-limit.server.ts']);
+    const found = sources
+      .filter((path) => !exempt.has(rel(path)))
+      .flatMap((path) => {
+        const patterns = path.endsWith('.tsx') ? [attribute, property, textBetweenTags, textOnItsOwnLine] : [property];
+        // Code samples (`<code>testlib.h</code>`) are not English.
+        const lines = code(read(path))
+          .replace(/<code>[^<]*<\/code>/g, '<code />')
+          .split('\n');
+        return lines.flatMap((line, index) =>
+          patterns.some((pattern) => pattern.test(line)) ? [`${rel(path)}:${index + 1}: ${line.trim()}`] : [],
+        );
+      });
+    expect(found).toEqual([]);
+  });
+
   it('uses the overlay wrappers instead of browser dialogs', () => {
     expect(offenders(pages, /\b(confirm|alert)\(/)).toEqual([]);
     expect(offenders(pages, /from ['"]@tanstack\/react-table['"]/)).toEqual([]);

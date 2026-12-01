@@ -49,22 +49,6 @@ export const Verdict = {
 } as const;
 export type Verdict = (typeof Verdict)[keyof typeof Verdict];
 
-export const VERDICT_LABEL: Record<Verdict, string> = {
-  [Verdict.WJ]: 'Waiting for Judging',
-  [Verdict.JUDGING]: 'Judging',
-  [Verdict.AC]: 'Accepted',
-  [Verdict.PE]: 'Presentation Error',
-  [Verdict.WA]: 'Wrong Answer',
-  [Verdict.OLE]: 'Output Limit Exceeded',
-  [Verdict.RE]: 'Runtime Error',
-  [Verdict.TLE]: 'Time Limit Exceeded',
-  [Verdict.MLE]: 'Memory Limit Exceeded',
-  [Verdict.RF]: 'Restricted Function',
-  [Verdict.CE]: 'Compile Error',
-  [Verdict.JE]: 'Judge Error',
-  [Verdict.SE]: 'Score Error',
-};
-
 export const VERDICT_SHORT: Record<Verdict, string> = {
   [Verdict.WJ]: 'WJ',
   [Verdict.JUDGING]: 'JUDGING',
@@ -169,3 +153,13 @@ export const SUBMIT_COOLDOWN_MAX_SEC = 3600;
 export const TESTDATA_PREVIEW_BYTES = 64 * 1024;
 /** Longest self-introduction on a profile, in characters. */
 export const INTRODUCTION_MAX_LENGTH = 2000;
+
+/**
+ * Languages the interface can be shown in, chosen site-wide by the
+ * administrators. Their messages live in apps/web/messages/<locale>.json.
+ */
+export const Locale = {
+  EN: 'en',
+  ZH_TW: 'zh-TW',
+} as const;
+export type Locale = (typeof Locale)[keyof typeof Locale];

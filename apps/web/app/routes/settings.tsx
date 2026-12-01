@@ -1,6 +1,7 @@
-import { INTRODUCTION_MAX_LENGTH, USERNAME_CHANGES_IN_WORDS } from '@yato/contract';
+import { INTRODUCTION_MAX_LENGTH, USERNAME_CHANGES_PER_YEAR } from '@yato/contract';
 import { Form, redirect } from 'react-router';
 import { api, load, submit } from '~/lib/api.server';
+import { m } from '~/paraglide/messages';
 import { Button, Card, css, Field, Measure, Notice, Stack } from '~/ui';
 import type { Route } from './+types/settings';
 
@@ -16,7 +17,7 @@ export async function action({ request }: Route.ActionArgs) {
 
   if (form.get('intent') === 'password') {
     if (form.get('newPassword') !== form.get('repeat')) {
-      return { intent: 'password', ok: false as const, error: 'The two passwords do not match' };
+      return { intent: 'password', ok: false as const, error: m.form_error_password_mismatch() };
     }
     const result = await submit(request, (o) =>
       api.user.changePassword(
@@ -24,7 +25,7 @@ export async function action({ request }: Route.ActionArgs) {
         o,
       ),
     );
-    return { intent: 'password', ...result, message: 'Password changed.' };
+    return { intent: 'password', ...result, message: m.settings_password_changed() };
   }
 
   // Send the username only when it changed: a change counts against the
@@ -43,10 +44,10 @@ export async function action({ request }: Route.ActionArgs) {
       o,
     ),
   );
-  return { intent: 'profile', ...result, message: 'Profile saved.' };
+  return { intent: 'profile', ...result, message: m.settings_profile_saved() };
 }
 
-export const meta: Route.MetaFunction = () => [{ title: 'Settings' }];
+export const meta: Route.MetaFunction = () => [{ title: m.nav_settings() }];
 
 export default function Settings({ loaderData, actionData }: Route.ComponentProps) {
   const { me, profile } = loaderData;
@@ -55,18 +56,20 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
   return (
     <Measure size="page">
       <Stack gap="lg">
-        <h1>Settings</h1>
-        <Card title="Profile">
+        <h1>{m.nav_settings()}</h1>
+        <Card title={m.settings_profile()}>
           <Form method="post">
             <Stack>
               <input type="hidden" name="intent" value="profile" />
               {actionData?.intent === 'profile' && <Notice result={actionData} />}
-              <Field label="E-mail">
+              <Field label={m.form_email()}>
                 <input value={me.email} disabled />
               </Field>
               <Field
-                label="Username"
-                hint={`2–30 lowercase letters, digits, dots and underscores; not only digits, and at most two dots in a row. You can change it ${USERNAME_CHANGES_IN_WORDS} a year.`}>
+                label={m.form_username()}
+                hint={m.settings_username_hint({
+                  changes: m.settings_username_changes({ count: USERNAME_CHANGES_PER_YEAR }),
+                })}>
                 <input
                   name="username"
                   defaultValue={profile.username}
@@ -77,15 +80,13 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
                   required
                 />
               </Field>
-              <Field label="Nickname" hint="Optional.">
+              <Field label={m.form_nickname()} hint={m.settings_optional()}>
                 <input name="nickname" defaultValue={profile.nickname ?? ''} maxLength={30} />
               </Field>
-              <Field label="Avatar URL" hint="Optional link to an image. Without one, your Gravatar is shown.">
+              <Field label={m.settings_avatar()} hint={m.settings_avatar_hint()}>
                 <input name="avatarUrl" type="url" defaultValue={ownAvatar} maxLength={500} />
               </Field>
-              <Field
-                label="Self-introduction"
-                hint="Shown on your profile. Markdown with TeX math, like problem statements.">
+              <Field label={m.settings_introduction()} hint={m.settings_introduction_hint()}>
                 <textarea
                   className={css.monoInput}
                   name="introduction"
@@ -95,28 +96,28 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
                 />
               </Field>
               <div>
-                <Button>Save profile</Button>
+                <Button>{m.settings_save_profile()}</Button>
               </div>
             </Stack>
           </Form>
         </Card>
 
-        <Card title="Password">
+        <Card title={m.form_password()}>
           <Form method="post">
             <Stack>
               <input type="hidden" name="intent" value="password" />
               {actionData?.intent === 'password' && <Notice result={actionData} />}
-              <Field label="Current password">
+              <Field label={m.settings_current_password()}>
                 <input name="oldPassword" type="password" autoComplete="current-password" required />
               </Field>
-              <Field label="New password">
+              <Field label={m.form_new_password()}>
                 <input name="newPassword" type="password" autoComplete="new-password" minLength={6} required />
               </Field>
-              <Field label="Repeat new password">
+              <Field label={m.settings_repeat_new_password()}>
                 <input name="repeat" type="password" autoComplete="new-password" minLength={6} required />
               </Field>
               <div>
-                <Button variant="secondary">Change password</Button>
+                <Button variant="secondary">{m.settings_change_password()}</Button>
               </div>
             </Stack>
           </Form>

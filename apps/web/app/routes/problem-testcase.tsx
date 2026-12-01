@@ -4,6 +4,8 @@ import { api, load } from '~/lib/api.server';
 import { formatBytes } from '~/lib/files';
 import { highlight } from '~/lib/highlight.server';
 import { idParam } from '~/lib/params';
+import { rich } from '~/lib/rich';
+import { m } from '~/paraglide/messages';
 import { ButtonLink, Card, Cluster, Grid, Muted, PageHeader, Stack } from '~/ui';
 import { CodeView } from '~/ui/code';
 import type { Route } from './+types/problem-testcase';
@@ -47,36 +49,39 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 }
 
 export const meta: Route.MetaFunction = ({ loaderData }) => [
-  { title: loaderData ? `Testcase ${loaderData.testcase.name} · ${loaderData.problem.title}` : 'Testcase' },
+  {
+    title: loaderData
+      ? m.testcase_meta({ name: loaderData.testcase.name, problem: loaderData.problem.title })
+      : m.testcase_meta_fallback(),
+  },
 ];
 
 type TestFile = Route.ComponentProps['loaderData']['files'][number];
 
-const LABEL: Record<TestFile['kind'], string> = { input: 'Input', answer: 'Answer' };
+const LABEL: Record<TestFile['kind'], () => string> = { input: m.testcase_input, answer: m.testcase_answer };
 
 function FileCard({ file, href }: { file: TestFile; href: string }) {
   return (
     <Card
       title={
         <>
-          {LABEL[file.kind]} <Muted small>{formatBytes(file.size)}</Muted>
+          {LABEL[file.kind]()} <Muted small>{formatBytes(file.size)}</Muted>
         </>
       }
       actions={
         // A plain link: the file is a download, not a page.
-        <a href={href}>Download</a>
+        <a href={href}>{m.testcase_download()}</a>
       }>
       {file.binary ? (
-        <Muted>This file is not text. Download it to inspect the bytes.</Muted>
+        <Muted>{m.testcase_binary()}</Muted>
       ) : file.html === null ? (
-        <Muted>Empty file.</Muted>
+        <Muted>{m.testcase_empty()}</Muted>
       ) : (
         <Stack gap="sm">
           <CodeView html={file.html} scroll />
           {file.truncated && (
             <Muted small>
-              Showing the first {formatBytes(TESTDATA_PREVIEW_BYTES)} of {formatBytes(file.size)}. Download the file to
-              see all of it.
+              {m.testcase_truncated({ shown: formatBytes(TESTDATA_PREVIEW_BYTES), size: formatBytes(file.size) })}
             </Muted>
           )}
         </Stack>
@@ -91,25 +96,26 @@ export default function ProblemTestcase({ loaderData }: Route.ComponentProps) {
   return (
     <>
       <PageHeader
-        title={`Testcase ${testcase.name}`}
+        title={m.testcase_title({ name: testcase.name })}
         meta={
           <Cluster>
+            <span>{m.testcase_position({ position: testcase.ordinal + 1, count })}</span>
             <span>
-              {testcase.ordinal + 1} of {count} in judging order
-            </span>
-            <span>
-              of{' '}
-              <Link to={`/problems/${problem.id}`}>
-                #{problem.id} {problem.title}
-              </Link>
+              {rich(m.testcase_of_problem, {
+                problem: (
+                  <Link to={`/problems/${problem.id}`}>
+                    #{problem.id} {problem.title}
+                  </Link>
+                ),
+              })}
             </span>
           </Cluster>
         }
         actions={
           <>
-            {previous !== null && <ButtonLink to={`${base}/${previous}`}>Previous</ButtonLink>}
-            {next !== null && <ButtonLink to={`${base}/${next}`}>Next</ButtonLink>}
-            <ButtonLink to={`/problems/${problem.id}/edit`}>All testcases</ButtonLink>
+            {previous !== null && <ButtonLink to={`${base}/${previous}`}>{m.testcase_previous()}</ButtonLink>}
+            {next !== null && <ButtonLink to={`${base}/${next}`}>{m.testcase_next()}</ButtonLink>}
+            <ButtonLink to={`/problems/${problem.id}/edit`}>{m.testcase_all()}</ButtonLink>
           </>
         }
       />

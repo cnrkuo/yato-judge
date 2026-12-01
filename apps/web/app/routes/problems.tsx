@@ -5,6 +5,7 @@ import { api, prefetch, submit } from '~/lib/api.server';
 import { orpc } from '~/lib/orpc';
 import { paging } from '~/lib/params';
 import { unlessOnlySearchChanged } from '~/lib/revalidate';
+import { m } from '~/paraglide/messages';
 import {
   Badge,
   Button,
@@ -41,7 +42,7 @@ export async function action({ request }: Route.ActionArgs) {
   return result.ok ? redirect(`/problems/${result.data.id}/edit`) : result;
 }
 
-export const meta: Route.MetaFunction = () => [{ title: 'Problems' }];
+export const meta: Route.MetaFunction = () => [{ title: m.nav_problems() }];
 
 type Problem = Awaited<ReturnType<typeof api.problem.list>>['items'][number];
 
@@ -55,19 +56,19 @@ const columns: Column<Problem>[] = [
   },
   {
     id: 'title',
-    header: 'Title',
+    header: m.column_title,
     fixed: true,
     sortValue: (p) => p.title.toLowerCase(),
     cell: (p) => (
       <Cluster>
         <Link to={`/problems/${p.id}`}>{p.title}</Link>
-        {p.contentAccess !== AccessLevel.OPEN && <Badge>hidden</Badge>}
+        {p.contentAccess !== AccessLevel.OPEN && <Badge>{m.problems_hidden_badge()}</Badge>}
       </Cluster>
     ),
   },
   {
     id: 'solved',
-    header: 'Solved by',
+    header: m.column_solved_by,
     align: 'right',
     descFirst: true,
     sortValue: (p) => p.acceptedUsers,
@@ -75,7 +76,7 @@ const columns: Column<Problem>[] = [
   },
   {
     id: 'rate',
-    header: 'AC rate',
+    header: m.column_ac_rate,
     align: 'right',
     descFirst: true,
     sortValue: (p) => (p.submissions ? p.accepted / p.submissions : -1),
@@ -83,7 +84,7 @@ const columns: Column<Problem>[] = [
   },
   {
     id: 'submissions',
-    header: 'Submissions',
+    header: m.column_submissions,
     align: 'right',
     descFirst: true,
     hidden: true,
@@ -92,7 +93,7 @@ const columns: Column<Problem>[] = [
   },
   {
     id: 'mine',
-    header: 'You',
+    header: m.column_you,
     sortValue: (p) => p.myVerdict ?? 999,
     cell: (p) => p.myVerdict !== null && <VerdictBadge verdict={p.myVerdict} />,
   },
@@ -108,7 +109,7 @@ export default function Problems({ actionData }: Route.ComponentProps) {
 
   return (
     <>
-      <PageHeader title="Problems" meta={list && `${list.total} problem${list.total === 1 ? '' : 's'}`} />
+      <PageHeader title={m.nav_problems()} meta={list && m.problems_count({ count: list.total })} />
       <Stack>
         {isAdmin && (
           <Card>
@@ -120,13 +121,13 @@ export default function Problems({ actionData }: Route.ComponentProps) {
                     <input
                       className={css.grow}
                       name="title"
-                      placeholder="Title of a new problem"
-                      aria-label="New problem title"
+                      placeholder={m.problems_new_placeholder()}
+                      aria-label={m.problems_new_label()}
                       maxLength={200}
                       required
                     />
                   </Control>
-                  <Button>Create problem</Button>
+                  <Button>{m.problems_create()}</Button>
                 </Cluster>
               </Stack>
             </Form>
@@ -135,7 +136,7 @@ export default function Problems({ actionData }: Route.ComponentProps) {
 
         <Card flush>
           <DataTable
-            caption="Problems"
+            caption={m.nav_problems()}
             data={list?.items ?? []}
             columns={columns}
             rowKey={(p) => p.id}
@@ -150,17 +151,15 @@ export default function Problems({ actionData }: Route.ComponentProps) {
                       type="search"
                       name="q"
                       defaultValue={input.search ?? ''}
-                      placeholder="Search titles"
-                      aria-label="Search problems"
+                      placeholder={m.problems_search_placeholder()}
+                      aria-label={m.problems_search_label()}
                     />
                   </Control>
-                  <Button variant="secondary">Search</Button>
+                  <Button variant="secondary">{m.common_search()}</Button>
                 </Cluster>
               </Form>
             }
-            empty={
-              <Empty>{input.search ? 'No problems match your search.' : 'No problems have been published yet.'}</Empty>
-            }
+            empty={<Empty>{input.search ? m.problems_no_match() : m.home_no_problems()}</Empty>}
             footer={list && <Pager page={list.page} pageSize={list.pageSize} total={list.total} sizes />}
           />
         </Card>

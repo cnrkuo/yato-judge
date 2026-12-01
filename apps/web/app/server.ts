@@ -8,6 +8,7 @@ import { createHonoServer } from 'react-router-hono-server/node';
 import { api, as } from './lib/api.server';
 import { limitRequestBodies } from './lib/body-limit.server';
 import { clientAddress, trusted, withClientAddress } from './lib/client-address.server';
+import { withSiteLocale } from './lib/locale.server';
 
 const MiB = 1024 * 1024;
 
@@ -42,6 +43,8 @@ export default await createHonoServer({
       }),
     );
     server.use(compress());
+    // The whole request (loaders, actions, rendering) in the site's language.
+    server.use((_c, next) => withSiteLocale(next));
     // Behind a TLS proxy the socket is plain HTTP; give the request the
     // scheme the proxy reports, so React Router's Origin check passes.
     server.use(async (c, next) => {

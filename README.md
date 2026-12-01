@@ -6,7 +6,7 @@
 | --- | --- |
 | Contract | oRPC, ArkType |
 | API | NestJS 12, Fastify, Drizzle ORM, PostgreSQL 18, RabbitMQ 4 |
-| Web | React Router 8, React 19, Bootstrap 5.3, TanStack Query & Table |
+| Web | React Router 8, React 19, Bootstrap 5.3, TanStack Query & Table, Paraglide JS |
 | Judge | C++, nsjail; GCC, Clang, Python |
 | Deployment | Docker Compose |
 
@@ -24,6 +24,14 @@ You should see the system up and running after these steps. Postgres and RabbitM
 Although YATO is expected to behave properly in any Docker-compatible x86_64 environment, we recommend deploying it on **Debian 13**, as this is the platform on which we mainly run our tests. If your choice of distribution is limited, choose Ubuntu or (open)SUSE, and **avoid distributions that use musl libc by default** (e.g., Alpine Linux).
 
 Manual installation is possible, but not yet practical at this stage of development. Detailed documentation on this will be available soon.
+
+## Languages
+
+The interface is in one language for the whole site, which an administrator chooses under **Admin → Site**. English and Traditional Chinese (Taiwan) are offered.
+
+Each language's text is a JSON file of messages in `apps/web/messages`, named after the language: `en.json` holds every message, and the others translate them under the same keys, in the [inlang message format](https://inlang.com/m/reootnfj/plugin-inlang-messageFormat). A message missing from a translation is shown in English, so a translation can be filled in a little at a time. Keep the `{placeholders}` of the English message; plurals are variants, as in `problems_count`. `pnpm --filter @yato/web test` checks that every translated key exists in English and uses only its placeholders.
+
+Error messages that come from the API are still in English.
 
 ## Running behind a reverse proxy
 

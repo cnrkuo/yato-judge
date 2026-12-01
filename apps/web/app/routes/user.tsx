@@ -3,6 +3,8 @@ import { Link } from 'react-router';
 import { Markdown } from '~/components/markdown';
 import { api, load } from '~/lib/api.server';
 import { renderMarkdown } from '~/lib/markdown.server';
+import { rich } from '~/lib/rich';
+import { m } from '~/paraglide/messages';
 import { Badge, ButtonLink, Card, Cluster, css, Empty, Grid, PageHeader, Stack, Stats, Time } from '~/ui';
 import type { Route } from './+types/user';
 
@@ -13,17 +15,17 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   return { ...user, introduction };
 }
 
-export const meta: Route.MetaFunction = ({ loaderData }) => [{ title: loaderData?.username ?? 'User' }];
+export const meta: Route.MetaFunction = ({ loaderData }) => [{ title: loaderData?.username ?? m.user_meta_fallback() }];
 
 function role(level: UserLevel): string | null {
-  if (level >= UserLevel.ROOT) return 'Site owner';
-  if (level >= UserLevel.ADMIN) return 'Administrator';
-  if (level <= UserLevel.BANNED) return 'Banned';
+  if (level >= UserLevel.ROOT) return m.level_root();
+  if (level >= UserLevel.ADMIN) return m.level_admin();
+  if (level <= UserLevel.BANNED) return m.level_banned();
   return null;
 }
 
 function ProblemLinks({ ids }: { ids: number[] }) {
-  if (ids.length === 0) return <Empty>Nothing here yet.</Empty>;
+  if (ids.length === 0) return <Empty>{m.user_nothing_yet()}</Empty>;
   return (
     <Cluster gap="xs">
       {ids.map((id) => (
@@ -49,39 +51,39 @@ export default function User({ loaderData: user }: Route.ComponentProps) {
             <Cluster>
               {badge && <Badge tone="primary">{badge}</Badge>}
               {user.nickname && <span>{user.nickname}</span>}
-              <span>
-                Joined <Time value={user.createdAt} />
-              </span>
+              <span>{rich(m.user_joined, { time: <Time value={user.createdAt} /> })}</span>
             </Cluster>
           }
         />
       </Cluster>
 
       {user.introduction && (
-        <Card title="About">
+        <Card title={m.user_about()}>
           <Markdown html={user.introduction} />
         </Card>
       )}
 
       <Stats
         items={[
-          ['Solved', stats.solvedProblemIds.length],
-          ['Tried, unsolved', stats.triedProblemIds.length],
-          ['Submissions', stats.submissions],
-          ['Accepted', stats.accepted],
+          [m.user_stat_solved(), stats.solvedProblemIds.length],
+          [m.user_stat_tried(), stats.triedProblemIds.length],
+          [m.user_stat_submissions(), stats.submissions],
+          [m.user_stat_accepted(), stats.accepted],
         ]}
       />
 
       <Grid columns={2}>
-        <Card title="Solved problems">
+        <Card title={m.user_solved_problems()}>
           <ProblemLinks ids={stats.solvedProblemIds} />
         </Card>
-        <Card title="Tried but not solved">
+        <Card title={m.user_tried_problems()}>
           <ProblemLinks ids={stats.triedProblemIds} />
         </Card>
       </Grid>
       <p>
-        <Link to={`/submissions?user=${encodeURIComponent(user.username)}`}>All submissions by {user.username} →</Link>
+        <Link to={`/submissions?user=${encodeURIComponent(user.username)}`}>
+          {m.user_all_submissions({ username: user.username })}
+        </Link>
       </p>
     </Stack>
   );

@@ -1,6 +1,7 @@
 import { CODE_MAX_LENGTH, LANGUAGE_LABEL, LANGUAGES, Language, languageName } from '@yato/contract';
 import type { ChangeEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
+import { m } from '~/paraglide/messages';
 import { code as css, css as kit } from './classes';
 import type { CodeEditor, EditorLanguage } from './code-editor.client';
 
@@ -26,7 +27,7 @@ export function LanguageSelect({
       className={`${kit.select} ${kit.inputWidth.auto}`}
       name="language"
       defaultValue={languages.includes(defaultValue) ? defaultValue : languages[0]}
-      aria-label="Language">
+      aria-label={m.code_language()}>
       {languages.map((language) => (
         <option key={language} value={language}>
           {LANGUAGE_LABEL[language]}
@@ -135,8 +136,8 @@ export function CodeInput({
           spellCheck={false}
           autoCapitalize="off"
           autoCorrect="off"
-          aria-label="Source code"
-          placeholder="Paste your source code here"
+          aria-label={m.code_source()}
+          placeholder={m.code_placeholder()}
           required={!ready}
           // Once the editor is there, it is the one to type in.
           aria-hidden={ready || undefined}
@@ -145,7 +146,7 @@ export function CodeInput({
         <div ref={host} className={css.editorHost} />
       </div>
       <label className={css.fileLink}>
-        or load it from a file
+        {m.code_load_file()}
         <input type="file" className={kit.srOnly} onChange={loadFile} />
       </label>
     </div>

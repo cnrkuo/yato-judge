@@ -5,6 +5,8 @@ import { type ActionResult, api, load, submit } from '~/lib/api.server';
 import { formatBytes } from '~/lib/files';
 import { idParam } from '~/lib/params';
 import { ACCESS_OPTIONS, formatScoreGroups, parseAccess, parseScoreGroups } from '~/lib/problem-form';
+import { rich } from '~/lib/rich';
+import { m } from '~/paraglide/messages';
 import {
   Button,
   ButtonLink,
@@ -30,7 +32,7 @@ import type { Route } from './+types/problem-edit';
 export async function loader({ request, params }: Route.LoaderArgs) {
   const id = idParam(params.id);
   const problem = await load(request, (o) => api.problem.get({ id }, o));
-  if (!problem.canEdit) throw new Response('You may not edit this problem', { status: 403 });
+  if (!problem.canEdit) throw new Response(m.problem_edit_forbidden(), { status: 403 });
   const [testcases, attachments] = await Promise.all([
     load(request, (o) => api.problem.listTestcases({ problemId: id }, o)),
     load(request, (o) => api.problem.listAttachments({ problemId: id }, o)),
@@ -68,7 +70,7 @@ export async function action({ request, params }: Route.ActionArgs): Promise<Fee
     case Intent.SAVE: {
       const scoreGroups = parseScoreGroups(String(form.get('scoreGroups') ?? ''));
       if (!scoreGroups) {
-        return failure('statement', 'Subtasks must be written one per line as "<points> <testcase count>"');
+        return failure('statement', m.problem_edit_error_subtasks({ syntax: m.problem_edit_subtasks_syntax() }));
       }
       const result = await submit(request, (o) =>
         api.problem.update(
@@ -89,38 +91,38 @@ export async function action({ request, params }: Route.ActionArgs): Promise<Fee
           o,
         ),
       );
-      return feedback('statement', result, () => 'Problem saved.');
+      return feedback('statement', result, () => m.problem_edit_saved());
     }
     case Intent.UPLOAD_TESTDATA: {
-      if (!(file instanceof File) || file.size === 0) return failure('testdata', 'Choose a zip archive first');
+      if (!(file instanceof File) || file.size === 0) return failure('testdata', m.problem_edit_choose_zip());
       const result = await submit(request, (o) => api.problem.uploadTestdata({ problemId, archive: file }, o));
-      return feedback('testdata', result, ({ testcases }) => `Uploaded — the problem now has ${testcases} testcases.`);
+      return feedback('testdata', result, ({ testcases }) => m.problem_edit_uploaded_testdata({ count: testcases }));
     }
     case Intent.CLEAR_TESTDATA: {
       const result = await submit(request, (o) => api.problem.clearTestdata({ problemId }, o));
-      return feedback('testdata', result, () => 'All testcases removed.');
+      return feedback('testdata', result, () => m.problem_edit_cleared());
     }
     case Intent.ATTACH: {
-      if (!(file instanceof File) || file.size === 0) return failure('attachments', 'Choose a file first');
+      if (!(file instanceof File) || file.size === 0) return failure('attachments', m.problem_edit_choose_file());
       const result = await submit(request, (o) => api.problem.uploadAttachment({ problemId, file }, o));
-      return feedback('attachments', result, ({ name }) => `Uploaded ${name}.`);
+      return feedback('attachments', result, ({ name }) => m.problem_edit_attached({ name }));
     }
     case Intent.DETACH: {
       const name = String(form.get('name'));
       const result = await submit(request, (o) => api.problem.deleteAttachment({ problemId, name }, o));
-      return feedback('attachments', result, () => `Deleted ${name}.`);
+      return feedback('attachments', result, () => m.problem_edit_detached({ name }));
     }
     case Intent.REJUDGE: {
       const result = await submit(request, (o) => api.submission.rejudgeProblem({ problemId }, o));
-      return feedback('rejudge', result, ({ count }) => `Queued ${count} submissions for rejudging.`);
+      return feedback('rejudge', result, ({ count }) => m.problem_edit_rejudge_queued({ count }));
     }
     default:
-      return failure('statement', 'Unknown action');
+      return failure('statement', m.problem_edit_unknown());
   }
 }
 
 export const meta: Route.MetaFunction = ({ loaderData }) => [
-  { title: `Edit: ${loaderData?.problem.title ?? 'problem'}` },
+  { title: loaderData ? m.meta_edit({ title: loaderData.problem.title }) : m.problem_edit_meta_fallback() },
 ];
 
 type Testcase = Route.ComponentProps['loaderData']['testcases'][number];
@@ -132,7 +134,7 @@ const testcaseColumns = (problemId: number): Column<Testcase>[] => {
     { id: 'n', header: '#', cell: (t) => t.ordinal + 1 },
     {
       id: 'name',
-      header: 'Name',
+      header: m.column_name,
       cell: (t) => (
         <Link to={base(t)}>
           <code>{t.name}</code>
@@ -141,20 +143,20 @@ const testcaseColumns = (problemId: number): Column<Testcase>[] => {
     },
     {
       id: 'input',
-      header: 'Input',
+      header: m.testcase_input,
       align: 'right',
       cell: (t) => (
-        <a href={`${base(t)}/input`} aria-label={`Download the input of ${t.name}`}>
+        <a href={`${base(t)}/input`} aria-label={m.problem_edit_download_input({ name: t.name })}>
           {formatBytes(t.inputSize)}
         </a>
       ),
     },
     {
       id: 'answer',
-      header: 'Answer',
+      header: m.testcase_answer,
       align: 'right',
       cell: (t) => (
-        <a href={`${base(t)}/answer`} aria-label={`Download the answer of ${t.name}`}>
+        <a href={`${base(t)}/answer`} aria-label={m.problem_edit_download_answer({ name: t.name })}>
           {formatBytes(t.outputSize)}
         </a>
       ),
@@ -171,8 +173,8 @@ export default function ProblemEdit({ loaderData, actionData }: Route.ComponentP
   return (
     <>
       <PageHeader
-        title={`Edit problem #${problem.id}`}
-        actions={<ButtonLink to={`/problems/${problem.id}`}>View problem</ButtonLink>}
+        title={m.problem_edit_title({ id: problem.id })}
+        actions={<ButtonLink to={`/problems/${problem.id}`}>{m.problem_edit_view()}</ButtonLink>}
       />
       <Split aside="wide">
         <StatementCard problem={problem} notice={notice('statement')} pending={pending} />
@@ -202,22 +204,21 @@ interface SectionProps {
 
 function StatementCard({ problem, notice, pending }: SectionProps & { problem: Problem }) {
   return (
-    <Card title="Statement and settings">
+    <Card title={m.problem_edit_statement_card()}>
       <Form method="post">
         <Stack>
           <input type="hidden" name="intent" value={Intent.SAVE} />
           {notice}
-          <Field label="Title">
+          <Field label={m.form_title()}>
             <input name="title" defaultValue={problem.title} maxLength={200} required />
           </Field>
           <Field
-            label="Statement"
-            hint={
-              <>
-                Markdown with GitHub extensions, TeX math (<code>$x^2$</code>, <code>$$…$$</code>) and highlighted code
-                blocks. Reference attachments by file name, e.g. <code>![figure](figure.png)</code>.
-              </>
-            }>
+            label={m.problem_edit_statement()}
+            hint={rich(m.problem_edit_statement_hint, {
+              inline: <code>$x^2$</code>,
+              display: <code>$$…$$</code>,
+              image: <code>![figure](figure.png)</code>,
+            })}>
             <textarea
               className={css.monoInput}
               name="content"
@@ -228,22 +229,22 @@ function StatementCard({ problem, notice, pending }: SectionProps & { problem: P
           </Field>
 
           <Grid columns={2}>
-            <Field label="Statement visible to">
+            <Field label={m.problem_edit_content_access()}>
               <select name="contentAccess" defaultValue={problem.contentAccess}>
                 {ACCESS_OPTIONS.map(([level, label]) => (
                   <option key={level} value={level}>
-                    {label}
+                    {label()}
                   </option>
                 ))}
               </select>
             </Field>
-            <Field label="Other users' source code visible to" hint="Authors and administrators can always read it.">
+            <Field label={m.problem_edit_code_access()} hint={m.problem_edit_code_access_hint()}>
               <select name="codeviewAccess" defaultValue={problem.codeviewAccess}>
-                <option value={AccessLevel.OPEN}>Everyone</option>
-                <option value={AccessLevel.HIDDEN}>Nobody else</option>
+                <option value={AccessLevel.OPEN}>{m.access_everyone()}</option>
+                <option value={AccessLevel.HIDDEN}>{m.problem_edit_code_nobody()}</option>
               </select>
             </Field>
-            <Field label="Time limit (ms)" hint="CPU time per testcase.">
+            <Field label={m.problem_edit_time_limit()} hint={m.problem_edit_time_limit_hint()}>
               <input
                 name="timeLimitMs"
                 type="number"
@@ -254,7 +255,7 @@ function StatementCard({ problem, notice, pending }: SectionProps & { problem: P
                 required
               />
             </Field>
-            <Field label="Memory limit (MB)">
+            <Field label={m.problem_edit_memory_limit()}>
               <input
                 name="memoryLimitMb"
                 type="number"
@@ -264,15 +265,15 @@ function StatementCard({ problem, notice, pending }: SectionProps & { problem: P
                 required
               />
             </Field>
-            <Field label="Scoring">
+            <Field label={m.problem_edit_scoring()}>
               <select name="scoreMode" defaultValue={problem.scoreMode}>
-                <option value={ScoreMode.AVERAGE}>Average — 100 × passed ÷ total</option>
-                <option value={ScoreMode.GROUP_MIN}>Subtasks — a group scores only if all its testcases pass</option>
+                <option value={ScoreMode.AVERAGE}>{m.problem_edit_scoring_average()}</option>
+                <option value={ScoreMode.GROUP_MIN}>{m.problem_edit_scoring_subtasks()}</option>
               </select>
             </Field>
             <Field
-              label="Subtasks"
-              hint='One per line: "<points> <testcase count>", in testcase order. Used by subtask scoring.'>
+              label={m.problem_subtasks()}
+              hint={m.problem_edit_subtasks_hint({ syntax: m.problem_edit_subtasks_syntax() })}>
               <textarea
                 className={css.monoInput}
                 name="scoreGroups"
@@ -284,16 +285,12 @@ function StatementCard({ problem, notice, pending }: SectionProps & { problem: P
           </Grid>
 
           <Field
-            label="Checker"
-            hint={
-              <>
-                Optional C++ program that decides whether an output is right, for problems with more than one correct
-                answer. Write it with <code>testlib.h</code>; it runs as{' '}
-                <code>checker &lt;input&gt; &lt;output&gt; &lt;answer&gt;</code> and may award part of a testcase with{' '}
-                <code>quitp</code>. Its messages are shown with the submission. Leave empty to compare with the expected
-                output. Rejudge to apply a change to past submissions.
-              </>
-            }>
+            label={m.problem_edit_checker()}
+            hint={rich(m.problem_edit_checker_hint, {
+              testlib: <code>testlib.h</code>,
+              command: <code>checker &lt;input&gt; &lt;output&gt; &lt;answer&gt;</code>,
+              quitp: <code>quitp</code>,
+            })}>
             <textarea
               className={css.monoInput}
               name="checker"
@@ -307,13 +304,9 @@ function StatementCard({ problem, notice, pending }: SectionProps & { problem: P
             />
           </Field>
 
-          <CheckField
-            name="submitOpen"
-            defaultChecked={problem.submitOpen}
-            label="Open for submissions outside contests"
-          />
+          <CheckField name="submitOpen" defaultChecked={problem.submitOpen} label={m.problem_edit_submit_open()} />
           <div>
-            <Button busy={pending === Intent.SAVE}>Save</Button>
+            <Button busy={pending === Intent.SAVE}>{m.common_save()}</Button>
           </div>
         </Stack>
       </Form>
@@ -329,35 +322,46 @@ function TestcasesCard({
 }: SectionProps & { problemId: number; testcases: Testcase[] }) {
   const submit = useSubmit();
   return (
-    <Card flush title={`Testcases (${testcases.length})`}>
+    <Card flush title={m.submission_testcases({ count: testcases.length })}>
       <CardBody>
         <Form method="post" encType="multipart/form-data">
           <Stack gap="sm">
             {notice}
             <input type="hidden" name="intent" value={Intent.UPLOAD_TESTDATA} />
             <Control>
-              <input type="file" name="file" accept=".zip,application/zip" aria-label="Testdata archive" required />
+              <input
+                type="file"
+                name="file"
+                accept=".zip,application/zip"
+                aria-label={m.problem_edit_archive_label()}
+                required
+              />
             </Control>
             <small>
-              A zip of <code>name.in</code> + <code>name.ans</code> (or <code>.out</code>) pairs. Uploading adds to the
-              existing testcases and overwrites those with the same name; they run in natural order of their names. Open
-              a testcase to read it.
+              {rich(m.problem_edit_testdata_hint, {
+                pair: (
+                  <>
+                    <code>name.in</code> + <code>name.ans</code>
+                  </>
+                ),
+                out: <code>.out</code>,
+              })}
             </small>
             <Cluster justify="between">
               <Button variant="secondary" busy={pending === Intent.UPLOAD_TESTDATA}>
-                Upload testcases
+                {m.problem_edit_upload_testcases()}
               </Button>
               {testcases.length > 0 && (
                 <Confirm
                   trigger={
                     <Button type="button" variant="danger">
-                      Remove all
+                      {m.problem_edit_remove_all()}
                     </Button>
                   }
-                  title="Remove every testcase?"
-                  confirmLabel="Remove all testcases"
+                  title={m.problem_edit_remove_all_title()}
+                  confirmLabel={m.problem_edit_remove_all_confirm()}
                   onConfirm={() => submit({ intent: Intent.CLEAR_TESTDATA }, { method: 'post' })}>
-                  Submissions to this problem will get a Judge Error until new testcases are uploaded.
+                  {m.problem_edit_remove_all_body()}
                 </Confirm>
               )}
             </Cluster>
@@ -368,7 +372,7 @@ function TestcasesCard({
         data={testcases}
         columns={testcaseColumns(problemId)}
         rowKey={(t) => t.id}
-        empty={<Empty>No testcases yet — submissions will get a Judge Error.</Empty>}
+        empty={<Empty>{m.problem_edit_no_testcases()}</Empty>}
       />
     </Card>
   );
@@ -381,7 +385,7 @@ function AttachmentsCard({
   pending,
 }: SectionProps & { problemId: number; attachments: Attachment[] }) {
   return (
-    <Card title="Attachments">
+    <Card title={m.problem_attachments()}>
       <Stack gap="sm">
         {notice}
         <Form method="post" encType="multipart/form-data">
@@ -389,11 +393,11 @@ function AttachmentsCard({
             <input type="hidden" name="intent" value={Intent.ATTACH} />
             <div className={css.grow}>
               <Control>
-                <input type="file" name="file" aria-label="Attachment" required />
+                <input type="file" name="file" aria-label={m.problem_edit_attachment_label()} required />
               </Control>
             </div>
             <Button variant="secondary" busy={pending === Intent.ATTACH}>
-              Upload
+              {m.problem_edit_upload()}
             </Button>
           </Cluster>
         </Form>
@@ -404,8 +408,12 @@ function AttachmentsCard({
               <Muted small>{Math.ceil(file.size / 1024)} KB</Muted>
               <Form method="post">
                 <input type="hidden" name="name" value={file.name} />
-                <Button variant="link" name="intent" value={Intent.DETACH} aria-label={`Delete ${file.name}`}>
-                  Delete
+                <Button
+                  variant="link"
+                  name="intent"
+                  value={Intent.DETACH}
+                  aria-label={m.problem_edit_delete_label({ name: file.name })}>
+                  {m.common_delete()}
                 </Button>
               </Form>
             </Cluster>
@@ -418,14 +426,14 @@ function AttachmentsCard({
 
 function RejudgeCard({ notice, pending }: SectionProps) {
   return (
-    <Card title="Rejudge">
+    <Card title={m.submission_rejudge()}>
       <Form method="post">
         <Stack gap="sm">
           {notice}
-          <Muted small>Puts every submission of this problem back into the judge queue.</Muted>
+          <Muted small>{m.problem_edit_rejudge_hint()}</Muted>
           <div>
             <Button variant="secondary" name="intent" value={Intent.REJUDGE} busy={pending === Intent.REJUDGE}>
-              Rejudge all submissions
+              {m.problem_edit_rejudge_all()}
             </Button>
           </div>
         </Stack>

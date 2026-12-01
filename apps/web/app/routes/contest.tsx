@@ -5,7 +5,9 @@ import { api, load, submit } from '~/lib/api.server';
 import { renderMarkdown } from '~/lib/markdown.server';
 import { idParam } from '~/lib/params';
 import { useRefreshAt } from '~/lib/revalidate';
+import { rich } from '~/lib/rich';
 import { formatDuration, formatSeconds } from '~/lib/time';
+import { m } from '~/paraglide/messages';
 import {
   Badge,
   Button,
@@ -43,11 +45,11 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (!result.ok) return result;
   return {
     ok: true as const,
-    message: result.data.state === TeamState.PENDING ? 'Registered — waiting for approval.' : 'You are registered.',
+    message: result.data.state === TeamState.PENDING ? m.contest_registered_pending() : m.contest_registered(),
   };
 }
 
-export const meta: Route.MetaFunction = ({ loaderData }) => [{ title: loaderData?.title ?? 'Contest' }];
+export const meta: Route.MetaFunction = ({ loaderData }) => [{ title: loaderData?.title ?? m.contest_meta_fallback() }];
 
 type Contest = Route.ComponentProps['loaderData'];
 
@@ -55,27 +57,29 @@ type Contest = Route.ComponentProps['loaderData'];
 function Registration({ contest, loggedIn }: { contest: Contest; loggedIn: boolean }) {
   switch (contest.myState) {
     case TeamState.PENDING:
-      return <Callout>Your registration is waiting for approval by an administrator.</Callout>;
+      return <Callout>{m.contest_pending()}</Callout>;
     case TeamState.REJECTED:
-      return <Callout tone="danger">Your registration was rejected.</Callout>;
+      return <Callout tone="danger">{m.contest_rejected()}</Callout>;
     case TeamState.DROPPED:
-      return <Callout tone="danger">You have been disqualified from this contest.</Callout>;
+      return <Callout tone="danger">{m.contest_dropped()}</Callout>;
     case TeamState.NOT_REGISTERED:
       break;
     default:
       return (
         <Callout tone="success">
-          You are registered{contest.myState === TeamState.UNOFFICIAL ? ' as an unofficial participant' : ''}.
-          {contest.phase === ContestPhase.PREPARING && ' The problems appear here when the contest starts.'}
+          {contest.myState === TeamState.UNOFFICIAL ? m.contest_registered_unofficial() : m.contest_registered()}
+          {contest.phase === ContestPhase.PREPARING && ` ${m.contest_problems_appear()}`}
         </Callout>
       );
   }
-  if (contest.phase === ContestPhase.ENDED) return <Muted>This contest has ended.</Muted>;
-  if (contest.registerType === RegisterType.CLOSED) return <Muted>Registration is by invitation only.</Muted>;
+  if (contest.phase === ContestPhase.ENDED) return <Muted>{m.contest_ended()}</Muted>;
+  if (contest.registerType === RegisterType.CLOSED) return <Muted>{m.contest_invitation_only()}</Muted>;
   if (!loggedIn) {
     return (
       <Muted>
-        <Link to={`/login?next=/contests/${contest.id}`}>Log in</Link> to register for this contest.
+        {rich(m.contest_log_in_to_register, {
+          login: <Link to={`/login?next=/contests/${contest.id}`}>{m.nav_log_in()}</Link>,
+        })}
       </Muted>
     );
   }
@@ -83,14 +87,12 @@ function Registration({ contest, loggedIn }: { contest: Contest; loggedIn: boole
     <Form method="post">
       <Cluster align="end" gap="md">
         {contest.registerType === RegisterType.PASSWORD && (
-          <Field label="Contest password">
+          <Field label={m.contest_form_password()}>
             <input className={css.inputWidth.md} name="password" type="password" autoComplete="off" required />
           </Field>
         )}
-        <Button>Register</Button>
-        {contest.registerType === RegisterType.PERMIT_REQUIRED && (
-          <Muted small>An administrator has to approve your registration.</Muted>
-        )}
+        <Button>{m.contest_register()}</Button>
+        {contest.registerType === RegisterType.PERMIT_REQUIRED && <Muted small>{m.contest_permit_note()}</Muted>}
       </Cluster>
     </Form>
   );
@@ -101,18 +103,18 @@ const problemColumns = (contestId: number): Column<Contest['problems'][number]>[
   { id: 'tag', header: '#', cell: (p) => <strong>{p.tag}</strong> },
   {
     id: 'title',
-    header: 'Title',
+    header: m.column_title,
     cell: (p) => <Link to={`/problems/${p.problemId}?contest=${contestId}`}>{p.title}</Link>,
   },
   {
     id: 'state',
-    header: 'Status',
+    header: m.column_status,
     align: 'right',
     cell: (p) =>
       p.state === ContestProblemState.READONLY ? (
-        <Badge>submissions closed</Badge>
+        <Badge>{m.contest_problem_readonly()}</Badge>
       ) : p.state === ContestProblemState.HIDDEN ? (
-        <Badge>hidden from participants</Badge>
+        <Badge>{m.contest_problem_hidden()}</Badge>
       ) : null,
   },
 ];
@@ -139,28 +141,28 @@ export default function Contest({ loaderData: contest, actionData }: Route.Compo
               <Time value={contest.startAt} /> → <Time value={contest.endAt} /> (
               {formatDuration((Date.parse(contest.endAt) - Date.parse(contest.startAt)) / 1000)})
             </span>
-            <span>{contest.style === ContestStyle.IOI ? 'IOI rules' : 'ICPC rules'}</span>
-            {contest.languages.length > 0 && <span>{contest.languages.map(languageName).join(', ')} only</span>}
+            <span>{contest.style === ContestStyle.IOI ? m.contest_rules_ioi() : m.contest_rules_icpc()}</span>
+            {contest.languages.length > 0 && (
+              <span>{m.contest_languages_only({ languages: contest.languages.map(languageName).join(', ') })}</span>
+            )}
             <span>
               {contest.submitCooldownSec > 0
-                ? `${formatSeconds(contest.submitCooldownSec)} between submissions`
-                : 'No wait between submissions'}
+                ? m.contest_cooldown({ wait: formatSeconds(contest.submitCooldownSec) })
+                : m.contest_no_cooldown()}
             </span>
-            <span>
-              {contest.participants} participant{contest.participants === 1 ? '' : 's'}
-            </span>
-            <span>
-              by <UserLink user={contest.owner} />
-            </span>
+            <span>{m.contest_participants_count({ count: contest.participants })}</span>
+            <span>{rich(m.common_by, { owner: <UserLink user={contest.owner} /> })}</span>
           </Cluster>
         }
         actions={
           <>
-            {boardVisible && <ButtonLink to="scoreboard">Scoreboard</ButtonLink>}
+            {boardVisible && <ButtonLink to="scoreboard">{m.common_scoreboard()}</ButtonLink>}
             {user && contest.canEnter && (
-              <ButtonLink to={`/submissions?contest=${contest.id}&user=${user.id}`}>My submissions</ButtonLink>
+              <ButtonLink to={`/submissions?contest=${contest.id}&user=${user.id}`}>
+                {m.contest_nav_my_submissions()}
+              </ButtonLink>
             )}
-            {contest.canManage && <ButtonLink to="edit">Edit</ButtonLink>}
+            {contest.canManage && <ButtonLink to="edit">{m.common_edit()}</ButtonLink>}
           </>
         }
       />
@@ -178,12 +180,12 @@ export default function Contest({ loaderData: contest, actionData }: Route.Compo
         )}
 
         {contest.canEnter && (
-          <Card flush title="Problems">
+          <Card flush title={m.nav_problems()}>
             <DataTable
               data={contest.problems}
               columns={problemColumns(contest.id)}
               rowKey={(p) => p.problemId}
-              empty={<Empty>This contest has no problems yet.</Empty>}
+              empty={<Empty>{m.contest_no_problems()}</Empty>}
             />
           </Card>
         )}

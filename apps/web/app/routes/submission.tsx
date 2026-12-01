@@ -1,13 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { VERDICT_LABEL, Verdict } from '@yato/contract';
+import { Verdict } from '@yato/contract';
 import { useEffect, useState } from 'react';
 import { Form, Link } from 'react-router';
 import { ContestNav, inContest } from '~/components/contest-nav';
 import { api, load, seed, submit } from '~/lib/api.server';
 import { contestNav } from '~/lib/contest-nav.server';
 import { highlight } from '~/lib/highlight.server';
+import { verdictName } from '~/lib/labels';
 import { api as browserApi, orpc } from '~/lib/orpc';
 import { idParam } from '~/lib/params';
+import { rich } from '~/lib/rich';
+import { m } from '~/paraglide/messages';
 import {
   Button,
   Callout,
@@ -53,11 +56,13 @@ export async function action({ request, params }: Route.ActionArgs) {
   const verdict = Object.values(Verdict).find((value) => String(value) === form.get('verdict'));
   return {
     ...(await submit(request, (o) => api.submission.setComment({ id, comment, verdict }, o))),
-    message: 'Saved.',
+    message: m.common_saved(),
   };
 }
 
-export const meta: Route.MetaFunction = ({ loaderData }) => [{ title: `Submission #${loaderData?.id ?? ''}` }];
+export const meta: Route.MetaFunction = ({ loaderData }) => [
+  { title: m.submission_title({ id: loaderData?.id ?? '' }) },
+];
 
 const isPending = (verdict: Verdict) => verdict === Verdict.WJ || verdict === Verdict.JUDGING;
 
@@ -126,7 +131,9 @@ const resultColumns = (testcaseBase: string | null): Column<Result>[] => [
     header: '#',
     cell: (r) =>
       testcaseBase ? (
-        <Link to={`${testcaseBase}/${r.testcaseId}`} aria-label={`Testcase ${r.ordinal + 1}`}>
+        <Link
+          to={`${testcaseBase}/${r.testcaseId}`}
+          aria-label={m.submission_testcase_label({ number: r.ordinal + 1 })}>
           {r.ordinal + 1}
         </Link>
       ) : (
@@ -135,13 +142,19 @@ const resultColumns = (testcaseBase: string | null): Column<Result>[] => [
   },
   {
     id: 'verdict',
-    header: 'Verdict',
+    header: m.column_verdict,
     sortValue: (r) => r.verdict,
     cell: (r) => <VerdictBadge verdict={r.verdict} long />,
   },
-  { id: 'time', header: 'Time', align: 'right', sortValue: (r) => r.timeMs, cell: (r) => `${r.timeMs} ms` },
-  { id: 'memory', header: 'Memory', align: 'right', sortValue: (r) => r.memoryKb, cell: (r) => `${r.memoryKb} KB` },
-  { id: 'message', header: 'Message', cell: (r) => <Muted>{r.message}</Muted> },
+  { id: 'time', header: m.column_time, align: 'right', sortValue: (r) => r.timeMs, cell: (r) => `${r.timeMs} ms` },
+  {
+    id: 'memory',
+    header: m.column_memory,
+    align: 'right',
+    sortValue: (r) => r.memoryKb,
+    cell: (r) => `${r.memoryKb} KB`,
+  },
+  { id: 'message', header: m.column_message, cell: (r) => <Muted>{r.message}</Muted> },
 ];
 
 export default function Submission({ loaderData, actionData }: Route.ComponentProps) {
@@ -174,7 +187,7 @@ export default function Submission({ loaderData, actionData }: Route.ComponentPr
       ? [
           {
             id: 'message',
-            label: submission.verdict === Verdict.CE ? 'Compiler output' : 'Judge message',
+            label: submission.verdict === Verdict.CE ? m.submission_compiler_output() : m.submission_judge_message(),
             content: (
               <CardBody>
                 <pre className={css.preWrap}>{submission.compileMessage}</pre>
@@ -187,7 +200,9 @@ export default function Submission({ loaderData, actionData }: Route.ComponentPr
       ? [
           {
             id: 'testcases',
-            label: run ? `Testcases (${results.length} of ${run.total})` : `Testcases (${results.length})`,
+            label: run
+              ? m.submission_testcases_progress({ done: results.length, total: run.total })
+              : m.submission_testcases({ count: results.length }),
             content: (
               <DataTable
                 data={results}
@@ -203,14 +218,10 @@ export default function Submission({ loaderData, actionData }: Route.ComponentPr
       : []),
     {
       id: 'source',
-      label: 'Source code',
+      label: m.submission_source(),
       content: (
         <CardBody>
-          {codeHtml === null ? (
-            <Muted>The source code of this submission is not public.</Muted>
-          ) : (
-            <CodeView html={codeHtml} />
-          )}
+          {codeHtml === null ? <Muted>{m.submission_source_private()}</Muted> : <CodeView html={codeHtml} />}
         </CardBody>
       ),
     },
@@ -220,20 +231,20 @@ export default function Submission({ loaderData, actionData }: Route.ComponentPr
     <>
       {contest && <ContestNav contest={contest} current={submission.problem.id} />}
       <PageHeader
-        title={`Submission #${submission.id}`}
-        meta={
-          <>
-            <UserLink user={submission.user} /> on{' '}
+        title={m.submission_title({ id: submission.id })}
+        meta={rich(m.submission_meta, {
+          user: <UserLink user={submission.user} />,
+          problem: (
             <Link to={`/problems/${submission.problem.id}${inContest(contest)}`}>
               {submission.problem.id}. {submission.problem.title}
-            </Link>{' '}
-            · <Time value={submission.createdAt} />
-          </>
-        }
+            </Link>
+          ),
+          time: <Time value={submission.createdAt} />,
+        })}
         actions={
           submission.canRejudge && (
             <Button variant="secondary" busy={rejudge.isPending} onClick={() => rejudge.mutate({ id })}>
-              Rejudge
+              {m.submission_rejudge()}
             </Button>
           )
         }
@@ -246,11 +257,11 @@ export default function Submission({ loaderData, actionData }: Route.ComponentPr
         <div aria-live="polite">
           <Stats
             items={[
-              ['Verdict', <VerdictBadge key="v" verdict={submission.verdict} long />],
-              ['Score', Math.round(submission.score * 100) / 100],
-              ['Total time', `${submission.timeMs} ms`],
-              ['Peak memory', `${submission.memoryKb} KB`],
-              ['Language', languageName(submission.language)],
+              [m.column_verdict(), <VerdictBadge key="v" verdict={submission.verdict} long />],
+              [m.column_score(), Math.round(submission.score * 100) / 100],
+              [m.submission_total_time(), `${submission.timeMs} ms`],
+              [m.submission_peak_memory(), `${submission.memoryKb} KB`],
+              [m.column_language(), languageName(submission.language)],
             ]}
           />
         </div>
@@ -258,16 +269,16 @@ export default function Submission({ loaderData, actionData }: Route.ComponentPr
         {pending && (
           <Callout>
             {submission.verdict === Verdict.WJ
-              ? 'Waiting for a judge…'
+              ? m.submission_waiting()
               : run
-                ? `Judging… ${run.results.length} of ${run.total} testcases done.`
-                : 'Judging…'}{' '}
-            This page updates by itself.
+                ? m.submission_judging_progress({ done: run.results.length, total: run.total })
+                : m.submission_judging()}{' '}
+            {m.submission_updates()}
           </Callout>
         )}
 
         {submission.comment && (
-          <Card title="Comment from the judges">
+          <Card title={m.submission_comment_title()}>
             <p className={css.preWrap}>{submission.comment}</p>
           </Card>
         )}
@@ -278,24 +289,24 @@ export default function Submission({ loaderData, actionData }: Route.ComponentPr
         </Card>
 
         {submission.canRejudge && (
-          <Card title="Review">
+          <Card title={m.submission_review()}>
             <Form method="post">
               <Stack>
-                <Field label="Comment (shown to the author)">
+                <Field label={m.submission_comment_field()}>
                   <textarea name="comment" rows={3} maxLength={2000} defaultValue={submission.comment} />
                 </Field>
-                <Field label="Override verdict">
+                <Field label={m.submission_override()}>
                   <select className={css.inputWidth.auto} name="verdict" defaultValue="">
-                    <option value="">Keep the judge's verdict</option>
+                    <option value="">{m.submission_keep_verdict()}</option>
                     {Object.values(Verdict).map((verdict) => (
                       <option key={verdict} value={verdict}>
-                        {VERDICT_LABEL[verdict]}
+                        {verdictName(verdict)}
                       </option>
                     ))}
                   </select>
                 </Field>
                 <div>
-                  <Button variant="secondary">Save review</Button>
+                  <Button variant="secondary">{m.submission_save_review()}</Button>
                 </div>
               </Stack>
             </Form>

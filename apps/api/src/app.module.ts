@@ -12,6 +12,7 @@ import { BoardModule } from './modules/board/board.module.js';
 import { ContestModule } from './modules/contest/contest.module.js';
 import { JudgeModule } from './modules/judge/judge.module.js';
 import { ProblemModule } from './modules/problem/problem.module.js';
+import { SiteModule } from './modules/site/site.module.js';
 import { SubmissionModule } from './modules/submission/submission.module.js';
 import { UserModule } from './modules/user/user.module.js';
 import { StorageModule } from './storage/storage.module.js';
@@ -30,6 +31,7 @@ import { StorageModule } from './storage/storage.module.js';
     AuthModule,
     UserModule,
     ProblemModule,
+    SiteModule,
     SubmissionModule,
     ContestModule,
     BoardModule,

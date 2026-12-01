@@ -1,5 +1,6 @@
 import { Form, useNavigation } from 'react-router';
 import { isoToLocalInput } from '~/lib/time';
+import { m } from '~/paraglide/messages';
 import { Button, Card, CheckField, css, Field, Grid, Notice, Stack, useRoot } from '~/ui';
 
 export interface BoardFormValues {
@@ -30,14 +31,14 @@ export function BoardForm({
       <Form method="post">
         <Stack>
           <Notice result={result} />
-          <Field label="Title">
+          <Field label={m.form_title()}>
             <input name="title" defaultValue={values.title} maxLength={200} required />
           </Field>
-          <Field label="Announcement" hint="Markdown; shown above the table.">
+          <Field label={m.board_form_announcement()} hint={m.board_form_announcement_hint()}>
             <textarea className={css.monoInput} name="announce" rows={5} defaultValue={values.announce} />
           </Field>
           <Grid columns={2}>
-            <Field label="Count submissions from" hint={`Times are in ${timeZone}.`}>
+            <Field label={m.board_form_from()} hint={m.form_times_in_zone({ zone: timeZone })}>
               <input
                 type="datetime-local"
                 name="startAt"
@@ -45,7 +46,7 @@ export function BoardForm({
                 required
               />
             </Field>
-            <Field label="Until" hint="Not included: submissions count up to this moment.">
+            <Field label={m.board_form_until()} hint={m.board_form_until_hint()}>
               <input
                 type="datetime-local"
                 name="endAt"
@@ -54,16 +55,18 @@ export function BoardForm({
               />
             </Field>
           </Grid>
-          <Field label="Problems" hint='One per line: "<problem id> [note]". Columns appear in this order.'>
+          <Field
+            label={m.form_problems()}
+            hint={m.board_form_problems_hint({ syntax: m.board_form_problems_syntax() })}>
             <textarea
               className={css.monoInput}
               name="problems"
               rows={6}
-              placeholder={'12\n15 warm-up\n9'}
+              placeholder={m.board_form_problems_placeholder()}
               defaultValue={values.problems}
             />
           </Field>
-          <Field label="Users" hint="Numeric user ids, separated by spaces, commas or new lines.">
+          <Field label={m.board_form_users()} hint={m.board_form_users_hint()}>
             <textarea
               className={css.monoInput}
               name="users"
@@ -72,11 +75,7 @@ export function BoardForm({
               defaultValue={values.users}
             />
           </Field>
-          <CheckField
-            name="allowJoin"
-            defaultChecked={values.allowJoin}
-            label="Let users add themselves to this scoreboard"
-          />
+          <CheckField name="allowJoin" defaultChecked={values.allowJoin} label={m.board_form_allow_join()} />
           <div>
             <Button busy={busy}>{submitLabel}</Button>
           </div>

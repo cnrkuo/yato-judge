@@ -15,9 +15,12 @@ import {
 } from 'react-router';
 import type { Route } from './+types/root';
 import { api, as } from './lib/api.server';
+import './lib/locale';
 import { userPath } from './lib/params';
 import { SITE_NAME, SITE_TIMEZONE } from './lib/site.server';
 import { formatOffset } from './lib/time';
+import { m } from './paraglide/messages';
+import { getLocale } from './paraglide/runtime';
 import '@fontsource/jetbrains-mono/400.css';
 import '@fontsource/jetbrains-mono/400-italic.css';
 import '@fontsource/jetbrains-mono/600.css';
@@ -37,7 +40,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   };
 }
 
-export const meta: Route.MetaFunction = ({ loaderData }) => [{ title: loaderData?.siteName ?? 'Online Judge' }];
+export const meta: Route.MetaFunction = ({ loaderData }) => [{ title: loaderData?.siteName ?? m.site_name_fallback() }];
 
 /** Only refetch the session after a mutation, not on every navigation. */
 export function shouldRevalidate({ formMethod }: { formMethod?: string }) {
@@ -56,7 +59,7 @@ export const links: Route.LinksFunction = () => [
 export function Layout({ children }: { children: ReactNode }) {
   return (
     // Dark mode only: Bootstrap's dark palette, fixed for every visitor.
-    <html lang="en" data-bs-theme="dark">
+    <html lang={getLocale()} data-bs-theme="dark">
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
@@ -98,11 +101,11 @@ function Hydrated({ children }: { children: ReactNode }) {
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) => (isActive ? shell.navLinkActive : shell.navLink);
 
-const navLinks = [
-  { to: '/problems', label: 'Problems' },
-  { to: '/submissions', label: 'Submissions' },
-  { to: '/contests', label: 'Contests' },
-  { to: '/scoreboards', label: 'Scoreboards' },
+const navLinks = () => [
+  { to: '/problems', label: m.nav_problems() },
+  { to: '/submissions', label: m.nav_submissions() },
+  { to: '/contests', label: m.nav_contests() },
+  { to: '/scoreboards', label: m.nav_scoreboards() },
 ];
 
 export default function App({ loaderData }: Route.ComponentProps) {
@@ -123,19 +126,19 @@ export default function App({ loaderData }: Route.ComponentProps) {
       <TooltipProvider delay={200}>
         <div className={shell.page}>
           <header className={shell.header}>
-            <nav aria-label="Main" className={`${css.container} ${shell.nav}`}>
+            <nav aria-label={m.nav_main()} className={`${css.container} ${shell.nav}`}>
               <Link to="/" className={shell.brand}>
                 {siteName}
               </Link>
               <div className={shell.navLinks}>
-                {navLinks.map((link) => (
+                {navLinks().map((link) => (
                   <NavLink key={link.to} to={link.to} className={navLinkClass}>
                     {link.label}
                   </NavLink>
                 ))}
                 {user && user.level >= UserLevel.ADMIN && (
                   <NavLink to="/admin" className={navLinkClass}>
-                    Admin
+                    {m.nav_admin()}
                   </NavLink>
                 )}
               </div>
@@ -146,21 +149,21 @@ export default function App({ loaderData }: Route.ComponentProps) {
                       {user.username}
                     </NavLink>
                     <NavLink to="/settings" className={navLinkClass}>
-                      Settings
+                      {m.nav_settings()}
                     </NavLink>
                     <Form method="post" action="/logout">
                       <Button variant="secondary" size="sm">
-                        Log out
+                        {m.nav_log_out()}
                       </Button>
                     </Form>
                   </>
                 ) : (
                   <>
                     <NavLink to="/login" className={navLinkClass}>
-                      Log in
+                      {m.nav_log_in()}
                     </NavLink>
                     <ButtonLink to="/register" size="sm">
-                      Register
+                      {m.nav_register()}
                     </ButtonLink>
                   </>
                 )}
@@ -182,10 +185,15 @@ export default function App({ loaderData }: Route.ComponentProps) {
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  let title = 'Something went wrong';
-  let detail = 'An unexpected error occurred. Please try again.';
+  let title: string = m.error_title();
+  let detail: string = m.error_detail();
   if (isRouteErrorResponse(error)) {
-    title = error.status === 404 ? 'Not found' : error.status === 403 ? 'Access denied' : `Error ${error.status}`;
+    title =
+      error.status === 404
+        ? m.error_not_found()
+        : error.status === 403
+          ? m.error_access_denied()
+          : m.error_status({ status: error.status });
     detail = typeof error.data === 'string' && error.data ? error.data : error.statusText || detail;
   } else if (import.meta.env.DEV && error instanceof Error) {
     detail = error.message;
@@ -196,7 +204,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
       <p className={css.muted}>{detail}</p>
       <p>
         <a className={css.button({ variant: 'secondary' })} href="/">
-          Back to the home page
+          {m.error_home()}
         </a>
       </p>
     </main>

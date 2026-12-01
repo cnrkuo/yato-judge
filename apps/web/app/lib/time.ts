@@ -7,8 +7,10 @@
  * is an instant viewed in a zone, so formatting, rounding and adding days
  * follow that zone's calendar, daylight-saving changes included.
  */
+
 import { TZDate } from '@date-fns/tz';
 import { addDays, addHours, addYears, format, startOfHour } from 'date-fns';
+import { m } from '~/paraglide/messages';
 
 const LOCAL_INPUT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/;
 
@@ -24,7 +26,7 @@ export type LocalTime = { ok: true; iso: string } | { ok: false; error: string }
  */
 export function parseLocalInput(value: string, timeZone: string): LocalTime {
   const match = LOCAL_INPUT.exec(value);
-  if (!match) return { ok: false, error: 'Enter a date and a time' };
+  if (!match) return { ok: false, error: m.time_error_missing() };
   const [y, mo, d, h, mi, s] = match.slice(1).map((part) => Number(part ?? 0)) as [
     number,
     number,
@@ -35,7 +37,7 @@ export function parseLocalInput(value: string, timeZone: string): LocalTime {
   ];
   const calendar = new Date(Date.UTC(y, mo - 1, d, h, mi, s));
   if (calendar.getUTCMonth() !== mo - 1 || calendar.getUTCDate() !== d || calendar.getUTCHours() !== h) {
-    return { ok: false, error: `${value.replace('T', ' ')} is not a valid date and time` };
+    return { ok: false, error: m.time_error_invalid({ value: value.replace('T', ' ') }) };
   }
   const zoned = TZDate.tz(timeZone, y, mo - 1, d, h, mi, s);
   // TZDate moves a skipped wall time forward; reading it back shows that.
@@ -43,7 +45,7 @@ export function parseLocalInput(value: string, timeZone: string): LocalTime {
   if (format(zoned, "yyyy-MM-dd'T'HH:mm:ss") !== written) {
     return {
       ok: false,
-      error: `${value.replace('T', ' ')} does not exist in ${timeZone}: the clocks skip it when daylight-saving time starts`,
+      error: m.time_error_skipped({ value: value.replace('T', ' '), zone: timeZone }),
     };
   }
   return { ok: true, iso: toUtcIso(zoned) };
@@ -92,9 +94,9 @@ export function formatElapsed(totalSeconds: number, withSeconds = false): string
 
 /** A short wait in its largest whole unit: "45 s", "90 s", "2 min", "1 h". */
 export function formatSeconds(seconds: number): string {
-  if (seconds > 0 && seconds % 3600 === 0) return `${seconds / 3600} h`;
-  if (seconds > 0 && seconds % 60 === 0) return `${seconds / 60} min`;
-  return `${seconds} s`;
+  if (seconds > 0 && seconds % 3600 === 0) return m.wait_hours({ count: seconds / 3600 });
+  if (seconds > 0 && seconds % 60 === 0) return m.wait_minutes({ count: seconds / 60 });
+  return m.wait_seconds({ count: seconds });
 }
 
 export function formatDuration(totalSeconds: number): string {
@@ -102,7 +104,11 @@ export function formatDuration(totalSeconds: number): string {
   const days = Math.floor(seconds / 86400);
   const hours = Math.floor((seconds % 86400) / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
-  return [days ? `${days}d` : '', hours ? `${hours}h` : '', minutes || (!days && !hours) ? `${minutes}m` : '']
+  return [
+    days ? m.duration_days({ count: days }) : '',
+    hours ? m.duration_hours({ count: hours }) : '',
+    minutes || (!days && !hours) ? m.duration_minutes({ count: minutes }) : '',
+  ]
     .filter(Boolean)
     .join(' ');
 }

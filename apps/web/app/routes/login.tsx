@@ -1,6 +1,8 @@
 import { Form, Link, redirect, useNavigation } from 'react-router';
 import { api, as, submit } from '~/lib/api.server';
+import { rich } from '~/lib/rich';
 import { getToken, startSession } from '~/lib/session.server';
+import { m } from '~/paraglide/messages';
 import { Button, Card, Field, Measure, Muted, Notice, Stack } from '~/ui';
 import type { Route } from './+types/login';
 
@@ -30,34 +32,32 @@ export async function action({ request }: Route.ActionArgs) {
   return redirect(safeNext(form.get('next')), { headers: { 'Set-Cookie': await startSession(result.data.token) } });
 }
 
-export const meta: Route.MetaFunction = () => [{ title: 'Log in' }];
+export const meta: Route.MetaFunction = () => [{ title: m.login_title() }];
 
 export default function Login({ loaderData, actionData }: Route.ComponentProps) {
   const busy = useNavigation().state !== 'idle';
   return (
     <Measure size="form">
       <Stack>
-        <h1>Log in</h1>
+        <h1>{m.login_title()}</h1>
         <Card>
           <Form method="post">
             <Stack>
               <input type="hidden" name="next" value={loaderData.next} />
               <Notice result={actionData} />
-              <Field label="E-mail or username">
+              <Field label={m.login_identifier()}>
                 <input name="identifier" autoComplete="username" required />
               </Field>
-              <Field label="Password">
+              <Field label={m.form_password()}>
                 <input name="password" type="password" autoComplete="current-password" required />
               </Field>
               <Button block busy={busy}>
-                Log in
+                {m.login_submit()}
               </Button>
             </Stack>
           </Form>
         </Card>
-        <Muted small>
-          No account yet? <Link to="/register">Register</Link>
-        </Muted>
+        <Muted small>{rich(m.login_no_account, { register: <Link to="/register">{m.nav_register()}</Link> })}</Muted>
       </Stack>
     </Measure>
   );

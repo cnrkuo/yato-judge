@@ -10,8 +10,10 @@
  * brackets, indentation. No TypeScript/CSS/HTML/JSON language services and
  * no LSP client are bundled.
  */
+
 import { shikiToMonaco, textmateThemeToMonacoTheme } from '@shikijs/monaco';
 import * as monaco from 'monaco-editor/editor';
+import { m } from '~/paraglide/messages';
 import 'monaco-editor/features/register.all';
 import 'monaco-editor/languages/definitions/cpp/register';
 import 'monaco-editor/languages/definitions/python/register';
@@ -145,7 +147,7 @@ export async function mountCodeEditor(
     value: source.value,
     language,
     theme: THEME,
-    ariaLabel: source.getAttribute('aria-label') ?? 'Source code',
+    ariaLabel: source.getAttribute('aria-label') ?? m.code_source(),
     placeholder: source.placeholder,
     fontFamily: style.fontFamily,
     fontSize: Number.parseFloat(style.fontSize),
