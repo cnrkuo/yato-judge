@@ -328,18 +328,12 @@ export function UserLink({ user }: { user: { id: number; username: string } }) {
   return <Link to={userPath(user.username)}>{user.username}</Link>;
 }
 
-/**
- * Timestamp in the site time zone. The zone and its offset are in the
- * tooltip; `withZone` also prints the offset, for times people plan around
- * (a contest's start and end).
- */
-export function Time({ value, withZone = false }: { value: string; withZone?: boolean }) {
+export function Time({ value }: { value: string }) {
   const { timeZone } = useRoot();
   const offset = formatOffset(value, timeZone);
   return (
     <time dateTime={value} title={`${timeZone} (${offset})`} className={cx(css.nowrap, css.numeric)}>
       {formatDateTime(value, timeZone)}
-      {withZone && <span className={css.muted}> {offset}</span>}
     </time>
   );
 }

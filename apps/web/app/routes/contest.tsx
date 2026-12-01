@@ -136,7 +136,7 @@ export default function Contest({ loaderData: contest, actionData }: Route.Compo
           <Cluster>
             <PhaseBadge phase={contest.phase} />
             <span>
-              <Time value={contest.startAt} withZone /> → <Time value={contest.endAt} withZone /> (
+              <Time value={contest.startAt} /> → <Time value={contest.endAt} /> (
               {formatDuration((Date.parse(contest.endAt) - Date.parse(contest.startAt)) / 1000)})
             </span>
             <span>{contest.style === ContestStyle.IOI ? 'IOI rules' : 'ICPC rules'}</span>
