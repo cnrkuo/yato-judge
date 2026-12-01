@@ -6,6 +6,7 @@ import { ConflictError, ForbiddenError, TooManyRequestsError, UnauthorizedError 
 import { config } from '../../config.js';
 import { UserRepository, type UserRow } from '../user/user.repository.js';
 import { AuthLimits } from './auth-limits.js';
+import { LabGate } from './lab-gate.js';
 import { SessionRepository } from './session.repository.js';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -16,6 +17,7 @@ export class AuthService {
     private readonly users: UserRepository,
     private readonly sessions: SessionRepository,
     private readonly limits: AuthLimits,
+    private readonly gate: LabGate,
   ) {}
 
   async register(input: { email: string; username: string; password: string }, address: string) {
@@ -62,6 +64,11 @@ export class AuthService {
     }
     this.limits.loginSucceeded(address, input.identifier, user.id);
     if (user.level <= UserLevel.BANNED) throw new ForbiddenError('This account has been banned');
+    // The password was right; an exam held in the lab still keeps the account there.
+    const { blockedBy } = await this.gate.check(user, address);
+    if (blockedBy !== null) {
+      throw new ForbiddenError(`During ${blockedBy}, this account can only be used in the computer lab.`);
+    }
     // Accounts imported from the PHP system upgrade to the current scheme on first login.
     if (isLegacyHash(user.passwordHash)) {
       await this.users.update(user.id, { passwordHash: await hashPassword(input.password) });
@@ -73,11 +80,17 @@ export class AuthService {
     if (token) await this.sessions.delete(sha256(token));
   }
 
-  /** Resolves a bearer token to an actor; unknown tokens resolve to the guest. */
-  async resolve(token: string | undefined): Promise<Actor> {
+  /**
+   * Resolves a bearer token to an actor; unknown tokens resolve to the guest.
+   * So does a session used outside the lab during an exam the user takes
+   * part in. The session stays: it counts again once the exam is over.
+   */
+  async resolve(token: string | undefined, address: string): Promise<Actor> {
     if (!token) return GUEST;
     const user = await this.sessions.findUser(sha256(token));
-    return user ? toActor(user) : GUEST;
+    if (!user) return GUEST;
+    const { blockedBy } = await this.gate.check(user, address);
+    return blockedBy === null ? toActor(user) : GUEST;
   }
 
   private async openSession(user: UserRow) {
