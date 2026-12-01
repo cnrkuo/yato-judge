@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hostOffset, type Network, networkContains, parseAddress, parseNetwork } from './networks.js';
+import { canonicalAddress, hostOffset, type Network, networkContains, parseAddress, parseNetwork } from './networks.js';
 
 /** A network the test knows to be valid. */
 function net(text: string): Network {
@@ -80,5 +80,17 @@ describe('hostOffset', () => {
 
   it('is null outside the network', () => {
     expect(hostOffset(lab, '10.1.6.37')).toBeNull();
+  });
+});
+
+describe('canonicalAddress', () => {
+  it('writes an address one way only: mapped IPv6 as IPv4, IPv6 in its shortest form', () => {
+    expect(canonicalAddress('::ffff:10.1.5.37')).toBe('10.1.5.37');
+    expect(canonicalAddress('FD00:0:0:0:0:0:0:1')).toBe('fd00::1');
+    expect(canonicalAddress('192.168.222.27')).toBe('192.168.222.27');
+  });
+
+  it('is null for what is not an address', () => {
+    expect(canonicalAddress('lab 301')).toBeNull();
   });
 });
