@@ -57,6 +57,10 @@ export const isoToLocalInput = (iso: string, timeZone: string) =>
 export const formatDateTime = (iso: string, timeZone: string) =>
   format(new TZDate(iso, timeZone), 'yyyy-MM-dd HH:mm:ss');
 
+/** `2026-11-23 12:00` in `timeZone`: to the minute, for schedules. */
+export const formatDateTimeMinutes = (iso: string, timeZone: string) =>
+  format(new TZDate(iso, timeZone), 'yyyy-MM-dd HH:mm');
+
 /** The zone's offset at that instant: `UTC+08:00`, `UTC−05:00`, or `UTC`. */
 export function formatOffset(iso: string, timeZone: string): string {
   const offset = format(new TZDate(iso, timeZone), 'xxx');
