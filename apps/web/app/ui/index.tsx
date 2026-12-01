@@ -14,7 +14,7 @@ import {
 } from 'react';
 import { Link, useRouteLoaderData } from 'react-router';
 import { userPath } from '~/lib/params';
-import { formatDateTime, formatOffset } from '~/lib/time';
+import { formatDateTime, formatDateTimeMinutes, formatOffset } from '~/lib/time';
 import type { loader as rootLoader } from '~/root';
 import { type ButtonVariant, css, type Tone, type VerdictKind } from './classes';
 import { Tip } from './overlays';
@@ -308,6 +308,20 @@ export function Stats({ items }: { items: [label: string, value: ReactNode][] })
   );
 }
 
+/** Facts as label and value, one per row: the content of a "Details" card. */
+export function Details({ items }: { items: [label: string, value: ReactNode][] }) {
+  return (
+    <dl className={css.details}>
+      {items.map(([label, value]) => (
+        <div key={label} className={css.detailsRow}>
+          <dt className={css.detailsLabel}>{label}</dt>
+          <dd className={css.detailsValue}>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 export function Empty({ children }: { children: ReactNode }) {
   return <p className={css.empty}>{children}</p>;
 }
@@ -328,12 +342,13 @@ export function UserLink({ user }: { user: { id: number; username: string } }) {
   return <Link to={userPath(user.username)}>{user.username}</Link>;
 }
 
-export function Time({ value }: { value: string }) {
+/** `minute` leaves out the seconds, for schedules. */
+export function Time({ value, precision = 'second' }: { value: string; precision?: 'second' | 'minute' }) {
   const { timeZone } = useRoot();
   const offset = formatOffset(value, timeZone);
   return (
     <time dateTime={value} title={`${timeZone} (${offset})`} className={cx(css.nowrap, css.numeric)}>
-      {formatDateTime(value, timeZone)}
+      {precision === 'minute' ? formatDateTimeMinutes(value, timeZone) : formatDateTime(value, timeZone)}
     </time>
   );
 }

@@ -136,6 +136,11 @@ export const css = {
 
   // ---- data display
   stat: 'card card-body py-2',
+  /** A "Details" card: label left, value right, a rule between rows. */
+  details: 'oj-details mb-0',
+  detailsRow: 'oj-details-row',
+  detailsLabel: 'fw-normal text-body-secondary',
+  detailsValue: 'mb-0 text-end',
   statLabel: 'small text-body-secondary',
   statValue: 'fs-5 fw-semibold mb-0',
   empty: 'text-center text-body-secondary py-5 mb-0',
