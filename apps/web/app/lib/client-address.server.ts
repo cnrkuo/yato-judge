@@ -1,8 +1,30 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { isIP } from 'node:net';
+import { type Network, networkContains, parseNetwork } from '@yato/contract';
 
-/** Whether `address` is loopback, private or link-local: a proxy of ours, whose forwarding headers we believe. */
+let configured: { text: string; networks: Network[] } | undefined;
+/** `TRUSTED_PROXIES`: addresses or networks separated by commas or spaces; empty when unset. */
+function trustedProxies(): Network[] {
+  const text = process.env.TRUSTED_PROXIES?.trim() ?? '';
+  if (configured?.text !== text) {
+    configured = {
+      text,
+      networks: text.split(/[\s,]+/).flatMap((entry) => (entry ? (parseNetwork(entry) ?? []) : [])),
+    };
+  }
+  return configured.networks;
+}
+
+/**
+ * Whether `address` is a proxy of ours, whose forwarding headers we believe:
+ * one of `TRUSTED_PROXIES` when that is set, else any loopback, private or
+ * link-local address. Set it for lab exams: machines in a private lab
+ * network are otherwise taken for proxies, and could claim another
+ * machine's address.
+ */
 export function trusted(address: string | undefined): boolean {
+  const proxies = trustedProxies();
+  if (proxies.length > 0) return !!address && proxies.some((network) => networkContains(network, address));
   const ip = (address ?? '').replace(/^::ffff:/, '');
   if (isIP(ip) === 6) return ip === '::1' || /^f[cd]/i.test(ip) || /^fe80:/i.test(ip);
 

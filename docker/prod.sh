@@ -37,6 +37,10 @@ SITE_TIMEZONE=Asia/Taipei
 # Largest testdata archive or attachment upload; every other request body is
 # held to 2 MiB.
 # MAX_UPLOAD_MB=256
+# Addresses or networks of the reverse proxy in front of the Web app, whose
+# X-Forwarded-For is believed; unset believes any private address. Set it
+# for lab exams, so lab machines cannot claim each other's addresses.
+# TRUSTED_PROXIES=172.18.0.1
 # JUDGE_TIMEOUT_SEC=600
 # Seconds a user must wait between two submissions (administrators are exempt; 0 = no limit).
 # SUBMIT_INTERVAL_SEC=60
