@@ -3,6 +3,7 @@ import {
   defaultBoardWindow,
   defaultContestWindow,
   formatDateTime,
+  formatDateTimeMinutes,
   formatDuration,
   formatElapsed,
   formatOffset,
@@ -112,5 +113,11 @@ describe('formatElapsed', () => {
     expect(formatElapsed(65 * 60 + 9)).toBe('1:05');
     expect(formatElapsed(65 * 60 + 9, true)).toBe('1:05:09');
     expect(formatElapsed(26 * 3600)).toBe('26:00');
+  });
+});
+
+describe('formatDateTimeMinutes', () => {
+  it('writes the wall-clock time in the zone, to the minute', () => {
+    expect(formatDateTimeMinutes('2026-11-23T04:00:59Z', 'Asia/Taipei')).toBe('2026-11-23 12:00');
   });
 });

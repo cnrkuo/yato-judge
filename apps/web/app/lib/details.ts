@@ -1,0 +1,48 @@
+import { AccessLevel, ContestStyle, type Language, languageName, ScoreMode } from '@yato/contract';
+import { formatDuration, formatSeconds } from './time';
+
+/**
+ * The facts of the "Details" cards on the contest and problem pages, as
+ * label and text. The pages add the people (organizer, author) as links.
+ */
+
+type Fact = [label: string, value: string];
+
+export function contestDetails(contest: {
+  style: ContestStyle;
+  penaltySec: number;
+  languages: readonly Language[];
+  submitCooldownSec: number;
+  freezeSec: number;
+  lab: boolean;
+  participants: number;
+}): Fact[] {
+  const penalty = Math.round(contest.penaltySec / 60);
+  return [
+    [
+      'Rules',
+      contest.style === ContestStyle.IOI ? 'IOI' : penalty > 0 ? `ICPC, ${penalty} min penalty` : 'ICPC, no penalty',
+    ],
+    ['Languages', contest.languages.length > 0 ? contest.languages.map(languageName).join(', ') : 'Any'],
+    ['Cooldown', contest.submitCooldownSec > 0 ? formatSeconds(contest.submitCooldownSec) : 'None'],
+    ['Freeze', contest.freezeSec > 0 ? `Last ${formatDuration(contest.freezeSec)}` : 'None'],
+    ['Where', contest.lab ? 'Computer lab only' : 'Anywhere'],
+    ['Participants', String(contest.participants)],
+  ];
+}
+
+export function problemDetails(problem: {
+  timeLimitMs: number;
+  memoryLimitKb: number;
+  scoreMode: string;
+  hasChecker: boolean;
+  contentAccess: number;
+}): Fact[] {
+  return [
+    ['Time limit', `${problem.timeLimitMs} ms`],
+    ['Memory limit', `${Math.round(problem.memoryLimitKb / 1024)} MB`],
+    ['Scoring', problem.scoreMode === ScoreMode.GROUP_MIN ? 'Subtasks' : 'Per testcase'],
+    ['Checker', problem.hasChecker ? 'Special judge' : 'Standard'],
+    ...(problem.contentAccess === AccessLevel.OPEN ? [] : [['Visibility', 'Hidden'] satisfies Fact]),
+  ];
+}
