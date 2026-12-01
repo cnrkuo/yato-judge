@@ -146,5 +146,14 @@ export function hostOffset(network: Network, address: string): number | null {
   return Number((parsed.value - network.base) & 0xffffffffn);
 }
 
+/**
+ * The one way an address is written: an IPv4-mapped IPv6 address as IPv4,
+ * IPv6 in its shortest lowercase form. `null` for what is not an address.
+ */
+export function canonicalAddress(text: string): string | null {
+  const address = parseAddress(text);
+  return address && format(address);
+}
+
 /** How many addresses the network holds. */
 export const networkSize = (network: Network): bigint => 1n << BigInt(BITS[network.version] - network.prefix);
