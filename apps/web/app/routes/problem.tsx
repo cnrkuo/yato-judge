@@ -1,18 +1,19 @@
-import { AccessLevel, LANGUAGES, ScoreMode } from '@yato/contract';
+import { LANGUAGES, ScoreMode } from '@yato/contract';
 import { Form, Link, redirect, useNavigation } from 'react-router';
 import { ContestNav } from '~/components/contest-nav';
 import { Markdown } from '~/components/markdown';
 import { api, load, submit } from '~/lib/api.server';
 import { contestNav } from '~/lib/contest-nav.server';
+import { problemDetails } from '~/lib/details';
 import { renderMarkdown } from '~/lib/markdown.server';
 import { idParam, positive } from '~/lib/params';
 import {
-  Badge,
   Button,
   ButtonLink,
   Card,
   CardBody,
   Cluster,
+  Details,
   Muted,
   Notice,
   PageHeader,
@@ -107,18 +108,6 @@ export default function Problem({ loaderData, actionData }: Route.ComponentProps
             <Muted>#{problem.id}</Muted> {problem.title}
           </>
         }
-        meta={
-          <Cluster>
-            <span>Time limit {problem.timeLimitMs} ms</span>
-            <span>Memory limit {Math.round(problem.memoryLimitKb / 1024)} MB</span>
-            <span>{problem.scoreMode === ScoreMode.GROUP_MIN ? 'Subtask scoring' : 'Per-testcase scoring'}</span>
-            {problem.hasChecker && <span>Special judge</span>}
-            <span>
-              by <UserLink user={problem.owner} />
-            </span>
-            {problem.contentAccess !== AccessLevel.OPEN && <Badge>hidden</Badge>}
-          </Cluster>
-        }
         actions={
           <>
             <ButtonLink to={`/submissions?problem=${problem.id}`}>Submissions</ButtonLink>
@@ -157,6 +146,10 @@ export default function Problem({ loaderData, actionData }: Route.ComponentProps
         </Stack>
 
         <Stack gap="lg">
+          <Card title="Details">
+            <Details items={[...problemDetails(problem), ['Author', <UserLink key="owner" user={problem.owner} />]]} />
+          </Card>
+
           {problem.scoreMode === ScoreMode.GROUP_MIN && problem.scoreGroups.length > 0 && (
             <Card flush title="Subtasks">
               <DataTable
