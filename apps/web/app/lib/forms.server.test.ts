@@ -46,22 +46,6 @@ describe('parseContestForm', () => {
     });
   });
 
-  it('reads lab addresses one per line, in their normal form; blank lines are skipped', () => {
-    const result = parseContestForm(form({ ...times, ...allLanguages, labNetworks: '10.1.5.7/24\n\n 10.1.6.17 ' }));
-    expect(result).toMatchObject({ ok: true, value: { labNetworks: ['10.1.5.0/24', '10.1.6.17/32'] } });
-    expect(parseContestForm(form({ ...times, ...allLanguages }))).toMatchObject({
-      ok: true,
-      value: { labNetworks: [] },
-    });
-  });
-
-  it('quotes a lab address it cannot read', () => {
-    expect(parseContestForm(form({ ...times, ...allLanguages, labNetworks: '10.1.5.0/24\nlab 301' }))).toEqual({
-      ok: false,
-      error: 'Lab addresses: "lab 301" is not an IP address or network, like 10.1.5.0/24',
-    });
-  });
-
   it('explains malformed input instead of guessing', () => {
     expect(parseContestForm(form({ ...times, ...allLanguages, problems: 'A one' }))).toMatchObject({ ok: false });
     expect(parseContestForm(form({ ...times, ...allLanguages, problems: 'A 1 secret' }))).toMatchObject({ ok: false });

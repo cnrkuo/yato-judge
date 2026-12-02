@@ -1,0 +1,65 @@
+import { accepts, EmailSchema, PasswordSchema, parseNetwork, UsernameSchema } from '@yato/contract';
+
+/**
+ * The admin page's bulk import, one user per line:
+ *
+ *     username, e-mail, password, allowed IP
+ *
+ * The allowed IP part is optional and may hold several addresses or
+ * networks separated by spaces. Blank lines and lines starting with `#` are
+ * skipped. A password may contain commas when an allowed IP follows it:
+ * the first two fields and the last are cut off, and the rest is the
+ * password. Lines are numbered as written, so errors can name them.
+ */
+
+export interface ImportLine {
+  line: number;
+  username: string;
+  email: string;
+  password: string;
+  allowedNetworks: string[];
+}
+
+export function parseImport(text: string): { users: ImportLine[]; errors: { line: number; message: string }[] } {
+  const users: ImportLine[] = [];
+  const errors: { line: number; message: string }[] = [];
+  text.split('\n').forEach((raw, index) => {
+    const line = index + 1;
+    const trimmed = raw.trim();
+    if (trimmed === '' || trimmed.startsWith('#')) return;
+    const fields = trimmed.split(',').map((field) => field.trim());
+    if (fields.length < 3 || !fields[0] || !fields[1] || !fields[2]) {
+      errors.push({ line, message: 'needs a username, an e-mail and a password, separated by commas' });
+      return;
+    }
+    const [username = '', email = ''] = fields;
+    const password = fields.length > 3 ? fields.slice(2, -1).join(',') : (fields[2] ?? '');
+    const addresses = fields.length > 3 ? (fields.at(-1) ?? '').split(/\s+/).filter(Boolean) : [];
+    const allowedNetworks: string[] = [];
+    for (const address of addresses) {
+      const network = parseNetwork(address);
+      if (!network) {
+        errors.push({ line, message: `"${address}" is not an IP address or network` });
+        return;
+      }
+      if (!allowedNetworks.includes(network.cidr)) allowedNetworks.push(network.cidr);
+    }
+    users.push({ line, username, email, password, allowedNetworks });
+  });
+  return { users, errors };
+}
+
+/**
+ * The rules every new account follows, checked line by line so the page can
+ * say which lines to fix; the API checks them again.
+ */
+export function checkImport(users: readonly ImportLine[]): { line: number; message: string }[] {
+  return users.flatMap(({ line, username, email, password }) => {
+    if (!accepts(UsernameSchema, username)) {
+      return [{ line, message: 'the username must be 2–30 lowercase letters, digits, dots and underscores' }];
+    }
+    if (!accepts(EmailSchema, email)) return [{ line, message: 'the e-mail address is not valid' }];
+    if (!accepts(PasswordSchema, password)) return [{ line, message: 'the password must be 6–128 characters' }];
+    return [];
+  });
+}

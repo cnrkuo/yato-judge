@@ -8,18 +8,16 @@ const contest = {
   languages: [] as Language[],
   submitCooldownSec: 30,
   freezeSec: 3600,
-  lab: true,
   participants: 2,
 };
 
 describe('contestDetails', () => {
-  it('lists the rules, languages, cooldown, freeze, place and headcount', () => {
+  it('lists the rules, languages, cooldown, freeze and headcount', () => {
     expect(contestDetails(contest)).toEqual([
       ['Rules', 'IOI'],
       ['Languages', 'Any'],
       ['Cooldown', '30 s'],
       ['Freeze', 'Last 1h'],
-      ['Where', 'Computer lab only'],
       ['Participants', '2'],
     ]);
   });
@@ -32,21 +30,19 @@ describe('contestDetails', () => {
     expect(rules(0)).toBe('ICPC, no penalty');
   });
 
-  it('says None, Anywhere and 0 rather than leaving a fact out', () => {
+  it('says Any, None and 0 rather than leaving a fact out', () => {
     const plain = new Map(
       contestDetails({
         ...contest,
         languages: [Language.C, Language.CPP],
         submitCooldownSec: 0,
         freezeSec: 0,
-        lab: false,
         participants: 0,
       }),
     );
     expect(plain.get('Languages')).toBe('C, C++17');
     expect(plain.get('Cooldown')).toBe('None');
     expect(plain.get('Freeze')).toBe('None');
-    expect(plain.get('Where')).toBe('Anywhere');
     expect(plain.get('Participants')).toBe('0');
   });
 });

@@ -42,7 +42,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const problems = settings.problems
     .map((p) => `${p.tag} ${p.problemId}${stateWord(p.state) === 'normal' ? '' : ` ${stateWord(p.state)}`}`)
     .join('\n');
-  return { settings: { ...settings, problems, labNetworks: settings.labNetworks.join('\n') }, participants };
+  return { settings: { ...settings, problems }, participants };
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -55,20 +55,6 @@ export async function action({ request, params }: Route.ActionArgs) {
       api.contest.setParticipant({ id, userId: Number(form.get('userId')), state }, o),
     );
     return { intent: 'participant', ...result, message: 'Participant updated.' };
-  }
-
-  if (form.get('intent') === 'host') {
-    // Empty clears the host number: the next request from the lab numbers the participant afresh.
-    const text = String(form.get('host') ?? '').trim();
-    const host = text === '' ? null : Number(text);
-    if (host !== null && !(Number.isInteger(host) && host >= 0 && host <= 4_294_967_295)) {
-      return { intent: 'participant', ok: false as const, error: 'A host number is a whole number, or empty' };
-    }
-    const state = TEAM_STATES.find(([value]) => String(value) === form.get('state'))?.[0] ?? TeamState.PENDING;
-    const result = await submit(request, (o) =>
-      api.contest.setParticipant({ id, userId: Number(form.get('userId')), state, host }, o),
-    );
-    return { intent: 'participant', ...result, message: 'Host number updated.' };
   }
 
   const parsed = parseContestForm(form);
@@ -125,32 +111,6 @@ const participantColumns: Column<Participant>[] = [
               </option>
             ))}
           </select>
-          <Button variant="secondary" size="sm">
-            Set
-          </Button>
-        </Cluster>
-      </Form>
-    ),
-  },
-  {
-    id: 'host',
-    header: 'Host',
-    align: 'right',
-    sortValue: (p) => p.host ?? -1,
-    // The machine they started the exam on; it picks their variants. Empty: not seen in the lab yet.
-    cell: (p) => (
-      <Form method="post">
-        <Cluster justify="end">
-          <input type="hidden" name="intent" value="host" />
-          <input type="hidden" name="userId" value={p.user.id} />
-          <input type="hidden" name="state" value={p.state} />
-          <input
-            className={`${css.input} ${css.inputWidth.xs}`}
-            name="host"
-            inputMode="numeric"
-            defaultValue={p.host ?? ''}
-            aria-label={`Host number of ${p.user.username}`}
-          />
           <Button variant="secondary" size="sm">
             Set
           </Button>

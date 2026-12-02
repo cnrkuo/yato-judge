@@ -129,7 +129,15 @@ export const UsernameSchema = type('string.trim')
   .narrow((value, ctx) => !/^\.+$/.test(value) || ctx.mustBe('more than dots'));
 /** The optional display name, which need not be unique. */
 export const NicknameSchema = type('string.trim').to('string <= 30');
+/**
+ * Whether `value` passes `schema` in full, transformations and narrowing
+ * included (ArkType's own `allows` checks only the input before them).
+ */
+export const accepts = (schema: (value: unknown) => unknown, value: unknown): boolean =>
+  !(schema(value) instanceof type.errors);
+
 export const PasswordSchema = type('6 <= string <= 128');
+export const EmailSchema = type('string.email <= 64');
 
 export const UserRefSchema = type({
   id: 'number.integer',
@@ -164,7 +172,7 @@ export const AdminUserSchema = SessionUserSchema.merge({
 });
 
 export const RegisterInputSchema = type({
-  email: 'string.email <= 64',
+  email: EmailSchema,
   username: UsernameSchema,
   password: PasswordSchema,
 });
@@ -201,7 +209,7 @@ export const AdminUpdateUserInputSchema = type({
 export const ImportUsersInputSchema = type({
   users: type({
     username: UsernameSchema,
-    email: 'string.email <= 64',
+    email: EmailSchema,
     password: PasswordSchema,
     allowedNetworks: AllowedNetworksSchema,
   })

@@ -1,14 +1,16 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { UserLevel } from '@yato/contract';
 import { useMemo } from 'react';
-import { Form, Link, useSearchParams } from 'react-router';
+import { Form, Link, useNavigation, useSearchParams } from 'react-router';
 import { api, prefetch, submit } from '~/lib/api.server';
+import { checkImport, parseImport } from '~/lib/import-users';
 import { orpc } from '~/lib/orpc';
 import { paging } from '~/lib/params';
 import { unlessOnlySearchChanged } from '~/lib/revalidate';
 import {
   Badge,
   Button,
+  Callout,
   Card,
   CardBody,
   Cluster,
@@ -48,26 +50,154 @@ export async function loader({ request }: Route.LoaderArgs) {
   const dehydrated = await prefetch(request, (context) => [
     orpc.admin.listUsers.queryOptions({ input, context }),
     orpc.admin.listJudges.queryOptions({ context }),
+    orpc.admin.siteSettings.queryOptions({ context }),
   ]);
   return { dehydrated };
 }
 
 export const shouldRevalidate = unlessOnlySearchChanged;
 
-/** Creating a judge returns its token exactly once, so it is a form action. */
+/** At most this many users per import, as the API takes them. */
+const IMPORT_MAX = 300;
+
+type Problem = { line: number; message: string };
+
+/**
+ * Form actions: the IP restriction switch, the bulk import, and creating a
+ * judge, which returns its token exactly once.
+ */
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
+  const intent = form.get('intent');
+
+  if (intent === 'restriction') {
+    const on = form.get('ipRestriction') === 'on';
+    const result = await submit(request, (o) => api.admin.updateSiteSettings({ ipRestriction: on }, o));
+    return {
+      intent: 'restriction' as const,
+      ...result,
+      message: on ? 'The IP restriction is on.' : 'The IP restriction is off.',
+    };
+  }
+
+  if (intent === 'import') {
+    const text = String(form.get('users') ?? '');
+    const refuse = (error: string, problems: Problem[] = []) => ({
+      intent: 'import' as const,
+      ok: false as const,
+      error,
+      problems,
+      text,
+    });
+    const parsed = parseImport(text);
+    const problems = [...parsed.errors, ...checkImport(parsed.users)].sort((a, b) => a.line - b.line);
+    if (problems.length > 0) return refuse('Nothing was imported. Fix these lines and import again:', problems);
+    if (parsed.users.length === 0) return refuse('There is nobody to import.');
+    if (parsed.users.length > IMPORT_MAX) return refuse(`Import at most ${IMPORT_MAX} users at a time.`);
+    const result = await submit(request, (o) =>
+      api.admin.importUsers({ users: parsed.users.map(({ line: _, ...user }) => user) }, o),
+    );
+    if (!result.ok) return refuse(result.error);
+    if (result.data.errors.length > 0) {
+      const byLine = result.data.errors.map(({ index, message }) => ({
+        line: parsed.users[index]?.line ?? 0,
+        message: message.charAt(0).toLowerCase() + message.slice(1),
+      }));
+      return refuse('Nothing was imported. Fix these lines and import again:', byLine);
+    }
+    const created = result.data.created;
+    return {
+      intent: 'import' as const,
+      ok: true as const,
+      message: `Created ${created} account${created === 1 ? '' : 's'}.`,
+      created,
+    };
+  }
+
   const result = await submit(request, (o) => api.admin.createJudge({ name: String(form.get('name') ?? '') }, o));
-  if (!result.ok) return result;
-  return { ok: true as const, message: `Judge "${result.data.judge.name}" created.`, token: result.data.token };
+  if (!result.ok) return { intent: 'judge' as const, ...result };
+  return {
+    intent: 'judge' as const,
+    ok: true as const,
+    message: `Judge "${result.data.judge.name}" created.`,
+    token: result.data.token,
+  };
 }
 
 export const meta: Route.MetaFunction = () => [{ title: 'Administration' }];
 
 type Judge = Awaited<ReturnType<typeof api.admin.listJudges>>[number];
+type ActionData = Route.ComponentProps['actionData'];
+
+/** The IP restriction switch and the bulk import of accounts. */
+function UsersAndIps({ actionData }: { actionData: ActionData }) {
+  const { data: settings } = useQuery(orpc.admin.siteSettings.queryOptions());
+  const pending = useNavigation().formData?.get('intent');
+  const on = settings?.ipRestriction ?? false;
+  const imported = actionData?.intent === 'import' ? actionData : null;
+  return (
+    <Card title="Users and IP restriction">
+      <Stack gap="lg">
+        <Form method="post">
+          <Stack gap="sm">
+            {actionData?.intent === 'restriction' && <Notice result={actionData} />}
+            <input type="hidden" name="intent" value="restriction" />
+            <input type="hidden" name="ipRestriction" value={on ? 'off' : 'on'} />
+            <Cluster>
+              <Badge tone={on ? 'success' : 'neutral'}>{on ? 'On' : 'Off'}</Badge>
+              <strong>IP restriction</strong>
+              <Button variant={on ? 'secondary' : 'primary'} size="sm" busy={pending === 'restriction'}>
+                {on ? 'Turn off' : 'Turn on'}
+              </Button>
+            </Cluster>
+            <Muted small>
+              While it is on, an account with allowed IP addresses can log in and be used only from them; elsewhere it
+              counts as logged out. Accounts without allowed addresses, and administrators, are never held back.
+            </Muted>
+          </Stack>
+        </Form>
+
+        <Form method="post">
+          <Stack gap="sm">
+            {imported && <Notice result={imported} />}
+            {imported && !imported.ok && imported.problems.length > 0 && (
+              <Callout tone="danger">
+                <ul>
+                  {imported.problems.map((problem) => (
+                    <li key={`${problem.line}-${problem.message}`}>
+                      Line {problem.line}: {problem.message}
+                    </li>
+                  ))}
+                </ul>
+              </Callout>
+            )}
+            <input type="hidden" name="intent" value="import" />
+            <Field
+              label="Import users"
+              hint={`One per line: username, e-mail, password, allowed IP. The allowed IP is optional and may list several addresses or networks separated by spaces. Lines starting with # are skipped. Every account is created, or none; usernames and e-mails already registered are refused. At most ${IMPORT_MAX} at a time.`}>
+              <textarea
+                // A new, empty box after a successful import; the text stays after a refused one.
+                key={imported?.ok ? `done-${imported.created}` : 'import'}
+                className={css.monoInput}
+                name="users"
+                rows={8}
+                spellCheck={false}
+                placeholder={'# username, e-mail, password, allowed IP\nann, ann@example.com, k7#qP2x, 192.168.222.27'}
+                defaultValue={imported && !imported.ok ? imported.text : ''}
+              />
+            </Field>
+            <div>
+              <Button busy={pending === 'import'}>Import</Button>
+            </div>
+          </Stack>
+        </Form>
+      </Stack>
+    </Card>
+  );
+}
 type AdminUser = Awaited<ReturnType<typeof api.admin.listUsers>>['items'][number];
 
-function Judges({ actionData }: { actionData: Route.ComponentProps['actionData'] }) {
+function Judges({ actionData }: { actionData: ActionData }) {
   const queryClient = useQueryClient();
   const options = orpc.admin.listJudges.queryOptions();
   // Refresh often enough for the online indicator to mean something.
@@ -128,7 +258,7 @@ function Judges({ actionData }: { actionData: Route.ComponentProps['actionData']
     <Card flush title="Judge machines">
       <CardBody>
         <Stack gap="sm">
-          <Notice result={actionData} />
+          {actionData?.intent === 'judge' && <Notice result={actionData} />}
           {failure && <Notice result={{ ok: false, error: failure.message }} />}
           {token && (
             <div className={`${css.notice} ${css.toneFill.primary}`}>
@@ -185,6 +315,12 @@ function Users() {
       },
       { id: 'email', header: 'E-mail', sortValue: (u) => u.email, cell: (u) => <Muted>{u.email}</Muted> },
       { id: 'nickname', header: 'Nickname', hidden: true, cell: (u) => u.nickname },
+      {
+        id: 'allowed',
+        header: 'Allowed IPs',
+        hidden: true,
+        cell: (u) => (u.allowedNetworks.length > 0 ? u.allowedNetworks.join(' ') : <Muted>anywhere</Muted>),
+      },
       {
         id: 'joined',
         header: 'Joined',
@@ -275,6 +411,7 @@ export default function Admin({ actionData }: Route.ComponentProps) {
     <>
       <PageHeader title="Administration" />
       <Stack gap="lg">
+        <UsersAndIps actionData={actionData} />
         <Judges actionData={actionData} />
         <Users />
       </Stack>

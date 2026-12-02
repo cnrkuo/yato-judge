@@ -1,12 +1,28 @@
+import { parseNetwork } from '@yato/contract';
 import { Form, redirect } from 'react-router';
 import { api, load, submit } from '~/lib/api.server';
 import { Button, ButtonLink, Card, Field, Measure, Notice, PageHeader, Stack } from '~/ui';
 import type { Route } from './+types/admin-user';
 
 export async function loader({ request, params }: Route.LoaderArgs) {
-  // Listing users is admin-only, which also guards this page.
-  await load(request, (o) => api.admin.listUsers({ pageSize: 1 }, o));
-  return load(request, (o) => api.user.get({ username: params.username }, o));
+  // Listing users is admin-only, which also guards this page; it also holds the allowed addresses.
+  const [list, user] = await Promise.all([
+    load(request, (o) => api.admin.listUsers({ search: params.username, pageSize: 50 }, o)),
+    load(request, (o) => api.user.get({ username: params.username }, o)),
+  ]);
+  const account = list.items.find((item) => item.id === user.id);
+  return { ...user, allowedNetworks: account?.allowedNetworks ?? [] };
+}
+
+/** Addresses separated by spaces or commas; the first that is not one, if any. */
+function readNetworks(text: string): { ok: true; networks: string[] } | { ok: false; error: string } {
+  const networks: string[] = [];
+  for (const entry of text.split(/[\s,]+/).filter(Boolean)) {
+    const network = parseNetwork(entry);
+    if (!network) return { ok: false, error: `"${entry}" is not an IP address or network, like 192.168.222.27` };
+    if (!networks.includes(network.cidr)) networks.push(network.cidr);
+  }
+  return { ok: true, networks };
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -14,6 +30,8 @@ export async function action({ request, params }: Route.ActionArgs) {
   const newPassword = String(form.get('newPassword') ?? '');
   const user = await load(request, (o) => api.user.get({ username: params.username }, o));
   const username = String(form.get('username') ?? '').trim();
+  const allowed = readNetworks(String(form.get('allowedNetworks') ?? ''));
+  if (!allowed.ok) return { ok: false as const, error: allowed.error };
   const result = await submit(request, (o) =>
     api.admin.updateUser(
       {
@@ -22,6 +40,7 @@ export async function action({ request, params }: Route.ActionArgs) {
         ...(username.toLowerCase() !== user.username ? { username } : {}),
         nickname: String(form.get('nickname') ?? '').trim() || null,
         ...(newPassword ? { newPassword } : {}),
+        allowedNetworks: allowed.networks,
       },
       o,
     ),
@@ -48,7 +67,7 @@ export default function AdminUser({ loaderData: user, actionData }: Route.Compon
             <Notice result={actionData} />
             <Field
               label="Username"
-              hint="2–30 lowercase letters, digits, dots and underscores; not only digits, and at most two dots in a row. Your changes do not count against the user's yearly limit.">
+              hint="2–30 lowercase letters, digits, dots and underscores; not only digits, and at most two dots in a row. Users cannot change their own.">
               <input
                 name="username"
                 defaultValue={user.username}
@@ -61,6 +80,16 @@ export default function AdminUser({ loaderData: user, actionData }: Route.Compon
             </Field>
             <Field label="Nickname">
               <input name="nickname" defaultValue={user.nickname ?? ''} maxLength={30} />
+            </Field>
+            <Field
+              label="Allowed IP addresses"
+              hint="Separated by spaces, like 192.168.222.27. While the IP restriction is on, this account can be used only from these. The last number of the first one picks the user's problem variants. Empty for anywhere.">
+              <input
+                name="allowedNetworks"
+                defaultValue={user.allowedNetworks.join(' ')}
+                spellCheck={false}
+                autoComplete="off"
+              />
             </Field>
             <Field label="New password" hint="Leave empty to keep the current one. The old password is not needed.">
               <input name="newPassword" type="password" autoComplete="new-password" minLength={6} />

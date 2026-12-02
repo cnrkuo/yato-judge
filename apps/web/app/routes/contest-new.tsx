@@ -42,7 +42,6 @@ export default function ContestNew({ loaderData, actionData }: Route.ComponentPr
           penaltySec: 1200,
           languages: [],
           submitCooldownSec: null,
-          labNetworks: '',
           problems: '',
         }}
       />

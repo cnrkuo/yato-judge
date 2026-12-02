@@ -14,7 +14,6 @@ export function contestDetails(contest: {
   languages: readonly Language[];
   submitCooldownSec: number;
   freezeSec: number;
-  lab: boolean;
   participants: number;
 }): Fact[] {
   return [
@@ -30,7 +29,6 @@ export function contestDetails(contest: {
     ['Languages', contest.languages.length > 0 ? contest.languages.map(languageName).join(', ') : 'Any'],
     ['Cooldown', contest.submitCooldownSec > 0 ? formatSeconds(contest.submitCooldownSec) : 'None'],
     ['Freeze', contest.freezeSec > 0 ? `Last ${formatDuration(contest.freezeSec)}` : 'None'],
-    ['Where', contest.lab ? 'Computer lab only' : 'Anywhere'],
     ['Participants', String(contest.participants)],
   ];
 }

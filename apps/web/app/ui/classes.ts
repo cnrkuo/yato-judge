@@ -187,21 +187,6 @@ export const table = {
   stale: 'opacity-50',
 };
 
-/** The seat map of a lab exam: one tile per machine, ten to a row. */
-export const seats = {
-  scroller: 'oj-seats-scroller',
-  grid: 'oj-seats',
-  tile: {
-    empty: 'oj-seat oj-seat-empty',
-    taken: 'oj-seat oj-seat-taken',
-    flagged: 'oj-seat oj-seat-taken oj-seat-flag',
-  },
-  host: 'oj-seat-host',
-  account: 'oj-seat-account',
-  dimmed: 'oj-seat-account oj-seat-dimmed',
-  note: 'oj-seat-note',
-};
-
 /** Base UI primitives dressed as Bootstrap components. */
 export const overlay = {
   // `position-static` keeps the menu in flow inside Base UI's positioner.
