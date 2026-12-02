@@ -22,8 +22,11 @@
   --bs-secondary-bg-rgb: 33, 38, 45;
 
   --oj-verdict-accepted: #31d78c; /* emerald: AC */
-  --oj-verdict-wrong: #fe93a1; /* rose red: WA, PE */
-  --oj-verdict-limit: #c9a1ff; /* violet: TLE, MLE, OLE */
+  /* #9ac871 Partially Correct (reserved for a future verdict) */
+  --oj-verdict-presentation: #f1a36d; /* orange: PE */
+  --oj-verdict-wrong: #fe93a1; /* rose red: WA */
+  --oj-verdict-limit: #c9a1ff; /* violet: TLE, MLE */
+  --oj-verdict-output: #f595bd; /* bubblegum pink: OLE */
   --oj-verdict-runtime: #7cbdff; /* blue: RE */
   --oj-verdict-compile: #e5ae0d; /* gold: CE */
   --oj-verdict-restricted: #ff88d6; /* pink: RF */
@@ -46,11 +49,17 @@ html {
 .oj-verdict-accepted {
   color: var(--oj-verdict-accepted);
 }
+.oj-verdict-presentation {
+  color: var(--oj-verdict-presentation);
+}
 .oj-verdict-wrong {
   color: var(--oj-verdict-wrong);
 }
 .oj-verdict-limit {
   color: var(--oj-verdict-limit);
+}
+.oj-verdict-output {
+  color: var(--oj-verdict-output);
 }
 .oj-verdict-runtime {
   color: var(--oj-verdict-runtime);

@@ -22,11 +22,22 @@ const byTone = (build: (name: string, tone: Tone) => string) =>
   Object.fromEntries(tones.map((tone) => [tone, build(bs[tone], tone)])) as Record<Tone, string>;
 
 /** Kinds of verdict; each has its own colour (see `--oj-verdict-*` in app.css). */
-export type VerdictKind = 'accepted' | 'wrong' | 'limit' | 'runtime' | 'compile' | 'restricted' | 'neutral';
+export type VerdictKind =
+  | 'accepted'
+  | 'presentation'
+  | 'wrong'
+  | 'limit'
+  | 'output'
+  | 'runtime'
+  | 'compile'
+  | 'restricted'
+  | 'neutral';
 export const VERDICT_KINDS: readonly VerdictKind[] = [
   'accepted',
+  'presentation',
   'wrong',
   'limit',
+  'output',
   'runtime',
   'compile',
   'restricted',
