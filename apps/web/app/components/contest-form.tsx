@@ -24,8 +24,6 @@ export interface ContestFormValues {
   languages: Language[];
   /** Seconds between a participant's submissions; null for the site's default. */
   submitCooldownSec: number | null;
-  /** Already formatted, one address or network per line. */
-  labNetworks: string;
   /** Already formatted, one problem per line. */
   problems: string;
 }
@@ -121,19 +119,6 @@ export function ContestForm({
             </Field>
           </Grid>
 
-          <Field
-            label="Lab addresses"
-            hint="One IP address or network per line, like 10.1.5.0/24. While the contest runs, its participants can use their accounts only from these addresses; administrators are never held back. Leave empty to allow anywhere.">
-            <textarea
-              className={css.monoInput}
-              name="labNetworks"
-              rows={2}
-              placeholder="10.1.5.0/24"
-              defaultValue={values.labNetworks}
-              spellCheck={false}
-            />
-          </Field>
-
           <CheckGroup
             label="Allowed languages"
             hint="While the contest runs, participants can submit its problems only in the checked languages, from any page; submissions in other languages do not count on the scoreboard. With every box checked, any language is allowed, including ones added later.">
@@ -156,9 +141,9 @@ export function ContestForm({
               <>
                 One per line, in scoreboard order: <code>&lt;tag&gt; &lt;problem id&gt; [hidden|readonly]</code>.
                 Participants can read and submit these problems during the contest even while they are hidden from the
-                public list. Write one tag on several lines to make variants: each participant gets one of them by their
-                machine&apos;s number in the lab addresses (even and odd for two, and so on), so neighbours get
-                different problems.
+                public list. Write one tag on several lines to make variants: each participant gets one of them by the
+                last number of their allowed IP address (even and odd for two, and so on), so neighbours get different
+                problems.
               </>
             }>
             <textarea

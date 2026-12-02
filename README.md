@@ -25,17 +25,18 @@ Although YATO is expected to behave properly in any Docker-compatible x86_64 env
 
 Manual installation is possible, but not yet practical at this stage of development. Detailed documentation on this will be available soon.
 
-## Lab exams
+## Accounts for a school
 
-A contest can be held as an exam in a computer lab. In its settings:
+YATO can be run for a class, with the accounts made by teachers and each student tied to their machine in the computer lab.
 
-- **Lab addresses**: one IP address or network per line, such as `192.168.222.0/24`. While the contest runs, its participants (pending, accepted, unofficial or hidden) can log in and use the site only from these addresses. A session opened elsewhere counts as logged out until the exam ends, and a login from outside is refused with the exam's name. Administrators are never held back. Before and after the exam, accounts work from anywhere.
-- **Variants**: write one tag on several lines of the problem list (`A 12`, `A 15`) and each participant gets one of those problems by their machine's host number, its position in the lab network (`192.168.222.27` is 27): even hosts the first, odd hosts the second, and `host mod 3` and so on for more. A student's host number is fixed by the first machine they use during the exam, so changing seats does not change their problems. Teachers can change it on the participants page; clearing it numbers the student again from their next machine. Variants need lab addresses.
-- **Seat map** (on the contest page, for administrators): every lab machine, ten to a row, with the account last seen on it. It flags students who moved from the machine they started on, two accounts on one machine, one account on two machines, and accounts in the lab that are not registered.
+- **Bulk import** (Admin → Users and IP restriction): paste one user per line, `username, e-mail, password, allowed IP`. The allowed IP part is optional and may list several addresses or networks separated by spaces, such as `192.168.222.27` or `10.1.5.0/24`. Lines starting with `#` are skipped. Every account is created, or none: a line that breaks a rule, or whose username or e-mail is already registered, refuses the whole import, and the page names the lines to fix. At most 300 users at a time.
+- **IP restriction**: a switch in the same section. While it is on, an account with allowed IP addresses can log in and use the site only from them; a session opened elsewhere counts as logged out until the switch is off or the student is back at their machine. Accounts without allowed addresses, and administrators, are never held back. Change an account's allowed addresses on its admin page.
+- **Problem variants**: write one tag on several lines of a contest's problem list (`A 12`, `A 15`), and each participant gets one of those problems by the last number of their first allowed IP (`192.168.222.27` is 27): even numbers the first, odd numbers the second, and `number mod 3` and so on for more. A participant without an allowed IP gets the first.
+- **Usernames**: users cannot change their own; administrators can, on the user's admin page.
 
-**Set `TRUSTED_PROXIES` for lab exams** (in `.env.production`): the address or network your reverse proxy reaches the Web app from, such as `127.0.0.1`, or with Docker Compose the gateway of its network (often `172.18.0.1`). The Web app believes `X-Forwarded-For` only from those. Without it, any private address counts as a proxy, so a student at a lab machine could send their own header and claim another machine's address, and with it another host number and variant.
+**Set `TRUSTED_PROXIES`** (in `.env.production`) to the address or network your reverse proxy reaches the Web app from, such as `127.0.0.1`, or with Docker Compose the gateway of its network (often `172.18.0.1`). The Web app then believes `X-Forwarded-For` only from those. Without it, any private address counts as a proxy, so a student at a lab machine could send their own header and claim another machine's address.
 
-**Each lab machine must reach YATO under its own address.** If the lab sits behind NAT, the restriction still works, but every student shares one host number and so gets the same variants, and the seat map shows them all on one machine.
+**Each lab machine must reach YATO under its own address.** Behind NAT, every machine shares one address, and the restriction cannot tell them apart.
 
 ## Running behind a reverse proxy
 

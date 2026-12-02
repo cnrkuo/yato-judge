@@ -166,7 +166,6 @@ export default function Contest({ loaderData: contest, actionData }: Route.Compo
             {user && contest.canEnter && (
               <ButtonLink to={`/submissions?contest=${contest.id}&user=${user.id}`}>My submissions</ButtonLink>
             )}
-            {contest.canManage && contest.lab && <ButtonLink to="seats">Seat map</ButtonLink>}
             {contest.canManage && <ButtonLink to="edit">Edit</ButtonLink>}
           </>
         }

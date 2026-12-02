@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CODE_MAX_LENGTH, INTRODUCTION_MAX_LENGTH, Language } from './enums.js';
 import {
   AllowedNetworksSchema,
+  accepts,
   IdSchema,
   ImportUsersInputSchema,
   PageInputSchema,
@@ -138,5 +139,13 @@ describe('ImportUsersInputSchema', () => {
       300,
     );
     rejects(ImportUsersInputSchema({ users: Array.from({ length: 301 }, (_, i) => student(i)) }));
+  });
+});
+
+describe('accepts', () => {
+  it('runs the whole rule, unlike allows', () => {
+    expect(accepts(UsernameSchema, 'Ann.Lee')).toBe(true);
+    expect(accepts(UsernameSchema, 'a')).toBe(false);
+    expect(UsernameSchema.allows('a')).toBe(true);
   });
 });
