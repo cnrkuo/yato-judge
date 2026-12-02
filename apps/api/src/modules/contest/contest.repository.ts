@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { ContestProblemState, PARTICIPATING_STATES } from '@yato/contract';
+import { ContestProblemState, hostNumber, PARTICIPATING_STATES } from '@yato/contract';
 import { and, asc, count, desc, eq, inArray, lte, ne, sql } from 'drizzle-orm';
 import { GUEST } from '../../common/actor.js';
 import { offsetOf, type PageInput } from '../../common/pagination.js';
@@ -99,30 +99,24 @@ export class ContestRepository {
     return row?.state;
   }
 
-  /** `host`: a number sets it, `null` clears it, `undefined` leaves it as it is. */
-  /** The user's registration in the contest: state and host number. */
+  /** The user's registration in the contest, with the host number their allowed IP gives them. */
   async registrationOf(contestId: number, userId: number): Promise<{ state: number; host: number | null } | undefined> {
     if (userId === GUEST.id) return undefined;
     const [row] = await this.db
-      .select({ state: contestUsers.state, host: contestUsers.host })
+      .select({ state: contestUsers.state, allowedNetworks: users.allowedNetworks })
       .from(contestUsers)
+      .innerJoin(users, eq(users.id, contestUsers.userId))
       .where(and(eq(contestUsers.contestId, contestId), eq(contestUsers.userId, userId)));
-    return row;
+    return row && { state: row.state, host: hostNumber(row.allowedNetworks) };
   }
 
-  async setParticipant(
-    contestId: number,
-    userId: number,
-    state: number,
-    note?: string,
-    host?: number | null,
-  ): Promise<void> {
+  async setParticipant(contestId: number, userId: number, state: number, note?: string): Promise<void> {
     await this.db
       .insert(contestUsers)
-      .values({ contestId, userId, state, note: note ?? '', host: host ?? null })
+      .values({ contestId, userId, state, note: note ?? '' })
       .onConflictDoUpdate({
         target: [contestUsers.contestId, contestUsers.userId],
-        set: { state, ...(note === undefined ? {} : { note }), ...(host === undefined ? {} : { host }) },
+        set: note === undefined ? { state } : { state, note },
       });
   }
 
@@ -134,7 +128,7 @@ export class ContestRepository {
         nickname: users.nickname,
         state: contestUsers.state,
         note: contestUsers.note,
-        host: contestUsers.host,
+        allowedNetworks: users.allowedNetworks,
         createdAt: contestUsers.createdAt,
       })
       .from(contestUsers)
@@ -156,7 +150,7 @@ export class ContestRepository {
       .select({
         contestId: contests.id,
         tag: contestProblems.tag,
-        host: contestUsers.host,
+        allowedNetworks: users.allowedNetworks,
         endAt: contests.endAt,
         problemState: contestProblems.state,
         languages: contests.languages,
@@ -165,6 +159,7 @@ export class ContestRepository {
       .from(contestProblems)
       .innerJoin(contests, eq(contests.id, contestProblems.contestId))
       .innerJoin(contestUsers, and(eq(contestUsers.contestId, contests.id), eq(contestUsers.userId, userId)))
+      .innerJoin(users, eq(users.id, contestUsers.userId))
       .where(
         and(
           eq(contestProblems.problemId, problemId),
@@ -185,8 +180,9 @@ export class ContestRepository {
         ),
       )
       .orderBy(asc(contestProblems.priority));
-    return rows.map(({ contestId, tag, ...row }) => ({
+    return rows.map(({ contestId, tag, allowedNetworks, ...row }) => ({
       ...row,
+      host: hostNumber(allowedNetworks),
       problemId,
       variantProblemIds: slots.filter((p) => p.contestId === contestId && p.tag === tag).map((p) => p.problemId),
     }));
