@@ -145,3 +145,79 @@ describe('ProblemService.get', () => {
     expect(await restricted.get(user, 7)).toMatchObject({ languages: [Language.PYTHON3] });
   });
 });
+
+describe('ProblemService tags', () => {
+  const page = { page: 1, pageSize: 20 };
+  const row = { id: 7, title: 'Sum', contentAccess: AccessLevel.OPEN, tags: ['dp'] };
+  const listing = () => {
+    const calls: unknown[] = [];
+    const problems = fake<ProblemRepository>({
+      listVisible: async (...args: unknown[]) => {
+        calls.push(args[2]);
+        return { rows: [row], total: 1 };
+      },
+    });
+    const submissions = fake<SubmissionRepository>({
+      countersFor: async () => new Map(),
+      bestVerdicts: async () => new Map(),
+    });
+    return { calls, service: new ProblemService(problems, submissions, fake<ContestRepository>({})) };
+  };
+
+  it('refuses a tag filter from anyone but an administrator', async () => {
+    await expect(listing().service.list(user, { ...page, tags: ['dp'] })).rejects.toThrow(ForbiddenError);
+  });
+
+  it('hides tags from users, and searches only titles for them', async () => {
+    const { calls, service } = listing();
+    const { items } = await service.list(user, { ...page, search: 'dp' });
+    expect(items[0]?.tags).toEqual([]);
+    expect(calls[0]).toMatchObject({ search: 'dp', searchTags: false });
+  });
+
+  it('shows tags to administrators, and searches tags too', async () => {
+    const { calls, service } = listing();
+    const { items } = await service.list(admin, { ...page, search: 'dp', tags: ['dp'] });
+    expect(items[0]?.tags).toEqual(['dp']);
+    expect(calls[0]).toEqual({ search: 'dp', tags: ['dp'], searchTags: true });
+  });
+
+  it("gives a problem's tags to administrators only", async () => {
+    const found = {
+      ...problem(AccessLevel.OPEN, true),
+      checker: '',
+      tags: ['dp'],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    const problems = fake<ProblemRepository>({
+      findById: async () => ({ problem: found, owner }),
+      countTestcases: async () => 0,
+    });
+    const service = new ProblemService(
+      problems,
+      fake<SubmissionRepository>({}),
+      fake<ContestRepository>({ entriesFor: async () => [] }),
+    );
+    expect(await service.get(user, 7)).toMatchObject({ tags: [] });
+    expect(await service.get(admin, 7)).toMatchObject({ tags: ['dp'] });
+  });
+
+  it('lists tags and finds problems for administrators only', async () => {
+    const found = [{ ...row, shared: 1 }];
+    let limit = 0;
+    const problems = fake<ProblemRepository>({
+      tagCounts: async () => [{ tag: 'dp', problems: 3 }],
+      find: async (_actor: unknown, _input: unknown, n: number) => {
+        limit = n;
+        return found;
+      },
+    });
+    const service = new ProblemService(problems, fake<SubmissionRepository>({}), fake<ContestRepository>({}));
+    await expect(service.tags(user)).rejects.toThrow(ForbiddenError);
+    await expect(service.find(user, { query: 'sum' })).rejects.toThrow(ForbiddenError);
+    expect(await service.tags(admin)).toEqual([{ tag: 'dp', problems: 3 }]);
+    expect(await service.find(admin, { like: [7] })).toEqual(found);
+    expect(limit).toBe(20);
+  });
+});

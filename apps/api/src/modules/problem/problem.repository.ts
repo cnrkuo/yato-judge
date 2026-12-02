@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, count, eq, gt, ilike, inArray, or, type SQL, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, ilike, inArray, notInArray, or, type SQL, sql } from 'drizzle-orm';
 import type { Actor } from '../../common/actor.js';
+import { likePattern } from '../../common/like.js';
 import { offsetOf, type PageInput } from '../../common/pagination.js';
 import { type Database, DB } from '../../database/database.module.js';
 import { attachments, problems, testcases, users } from '../../database/schema.js';
@@ -26,6 +27,33 @@ export function visibleTo(actor: Actor): SQL {
     gt(sql`${actor.level}`, users.level),
     gt(sql`${actor.level}`, problems.contentAccess),
   )!;
+}
+
+/** Problems with a tag matching the `LIKE` pattern. */
+const tagMatches = (pattern: string): SQL =>
+  sql`exists (select 1 from unnest(${problems.tags}) as t(tag) where t.tag ilike ${pattern})`;
+
+/** Problems having every one of the tags. */
+const hasTags = (tags: readonly string[]): SQL =>
+  sql`${problems.tags} @> array[${sql.join(
+    tags.map((tag) => sql`${tag}`),
+    sql`, `,
+  )}]::varchar[]`;
+
+export interface ProblemListFilter {
+  search?: string;
+  /** Problems having all of them. */
+  tags?: readonly string[];
+  /** Whether `search` also matches tags (administrators only). */
+  searchTags: boolean;
+}
+
+export interface FoundProblem {
+  id: number;
+  title: string;
+  contentAccess: number;
+  tags: string[];
+  shared: number;
 }
 
 @Injectable()
@@ -67,11 +95,20 @@ export class ProblemRepository {
       .where(eq(problems.id, id));
   }
 
-  async listVisible(actor: Actor, page: PageInput, search?: string) {
-    const where = and(visibleTo(actor), search ? ilike(problems.title, `%${search}%`) : undefined);
+  async listVisible(actor: Actor, page: PageInput, filter: ProblemListFilter) {
+    const pattern = likePattern(filter.search ?? '');
+    const where = and(
+      visibleTo(actor),
+      !filter.search
+        ? undefined
+        : filter.searchTags
+          ? or(ilike(problems.title, pattern), tagMatches(pattern))
+          : ilike(problems.title, pattern),
+      filter.tags?.length ? hasTags(filter.tags) : undefined,
+    );
     const [rows, [total]] = await Promise.all([
       this.db
-        .select({ id: problems.id, title: problems.title, contentAccess: problems.contentAccess })
+        .select({ id: problems.id, title: problems.title, contentAccess: problems.contentAccess, tags: problems.tags })
         .from(problems)
         .innerJoin(users, eq(users.id, problems.ownerId))
         .where(where)
@@ -81,6 +118,80 @@ export class ProblemRepository {
       this.db.select({ n: count() }).from(problems).innerJoin(users, eq(users.id, problems.ownerId)).where(where),
     ]);
     return { rows, total: total?.n ?? 0 };
+  }
+
+  /** Every tag on a problem the actor may see, with how many such problems carry it. */
+  async tagCounts(actor: Actor): Promise<{ tag: string; problems: number }[]> {
+    const tagged = this.db
+      .select({ tag: sql<string>`unnest(${problems.tags})`.as('tag') })
+      .from(problems)
+      .innerJoin(users, eq(users.id, problems.ownerId))
+      .where(visibleTo(actor))
+      .as('tagged');
+    return this.db
+      .select({ tag: tagged.tag, problems: count() })
+      .from(tagged)
+      .groupBy(tagged.tag)
+      .orderBy(asc(tagged.tag));
+  }
+
+  /**
+   * The contest editor's search, among problems the actor may see. With a
+   * query: the title or a tag contains it, or it is the problem's number.
+   * Otherwise, with `like`: problems sharing a tag with those, most shared
+   * tags first, leaving them out.
+   */
+  async find(actor: Actor, input: { query?: string; like?: number[] }, limit: number): Promise<FoundProblem[]> {
+    const columns = {
+      id: problems.id,
+      title: problems.title,
+      contentAccess: problems.contentAccess,
+      tags: problems.tags,
+    };
+    const query = input.query?.trim();
+    if (query) {
+      const pattern = likePattern(query);
+      const rows = await this.db
+        .select(columns)
+        .from(problems)
+        .innerJoin(users, eq(users.id, problems.ownerId))
+        .where(
+          and(
+            visibleTo(actor),
+            or(
+              ilike(problems.title, pattern),
+              tagMatches(pattern),
+              /^\d{1,9}$/.test(query) ? eq(problems.id, Number(query)) : undefined,
+            ),
+          ),
+        )
+        .orderBy(asc(problems.id))
+        .limit(limit);
+      return rows.map((row) => ({ ...row, shared: 0 }));
+    }
+    if (!input.like?.length) return [];
+    const wanted = this.db.$with('wanted').as(
+      this.db
+        .selectDistinct({ tag: sql<string>`unnest(${problems.tags})`.as('tag') })
+        .from(problems)
+        .innerJoin(users, eq(users.id, problems.ownerId))
+        .where(and(visibleTo(actor), inArray(problems.id, input.like))),
+    );
+    const shared = sql<number>`(select count(*) from unnest(${problems.tags}) as t(tag) where t.tag in (select tag from ${wanted}))::int`;
+    return this.db
+      .with(wanted)
+      .select({ ...columns, shared })
+      .from(problems)
+      .innerJoin(users, eq(users.id, problems.ownerId))
+      .where(
+        and(
+          visibleTo(actor),
+          notInArray(problems.id, input.like),
+          sql`${problems.tags} && array(select tag from ${wanted})::varchar[]`,
+        ),
+      )
+      .orderBy(desc(shared), asc(problems.id))
+      .limit(limit);
   }
 
   // ---------------------------------------------------------------- testcases

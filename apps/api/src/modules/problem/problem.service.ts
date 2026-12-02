@@ -8,6 +8,9 @@ import { contestGrant, NO_GRANT } from '../contest/grants.js';
 import { SubmissionRepository } from '../submission/submission.repository.js';
 import { type ProblemPatch, ProblemRepository, type ProblemWithOwner } from './problem.repository.js';
 
+/** Problems the contest editor's search returns at most. */
+const FIND_LIMIT = 20;
+
 /**
  * Whether the actor may edit a problem (statement, testdata, attachments)
  * and read what only editors see, like its testdata: an administrator
@@ -68,8 +71,15 @@ export class ProblemService {
     return found;
   }
 
-  async list(actor: Actor, input: PageInput & { search?: string }) {
-    const { rows, total } = await this.problems.listVisible(actor, input, input.search);
+  async list(actor: Actor, input: PageInput & { search?: string; tags?: string[] }) {
+    // Tags are administrators' notes: a tag like "dp" gives away the approach.
+    const showTags = isAdmin(actor);
+    if (input.tags?.length && !showTags) throw new ForbiddenError('Only administrators can filter by tag');
+    const { rows, total } = await this.problems.listVisible(actor, input, {
+      search: input.search,
+      ...(input.tags?.length && { tags: input.tags }),
+      searchTags: showTags,
+    });
     const ids = rows.map((row) => row.id);
     const [counters, best] = await Promise.all([
       this.submissions.countersFor(ids),
@@ -79,6 +89,7 @@ export class ProblemService {
       id: row.id,
       title: row.title,
       contentAccess: row.contentAccess as AccessLevel,
+      tags: showTags ? row.tags : [],
       submissions: counters.get(row.id)?.submissions ?? 0,
       accepted: counters.get(row.id)?.accepted ?? 0,
       acceptedUsers: counters.get(row.id)?.acceptedUsers ?? 0,
@@ -95,6 +106,7 @@ export class ProblemService {
       title: problem.title,
       content: problem.content,
       contentAccess: problem.contentAccess as AccessLevel,
+      tags: isAdmin(actor) ? problem.tags : [],
       submitOpen: problem.submitOpen,
       codeviewAccess: problem.codeviewAccess as AccessLevel,
       timeLimitMs: problem.timeLimitMs,
@@ -132,6 +144,19 @@ export class ProblemService {
       throw new BadRequestError('Group-min scoring needs at least one score group');
     }
     await this.problems.update(id, patch);
+  }
+
+  /** Every tag on a problem the administrator may see, with its count. */
+  async tags(actor: Actor) {
+    requireAdmin(actor);
+    return this.problems.tagCounts(actor);
+  }
+
+  /** The contest editor's search: see `ProblemRepository.find`. */
+  async find(actor: Actor, input: { query?: string; like?: number[] }) {
+    requireAdmin(actor);
+    const found = await this.problems.find(actor, input, FIND_LIMIT);
+    return found.map((problem) => ({ ...problem, contentAccess: problem.contentAccess as AccessLevel }));
   }
 
   async stats(actor: Actor, id: number) {
