@@ -256,13 +256,13 @@ describe('buildScoreboard with variants', () => {
     const board = buildScoreboard(contest, slots, seated, [
       sub(1, 11, Verdict.AC, 5), // not even's variant
       sub(2, 11, Verdict.AC, 6),
-      sub(3, 10, Verdict.AC, 7), // no host yet: no variant
+      sub(3, 10, Verdict.AC, 7), // no allowed IP: the first variant
     ]);
     const cellsOf = (name: string) => board.rows.find((r) => r.user.username === name)?.cells[0];
     expect(cellsOf('even')).toMatchObject({ attempts: 0, accepted: false });
     expect(cellsOf('odd')).toMatchObject({ attempts: 1, accepted: true });
-    expect(cellsOf('unseated')).toMatchObject({ attempts: 0, accepted: false });
-    expect(board.problems[0]).toMatchObject({ attempts: 1, accepted: 1 });
+    expect(cellsOf('unseated')).toMatchObject({ attempts: 1, accepted: true });
+    expect(board.problems[0]).toMatchObject({ attempts: 2, accepted: 2 });
   });
 
   it('gives first to solve per slot, across its variants', () => {

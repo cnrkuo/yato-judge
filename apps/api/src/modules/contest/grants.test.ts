@@ -91,6 +91,12 @@ describe('contestGrant cooldowns', () => {
     const odd = { problemId: 15, variantProblemIds: [12, 15] };
     expect(contestGrant([entry(running, { ...odd, host: 37 })], now)).toMatchObject({ read: true, submit: true });
     expect(contestGrant([entry(running, { ...odd, host: 36 })], now)).toEqual(NO_GRANT);
+    // Without an allowed IP a participant has the first variant, not this one.
     expect(contestGrant([entry(running, { ...odd, host: null })], now)).toEqual(NO_GRANT);
+    expect(
+      contestGrant([entry(running, { problemId: 12, variantProblemIds: [12, 15], host: null })], now),
+    ).toMatchObject({
+      read: true,
+    });
   });
 });

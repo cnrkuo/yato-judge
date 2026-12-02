@@ -8,7 +8,6 @@ import type { SubmissionRepository } from '../submission/submission.repository.j
 import type { UserRepository } from '../user/user.repository.js';
 import type { ContestRepository } from './contest.repository.js';
 import { ContestService } from './contest.service.js';
-import type { LabRepository } from './lab.repository.js';
 
 const now = new Date();
 const contestRow = (overrides: Record<string, unknown> = {}) => ({
@@ -23,16 +22,10 @@ const contestRow = (overrides: Record<string, unknown> = {}) => ({
   penaltySec: 1200,
   languages: [] as string[],
   submitCooldownSec: null as number | null,
-  labNetworks: [] as string[],
   ...overrides,
 });
 
-function service(
-  contest = contestRow(),
-  repo: Partial<Record<keyof ContestRepository, unknown>> = {},
-  extra = {},
-  lab: Partial<Record<keyof LabRepository, unknown>> = {},
-) {
+function service(contest = contestRow(), repo: Partial<Record<keyof ContestRepository, unknown>> = {}, extra = {}) {
   const calls: { setParticipant: unknown[][]; create: unknown[][]; forScoreboard: unknown[][] } = {
     setParticipant: [],
     create: [],
@@ -58,7 +51,7 @@ function service(
   });
   const problems = fake<ProblemRepository>({ missingIds: async (ids: number[]) => ids.filter((id) => id > 100) });
   return {
-    service: new ContestService(contests, problems, submissions, fake<UserRepository>(extra), fake<LabRepository>(lab)),
+    service: new ContestService(contests, problems, submissions, fake<UserRepository>(extra)),
     calls,
   };
 }
@@ -106,7 +99,6 @@ describe('ContestService.create', () => {
     penaltySec: 0,
     languages: [] as Language[],
     submitCooldownSec: null as number | null,
-    labNetworks: [] as string[],
     problems: [
       { problemId: 1, tag: 'A', state: ContestProblemState.NORMAL },
       { problemId: 2, tag: 'B', state: ContestProblemState.NORMAL },
@@ -128,10 +120,6 @@ describe('ContestService.create', () => {
     await expect(contests.create(admin, { ...input, endAt: input.startAt })).rejects.toThrow(BadRequestError);
     const twice = [...input.problems, { problemId: 1, tag: 'C', state: ContestProblemState.NORMAL }];
     await expect(contests.create(admin, { ...input, problems: twice })).rejects.toThrow(/only appear once/);
-    const sameTag = [...input.problems, { problemId: 3, tag: 'A', state: ContestProblemState.NORMAL }];
-    await expect(contests.create(admin, { ...input, problems: sameTag })).rejects.toThrow(
-      'Several problems share tag A. Lab addresses decide who gets which; add them, or give each problem its own tag.',
-    );
     const unknown = [...input.problems, { problemId: 404, tag: 'C', state: ContestProblemState.NORMAL }];
     await expect(contests.create(admin, { ...input, problems: unknown })).rejects.toThrow(/Problem 404 does not exist/);
   });
@@ -140,17 +128,11 @@ describe('ContestService.create', () => {
     await expect(service().service.create(user, input)).rejects.toThrow(ForbiddenError);
   });
 
-  it('lets problems share a tag, as variants, when there are lab addresses', async () => {
+  it('lets problems share a tag, as variants of one slot', async () => {
     const { service: contests, calls } = service();
     const variants = [...input.problems, { problemId: 3, tag: 'A', state: ContestProblemState.NORMAL }];
-    await contests.create(admin, { ...input, labNetworks: ['10.1.5.0/24'], problems: variants });
+    await contests.create(admin, { ...input, problems: variants });
     expect(calls.create[0]?.[1]).toEqual(variants);
-  });
-
-  it('stores lab addresses in their normal form, once each', async () => {
-    const { service: contests, calls } = service();
-    await contests.create(admin, { ...input, labNetworks: ['10.1.5.7/24', '10.1.6.17', '10.1.5.0/24'] });
-    expect(calls.create[0]?.[0]).toMatchObject({ labNetworks: ['10.1.5.0/24', '10.1.6.17/32'] });
   });
 
   it('stores the allowed languages once each, in menu order; none means any', async () => {
@@ -160,20 +142,6 @@ describe('ContestService.create', () => {
     expect(calls.create[0]?.[0]).toMatchObject({ languages: [Language.CPP, Language.PYTHON3] });
     await contests.create(admin, input);
     expect(calls.create[1]?.[0]).toMatchObject({ languages: [] });
-  });
-});
-
-describe('ContestService.update and variants', () => {
-  const shared = [
-    { problemId: 1, tag: 'A', state: ContestProblemState.NORMAL, title: 'One' },
-    { problemId: 2, tag: 'A', state: ContestProblemState.NORMAL, title: 'Two' },
-  ];
-
-  it('refuses to drop the lab addresses of a contest whose problems share a tag', async () => {
-    const lab = contestRow({ labNetworks: ['10.1.5.0/24'] });
-    const contests = service(lab, { listProblems: async () => shared, update: async () => undefined }).service;
-    await expect(contests.update(admin, 1, { labNetworks: [] })).rejects.toThrow(/Several problems share tag A/);
-    await expect(contests.update(admin, 1, { title: 'Renamed' })).resolves.toBeUndefined();
   });
 });
 
@@ -224,7 +192,7 @@ describe('ContestService.get and settings', () => {
   });
 
   describe('with variants', () => {
-    const lab = contestRow({ labNetworks: ['10.1.5.0/24'] });
+    const lab = contestRow();
     const problems = [
       { problemId: 12, tag: 'A', state: ContestProblemState.NORMAL, title: 'Even' },
       { problemId: 9, tag: 'B', state: ContestProblemState.NORMAL, title: 'Only' },
@@ -246,8 +214,8 @@ describe('ContestService.get and settings', () => {
       expect((await as(36).get(user, 1)).problems.map((p) => p.problemId)).toEqual([12, 9]);
     });
 
-    it('leaves out a slot with variants until the host is known', async () => {
-      expect((await as(null).get(user, 1)).problems.map((p) => p.problemId)).toEqual([9]);
+    it('gives a participant without an allowed IP the first variant of each slot', async () => {
+      expect((await as(null).get(user, 1)).problems.map((p) => p.problemId)).toEqual([12, 9]);
     });
 
     it('shows managers every variant, numbered within its slot', async () => {
@@ -257,18 +225,6 @@ describe('ContestService.get and settings', () => {
         [9, 1, 1],
         [15, 2, 2],
       ]);
-    });
-
-    it('tells everyone whether the contest is held in the lab, without the addresses', async () => {
-      const contest = await as(null).get(guest, 1);
-      expect(contest.lab).toBe(true);
-      expect(contest).not.toHaveProperty('labNetworks');
-      const anywhere = service(contestRow(), { listParticipants: async () => [] }).service;
-      expect((await anywhere.get(guest, 1)).lab).toBe(false);
-    });
-
-    it('reads the lab addresses back to administrators', async () => {
-      await expect(as(null).settings(admin, 1)).resolves.toMatchObject({ labNetworks: ['10.1.5.0/24'] });
     });
   });
 
@@ -285,9 +241,9 @@ describe('ContestService.scoreboard', () => {
     { problemId: 2, tag: 'B', state: ContestProblemState.HIDDEN, title: 'B' },
   ];
   const participants = [
-    { userId: user.id, username: 'me', state: TeamState.ACCEPTED, note: '', createdAt: now },
-    { userId: 20, username: 'hidden team', state: TeamState.HIDDEN, note: '', createdAt: now },
-    { userId: 21, username: 'pending', state: TeamState.PENDING, note: '', createdAt: now },
+    { userId: user.id, username: 'me', state: TeamState.ACCEPTED, note: '', allowedNetworks: [], createdAt: now },
+    { userId: 20, username: 'hidden team', state: TeamState.HIDDEN, note: '', allowedNetworks: [], createdAt: now },
+    { userId: 21, username: 'pending', state: TeamState.PENDING, note: '', allowedNetworks: [], createdAt: now },
   ];
   const boardOf = (contest = contestRow()) =>
     service(contest, { listProblems: async () => problems, listParticipants: async () => participants });
@@ -323,9 +279,18 @@ describe('ContestService.scoreboard', () => {
       { problemId: 12, tag: 'A', state: ContestProblemState.NORMAL, title: 'Even' },
       { problemId: 15, tag: 'A', state: ContestProblemState.NORMAL, title: 'Odd' },
     ];
-    const seated = [{ userId: user.id, username: 'me', state: TeamState.ACCEPTED, note: '', host: 37, createdAt: now }];
+    const seated = [
+      {
+        userId: user.id,
+        username: 'me',
+        state: TeamState.ACCEPTED,
+        note: '',
+        allowedNetworks: ['192.168.222.37/32'],
+        createdAt: now,
+      },
+    ];
     const board = (registration: { state: number; host: number | null } | undefined) =>
-      service(contestRow({ labNetworks: ['10.1.5.0/24'] }), {
+      service(contestRow(), {
         listProblems: async () => variants,
         listParticipants: async () => seated,
         registrationOf: async () => registration,
@@ -343,79 +308,5 @@ describe('ContestService.scoreboard', () => {
     const open = boardOf();
     await open.service.scoreboard(user, 1);
     expect(open.calls.forScoreboard[0]?.[4]).toEqual([]);
-  });
-});
-
-describe('ContestService seats and host numbers', () => {
-  const lab = contestRow({ labNetworks: ['192.168.222.0/24'] });
-  const seen = (minutesAgo: number) => minutesFrom(now, -minutesAgo);
-  const participants = [
-    { userId: 7, username: 'ken', nickname: 'Ken', state: TeamState.ACCEPTED, note: '', host: 27, createdAt: now },
-    { userId: 8, username: 'nora', nickname: null, state: TeamState.ACCEPTED, note: '', host: null, createdAt: now },
-  ];
-  const sightings = [
-    {
-      userId: 7,
-      username: 'ken',
-      nickname: 'Ken',
-      address: '192.168.222.27',
-      firstSeenAt: seen(50),
-      lastSeenAt: seen(20),
-    },
-    {
-      userId: 7,
-      username: 'ken',
-      nickname: 'Ken',
-      address: '192.168.222.31',
-      firstSeenAt: seen(19),
-      lastSeenAt: seen(0),
-    },
-    {
-      userId: 9,
-      username: 'guest42',
-      nickname: null,
-      address: '192.168.222.45',
-      firstSeenAt: seen(5),
-      lastSeenAt: seen(1),
-    },
-  ];
-  const seating = () =>
-    service(lab, { listParticipants: async () => participants }, {}, { sightings: async () => sightings }).service;
-
-  it('is for administrators only', async () => {
-    await expect(seating().seats(user, 1)).rejects.toThrow(ForbiddenError);
-  });
-
-  it("gives each participant's seat and sightings, and the accounts seen that are not participants", async () => {
-    const map = await seating().seats(admin, 1);
-    expect(map).toMatchObject({ labNetworks: ['192.168.222.0/24'], running: true });
-    expect(
-      map.participants.map((p) => [p.user.username, p.nickname, p.host, p.sightings.map((s) => s.address)]),
-    ).toEqual([
-      ['ken', 'Ken', 27, ['192.168.222.27', '192.168.222.31']],
-      ['nora', null, null, []],
-    ]);
-    expect(map.others).toEqual([
-      {
-        user: { id: 9, username: 'guest42' },
-        nickname: null,
-        sightings: [
-          { address: '192.168.222.45', firstSeenAt: seen(5).toISOString(), lastSeenAt: seen(1).toISOString() },
-        ],
-      },
-    ]);
-  });
-
-  it("lists participants' host numbers", async () => {
-    const list = await seating().participants(admin, 1);
-    expect(list.map((p) => p.host)).toEqual([27, null]);
-  });
-
-  it('sets or clears a host number, and leaves it alone when not given', async () => {
-    const { service: contests, calls } = service(lab, {}, { findById: async () => ({ id: 7 }) });
-    await contests.setParticipant(admin, 1, 7, TeamState.ACCEPTED, undefined, 31);
-    await contests.setParticipant(admin, 1, 7, TeamState.ACCEPTED, undefined, null);
-    await contests.setParticipant(admin, 1, 7, TeamState.ACCEPTED);
-    expect(calls.setParticipant.map((args) => args[4])).toEqual([31, null, undefined]);
   });
 });
