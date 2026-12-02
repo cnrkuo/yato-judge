@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { AccessLevel } from '@yato/contract';
 import { useEffect, useState } from 'react';
-import { nextSlot, readSlots } from '~/lib/contest-problems';
+import { nextSlot, readSlots, slotName } from '~/lib/contest-problems';
 import { type api, orpc } from '~/lib/orpc';
 import { Badge, Cluster, Control, css, Muted } from '~/ui';
 import { Combobox } from '~/ui/overlays';
@@ -52,8 +52,10 @@ export function ProblemSearch({ text, onAdd }: { text: string; onAdd: (slot: str
     : result.isPending
       ? 'Searching…'
       : query
-        ? 'No problems match.'
-        : `No other problems share a tag with slot ${slot}'s. Type to search.`;
+        ? (result.data?.length ?? 0) > 0
+          ? 'Every match is already in the contest.'
+          : 'No problems match.'
+        : `No other problems share a tag with ${slotName(slot)}'s. Type to search.`;
 
   return (
     <Cluster>
@@ -65,17 +67,17 @@ export function ProblemSearch({ text, onAdd }: { text: string; onAdd: (slot: str
           aria-label="Slot to add the problem to">
           {slots.map((entry) => (
             <option key={entry.slot} value={entry.slot}>
-              Slot {entry.slot}
+              {slotName(entry.slot)}
             </option>
           ))}
-          {free && <option value={free}>New slot {free}</option>}
+          {free && <option value={free}>{slotName(free)} (new)</option>}
         </select>
       </Control>
       <div className={css.grow}>
         <Combobox<Found>
           label="Find a problem to add"
           placeholder={
-            like.length > 0 ? `Similar to slot ${slot}, or type a title, tag or number` : 'Title, tag or number'
+            like.length > 0 ? `Similar to ${slotName(slot)}, or type a title, tag or number` : 'Title, tag or number'
           }
           items={items}
           itemKey={(problem) => problem.id}

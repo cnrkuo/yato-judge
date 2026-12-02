@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addProblemLine, nextSlot, readSlots } from './contest-problems';
+import { addProblemLine, nextSlot, readSlots, slotName } from './contest-problems';
 
 describe('readSlots', () => {
   it('reads slots in the order they appear, skipping blank and malformed lines', () => {
@@ -31,5 +31,12 @@ describe('addProblemLine', () => {
   it('starts an empty list without a blank line', () => {
     expect(addProblemLine('', 'A', 5)).toBe('A 5');
     expect(addProblemLine('\n  \n', 'A', 5)).toBe('A 5');
+  });
+});
+
+describe('slotName', () => {
+  it('is how teachers say it: pA, pB', () => {
+    expect(slotName('A')).toBe('pA');
+    expect(slotName('P1')).toBe('pP1');
   });
 });
