@@ -2,6 +2,7 @@ import { type } from 'arktype';
 import { describe, expect, it } from 'vitest';
 import { CODE_MAX_LENGTH, INTRODUCTION_MAX_LENGTH, Language } from './enums.js';
 import {
+  AdminUsernameSchema,
   AllowedNetworksSchema,
   accepts,
   IdSchema,
@@ -147,5 +148,18 @@ describe('accepts', () => {
     expect(accepts(UsernameSchema, 'Ann.Lee')).toBe(true);
     expect(accepts(UsernameSchema, 'a')).toBe(false);
     expect(UsernameSchema.allows('a')).toBe(true);
+  });
+});
+
+describe('AdminUsernameSchema', () => {
+  it('lets administrators give digit-only usernames, such as student numbers', () => {
+    expect(ok(AdminUsernameSchema('11003027'))).toBe('11003027');
+    expect(ok(AdminUsernameSchema(' 007 '))).toBe('007');
+    rejects(UsernameSchema('11003027'));
+  });
+
+  it('keeps every other rule', () => {
+    for (const name of ['a', 'a...b', '..', 'Ann Lee', 'x'.repeat(31)]) rejects(AdminUsernameSchema(name));
+    expect(ok(AdminUsernameSchema('Ann.Lee'))).toBe('ann.lee');
   });
 });

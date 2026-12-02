@@ -66,7 +66,7 @@ export default function AdminUser({ loaderData: user, actionData }: Route.Compon
             <Notice result={actionData} />
             <Field
               label="Username"
-              hint="2–30 lowercase letters, digits, dots and underscores; not only digits, and at most two dots in a row. Users cannot change their own.">
+              hint="2–30 lowercase letters, digits, dots and underscores, at most two dots in a row; digits alone are fine, such as a student number. Users cannot change their own.">
               <input
                 name="username"
                 defaultValue={user.username}

@@ -118,15 +118,25 @@ export const AllowedNetworksSchema = type('string')
  * `_`, with no more than two dots in a row, and not only digits (which
  * would look like an id) or only dots (which a URL path would swallow).
  */
-export const UsernameSchema = type('string.trim')
+/**
+ * A username as administrators may give it (bulk import, the admin user
+ * page): 2–30 lowercase letters, digits, dots and underscores, not only
+ * dots, at most two dots in a row. Digits alone are allowed, so student
+ * numbers can be usernames.
+ */
+export const AdminUsernameSchema = type('string.trim')
   .to('string.lower')
   .to('2 <= string <= 30')
   .narrow(
     (value, ctx) => /^[a-z0-9._]+$/.test(value) || ctx.mustBe('only lowercase letters, digits, dots and underscores'),
   )
   .narrow((value, ctx) => !value.includes('...') || ctx.mustBe('without more than two dots in a row'))
-  .narrow((value, ctx) => !/^[0-9]+$/.test(value) || ctx.mustBe('more than digits'))
   .narrow((value, ctx) => !/^\.+$/.test(value) || ctx.mustBe('more than dots'));
+
+/** A username people choose themselves (registration): as above, but not only digits. */
+export const UsernameSchema = AdminUsernameSchema.narrow(
+  (value, ctx) => !/^[0-9]+$/.test(value) || ctx.mustBe('more than digits'),
+);
 /** The optional display name, which need not be unique. */
 export const NicknameSchema = type('string.trim').to('string <= 30');
 /**
@@ -199,7 +209,7 @@ export const UpdateProfileInputSchema = type({
 /** Administrators editing someone else's account; no old password needed. */
 export const AdminUpdateUserInputSchema = type({
   userId: IdSchema,
-  'username?': UsernameSchema,
+  'username?': AdminUsernameSchema,
   'nickname?': NicknameSchema.or('null'),
   'newPassword?': PasswordSchema,
   'allowedNetworks?': AllowedNetworksSchema,
@@ -208,7 +218,7 @@ export const AdminUpdateUserInputSchema = type({
 /** Accounts created at once by an administrator: all of them, or none. */
 export const ImportUsersInputSchema = type({
   users: type({
-    username: UsernameSchema,
+    username: AdminUsernameSchema,
     email: EmailSchema,
     password: PasswordSchema,
     allowedNetworks: AllowedNetworksSchema,
