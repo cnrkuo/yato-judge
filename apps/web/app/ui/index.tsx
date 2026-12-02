@@ -222,6 +222,22 @@ export function CheckField({ label, ...props }: { label: ReactNode } & Component
   );
 }
 
+/** An on/off switch: a checkbox drawn as a switch. */
+export function Switch({ label, ...props }: { label: ReactNode } & ComponentProps<'input'>) {
+  return (
+    <label className={css.switch}>
+      <input
+        type="checkbox"
+        role="switch"
+        aria-checked={Boolean(props.checked ?? props.defaultChecked)}
+        className={css.checkInput}
+        {...props}
+      />
+      <span className={css.checkLabel}>{label}</span>
+    </label>
+  );
+}
+
 /** Feedback from an action: an error, or a confirmation. */
 export function Notice({ result }: { result?: { ok: boolean; error?: string; message?: string } | null }) {
   if (!result) return null;

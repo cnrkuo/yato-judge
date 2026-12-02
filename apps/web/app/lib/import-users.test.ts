@@ -75,3 +75,34 @@ describe('checkImport', () => {
     ]);
   });
 });
+
+describe('parseImport with spreadsheet exports', () => {
+  it('ignores a byte-order mark and Windows line endings', () => {
+    const { users, errors } = parseImport(
+      '﻿ann,ann@example.com,secret1,192.168.222.27\r\nben,ben@example.com,secret2\r\n',
+    );
+    expect(errors).toEqual([]);
+    expect(users.map((u) => [u.username, u.allowedNetworks])).toEqual([
+      ['ann', ['192.168.222.27/32']],
+      ['ben', []],
+    ]);
+  });
+
+  it('skips a header row that names the columns', () => {
+    const { users, errors } = parseImport('Username,E-mail,Password,Allowed IP\nann,ann@example.com,secret1');
+    expect(errors).toEqual([]);
+    expect(users).toEqual([
+      { line: 2, username: 'ann', email: 'ann@example.com', password: 'secret1', allowedNetworks: [] },
+    ]);
+  });
+
+  it('reads quoted fields, with commas and doubled quotes inside', () => {
+    const { users } = parseImport(
+      '"ann","ann@example.com","se,""cret""",192.168.222.27\n"ben","ben@example.com","a,b"',
+    );
+    expect(users.map((u) => [u.password, u.allowedNetworks])).toEqual([
+      ['se,"cret"', ['192.168.222.27/32']],
+      ['a,b', []],
+    ]);
+  });
+});
