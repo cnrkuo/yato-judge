@@ -157,3 +157,15 @@ export function canonicalAddress(text: string): string | null {
 
 /** How many addresses the network holds. */
 export const networkSize = (network: Network): bigint => 1n << BigInt(BITS[network.version] - network.prefix);
+
+/**
+ * A student's host number, from the addresses their account may be used
+ * from: the last part of the first one (`192.168.222.27` is 27; the last
+ * group for IPv6; a network's base address for a network). `null` without
+ * a usable entry.
+ */
+export function hostNumber(networks: readonly string[]): number | null {
+  const first = networks[0] === undefined ? null : parseNetwork(networks[0]);
+  if (!first) return null;
+  return Number(first.base & (first.version === 4 ? 0xffn : 0xffffn));
+}
