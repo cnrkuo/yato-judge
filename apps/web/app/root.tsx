@@ -173,7 +173,10 @@ export default function App({ loaderData }: Route.ComponentProps) {
             </Hydrated>
           </main>
           <footer className={shell.footer}>
-            &copy; {new Date().getFullYear()} {siteName} · {loaderData.timeZone} ({loaderData.offset})
+            &copy; {new Date().getFullYear()} {siteName} ·{' '}
+            <a href="https://github.com/cnrkuo/yato-judge" target="_blank" rel="noreferer noopener">
+              GitHub repo
+            </a>
           </footer>
         </div>
       </TooltipProvider>
