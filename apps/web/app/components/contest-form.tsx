@@ -24,6 +24,7 @@ import {
   Stack,
   useRoot,
 } from '~/ui';
+import { MarkdownInput } from '~/ui/code';
 import { ProblemSearch } from './problem-search';
 
 export interface ContestFormValues {
@@ -65,9 +66,9 @@ export function ContestForm({
           <Field label="Title">
             <input name="title" defaultValue={values.title} maxLength={200} required />
           </Field>
-          <Field label="Description" hint="Markdown; shown on the contest page to everyone.">
-            <textarea className={css.monoInput} name="description" rows={6} defaultValue={values.description} />
-          </Field>
+          <Fieldset label="Description" hint="Markdown; shown on the contest page to everyone.">
+            <MarkdownInput name="description" label="Description" rows={6} defaultValue={values.description} />
+          </Fieldset>
 
           <Grid columns={2}>
             <Field label="Starts" hint={`Times are in ${timeZone}.`}>

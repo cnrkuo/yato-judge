@@ -1,7 +1,6 @@
 import {
   AccessLevel,
   accepts,
-  CODE_MAX_LENGTH,
   ProblemTagsSchema,
   ScoreMode,
   splitTags,
@@ -25,6 +24,7 @@ import {
   css,
   Empty,
   Field,
+  Fieldset,
   Grid,
   Muted,
   Notice,
@@ -32,6 +32,7 @@ import {
   Split,
   Stack,
 } from '~/ui';
+import { CodeInput, MarkdownInput } from '~/ui/code';
 import { type Column, DataTable } from '~/ui/data-table';
 import { Confirm } from '~/ui/overlays';
 import type { Route } from './+types/problem-edit';
@@ -240,7 +241,7 @@ function StatementCard({ problem, notice, pending }: SectionProps & { problem: P
               }}
             />
           </Field>
-          <Field
+          <Fieldset
             label="Statement"
             hint={
               <>
@@ -248,14 +249,8 @@ function StatementCard({ problem, notice, pending }: SectionProps & { problem: P
                 blocks. Reference attachments by file name, e.g. <code>![figure](figure.png)</code>.
               </>
             }>
-            <textarea
-              className={css.monoInput}
-              name="content"
-              rows={22}
-              defaultValue={problem.content}
-              spellCheck={false}
-            />
-          </Field>
+            <MarkdownInput name="content" label="Statement" rows={22} defaultValue={problem.content} />
+          </Fieldset>
 
           <Grid columns={2}>
             <Field label="Statement visible to">
@@ -313,7 +308,7 @@ function StatementCard({ problem, notice, pending }: SectionProps & { problem: P
             </Field>
           </Grid>
 
-          <Field
+          <Fieldset
             label="Checker"
             hint={
               <>
@@ -324,18 +319,18 @@ function StatementCard({ problem, notice, pending }: SectionProps & { problem: P
                 output. Rejudge to apply a change to past submissions.
               </>
             }>
-            <textarea
-              className={css.monoInput}
+            <CodeInput
               name="checker"
-              rows={problem.checker ? 12 : 3}
-              maxLength={CODE_MAX_LENGTH}
-              spellCheck={false}
+              label="Checker"
+              language="cpp"
+              required={false}
+              rows={problem.checker ? 16 : 8}
               placeholder={
                 '#include "testlib.h"\n\nint main(int argc, char* argv[]) {\n  registerTestlibCmd(argc, argv);\n  …\n}'
               }
               defaultValue={problem.checker}
             />
-          </Field>
+          </Fieldset>
 
           <CheckField
             name="submitOpen"

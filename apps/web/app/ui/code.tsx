@@ -46,24 +46,44 @@ export const EDITOR_LANGUAGE: Record<Language, EditorLanguage> = {
   py3: 'python',
 };
 
+interface EditorInputProps {
+  name: string;
+  /** The accessible name, read out for the editor. */
+  label: string;
+  rows: number;
+  maxLength?: number;
+  defaultValue?: string;
+  placeholder?: string;
+  /** Refuses to submit the form while empty. */
+  required: boolean;
+  /** The grammar; without one, the editor follows the form's `language` select. */
+  language?: EditorLanguage;
+  /** Offers to load the text from a local file. */
+  fromFile: boolean;
+}
+
 /**
- * Source code for a form, which can also be loaded from a local file.
+ * Text for a form, typed in Monaco (the editor of VS Code).
  *
  * The server renders a plain textarea, which works without JavaScript and
- * while the page loads. In the browser, Monaco (the editor of VS Code) then
- * takes its place, in the same box: the textarea stays where it was, hidden,
- * and receives every change, so the form submits it as before. The editor
- * follows the form's `language` select.
+ * while the page loads. In the browser, Monaco then takes its place, in the
+ * same box: the textarea stays where it was, hidden, and receives every
+ * change, so the form submits it as before.
+ *
+ * Put it in a `<Fieldset>` rather than a `<Field>`: a `<label>` would hand
+ * clicks in the editor to the hidden textarea.
  */
-export function CodeInput({
-  name = 'code',
-  maxLength = CODE_MAX_LENGTH,
-  rows = 16,
-}: {
-  name?: string;
-  maxLength?: number;
-  rows?: number;
-}) {
+function EditorInput({
+  name,
+  label,
+  rows,
+  maxLength,
+  defaultValue,
+  placeholder,
+  required,
+  language: fixed,
+  fromFile,
+}: EditorInputProps) {
   const area = useRef<HTMLTextAreaElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const editor = useRef<CodeEditor | null>(null);
@@ -74,14 +94,14 @@ export function CodeInput({
     const mount = host.current;
     if (!source || !mount) return;
     const form = source.form;
-    const found = form?.elements.namedItem('language');
+    const found = fixed ? null : form?.elements.namedItem('language');
     const select = found instanceof HTMLSelectElement ? found : null;
-    const language = () => EDITOR_LANGUAGE[parseLanguage(select?.value ?? null)];
+    const language = () => fixed ?? EDITOR_LANGUAGE[parseLanguage(select?.value ?? null)];
     const follow = () => editor.current?.setLanguage(language());
     // A hidden textarea cannot say "fill out this field", so an empty
     // submission stops here, and the editor gets the focus instead.
     const refuseEmpty = (event: SubmitEvent) => {
-      if (editor.current && source.value === '') {
+      if (required && editor.current && source.value === '') {
         event.preventDefault();
         editor.current.focus();
       }
@@ -112,7 +132,7 @@ export function CodeInput({
       editor.current?.dispose();
       editor.current = null;
     };
-  }, []);
+  }, [fixed, required]);
 
   const loadFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -123,6 +143,7 @@ export function CodeInput({
     else if (area.current) area.current.value = text;
   };
 
+  const prose = fixed === 'markdown';
   return (
     <div>
       <div className={ready ? css.editorReady : css.editor}>
@@ -132,23 +153,98 @@ export function CodeInput({
           name={name}
           rows={rows}
           maxLength={maxLength}
-          spellCheck={false}
-          autoCapitalize="off"
-          autoCorrect="off"
-          aria-label="Source code"
-          placeholder="Paste your source code here"
-          required={!ready}
+          defaultValue={defaultValue}
+          // Code is not words; prose typed before the editor loads may be checked.
+          spellCheck={prose ? undefined : false}
+          autoCapitalize={prose ? undefined : 'off'}
+          autoCorrect={prose ? undefined : 'off'}
+          aria-label={label}
+          placeholder={placeholder}
+          required={required && !ready}
           // Once the editor is there, it is the one to type in.
           aria-hidden={ready || undefined}
           tabIndex={ready ? -1 : undefined}
         />
         <div ref={host} className={css.editorHost} />
       </div>
-      <label className={css.fileLink}>
-        or load it from a file
-        <input type="file" className={kit.srOnly} onChange={loadFile} />
-      </label>
+      {fromFile && (
+        <label className={css.fileLink}>
+          or load it from a file
+          <input type="file" className={kit.srOnly} onChange={loadFile} />
+        </label>
+      )}
     </div>
+  );
+}
+
+/**
+ * Source code for a form, which can also be loaded from a local file. By
+ * default the code of a submission: required, in the language the form's
+ * `language` select names; give `language` for code in a fixed one (a
+ * checker), and `required={false}` when it may stay empty.
+ */
+export function CodeInput({
+  name = 'code',
+  label = 'Source code',
+  maxLength = CODE_MAX_LENGTH,
+  rows = 16,
+  defaultValue,
+  placeholder = 'Paste your source code here',
+  required = true,
+  language,
+}: {
+  name?: string;
+  label?: string;
+  maxLength?: number;
+  rows?: number;
+  defaultValue?: string;
+  placeholder?: string;
+  required?: boolean;
+  language?: Exclude<EditorLanguage, 'markdown'>;
+}) {
+  return (
+    <EditorInput
+      name={name}
+      label={label}
+      rows={rows}
+      maxLength={maxLength}
+      defaultValue={defaultValue}
+      placeholder={placeholder}
+      required={required}
+      language={language}
+      fromFile
+    />
+  );
+}
+
+/** Markdown for a form (statements, descriptions), highlighted as it is typed; it may stay empty. */
+export function MarkdownInput({
+  name,
+  label,
+  rows = 8,
+  maxLength,
+  defaultValue,
+  placeholder,
+}: {
+  name: string;
+  label: string;
+  rows?: number;
+  maxLength?: number;
+  defaultValue?: string;
+  placeholder?: string;
+}) {
+  return (
+    <EditorInput
+      name={name}
+      label={label}
+      rows={rows}
+      maxLength={maxLength}
+      defaultValue={defaultValue}
+      placeholder={placeholder}
+      required={false}
+      language="markdown"
+      fromFile={false}
+    />
   );
 }
 
