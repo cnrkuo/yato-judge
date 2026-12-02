@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalAddress, hostOffset, type Network, networkContains, parseAddress, parseNetwork } from './networks.js';
+import {
+  canonicalAddress,
+  hostNumber,
+  hostOffset,
+  type Network,
+  networkContains,
+  parseAddress,
+  parseNetwork,
+} from './networks.js';
 
 /** A network the test knows to be valid. */
 function net(text: string): Network {
@@ -92,5 +100,18 @@ describe('canonicalAddress', () => {
 
   it('is null for what is not an address', () => {
     expect(canonicalAddress('lab 301')).toBeNull();
+  });
+});
+
+describe('hostNumber', () => {
+  it("is the last part of the first allowed address: a lab machine's seat", () => {
+    expect(hostNumber(['192.168.222.27/32', '10.0.0.5/32'])).toBe(27);
+    expect(hostNumber(['fd00::1:2/128'])).toBe(2);
+  });
+
+  it('is the base of a network, and nothing without an entry', () => {
+    expect(hostNumber(['10.1.5.0/24'])).toBe(0);
+    expect(hostNumber([])).toBeNull();
+    expect(hostNumber(['garbage'])).toBeNull();
   });
 });

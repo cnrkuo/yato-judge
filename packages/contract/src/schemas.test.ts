@@ -2,8 +2,9 @@ import { type } from 'arktype';
 import { describe, expect, it } from 'vitest';
 import { CODE_MAX_LENGTH, INTRODUCTION_MAX_LENGTH, Language } from './enums.js';
 import {
+  AllowedNetworksSchema,
   IdSchema,
-  LabNetworksSchema,
+  ImportUsersInputSchema,
   PageInputSchema,
   PasswordSchema,
   SubmitInputSchema,
@@ -112,14 +113,30 @@ describe('TimestampSchema', () => {
   });
 });
 
-describe('LabNetworksSchema', () => {
+describe('AllowedNetworksSchema', () => {
   it('accepts addresses and networks, IPv4 and IPv6', () => {
-    expect(ok(LabNetworksSchema(['10.1.5.0/24', '10.1.6.17', 'fd00::/64']))).toHaveLength(3);
+    expect(ok(AllowedNetworksSchema(['192.168.222.27', '10.1.5.0/24', 'fd00::/64']))).toHaveLength(3);
   });
 
-  it('rejects anything else, and more than 32 lines', () => {
-    rejects(LabNetworksSchema(['10.1.5.0/33']));
-    rejects(LabNetworksSchema(['lab 301']));
-    rejects(LabNetworksSchema(Array.from({ length: 33 }, (_, i) => `10.1.${i}.0/24`)));
+  it('rejects anything else, and more than 8 entries', () => {
+    rejects(AllowedNetworksSchema(['10.1.5.0/33']));
+    rejects(AllowedNetworksSchema(['seat 27']));
+    rejects(AllowedNetworksSchema(Array.from({ length: 9 }, (_, i) => `10.1.5.${i + 1}`)));
+  });
+});
+
+describe('ImportUsersInputSchema', () => {
+  const student = (i: number) => ({
+    username: `s${i}`,
+    email: `s${i}@example.com`,
+    password: 'secret1',
+    allowedNetworks: [`192.168.222.${(i % 250) + 1}`],
+  });
+
+  it('takes up to 300 users at once', () => {
+    expect(ok(ImportUsersInputSchema({ users: Array.from({ length: 300 }, (_, i) => student(i)) })).users).toHaveLength(
+      300,
+    );
+    rejects(ImportUsersInputSchema({ users: Array.from({ length: 301 }, (_, i) => student(i)) }));
   });
 });

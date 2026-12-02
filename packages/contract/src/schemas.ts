@@ -100,11 +100,16 @@ export const OkSchema = type({ ok: 'true' });
 
 // ---------------------------------------------------------------------- user
 
-/** How often users may change their own username: twice in any 365 days. */
-export const USERNAME_CHANGES_PER_YEAR = 2;
-/** `USERNAME_CHANGES_PER_YEAR` in words, for messages: "twice". */
-export const USERNAME_CHANGES_IN_WORDS =
-  (['once', 'twice'] as const)[USERNAME_CHANGES_PER_YEAR - 1] ?? `${USERNAME_CHANGES_PER_YEAR} times`;
+/**
+ * The addresses an account may be used from while the site's IP
+ * restriction is on: IPv4 or IPv6 addresses or networks (`10.1.5.0/24`), at
+ * most 8; empty for anywhere. The first one's last part is the student's
+ * host number, which picks their problem variants.
+ */
+export const AllowedNetworksSchema = type('string')
+  .narrow((text, ctx) => parseNetwork(text) !== null || ctx.mustBe('an IP address or network, like 192.168.222.27'))
+  .array()
+  .atMostLength(8);
 
 /**
  * The unique handle, shown on scoreboards and lists and used as the
@@ -155,6 +160,7 @@ export const UserProfileSchema = UserRefSchema.merge({
 export const AdminUserSchema = SessionUserSchema.merge({
   nickname: 'string | null',
   createdAt: TimestampSchema,
+  allowedNetworks: 'string[]',
 });
 
 export const RegisterInputSchema = type({
@@ -175,8 +181,8 @@ export const AuthResultSchema = type({
   user: SessionUserSchema,
 });
 
+/** Users edit their own profile; only administrators change usernames. */
 export const UpdateProfileInputSchema = type({
-  'username?': UsernameSchema,
   'nickname?': NicknameSchema.or('null'),
   'introduction?': `string <= ${INTRODUCTION_MAX_LENGTH} | null`,
   'avatarUrl?': 'string.url <= 500 | null',
@@ -188,6 +194,31 @@ export const AdminUpdateUserInputSchema = type({
   'username?': UsernameSchema,
   'nickname?': NicknameSchema.or('null'),
   'newPassword?': PasswordSchema,
+  'allowedNetworks?': AllowedNetworksSchema,
+});
+
+/** Accounts created at once by an administrator: all of them, or none. */
+export const ImportUsersInputSchema = type({
+  users: type({
+    username: UsernameSchema,
+    email: 'string.email <= 64',
+    password: PasswordSchema,
+    allowedNetworks: AllowedNetworksSchema,
+  })
+    .array()
+    .atMostLength(300),
+});
+
+/** `errors` by index into the imported users; when there are any, nothing was created. */
+export const ImportUsersResultSchema = type({
+  created: 'number.integer',
+  errors: type({ index: 'number.integer', message: 'string' }).array(),
+});
+
+/** Site-wide settings administrators change on the admin page. */
+export const SiteSettingsSchema = type({
+  /** Accounts with allowed IP addresses may be used only from them. */
+  ipRestriction: 'boolean',
 });
 
 export const ChangePasswordInputSchema = type({
@@ -416,8 +447,6 @@ export const ContestSchema = ContestSummarySchema.merge({
    * contest runs: its own setting, or else the site's default.
    */
   submitCooldownSec: 'number.integer',
-  /** Whether participants may use their accounts only from the lab while it runs. */
-  lab: 'boolean',
   myState: TeamStateSchema,
   canManage: 'boolean',
   /** Whether the viewer may currently see the problem set. */
@@ -431,18 +460,6 @@ export const ContestProblemInputSchema = type({
   tag: trimmed(1, 8),
   state: ContestProblemStateSchema.default(ContestProblemState.NORMAL),
 });
-
-/**
- * The addresses a contest may be taken from: IPv4 or IPv6 addresses or
- * networks (`10.1.5.0/24`), at most 32. Empty for anywhere.
- */
-export const LabNetworksSchema = type('string')
-  .narrow((text, ctx) => parseNetwork(text) !== null || ctx.mustBe('an IP address or network, like 10.1.5.0/24'))
-  .array()
-  .atMostLength(32);
-
-/** A participant's host number: their machine's position in the lab network. */
-export const HostSchema = type('0 <= number.integer <= 4294967295');
 
 const SubmitCooldownSchema = type(`0 <= number.integer <= ${SUBMIT_COOLDOWN_MAX_SEC}`).or('null');
 
@@ -470,12 +487,9 @@ const ContestFieldsSchema = type({
    */
   submitCooldownSec: SubmitCooldownSchema,
   /**
-   * While the contest runs, its participants may use their accounts only
-   * from these addresses; empty for anywhere. They also number the seats:
-   * a slot with several problems (one tag on several of `problems`) gives
-   * each participant one by their host number, so it needs lab addresses.
+   * One tag on several problems makes a slot with variants: each
+   * participant gets one by their host number (see AllowedNetworksSchema).
    */
-  labNetworks: LabNetworksSchema,
   problems: ContestProblemInputSchema.array().atMostLength(52),
 });
 
@@ -490,7 +504,6 @@ export const ContestCreateInputSchema = ContestFieldsSchema.merge({
     .atMostLength(64)
     .default(() => []),
   submitCooldownSec: SubmitCooldownSchema.default(null),
-  labNetworks: LabNetworksSchema.default(() => []),
   problems: ContestProblemInputSchema.array()
     .atMostLength(52)
     .default(() => []),
@@ -506,35 +519,6 @@ export const ParticipantSchema = type({
   state: TeamStateSchema,
   note: 'string',
   registeredAt: TimestampSchema,
-  /**
-   * Host number of the machine the participant first used in the exam (in
-   * the lab networks); null until then. It picks their problem variants.
-   */
-  host: 'number.integer | null',
-});
-
-/** Where an account was seen during an exam: one row per address. */
-export const SightingSchema = type({
-  address: 'string',
-  firstSeenAt: TimestampSchema,
-  lastSeenAt: TimestampSchema,
-});
-
-/** What the seat map is drawn from; the page lays it out. */
-export const SeatMapSchema = type({
-  labNetworks: 'string[]',
-  running: 'boolean',
-  /** The API's clock, so ages are not measured against the browser's. */
-  now: TimestampSchema,
-  participants: type({
-    user: UserRefSchema,
-    nickname: 'string | null',
-    state: TeamStateSchema,
-    host: 'number.integer | null',
-    sightings: SightingSchema.array(),
-  }).array(),
-  /** Accounts seen at lab addresses that are not participants. */
-  others: type({ user: UserRefSchema, nickname: 'string | null', sightings: SightingSchema.array() }).array(),
 });
 
 export const ScoreboardCellSchema = type({
