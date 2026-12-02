@@ -61,8 +61,8 @@ describe('checkImport', () => {
     ...fields,
   });
 
-  it('passes entries that follow the rules for new accounts', () => {
-    expect(checkImport([line(1), line(2, { username: 'Ann.Lee' })])).toEqual([]);
+  it('passes entries that follow the rules for new accounts, student numbers as usernames included', () => {
+    expect(checkImport([line(1), line(2, { username: 'Ann.Lee' }), line(3, { username: '11003027' })])).toEqual([]);
   });
 
   it('names each line that breaks a rule, with what is wrong', () => {

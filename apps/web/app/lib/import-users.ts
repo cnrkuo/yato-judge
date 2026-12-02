@@ -1,4 +1,4 @@
-import { accepts, EmailSchema, PasswordSchema, parseNetwork, UsernameSchema } from '@yato/contract';
+import { AdminUsernameSchema, accepts, EmailSchema, PasswordSchema, parseNetwork } from '@yato/contract';
 
 /**
  * The admin page's bulk import, one user per line:
@@ -91,7 +91,7 @@ export function parseImport(text: string): { users: ImportLine[]; errors: { line
  */
 export function checkImport(users: readonly ImportLine[]): { line: number; message: string }[] {
   return users.flatMap(({ line, username, email, password }) => {
-    if (!accepts(UsernameSchema, username)) {
+    if (!accepts(AdminUsernameSchema, username)) {
       return [{ line, message: 'the username must be 2–30 lowercase letters, digits, dots and underscores' }];
     }
     if (!accepts(EmailSchema, email)) return [{ line, message: 'the e-mail address is not valid' }];
