@@ -1,18 +1,43 @@
 import { Injectable } from '@nestjs/common';
-import { Language, UserLevel } from '@yato/contract';
+import { Language, parseNetwork, UserLevel } from '@yato/contract';
 import { type Actor, requireAdmin } from '../../common/actor.js';
 import { hashPassword, randomToken, sha256 } from '../../common/crypto.js';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../common/errors.js';
 import { type PageInput, pageOf } from '../../common/pagination.js';
+import { IpGate } from '../auth/ip-gate.js';
 import { SessionRepository } from '../auth/session.repository.js';
 import { JudgeRepository, type JudgeRow } from '../judge/judge.repository.js';
-import { UserRepository } from '../user/user.repository.js';
+import { type NewUser, UserRepository } from '../user/user.repository.js';
+import { SiteSettingsRepository } from './site-settings.repository.js';
 
 const LANGUAGES = new Set<string>(Object.values(Language));
 const isLanguage = (id: string): id is Language => LANGUAGES.has(id);
 
 /** A judge polls about once a second; silence for this long means it is gone. */
 export const JUDGE_ONLINE_WITHIN_MS = 30_000;
+
+/** Allowed addresses as stored: normal form (`192.168.222.27/32`), once each, in the order given. */
+const normalizeNetworks = (networks: readonly string[]): string[] => [
+  ...new Set(networks.flatMap((text) => parseNetwork(text)?.cidr ?? [])),
+];
+
+/** Passwords hashed at once while importing: scrypt is slow on purpose. */
+const HASHING_AT_ONCE = 8;
+
+async function inBatches<T, R>(items: readonly T[], size: number, run: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = [];
+  for (let start = 0; start < items.length; start += size) {
+    results.push(...(await Promise.all(items.slice(start, start + size).map(run))));
+  }
+  return results;
+}
+
+export interface ImportedUser {
+  username: string;
+  email: string;
+  password: string;
+  allowedNetworks: string[];
+}
 
 function toJudge(row: JudgeRow, now = new Date()) {
   return {
@@ -32,6 +57,8 @@ export class AdminService {
     private readonly users: UserRepository,
     private readonly sessions: SessionRepository,
     private readonly judges: JudgeRepository,
+    private readonly settings: SiteSettingsRepository,
+    private readonly gate: IpGate,
   ) {}
 
   async listUsers(actor: Actor, input: PageInput & { search?: string }) {
@@ -44,6 +71,7 @@ export class AdminService {
       level: user.level as UserLevel,
       nickname: user.nickname,
       createdAt: user.createdAt.toISOString(),
+      allowedNetworks: user.allowedNetworks,
     }));
     return pageOf(items, total, input);
   }
@@ -71,7 +99,13 @@ export class AdminService {
    */
   async updateUser(
     actor: Actor,
-    input: { userId: number; username?: string; nickname?: string | null; newPassword?: string },
+    input: {
+      userId: number;
+      username?: string;
+      nickname?: string | null;
+      newPassword?: string;
+      allowedNetworks?: string[];
+    },
   ): Promise<void> {
     requireAdmin(actor);
     const target = await this.users.findById(input.userId);
@@ -84,16 +118,12 @@ export class AdminService {
         throw new ConflictError('This username is already taken');
       }
     }
-    // An administrator's rename is recorded, but does not count against the user's limit.
-    await this.users.update(
-      target.id,
-      {
-        ...(input.username === undefined ? {} : { username: input.username }),
-        ...(input.nickname === undefined ? {} : { nickname: input.nickname }),
-        ...(input.newPassword === undefined ? {} : { passwordHash: await hashPassword(input.newPassword) }),
-      },
-      actor.id,
-    );
+    await this.users.update(target.id, {
+      ...(input.username === undefined ? {} : { username: input.username }),
+      ...(input.nickname === undefined ? {} : { nickname: input.nickname }),
+      ...(input.newPassword === undefined ? {} : { passwordHash: await hashPassword(input.newPassword) }),
+      ...(input.allowedNetworks === undefined ? {} : { allowedNetworks: normalizeNetworks(input.allowedNetworks) }),
+    });
     if (input.newPassword !== undefined) await this.sessions.deleteByUser(target.id);
   }
 
@@ -119,5 +149,65 @@ export class AdminService {
   async deleteJudge(actor: Actor, id: number): Promise<void> {
     requireAdmin(actor);
     if (!(await this.judges.delete(id))) throw new NotFoundError('Judge');
+  }
+
+  /**
+   * Creates every account, or none: a username or e-mail address that is
+   * already registered, or that an earlier entry uses, refuses the whole
+   * import, and each such entry is named by its index.
+   */
+  async importUsers(actor: Actor, entries: readonly ImportedUser[]) {
+    requireAdmin(actor);
+    const errors: { index: number; message: string }[] = [];
+    const seen = { usernames: new Set<string>(), emails: new Set<string>() };
+    const taken = await this.users.clashes(
+      entries.map((entry) => entry.username),
+      entries.map((entry) => entry.email),
+    );
+    const takenUsernames = new Set(taken.usernames.map((name) => name.toLowerCase()));
+    const takenEmails = new Set(taken.emails.map((email) => email.toLowerCase()));
+    entries.forEach((entry, index) => {
+      const username = entry.username.toLowerCase();
+      const email = entry.email.toLowerCase();
+      const message = takenEmails.has(email)
+        ? 'This e-mail is already registered'
+        : takenUsernames.has(username)
+          ? 'This username is already registered'
+          : seen.emails.has(email)
+            ? 'This e-mail appears earlier in the import'
+            : seen.usernames.has(username)
+              ? 'This username appears earlier in the import'
+              : null;
+      if (message) errors.push({ index, message });
+      seen.usernames.add(username);
+      seen.emails.add(email);
+    });
+    if (errors.length > 0) return { created: 0, errors };
+
+    const rows = await inBatches(
+      entries,
+      HASHING_AT_ONCE,
+      async (entry): Promise<NewUser> => ({
+        username: entry.username,
+        email: entry.email,
+        passwordHash: await hashPassword(entry.password),
+        level: UserLevel.USER,
+        allowedNetworks: normalizeNetworks(entry.allowedNetworks),
+      }),
+    );
+    await this.users.createMany(rows);
+    return { created: rows.length, errors };
+  }
+
+  async siteSettings(actor: Actor) {
+    requireAdmin(actor);
+    return { ipRestriction: await this.settings.ipRestriction() };
+  }
+
+  /** Turns the IP restriction on or off; it applies from the next request. */
+  async updateSiteSettings(actor: Actor, input: { ipRestriction: boolean }): Promise<void> {
+    requireAdmin(actor);
+    await this.settings.setIpRestriction(input.ipRestriction);
+    this.gate.forget();
   }
 }

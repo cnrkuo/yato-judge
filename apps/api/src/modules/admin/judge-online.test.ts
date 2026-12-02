@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { admin, fake } from '../../testing/fixtures.js';
+import type { IpGate } from '../auth/ip-gate.js';
 import type { SessionRepository } from '../auth/session.repository.js';
 import type { JudgeRepository } from '../judge/judge.repository.js';
 import type { UserRepository } from '../user/user.repository.js';
 import { AdminService, JUDGE_ONLINE_WITHIN_MS } from './admin.service.js';
+import type { SiteSettingsRepository } from './site-settings.repository.js';
 
 const judgeSeen = (msAgo: number | null) => ({
   id: 1,
@@ -19,6 +21,8 @@ const list = (msAgo: number | null) =>
     fake<UserRepository>({}),
     fake<SessionRepository>({}),
     fake<JudgeRepository>({ list: async () => [judgeSeen(msAgo)] }),
+    fake<SiteSettingsRepository>({}),
+    fake<IpGate>({}),
   ).listJudges(admin);
 
 describe('judges online', () => {
