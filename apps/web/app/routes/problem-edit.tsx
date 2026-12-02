@@ -1,4 +1,13 @@
-import { AccessLevel, CODE_MAX_LENGTH, ScoreMode } from '@yato/contract';
+import {
+  AccessLevel,
+  accepts,
+  CODE_MAX_LENGTH,
+  ProblemTagsSchema,
+  ScoreMode,
+  splitTags,
+  TAG_MAX_LENGTH,
+  TAGS_PER_PROBLEM,
+} from '@yato/contract';
 import type { ReactNode } from 'react';
 import { Form, Link, useNavigation, useSubmit } from 'react-router';
 import { type ActionResult, api, load, submit } from '~/lib/api.server';
@@ -70,6 +79,13 @@ export async function action({ request, params }: Route.ActionArgs): Promise<Fee
       if (!scoreGroups) {
         return failure('statement', 'Subtasks must be written one per line as "<points> <testcase count>"');
       }
+      const tags = splitTags(String(form.get('tags') ?? ''));
+      if (!accepts(ProblemTagsSchema, tags)) {
+        return failure(
+          'statement',
+          `Tags must be at most ${TAG_MAX_LENGTH} characters each, and at most ${TAGS_PER_PROBLEM} per problem`,
+        );
+      }
       const result = await submit(request, (o) =>
         api.problem.update(
           {
@@ -77,6 +93,7 @@ export async function action({ request, params }: Route.ActionArgs): Promise<Fee
             title: String(form.get('title') ?? ''),
             content: String(form.get('content') ?? ''),
             contentAccess: parseAccess(form.get('contentAccess')),
+            tags,
             codeviewAccess: parseAccess(form.get('codeviewAccess')),
             submitOpen: form.get('submitOpen') === 'on',
             timeLimitMs: Number(form.get('timeLimitMs')),
@@ -209,6 +226,11 @@ function StatementCard({ problem, notice, pending }: SectionProps & { problem: P
           {notice}
           <Field label="Title">
             <input name="title" defaultValue={problem.title} maxLength={200} required />
+          </Field>
+          <Field
+            label="Tags"
+            hint="Only administrators see tags; use them to find similar problems for exam variants. Separate them with commas.">
+            <input name="tags" defaultValue={problem.tags.join(', ')} placeholder="loops, easy" />
           </Field>
           <Field
             label="Statement"

@@ -1,9 +1,9 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { AccessLevel, UserLevel } from '@yato/contract';
 import { Form, Link, redirect, useSearchParams } from 'react-router';
-import { api, prefetch, submit } from '~/lib/api.server';
+import { api, load, prefetch, submit } from '~/lib/api.server';
 import { orpc } from '~/lib/orpc';
-import { paging } from '~/lib/params';
+import { paging, tagsParam, withTags } from '~/lib/params';
 import { unlessOnlySearchChanged } from '~/lib/revalidate';
 import {
   Badge,
@@ -13,6 +13,7 @@ import {
   Control,
   css,
   Empty,
+  Muted,
   Notice,
   PageHeader,
   Stack,
@@ -22,14 +23,25 @@ import {
 import { type Column, DataTable, Pager } from '~/ui/data-table';
 import type { Route } from './+types/problems';
 
-/** The list query for a given query string — shared by the loader and the page. */
-function listInput(params: URLSearchParams) {
-  return { ...paging(params), search: params.get('q')?.trim() || undefined };
+/**
+ * The list query for a given query string — shared by the loader and the
+ * page. Tags are administrators' notes, so only they filter by them.
+ */
+function listInput(params: URLSearchParams, isAdmin: boolean) {
+  const tags = isAdmin ? tagsParam(params) : [];
+  return { ...paging(params), search: params.get('q')?.trim() || undefined, ...(tags.length > 0 && { tags }) };
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const input = listInput(new URL(request.url).searchParams);
-  return { dehydrated: await prefetch(request, (context) => [orpc.problem.list.queryOptions({ input, context })]) };
+  const me = await load(request, (o) => api.auth.me(undefined, o));
+  const isAdmin = (me?.level ?? 0) >= UserLevel.ADMIN;
+  const input = listInput(new URL(request.url).searchParams, isAdmin);
+  return {
+    dehydrated: await prefetch(request, (context) => [
+      orpc.problem.list.queryOptions({ input, context }),
+      ...(isAdmin ? [orpc.problem.tags.queryOptions({ context })] : []),
+    ]),
+  };
 }
 
 export const shouldRevalidate = unlessOnlySearchChanged;
@@ -98,13 +110,34 @@ const columns: Column<Problem>[] = [
   },
 ];
 
+/** Administrators' tags column: each tag narrows the list to it. */
+function tagColumn(params: URLSearchParams, active: readonly string[]): Column<Problem> {
+  return {
+    id: 'tags',
+    header: 'Tags',
+    sortValue: (p) => p.tags.join(', '),
+    cell: (p) => (
+      <Cluster gap="xs">
+        {p.tags.map((tag) => (
+          <Link key={tag} to={`?${withTags(params, active.includes(tag) ? active : [...active, tag])}`}>
+            <Badge tone={active.includes(tag) ? 'primary' : 'neutral'}>{tag}</Badge>
+          </Link>
+        ))}
+      </Cluster>
+    ),
+  };
+}
+
 export default function Problems({ actionData }: Route.ComponentProps) {
   const [params] = useSearchParams();
-  const input = listInput(params);
-  const query = useQuery({ ...orpc.problem.list.queryOptions({ input }), placeholderData: keepPreviousData });
-  const list = query.data;
   const { user } = useRoot();
   const isAdmin = (user?.level ?? 0) >= UserLevel.ADMIN;
+  const input = listInput(params, isAdmin);
+  const query = useQuery({ ...orpc.problem.list.queryOptions({ input }), placeholderData: keepPreviousData });
+  const list = query.data;
+  const tagCounts = useQuery({ ...orpc.problem.tags.queryOptions(), enabled: isAdmin }).data ?? [];
+  const active = input.tags ?? [];
+  const tableColumns = isAdmin ? [...columns.slice(0, 2), tagColumn(params, active), ...columns.slice(2)] : columns;
 
   return (
     <>
@@ -137,29 +170,73 @@ export default function Problems({ actionData }: Route.ComponentProps) {
           <DataTable
             caption="Problems"
             data={list?.items ?? []}
-            columns={columns}
+            columns={tableColumns}
             rowKey={(p) => p.id}
             columnMenu
             stale={query.isPlaceholderData}
             toolbar={
               <Form method="get" role="search">
-                <Cluster>
-                  <Control>
-                    <input
-                      className={css.inputWidth.md}
-                      type="search"
-                      name="q"
-                      defaultValue={input.search ?? ''}
-                      placeholder="Search titles"
-                      aria-label="Search problems"
-                    />
-                  </Control>
-                  <Button variant="secondary">Search</Button>
-                </Cluster>
+                <Stack gap="sm">
+                  <Cluster>
+                    <Control>
+                      <input
+                        className={css.inputWidth.md}
+                        type="search"
+                        name="q"
+                        defaultValue={input.search ?? ''}
+                        placeholder={isAdmin ? 'Search titles and tags' : 'Search titles'}
+                        aria-label="Search problems"
+                      />
+                    </Control>
+                    {isAdmin && (
+                      <>
+                        {active.map((tag) => (
+                          <input key={tag} type="hidden" name="tag" value={tag} />
+                        ))}
+                        <select
+                          key={active.join(',')}
+                          className={`${css.select} ${css.inputWidth.auto}`}
+                          name="tag"
+                          defaultValue=""
+                          aria-label="Filter by tag">
+                          <option value="">{active.length > 0 ? 'And tag…' : 'Any tag'}</option>
+                          {tagCounts
+                            .filter(({ tag }) => !active.includes(tag))
+                            .map(({ tag, problems }) => (
+                              <option key={tag} value={tag}>
+                                {tag} ({problems})
+                              </option>
+                            ))}
+                        </select>
+                      </>
+                    )}
+                    <Button variant="secondary">Search</Button>
+                  </Cluster>
+                  {active.length > 0 && (
+                    <Cluster gap="xs">
+                      <Muted small>Tagged</Muted>
+                      {active.map((tag) => (
+                        <Link
+                          key={tag}
+                          to={`?${withTags(
+                            params,
+                            active.filter((other) => other !== tag),
+                          )}`}
+                          aria-label={`Remove the tag filter ${tag}`}>
+                          <Badge tone="primary">{tag} ✕</Badge>
+                        </Link>
+                      ))}
+                    </Cluster>
+                  )}
+                </Stack>
               </Form>
             }
             empty={
-              <Empty>{input.search ? 'No problems match your search.' : 'No problems have been published yet.'}</Empty>
+              <Empty>
+                {input.search || active.length > 0
+                  ? 'No problems match your search.'
+                  : 'No problems have been published yet.'}
+              </Empty>
             }
             footer={list && <Pager page={list.page} pageSize={list.pageSize} total={list.total} sizes />}
           />
