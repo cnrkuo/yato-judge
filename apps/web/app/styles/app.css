@@ -290,6 +290,13 @@ blockquote {
   justify-content: center;
   color: var(--bs-primary);
 }
+.oj-combobox-pop {
+  min-width: var(--anchor-width);
+  max-width: min(40rem, calc(100vw - 2rem));
+}
+.oj-combobox-empty:empty {
+  display: none;
+}
 /* Base UI's positioners place the popups; these keep Bootstrap's stacking order. */
 .oj-pop-layer {
   z-index: 1000;

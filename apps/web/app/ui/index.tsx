@@ -205,6 +205,15 @@ export function Control({ children }: { children: ReactElement }) {
  */
 export function CheckGroup({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
+    <Fieldset label={label} hint={hint}>
+      {children}
+    </Fieldset>
+  );
+}
+
+/** Several controls under one label: a `<Field>` that holds more than one. */
+export function Fieldset({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
+  return (
     <fieldset className={css.field}>
       <legend className={css.groupLabel}>{label}</legend>
       {children}
