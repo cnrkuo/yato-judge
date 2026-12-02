@@ -249,10 +249,46 @@ export const ChangePasswordInputSchema = type({
 /** `[[groupScore, testcaseCount], ...]` — see ScoreMode.GROUP_MIN. */
 export const ScoreGroupsSchema = type(['number >= 0', 'number.integer >= 1']).array();
 
+// Tags are an administrators' index for finding similar problems (exam
+// variants); nobody else ever sees them, since a tag like "dp" gives away
+// the approach.
+
+/** A tag as stored: trimmed, inner whitespace collapsed to one space, lowercased. */
+export const normalizeTag = (text: string): string => text.trim().replace(/\s+/g, ' ').toLowerCase();
+
+export const TAG_MAX_LENGTH = 40;
+export const TAGS_PER_PROBLEM = 20;
+
+/** 1–40 characters of any script once normalised; commas separate tags, so none inside one. */
+export const TagSchema = type('string')
+  .pipe(normalizeTag)
+  .to(`1 <= string <= ${TAG_MAX_LENGTH}`)
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what it refuses
+  .narrow((tag, ctx) => !/[,\u0000-\u001f\u007f]/.test(tag) || ctx.mustBe('free of commas and control characters'));
+
+/** Distinct tags, sorted, so a problem's list reads the same however it was typed. */
+const distinctSorted = (tags: string[]) => [...new Set(tags)].sort();
+
+/** A problem's tags: normalised, deduplicated, sorted, at most 20. */
+export const ProblemTagsSchema = TagSchema.array()
+  .pipe(distinctSorted)
+  .to(type('string[]').atMostLength(TAGS_PER_PROBLEM));
+
+/** Tags typed as a comma-separated list, normalised, without empties or repeats, sorted. */
+export const splitTags = (text: string): string[] => distinctSorted(text.split(',').map(normalizeTag).filter(Boolean));
+
+export const TagCountSchema = type({
+  tag: 'string',
+  /** Problems carrying the tag that the administrator may see. */
+  problems: 'number.integer',
+});
+
 export const ProblemSummarySchema = type({
   id: 'number.integer',
   title: 'string',
   contentAccess: AccessLevelSchema,
+  /** Empty unless the viewer is an administrator. */
+  tags: 'string[]',
   acceptedUsers: 'number.integer',
   /** Accepted submissions; with `submissions` this gives the AC rate. */
   accepted: 'number.integer',
@@ -268,6 +304,8 @@ export const ProblemSchema = type({
   /** Markdown statement. */
   content: 'string',
   contentAccess: AccessLevelSchema,
+  /** Empty unless the viewer is an administrator. */
+  tags: 'string[]',
   submitOpen: 'boolean',
   codeviewAccess: AccessLevelSchema,
   timeLimitMs: 'number.integer',
@@ -297,6 +335,7 @@ export const ProblemUpdateInputSchema = type({
   'title?': ProblemTitleSchema,
   'content?': 'string <= 200000',
   'contentAccess?': AccessLevelSchema,
+  'tags?': ProblemTagsSchema,
   'submitOpen?': 'boolean',
   'codeviewAccess?': AccessLevelSchema,
   'timeLimitMs?': '100 <= number.integer <= 60000',
@@ -309,6 +348,23 @@ export const ProblemUpdateInputSchema = type({
    * output instead.
    */
   'checker?': `string <= ${CODE_MAX_LENGTH}`,
+});
+
+/** The contest editor's problem search; see `contract.problem.find`. */
+export const ProblemFindInputSchema = type({
+  /** Part of a title or tag, or a problem number. */
+  'query?': 'string <= 100',
+  /** Without a query: problems sharing tags with these (a slot's problems). */
+  'like?': IdSchema.array().atMostLength(50),
+});
+
+export const FoundProblemSchema = type({
+  id: 'number.integer',
+  title: 'string',
+  contentAccess: AccessLevelSchema,
+  tags: 'string[]',
+  /** How many tags it shares with the `like` problems; 0 for a query. */
+  shared: 'number.integer',
 });
 
 export const TestcaseSchema = type({
