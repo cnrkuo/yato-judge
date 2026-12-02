@@ -1,12 +1,12 @@
 import { type CanActivate, createParamDecorator, type ExecutionContext, Injectable } from '@nestjs/common';
-import type { FastifyRequest } from 'fastify';
+import type { NodeRequest } from '@nestjs/platform-node';
 import { AuthService } from '../modules/auth/auth.service.js';
 import { type Actor, GUEST } from './actor.js';
 import { clientAddressOf } from './client-address.js';
 
-type AuthedRequest = FastifyRequest & { actor?: Actor; bearerToken?: string };
+type AuthedRequest = NodeRequest & { actor?: Actor; bearerToken?: string };
 
-export function bearerTokenOf(request: FastifyRequest): string | undefined {
+export function bearerTokenOf(request: NodeRequest): string | undefined {
   const header = request.headers.authorization;
   return header?.startsWith('Bearer ') ? header.slice(7).trim() || undefined : undefined;
 }
@@ -38,7 +38,7 @@ export const CurrentActor = createParamDecorator((_: unknown, context: Execution
  * request comes through it (see `TRUSTED_PROXIES`), else the peer's own.
  */
 export const ClientAddress = createParamDecorator((_: unknown, context: ExecutionContext): string => {
-  return clientAddressOf(context.switchToHttp().getRequest<FastifyRequest>());
+  return clientAddressOf(context.switchToHttp().getRequest<NodeRequest>());
 });
 
 /** Injects the raw bearer token, if any. */

@@ -1,5 +1,5 @@
+import type { NodeAdapter } from '@nestjs/platform-node';
 import { ORPCError } from '@orpc/nest';
-import type { FastifyInstance } from 'fastify';
 
 /** Largest request bodies, by procedure. */
 export interface BodyLimits {
@@ -33,33 +33,39 @@ const MESSAGE = 'Request body is too large';
  * read for as long as the client keeps sending.
  *
  * A declared Content-Length is checked up front. The bytes are also counted
- * as they are read, the way oRPC's own plugin does it: the `data` event that
- * crosses the limit throws, which surfaces in oRPC's `for await` over the
- * body and becomes a 413, and the connection is closed instead of drained.
+ * as they are read: every oRPC body reader (text, JSON, files, multipart)
+ * reads the request with `for await`, so the request's own async iterator is
+ * wrapped, and the chunk that crosses the limit makes it throw. The reader
+ * gets the error like any other, and oRPC answers 413; the connection is then
+ * closed instead of drained. (Throwing from the `data` event instead is lost
+ * on Node 26 when the reader is already waiting for data.)
  */
-export function limitRequestBodies(fastify: FastifyInstance, limits: BodyLimits): void {
-  fastify.addHook('onRequest', async (request, reply) => {
-    const max = limitOf(request.url.split('?', 1)[0] ?? '', limits);
+export function limitRequestBodies(adapter: NodeAdapter, limits: BodyLimits): void {
+  // Runs before routing, for every request; the request is the body stream.
+  adapter.setOnRequestHook((request, response, done) => {
+    const max = limitOf(request.url?.split('?', 1)[0] ?? '', limits);
     if (Number(request.headers['content-length'] ?? 0) > max) {
-      return reply.code(413).send({ code: 'PAYLOAD_TOO_LARGE', status: 413, message: MESSAGE });
+      response.statusCode = 413;
+      response.setHeader('Content-Type', 'application/json');
+      // Unread, the body would keep the connection busy; it is not worth draining.
+      response.setHeader('Connection', 'close');
+      response.end(JSON.stringify({ code: 'PAYLOAD_TOO_LARGE', status: 413, message: MESSAGE }));
+      return;
     }
 
-    const body = request.raw;
-    const emit = body.emit;
-    let received = 0;
-    let refused = false;
-    body.emit = function (this: typeof body, event: string | symbol, ...args: unknown[]) {
-      if (event === 'data') {
-        // Whatever still arrives after the refusal is dropped, never thrown again.
-        if (refused) return false;
-        received += (args[0] as Buffer).length;
+    request[Symbol.asyncIterator] = async function* (): AsyncGenerator<Buffer, undefined> {
+      let received = 0;
+      // Left open when reading stops early, so the 413 can still be sent.
+      for await (const chunk of request.iterator({ destroyOnReturn: false })) {
+        received += (chunk as Buffer).length;
         if (received > max) {
-          refused = true;
-          if (!reply.raw.headersSent) reply.raw.setHeader('Connection', 'close');
+          if (!response.headersSent) response.setHeader('Connection', 'close');
           throw new ORPCError('PAYLOAD_TOO_LARGE', { message: MESSAGE });
         }
+        yield chunk;
       }
-      return emit.call(this, event, ...args);
-    } as typeof body.emit;
+      return undefined;
+    };
+    done();
   });
 }

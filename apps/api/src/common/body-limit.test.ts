@@ -1,26 +1,43 @@
 import type { AddressInfo } from 'node:net';
-import Fastify, { type FastifyInstance } from 'fastify';
+import { Controller, HttpCode, HttpException, Module, Post, Req } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import { type NestNodeApplication, NodeAdapter, type NodeRequest } from '@nestjs/platform-node';
+import { ORPCError } from '@orpc/nest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { limitRequestBodies } from './body-limit.js';
 
 const LIMITS = { defaultBytes: 1024, uploadBytes: 4096, judgeReportBytes: 2048 };
 
-let app: FastifyInstance;
+/** Reads the body the way oRPC does, and answers an `ORPCError` with its status, as oRPC would. */
+@Controller()
+class SinkController {
+  @Post('*path')
+  @HttpCode(200)
+  async sink(@Req() request: NodeRequest) {
+    let received = 0;
+    try {
+      for await (const chunk of request) received += (chunk as Buffer).length;
+    } catch (error) {
+      if (error instanceof ORPCError) throw new HttpException(error.message, error.status);
+      throw error;
+    }
+    return { received };
+  }
+}
+
+@Module({ controllers: [SinkController] })
+class SinkModule {}
+
+let app: NestNodeApplication;
 let origin: string;
 
 beforeAll(async () => {
-  app = Fastify();
+  const adapter = new NodeAdapter();
   // As in main.ts: bodies are left to the handler, which oRPC reads with `for await`.
-  app.removeAllContentTypeParsers();
-  app.addContentTypeParser('*', (_request, _payload, done) => done(null, undefined));
-  limitRequestBodies(app, LIMITS);
-  app.post('/*', async (request) => {
-    let received = 0;
-    for await (const chunk of request.raw) received += (chunk as Buffer).length;
-    return { received };
-  });
-  await app.listen({ port: 0, host: '127.0.0.1' });
-  origin = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
+  app = await NestFactory.create<NestNodeApplication>(SinkModule, adapter, { bodyParser: false, logger: false });
+  limitRequestBodies(adapter, LIMITS);
+  await app.listen(0, '127.0.0.1');
+  origin = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
 });
 
 afterAll(() => app.close());

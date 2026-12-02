@@ -1,8 +1,8 @@
 import { isIP } from 'node:net';
 
 /**
- * The peers whose `X-Forwarded-For` Fastify believes (its `trustProxy`), as
- * `@fastify/proxy-addr` presets: loopback (127.0.0.0/8, ::1), link-local
+ * The peers whose `X-Forwarded-For` the HTTP adapter believes (its
+ * `trustProxy`), as `@fastify/proxy-addr` presets: loopback (127.0.0.0/8, ::1), link-local
  * (169.254.0.0/16, fe80::/10) and private networks (10.0.0.0/8,
  * 172.16.0.0/12, 192.168.0.0/16, fc00::/7). The web server runs on such an
  * address and forwards the address of its own client; from anyone else the
@@ -14,10 +14,10 @@ export const TRUSTED_PROXIES = ['loopback', 'linklocal', 'uniquelocal'];
 /**
  * The address of the client behind a request: `request.ip` (see
  * `TRUSTED_PROXIES`), unless a trusted peer forwarded something that is not
- * an IP address, which Fastify takes as it is; then the peer's own.
+ * an IP address, which the adapter takes as it is; then the peer's own.
  */
-export function clientAddressOf(request: { ip: string; socket: { remoteAddress?: string } }): string {
-  return isIP(request.ip) ? request.ip : (request.socket.remoteAddress ?? '');
+export function clientAddressOf(request: { ip?: string; socket: { remoteAddress?: string } }): string {
+  return request.ip && isIP(request.ip) ? request.ip : (request.socket.remoteAddress ?? '');
 }
 
 /**
