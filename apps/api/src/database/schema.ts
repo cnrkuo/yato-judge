@@ -69,25 +69,31 @@ export const sessions = pgTable(
   (t) => [index('sessions_user_idx').on(t.userId)],
 );
 
-export const problems = pgTable('problems', {
-  id: id(),
-  ownerId: integer()
-    .notNull()
-    .references(() => users.id),
-  title: varchar({ length: 200 }).notNull(),
-  content: text().notNull().default(''),
-  contentAccess: integer().notNull(),
-  submitOpen: boolean().notNull().default(false),
-  codeviewAccess: integer().notNull(),
-  timeLimitMs: integer().notNull().default(1000),
-  memoryLimitKb: integer().notNull().default(262144),
-  scoreMode: varchar({ length: 16 }).notNull().default('average'),
-  scoreGroups: jsonb().$type<[number, number][]>().notNull().default([]),
-  /** C++ source of the problem's own checker; empty to compare with the expected output. */
-  checker: text().notNull().default(''),
-  createdAt: createdAt(),
-  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow().$defaultFn(now),
-});
+export const problems = pgTable(
+  'problems',
+  {
+    id: id(),
+    ownerId: integer()
+      .notNull()
+      .references(() => users.id),
+    title: varchar({ length: 200 }).notNull(),
+    content: text().notNull().default(''),
+    contentAccess: integer().notNull(),
+    submitOpen: boolean().notNull().default(false),
+    codeviewAccess: integer().notNull(),
+    timeLimitMs: integer().notNull().default(1000),
+    memoryLimitKb: integer().notNull().default(262144),
+    scoreMode: varchar({ length: 16 }).notNull().default('average'),
+    scoreGroups: jsonb().$type<[number, number][]>().notNull().default([]),
+    /** C++ source of the problem's own checker; empty to compare with the expected output. */
+    checker: text().notNull().default(''),
+    /** Administrators' index for finding similar problems; normalised and sorted (see `ProblemTagsSchema`). */
+    tags: varchar({ length: 40 }).array().notNull().default([]),
+    createdAt: createdAt(),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow().$defaultFn(now),
+  },
+  (t) => [index('problems_tags_idx').using('gin', t.tags)],
+);
 
 export const testcases = pgTable(
   'testcases',

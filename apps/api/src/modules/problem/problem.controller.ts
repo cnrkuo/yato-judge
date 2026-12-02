@@ -29,6 +29,8 @@ export class ProblemController {
         return OK;
       }),
       stats: os.stats.handler(({ input }) => this.problems.stats(actor, input.id)),
+      tags: os.tags.handler(() => this.problems.tags(actor)),
+      find: os.find.handler(({ input }) => this.problems.find(actor, input)),
 
       listTestcases: os.listTestcases.handler(({ input }) => this.testdata.list(actor, input.problemId)),
       uploadTestdata: os.uploadTestdata.handler(({ input }) =>
