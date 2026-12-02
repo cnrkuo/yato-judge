@@ -43,6 +43,20 @@
       "when": 1796092773547,
       "tag": "0005_lab_exams",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796179851913,
+      "tag": "0006_drop_lab_exams",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796179852705,
+      "tag": "0007_educational",
+      "breakpoints": true
     }
   ]
 }

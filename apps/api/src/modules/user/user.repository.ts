@@ -2,12 +2,13 @@ import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, count, eq, gte, ilike, inArray, ne, or, sql } from 'drizzle-orm';
 import { offsetOf, type PageInput } from '../../common/pagination.js';
 import { type Database, DB } from '../../database/database.module.js';
-import { usernameChanges, users } from '../../database/schema.js';
+import { users } from '../../database/schema.js';
 
 export type UserRow = typeof users.$inferSelect;
-export type NewUser = Pick<UserRow, 'email' | 'username' | 'passwordHash' | 'level'>;
+export type NewUser = Pick<UserRow, 'email' | 'username' | 'passwordHash' | 'level'> &
+  Partial<Pick<UserRow, 'allowedNetworks'>>;
 export type UserPatch = Partial<
-  Pick<UserRow, 'username' | 'nickname' | 'introduction' | 'avatarUrl' | 'passwordHash' | 'level'>
+  Pick<UserRow, 'username' | 'nickname' | 'introduction' | 'avatarUrl' | 'passwordHash' | 'level' | 'allowedNetworks'>
 >;
 
 @Injectable()
@@ -79,40 +80,40 @@ export class UserRepository {
     return row!;
   }
 
-  /**
-   * Saves a patch. A new username in it is recorded in the username history
-   * as changed by `changedBy`, in the same transaction.
-   */
-  async update(id: number, patch: UserPatch, changedBy?: number): Promise<UserRow | undefined> {
-    return this.db.transaction(async (tx) => {
-      const [before] = patch.username ? await tx.select().from(users).where(eq(users.id, id)) : [];
-      const [row] = await tx.update(users).set(patch).where(eq(users.id, id)).returning();
-      if (row && before && before.username !== row.username) {
-        await tx.insert(usernameChanges).values({
-          userId: id,
-          oldUsername: before.username,
-          newUsername: row.username,
-          changedBy: changedBy ?? id,
-        });
-      }
-      return row;
+  async update(id: number, patch: UserPatch): Promise<UserRow | undefined> {
+    const [row] = await this.db.update(users).set(patch).where(eq(users.id, id)).returning();
+    return row;
+  }
+
+  /** Creates every account in one transaction: all of them, or none. */
+  async createMany(rows: NewUser[]): Promise<void> {
+    if (rows.length === 0) return;
+    await this.db.transaction(async (tx) => {
+      await tx.insert(users).values(rows);
     });
   }
 
-  /** When the user changed their own username since `since`, oldest first. */
-  async ownUsernameChangesSince(userId: number, since: Date): Promise<Date[]> {
+  /** Which of these usernames and e-mail addresses are taken (compared case-insensitively). */
+  async clashes(usernames: string[], emails: string[]): Promise<{ usernames: string[]; emails: string[] }> {
+    if (usernames.length === 0 && emails.length === 0) return { usernames: [], emails: [] };
+    const lower = (values: string[]) => values.map((value) => value.toLowerCase());
     const rows = await this.db
-      .select({ at: usernameChanges.changedAt })
-      .from(usernameChanges)
+      .select({ username: users.username, email: users.email })
+      .from(users)
       .where(
-        and(
-          eq(usernameChanges.userId, userId),
-          eq(usernameChanges.changedBy, userId),
-          gte(usernameChanges.changedAt, since),
+        or(
+          inArray(sql`lower(${users.username})`, lower(usernames)),
+          inArray(sql`lower(${users.email})`, lower(emails)),
         ),
-      )
-      .orderBy(asc(usernameChanges.changedAt));
-    return rows.map((row) => row.at);
+      );
+    const taken = {
+      usernames: new Set(rows.map((r) => r.username.toLowerCase())),
+      emails: new Set(rows.map((r) => r.email.toLowerCase())),
+    };
+    return {
+      usernames: usernames.filter((name) => taken.usernames.has(name.toLowerCase())),
+      emails: emails.filter((email) => taken.emails.has(email.toLowerCase())),
+    };
   }
 
   async list(page: PageInput, search?: string): Promise<{ rows: UserRow[]; total: number }> {

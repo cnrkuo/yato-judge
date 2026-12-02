@@ -1,5 +1,7 @@
+import { sql } from 'drizzle-orm';
 import {
   boolean,
+  check,
   index,
   integer,
   jsonb,
@@ -38,29 +40,15 @@ export const users = pgTable(
      * (`SUBMIT_INTERVAL_SEC`); cleared again if it could not be queued.
      */
     lastSubmittedAt: timestamp({ withTimezone: true }),
+    /**
+     * Addresses or networks (`192.168.222.27/32`) the account may be used
+     * from while the site's IP restriction is on; empty for anywhere. The
+     * first one's last part is the student's host number (problem variants).
+     */
+    allowedNetworks: varchar({ length: 64 }).array().notNull().default([]),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex('users_email_key').on(t.email), uniqueIndex('users_username_key').on(t.username)],
-);
-
-/**
- * Every change of a username. A user may change their own twice in any
- * 365 days; changes by an administrator (`changedBy` someone else) are
- * recorded but do not count.
- */
-export const usernameChanges = pgTable(
-  'username_changes',
-  {
-    id: id(),
-    userId: integer()
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
-    oldUsername: varchar({ length: 64 }).notNull(),
-    newUsername: varchar({ length: 64 }).notNull(),
-    changedBy: integer().references(() => users.id, { onDelete: 'set null' }),
-    changedAt: createdAt(),
-  },
-  (t) => [index('username_changes_user_idx').on(t.userId, t.changedAt)],
 );
 
 export const sessions = pgTable(
@@ -189,11 +177,6 @@ export const contests = pgTable('contests', {
   languages: varchar({ length: 16 }).array().notNull().default([]),
   /** Seconds between a participant's submissions while it runs; null for the site's default. */
   submitCooldownSec: integer(),
-  /**
-   * Networks (`10.1.5.0/24`) its participants may use their accounts from
-   * while it runs; empty for anywhere. They also number the seats.
-   */
-  labNetworks: varchar({ length: 64 }).array().notNull().default([]),
   createdAt: createdAt(),
 });
 
@@ -224,31 +207,9 @@ export const contestUsers = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     state: integer().notNull(),
     note: text().notNull().default(''),
-    /**
-     * Host number of the machine the participant first used during the
-     * contest, within its lab networks; picks their problem variants.
-     */
-    host: integer(),
     createdAt: createdAt(),
   },
   (t) => [primaryKey({ columns: [t.contestId, t.userId] }), index('contest_users_user_idx').on(t.userId)],
-);
-
-/** Accounts seen at a contest's lab addresses while it ran, for the seat map. */
-export const contestSightings = pgTable(
-  'contest_sightings',
-  {
-    contestId: integer()
-      .notNull()
-      .references(() => contests.id, { onDelete: 'cascade' }),
-    userId: integer()
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
-    address: varchar({ length: 45 }).notNull(),
-    firstSeenAt: timestamp({ withTimezone: true }).notNull(),
-    lastSeenAt: timestamp({ withTimezone: true }).notNull(),
-  },
-  (t) => [primaryKey({ columns: [t.contestId, t.userId, t.address] })],
 );
 
 export const judges = pgTable(
@@ -306,4 +267,15 @@ export const boardUsers = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
   },
   (t) => [primaryKey({ columns: [t.boardId, t.userId] })],
+);
+
+/** Site-wide settings administrators change on the admin page; a single row. */
+export const siteSettings = pgTable(
+  'site_settings',
+  {
+    id: integer().primaryKey().default(1),
+    /** Accounts with allowed networks may be used only from them. */
+    ipRestriction: boolean().notNull().default(false),
+  },
+  (t) => [check('site_settings_single_row', sql`${t.id} = 1`)],
 );
