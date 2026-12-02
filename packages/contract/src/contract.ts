@@ -38,11 +38,22 @@ const user = {
 };
 
 const problem = {
-  list: base.input(s.PageInputSchema.merge({ 'search?': 'string <= 100' })).output(s.paged(s.ProblemSummarySchema)),
+  /** Tags, for administrators only: `search` also matches them, `tags` keeps problems having all of them. */
+  list: base
+    .input(s.PageInputSchema.merge({ 'search?': 'string <= 100', 'tags?': s.TagSchema.array().atMostLength(5) }))
+    .output(s.paged(s.ProblemSummarySchema)),
   get: base.input(byId).output(s.ProblemSchema),
   create: base.input(type({ title: s.ProblemTitleSchema })).output(created),
   update: base.input(s.ProblemUpdateInputSchema).output(s.OkSchema),
   stats: base.input(byId).output(s.ProblemStatsSchema),
+  /** Administrators: every tag on a problem they may see, with how many problems carry it. */
+  tags: base.output(s.TagCountSchema.array()),
+  /**
+   * Administrators: up to 20 problems for the contest editor's search. With
+   * `query`, problems whose title or a tag contains it, or whose number it
+   * is; otherwise problems sharing tags with `like`, most shared first.
+   */
+  find: base.input(s.ProblemFindInputSchema).output(s.FoundProblemSchema.array()),
 
   listTestcases: base.input(byProblem).output(s.TestcaseSchema.array()),
   /** Zip archive of `<name>.in` / `<name>.ans` (or `.out`) pairs; replaces all testcases. */

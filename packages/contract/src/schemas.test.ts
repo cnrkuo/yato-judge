@@ -7,9 +7,13 @@ import {
   accepts,
   IdSchema,
   ImportUsersInputSchema,
+  normalizeTag,
   PageInputSchema,
   PasswordSchema,
+  ProblemTagsSchema,
   SubmitInputSchema,
+  splitTags,
+  TagSchema,
   TimestampSchema,
   UpdateProfileInputSchema,
   UsernameSchema,
@@ -161,5 +165,27 @@ describe('AdminUsernameSchema', () => {
   it('keeps every other rule', () => {
     for (const name of ['a', 'a...b', '..', 'Ann Lee', 'x'.repeat(31)]) rejects(AdminUsernameSchema(name));
     expect(ok(AdminUsernameSchema('Ann.Lee'))).toBe('ann.lee');
+  });
+});
+
+describe('tags', () => {
+  it('are trimmed, lowercased, with inner spaces collapsed, in any script', () => {
+    expect(normalizeTag('  Dynamic \t Programming ')).toBe('dynamic programming');
+    expect(normalizeTag('迴圈')).toBe('迴圈');
+  });
+
+  it('are read from a comma-separated list, deduplicated and sorted', () => {
+    expect(splitTags(' Dynamic   Programming, dp,DP ,, ')).toEqual(['dp', 'dynamic programming']);
+  });
+
+  it('are 1–40 characters without commas or control characters', () => {
+    expect(accepts(TagSchema, 'a'.repeat(40))).toBe(true);
+    for (const bad of ['a'.repeat(41), 'a,b', '   ', 'a\u0007']) expect(accepts(TagSchema, bad), bad).toBe(false);
+  });
+
+  it("are a problem's list: normalised, deduplicated, sorted, at most 20", () => {
+    expect(ok(ProblemTagsSchema(['B', 'a', 'b']))).toEqual(['a', 'b']);
+    const many = Array.from({ length: 21 }, (_, i) => `t${i}`);
+    expect(ProblemTagsSchema(many)).toBeInstanceOf(type.errors);
   });
 });
