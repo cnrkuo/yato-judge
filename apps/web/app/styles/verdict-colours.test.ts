@@ -46,11 +46,11 @@ describe('verdict colours', () => {
     const kinds = Object.fromEntries(Object.entries(Verdict).map(([name, code]) => [name, verdictKind(code)]));
     expect(kinds).toEqual({
       AC: 'accepted',
-      PE: 'wrong',
+      PE: 'presentation',
       WA: 'wrong',
       TLE: 'limit',
       MLE: 'limit',
-      OLE: 'limit',
+      OLE: 'output',
       RE: 'runtime',
       CE: 'compile',
       RF: 'restricted',

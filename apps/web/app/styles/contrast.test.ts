@@ -199,7 +199,7 @@ describe('contrast (dark mode, WCAG AA)', () => {
 
   it('every verdict colour on every surface', () => {
     const kinds = Object.keys(vars).filter((name) => name.startsWith('--oj-verdict-'));
-    expect(kinds).toHaveLength(7);
+    expect(kinds).toHaveLength(9);
     check(
       kinds.flatMap((kind) => onSurfaces(kind, `var(${kind})`)),
       4.5,

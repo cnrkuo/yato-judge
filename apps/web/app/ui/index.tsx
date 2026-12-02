@@ -266,11 +266,11 @@ export function Badge({ tone = 'neutral', children }: { tone?: Tone; children: R
 /** Every verdict belongs to one kind, and so has one colour, everywhere it appears. */
 const VERDICT_KIND: Record<Verdict, VerdictKind> = {
   [Verdict.AC]: 'accepted',
-  [Verdict.PE]: 'wrong',
+  [Verdict.PE]: 'presentation',
   [Verdict.WA]: 'wrong',
   [Verdict.TLE]: 'limit',
   [Verdict.MLE]: 'limit',
-  [Verdict.OLE]: 'limit',
+  [Verdict.OLE]: 'output',
   [Verdict.RE]: 'runtime',
   [Verdict.CE]: 'compile',
   [Verdict.RF]: 'restricted',
