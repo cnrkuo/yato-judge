@@ -5,7 +5,7 @@
 | Part | Stack |
 | --- | --- |
 | Contract | oRPC, ArkType |
-| API | NestJS 12, Fastify, Drizzle ORM, PostgreSQL 18, RabbitMQ 4 |
+| API | NestJS 12 (node:http adapter), Drizzle ORM, PostgreSQL 18, RabbitMQ 4 |
 | Web | React Router 8, React 19, Bootstrap 5.3, TanStack Query & Table |
 | Judge | C++, nsjail; GCC, Clang, Python |
 | Deployment | Docker Compose |
