@@ -11,7 +11,7 @@ const STATE_WORDS: Record<string, ContestProblemState> = {
 export const stateWord = (state: ContestProblemState) =>
   Object.entries(STATE_WORDS).find(([, value]) => value === state)?.[0] ?? 'normal';
 
-/** One problem per line: `<tag> <problem id> [hidden|readonly]`. */
+/** One problem per line: `<slot> <problem id> [hidden|readonly]`. */
 function parseProblems(text: string) {
   const problems: { tag: string; problemId: number; state: ContestProblemState }[] = [];
   for (const line of text
@@ -41,7 +41,7 @@ export function parseContestForm(form: FormData) {
   if (!problems) {
     return {
       ok: false as const,
-      error: 'Problems must be written one per line as "<tag> <problem id> [hidden|readonly]"',
+      error: 'Problems must be written one per line as "<slot> <problem id> [hidden|readonly]"',
     };
   }
   // One checkbox per language. Every one checked means any language, so

@@ -6,9 +6,25 @@ import {
   RegisterType,
   SUBMIT_COOLDOWN_MAX_SEC,
 } from '@yato/contract';
+import { useState } from 'react';
 import { Form, useNavigation } from 'react-router';
+import { addProblemLine } from '~/lib/contest-problems';
 import { isoToLocalInput } from '~/lib/time';
-import { Button, Card, CheckField, CheckGroup, css, Field, Grid, Notice, Stack, useRoot } from '~/ui';
+import {
+  Button,
+  Card,
+  CheckField,
+  CheckGroup,
+  Control,
+  css,
+  Field,
+  Fieldset,
+  Grid,
+  Notice,
+  Stack,
+  useRoot,
+} from '~/ui';
+import { ProblemSearch } from './problem-search';
 
 export interface ContestFormValues {
   title: string;
@@ -40,6 +56,7 @@ export function ContestForm({
 }) {
   const { timeZone } = useRoot();
   const busy = useNavigation().state === 'submitting';
+  const [problems, setProblems] = useState(values.problems);
   return (
     <Card>
       <Form method="post">
@@ -135,25 +152,36 @@ export function ContestForm({
             </Grid>
           </CheckGroup>
 
-          <Field
+          <Fieldset
             label="Problems"
             hint={
               <>
-                One per line, in scoreboard order: <code>&lt;tag&gt; &lt;problem id&gt; [hidden|readonly]</code>.
-                Participants can read and submit these problems during the contest even while they are hidden from the
-                public list. Write one tag on several lines to make variants: each participant gets one of them by the
-                last number of their allowed IP address (even and odd for two, and so on), so neighbours get different
-                problems.
+                One per line, in scoreboard order: <code>&lt;slot&gt; &lt;problem id&gt; [hidden|readonly]</code>, or
+                pick a slot and search above. Participants can read and submit these problems during the contest even
+                while they are hidden from the public list. Write one slot on several lines to make variants: each
+                participant gets one of them by the last number of their allowed IP address (even and odd for two, and
+                so on), so neighbours get different problems. With nothing typed, the search suggests problems sharing
+                tags with the slot's.
               </>
             }>
-            <textarea
-              className={css.monoInput}
-              name="problems"
-              rows={6}
-              placeholder={'A 12\nB 15\nC 9 readonly'}
-              defaultValue={values.problems}
-            />
-          </Field>
+            <Stack gap="sm">
+              <ProblemSearch
+                text={problems}
+                onAdd={(slot, problemId) => setProblems((text) => addProblemLine(text, slot, problemId))}
+              />
+              <Control>
+                <textarea
+                  className={css.monoInput}
+                  name="problems"
+                  aria-label="Problems, one per line"
+                  rows={6}
+                  placeholder={'A 12\nB 15\nC 9 readonly'}
+                  value={problems}
+                  onChange={(event) => setProblems(event.target.value)}
+                />
+              </Control>
+            </Stack>
+          </Fieldset>
           <div>
             <Button busy={busy}>{submitLabel}</Button>
           </div>

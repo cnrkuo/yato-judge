@@ -211,6 +211,10 @@ export const overlay = {
   menuItemDanger: 'text-danger',
   menuIndicator: 'oj-menu-indicator',
   menuLabel: 'dropdown-header',
+  /** A combobox's list: at least as wide as its input. */
+  comboboxPopup: 'oj-combobox-pop',
+  /** Hidden by app.css while there are matches (Base UI keeps the element). */
+  comboboxEmpty: 'dropdown-item-text text-body-secondary oj-combobox-empty',
   selectTrigger: 'form-select w-auto text-start',
   selectSmall: 'form-select-sm',
   selectContent: 'dropdown-menu show position-static shadow oj-pop',
