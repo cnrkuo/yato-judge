@@ -16,6 +16,7 @@ export class AdminController {
   routes(@CurrentActor() actor: Actor) {
     return {
       listUsers: os.listUsers.handler(({ input }) => this.admin.listUsers(actor, input)),
+      getUser: os.getUser.handler(({ input }) => this.admin.getUser(actor, input.username)),
       setUserLevel: os.setUserLevel.handler(async ({ input }) => {
         await this.admin.setUserLevel(actor, input.userId, input.level);
         return OK;

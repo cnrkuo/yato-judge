@@ -7,7 +7,7 @@ import { type PageInput, pageOf } from '../../common/pagination.js';
 import { IpGate } from '../auth/ip-gate.js';
 import { SessionRepository } from '../auth/session.repository.js';
 import { JudgeRepository, type JudgeRow } from '../judge/judge.repository.js';
-import { type NewUser, UserRepository } from '../user/user.repository.js';
+import { type NewUser, UserRepository, type UserRow } from '../user/user.repository.js';
 import { SiteSettingsRepository } from './site-settings.repository.js';
 
 const LANGUAGES = new Set<string>(Object.values(Language));
@@ -51,6 +51,18 @@ function toJudge(row: JudgeRow, now = new Date()) {
   };
 }
 
+function toAdminUser(user: UserRow) {
+  return {
+    id: user.id,
+    username: user.username,
+    email: user.email,
+    level: user.level as UserLevel,
+    nickname: user.nickname,
+    createdAt: user.createdAt.toISOString(),
+    allowedNetworks: user.allowedNetworks,
+  };
+}
+
 @Injectable()
 export class AdminService {
   constructor(
@@ -64,16 +76,15 @@ export class AdminService {
   async listUsers(actor: Actor, input: PageInput & { search?: string }) {
     requireAdmin(actor);
     const { rows, total } = await this.users.list(input, input.search);
-    const items = rows.map((user) => ({
-      id: user.id,
-      username: user.username,
-      email: user.email,
-      level: user.level as UserLevel,
-      nickname: user.nickname,
-      createdAt: user.createdAt.toISOString(),
-      allowedNetworks: user.allowedNetworks,
-    }));
-    return pageOf(items, total, input);
+    return pageOf(rows.map(toAdminUser), total, input);
+  }
+
+  /** One account by username, for its admin page: exactly that account, not a search. */
+  async getUser(actor: Actor, username: string) {
+    requireAdmin(actor);
+    const user = await this.users.findByUsername(username);
+    if (!user) throw new NotFoundError('User');
+    return toAdminUser(user);
   }
 
   /**

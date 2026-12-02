@@ -114,6 +114,8 @@ const board = {
 
 const admin = {
   listUsers: base.input(s.PageInputSchema.merge({ 'search?': 'string <= 100' })).output(s.paged(s.AdminUserSchema)),
+  /** One account by username, for its admin page. */
+  getUser: base.input(type({ username: 'string <= 64' })).output(s.AdminUserSchema),
   setUserLevel: base.input(type({ userId: s.IdSchema, level: s.UserLevelSchema })).output(s.OkSchema),
   updateUser: base.input(s.AdminUpdateUserInputSchema).output(s.OkSchema),
   listJudges: base.output(s.JudgeMachineSchema.array()),

@@ -5,13 +5,12 @@ import { Button, ButtonLink, Card, Field, Measure, Notice, PageHeader, Stack } f
 import type { Route } from './+types/admin-user';
 
 export async function loader({ request, params }: Route.LoaderArgs) {
-  // Listing users is admin-only, which also guards this page; it also holds the allowed addresses.
-  const [list, user] = await Promise.all([
-    load(request, (o) => api.admin.listUsers({ search: params.username, pageSize: 50 }, o)),
+  // The admin view of the account is admin-only, which also guards this page.
+  const [account, user] = await Promise.all([
+    load(request, (o) => api.admin.getUser({ username: params.username }, o)),
     load(request, (o) => api.user.get({ username: params.username }, o)),
   ]);
-  const account = list.items.find((item) => item.id === user.id);
-  return { ...user, allowedNetworks: account?.allowedNetworks ?? [] };
+  return { ...user, allowedNetworks: account.allowedNetworks };
 }
 
 /** Addresses separated by spaces or commas; the first that is not one, if any. */
