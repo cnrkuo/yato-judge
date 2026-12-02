@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { UserLevel } from '@yato/contract';
 import { type Actor, GUEST, toActor } from '../../common/actor.js';
 import { hashPassword, isLegacyHash, randomToken, sha256, verifyPassword } from '../../common/crypto.js';
+import { isUniqueViolation } from '../../common/database-errors.js';
 import { ConflictError, ForbiddenError, TooManyRequestsError, UnauthorizedError } from '../../common/errors.js';
 import { config } from '../../config.js';
 import { UserRepository, type UserRow } from '../user/user.repository.js';
@@ -38,6 +39,8 @@ export class AuthService {
     } catch (error) {
       // No account was made, so the registration does not count.
       this.limits.registrationFailed(address);
+      // Registered by another request since the check: the unique index refused it.
+      if (isUniqueViolation(error)) throw new ConflictError('This e-mail or username is already registered');
       throw error;
     }
     return this.openSession(user);

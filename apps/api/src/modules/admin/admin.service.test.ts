@@ -184,6 +184,30 @@ describe('AdminService.importUsers', () => {
   });
 });
 
+describe('AdminService.importUsers at the same moment as another', () => {
+  it('reports the clash when the database refuses a duplicate that slipped past the check, and creates nothing', async () => {
+    let checks = 0;
+    const { admin: service_ } = service(target, {
+      // Free when first checked; another import registered it before the insert.
+      clashes: async () =>
+        checks++ === 0 ? { usernames: [], emails: [] } : { usernames: [], emails: ['ANN@example.com'] },
+      createMany: async () => {
+        throw Object.assign(new Error('Failed query'), {
+          cause: Object.assign(new Error('duplicate key'), { code: '23505' }),
+        });
+      },
+    });
+    const entries = [
+      { username: 'ann', email: 'ann@example.com', password: 'secret1', allowedNetworks: [] },
+      { username: 'ben', email: 'ben@example.com', password: 'secret1', allowedNetworks: [] },
+    ];
+    await expect(service_.importUsers(admin, entries)).resolves.toEqual({
+      created: 0,
+      errors: [{ index: 0, message: 'This e-mail is already registered' }],
+    });
+  });
+});
+
 describe('AdminService site settings', () => {
   it('reads and turns the IP restriction on and off, and the gate reads it afresh', async () => {
     const { admin: service_, site } = service();

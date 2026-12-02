@@ -48,7 +48,11 @@ export const users = pgTable(
     allowedNetworks: varchar({ length: 64 }).array().notNull().default([]),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex('users_email_key').on(t.email), uniqueIndex('users_username_key').on(t.username)],
+  (t) => [
+    // E-mail addresses are compared without case (logins, registration, imports), so they are unique without case.
+    uniqueIndex('users_email_lower_key').on(sql`lower(${t.email})`),
+    uniqueIndex('users_username_key').on(t.username),
+  ],
 );
 
 export const sessions = pgTable(

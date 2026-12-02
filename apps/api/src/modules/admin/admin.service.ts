@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Language, parseNetwork, UserLevel } from '@yato/contract';
 import { type Actor, requireAdmin } from '../../common/actor.js';
 import { hashPassword, randomToken, sha256 } from '../../common/crypto.js';
+import { isUniqueViolation } from '../../common/database-errors.js';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../common/errors.js';
 import { type PageInput, pageOf } from '../../common/pagination.js';
 import { IpGate } from '../auth/ip-gate.js';
@@ -169,6 +170,34 @@ export class AdminService {
    */
   async importUsers(actor: Actor, entries: readonly ImportedUser[]) {
     requireAdmin(actor);
+    const errors = await this.importClashes(entries);
+    if (errors.length > 0) return { created: 0, errors };
+
+    const rows = await inBatches(
+      entries,
+      HASHING_AT_ONCE,
+      async (entry): Promise<NewUser> => ({
+        username: entry.username,
+        email: entry.email,
+        passwordHash: await hashPassword(entry.password),
+        level: UserLevel.USER,
+        allowedNetworks: normalizeNetworks(entry.allowedNetworks),
+      }),
+    );
+    try {
+      await this.users.createMany(rows);
+    } catch (error) {
+      // Another request registered one of these since the check: say which, and create nothing.
+      if (!isUniqueViolation(error)) throw error;
+      const clashes = await this.importClashes(entries);
+      if (clashes.length === 0) throw new ConflictError('An account in this import was registered meanwhile');
+      return { created: 0, errors: clashes };
+    }
+    return { created: rows.length, errors };
+  }
+
+  /** Entries whose username or e-mail is registered, or used by an earlier entry (case-insensitively). */
+  private async importClashes(entries: readonly ImportedUser[]): Promise<{ index: number; message: string }[]> {
     const errors: { index: number; message: string }[] = [];
     const seen = { usernames: new Set<string>(), emails: new Set<string>() };
     const taken = await this.users.clashes(
@@ -193,21 +222,7 @@ export class AdminService {
       seen.usernames.add(username);
       seen.emails.add(email);
     });
-    if (errors.length > 0) return { created: 0, errors };
-
-    const rows = await inBatches(
-      entries,
-      HASHING_AT_ONCE,
-      async (entry): Promise<NewUser> => ({
-        username: entry.username,
-        email: entry.email,
-        passwordHash: await hashPassword(entry.password),
-        level: UserLevel.USER,
-        allowedNetworks: normalizeNetworks(entry.allowedNetworks),
-      }),
-    );
-    await this.users.createMany(rows);
-    return { created: rows.length, errors };
+    return errors;
   }
 
   async siteSettings(actor: Actor) {

@@ -106,6 +106,23 @@ describe('AuthService.register', () => {
   });
 });
 
+describe('AuthService.register at the same moment as another', () => {
+  it('answers a duplicate the database refuses as already registered, not as a server error', async () => {
+    const { auth } = service({
+      registrationClash: async () => null,
+      count: async () => 1,
+      create: async () => {
+        throw Object.assign(new Error('Failed query'), {
+          cause: Object.assign(new Error('duplicate key'), { code: '23505' }),
+        });
+      },
+    });
+    await expect(
+      auth.register({ email: 'Ann@example.com', username: 'ann', password: 'hunter22' }, HOME),
+    ).rejects.toThrow(new ConflictError('This e-mail or username is already registered'));
+  });
+});
+
 describe('AuthService.login', () => {
   it('rejects unknown accounts and wrong passwords alike', async () => {
     const hash = await hashPassword('right');
