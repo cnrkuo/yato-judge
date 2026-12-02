@@ -382,7 +382,7 @@ blockquote {
 }
 
 /*
- * <CodeInput>: Monaco is laid over the textarea, which keeps the box. The
+ * <CodeInput>, <MarkdownInput>: Monaco is laid over the textarea, which keeps the box. The
  * frame copies the look of a .form-control.oj-control, focus ring included.
  */
 .oj-editor {

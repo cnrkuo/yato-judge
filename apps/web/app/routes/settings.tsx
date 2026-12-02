@@ -1,7 +1,8 @@
 import { INTRODUCTION_MAX_LENGTH } from '@yato/contract';
 import { Form, redirect } from 'react-router';
 import { api, load, submit } from '~/lib/api.server';
-import { Button, Card, css, Field, Measure, Notice, Stack } from '~/ui';
+import { Button, Card, Field, Fieldset, Measure, Notice, Stack } from '~/ui';
+import { MarkdownInput } from '~/ui/code';
 import type { Route } from './+types/settings';
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -67,17 +68,17 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
               <Field label="Avatar URL" hint="Optional link to an image. Without one, your Gravatar is shown.">
                 <input name="avatarUrl" type="url" defaultValue={ownAvatar} maxLength={500} />
               </Field>
-              <Field
+              <Fieldset
                 label="Self-introduction"
                 hint="Shown on your profile. Markdown with TeX math, like problem statements.">
-                <textarea
-                  className={css.monoInput}
+                <MarkdownInput
                   name="introduction"
+                  label="Self-introduction"
                   rows={8}
                   defaultValue={profile.introduction ?? ''}
                   maxLength={INTRODUCTION_MAX_LENGTH}
                 />
-              </Field>
+              </Fieldset>
               <div>
                 <Button>Save profile</Button>
               </div>

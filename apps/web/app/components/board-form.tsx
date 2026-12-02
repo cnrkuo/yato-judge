@@ -1,6 +1,7 @@
 import { Form, useNavigation } from 'react-router';
 import { isoToLocalInput } from '~/lib/time';
-import { Button, Card, CheckField, css, Field, Grid, Notice, Stack, useRoot } from '~/ui';
+import { Button, Card, CheckField, css, Field, Fieldset, Grid, Notice, Stack, useRoot } from '~/ui';
+import { MarkdownInput } from '~/ui/code';
 
 export interface BoardFormValues {
   title: string;
@@ -33,9 +34,9 @@ export function BoardForm({
           <Field label="Title">
             <input name="title" defaultValue={values.title} maxLength={200} required />
           </Field>
-          <Field label="Announcement" hint="Markdown; shown above the table.">
-            <textarea className={css.monoInput} name="announce" rows={5} defaultValue={values.announce} />
-          </Field>
+          <Fieldset label="Announcement" hint="Markdown; shown above the table.">
+            <MarkdownInput name="announce" label="Announcement" rows={5} defaultValue={values.announce} />
+          </Fieldset>
           <Grid columns={2}>
             <Field label="Count submissions from" hint={`Times are in ${timeZone}.`}>
               <input

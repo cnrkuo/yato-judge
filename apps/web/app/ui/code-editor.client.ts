@@ -1,7 +1,7 @@
 /**
- * Monaco, the editor of VS Code, for `<CodeInput>`. Browser only (React
- * Router never loads `.client` modules on the server), and loaded on
- * demand: pages without a code input never download it.
+ * Monaco, the editor of VS Code, for `<CodeInput>` and `<MarkdownInput>`.
+ * Browser only (React Router never loads `.client` modules on the server),
+ * and loaded on demand: pages without such an input never download it.
  *
  * The code is coloured by Shiki, with the grammars and the theme the server
  * highlights submissions with (lib/highlight.server), so code looks the same
@@ -14,6 +14,7 @@ import { shikiToMonaco, textmateThemeToMonacoTheme } from '@shikijs/monaco';
 import * as monaco from 'monaco-editor/editor';
 import 'monaco-editor/features/register.all';
 import 'monaco-editor/languages/definitions/cpp/register';
+import 'monaco-editor/languages/definitions/markdown/register';
 import 'monaco-editor/languages/definitions/python/register';
 import EditorWorker from 'monaco-editor/editor/editor.worker?worker';
 import { createHighlighterCore } from 'shiki/core';
@@ -84,8 +85,9 @@ function editorTheme(frame: HTMLElement) {
 
 let highlighting: Promise<void> | undefined;
 /**
- * Loads Shiki's grammars for the judge's languages and hands Monaco their
- * tokens. Done once, before the first editor exists: a language then never
+ * Loads Shiki's grammars for the judge's languages and Markdown, and hands
+ * Monaco their tokens (code blocks in Markdown are coloured too, in those
+ * languages). Done once, before the first editor exists: a language then never
  * reaches Monaco's own tokenizer.
  */
 function setUpHighlighting(frame: HTMLElement): Promise<void> {
@@ -93,7 +95,12 @@ function setUpHighlighting(frame: HTMLElement): Promise<void> {
     const theme = editorTheme(frame);
     const highlighter = await createHighlighterCore({
       themes: [theme],
-      langs: [import('shiki/langs/c.mjs'), import('shiki/langs/cpp.mjs'), import('shiki/langs/python.mjs')],
+      langs: [
+        import('shiki/langs/c.mjs'),
+        import('shiki/langs/cpp.mjs'),
+        import('shiki/langs/python.mjs'),
+        import('shiki/langs/markdown.mjs'),
+      ],
       // The Oniguruma engine, as on the server: Shiki's JavaScript engine
       // cannot run every pattern of the C++ grammar.
       engine: createOnigurumaEngine(import('shiki/wasm')),
@@ -117,8 +124,23 @@ const plainBrackets = {
   'bracketPairColorization.enabled': false,
 } as monaco.editor.IStandaloneEditorConstructionOptions;
 
-/** Monaco's language for a judge language: `c`, `cpp` or `python` (Shiki's names too). */
-export type EditorLanguage = 'c' | 'cpp' | 'python';
+/**
+ * Monaco's language (Shiki's names too): `c`, `cpp` or `python` for a judge
+ * language, `markdown` for statements and other Markdown text.
+ */
+export type EditorLanguage = 'c' | 'cpp' | 'python' | 'markdown';
+
+/**
+ * Prose is not code: long lines wrap, words typed are not offered back as
+ * suggestions, and characters that only look like ASCII (common in Chinese
+ * text, such as full-width punctuation) are not boxed.
+ */
+const PROSE: monaco.editor.IStandaloneEditorConstructionOptions = {
+  wordWrap: 'on',
+  quickSuggestions: false,
+  wordBasedSuggestions: 'off',
+  unicodeHighlight: { ambiguousCharacters: false },
+};
 
 export interface CodeEditor {
   /** Replaces the content as one edit, which Undo takes back. */
@@ -159,6 +181,7 @@ export async function mountCodeEditor(
     fixedOverflowWidgets: true,
     tabSize: 4,
     ...plainBrackets,
+    ...(language === 'markdown' ? PROSE : {}),
   });
   const changes = editor.onDidChangeModelContent(() => {
     source.value = editor.getValue();
