@@ -9,7 +9,7 @@ import { fake } from '../../testing/fixtures.js';
 import type { UserRepository } from '../user/user.repository.js';
 import { AuthService } from './auth.service.js';
 import { AuthLimits } from './auth-limits.js';
-import type { LabGate } from './lab-gate.js';
+import type { IpGate } from './ip-gate.js';
 import type { SessionRepository } from './session.repository.js';
 
 const HOME = '203.0.113.7';
@@ -37,12 +37,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** The lab gate of a site with no running exam, or one that blocks everything but `lab`. */
-const openGate = fake<LabGate>({ check: async () => ({ blockedBy: null }) });
-const examGate = (lab: string) =>
-  fake<LabGate>({
-    check: async (_user: unknown, address: string) => ({ blockedBy: address === lab ? null : 'Midterm' }),
-  });
+/** An IP gate that lets everyone through, or one that keeps accounts on `seat`. */
+const openGate = fake<IpGate>({ check: async () => true });
+const seatGate = (seat: string) => fake<IpGate>({ check: async (_user: unknown, address: string) => address === seat });
 
 function service(
   users: Partial<Record<keyof UserRepository, unknown>>,
@@ -259,25 +256,27 @@ describe('AuthService.resolve', () => {
     await expect(auth.resolve('nope', HOME)).resolves.toBe(GUEST);
   });
 
-  it('treats a session outside the lab during its exam as logged out, without deleting it', async () => {
-    const { auth } = service({}, newLimits(), examGate('10.1.5.37'), stored('x'));
+  it('treats a session away from its assigned computer as logged out, without deleting it', async () => {
+    const { auth } = service({}, newLimits(), seatGate('192.168.222.27'), stored('x'));
     await expect(auth.resolve('token', HOME)).resolves.toBe(GUEST);
-    await expect(auth.resolve('token', '10.1.5.37')).resolves.toMatchObject({ id: 7, username: 'ann' });
+    await expect(auth.resolve('token', '192.168.222.27')).resolves.toMatchObject({ id: 7, username: 'ann' });
   });
 });
 
-describe('AuthService.login during an exam', () => {
-  it('refuses the right password outside the lab, naming the exam', async () => {
+describe('AuthService.login with the IP restriction on', () => {
+  it('refuses the right password away from the assigned computer', async () => {
     const hash = await hashPassword('right');
     const { auth, sessions } = service(
       { findByIdentifier: async () => stored(hash) },
       newLimits(),
-      examGate('10.1.5.37'),
+      seatGate('192.168.222.27'),
     );
     await expect(auth.login({ identifier: 'ann', password: 'right' }, HOME)).rejects.toThrow(
-      new ForbiddenError('During Midterm, this account can only be used in the computer lab.'),
+      new ForbiddenError('This account can only be used from its assigned computer.'),
     );
     expect(sessions).toEqual([]);
-    await expect(auth.login({ identifier: 'ann', password: 'right' }, '10.1.5.37')).resolves.toHaveProperty('token');
+    await expect(auth.login({ identifier: 'ann', password: 'right' }, '192.168.222.27')).resolves.toHaveProperty(
+      'token',
+    );
   });
 });
