@@ -7,9 +7,10 @@ import { accepts, EmailSchema, PasswordSchema, parseNetwork, UsernameSchema } fr
  *
  * The allowed IP part is optional and may hold several addresses or
  * networks separated by spaces. Blank lines and lines starting with `#` are
- * skipped. A password may contain commas when an allowed IP follows it:
- * the first two fields and the last are cut off, and the rest is the
- * password. Lines are numbered as written, so errors can name them.
+ * skipped, and so is a header row (first field "username"). Files from
+ * spreadsheets work too: quoted fields, a byte-order mark, Windows line
+ * endings. Unquoted, a password may contain commas when an allowed IP
+ * follows it. Lines are numbered as written, so errors can name them.
  */
 
 export interface ImportLine {
@@ -20,20 +21,55 @@ export interface ImportLine {
   allowedNetworks: string[];
 }
 
+/**
+ * A line's fields. Without quotes, plain commas separate them; with quotes
+ * (as spreadsheets write them), a quoted field may hold commas, and `""`
+ * inside it is one quote.
+ */
+function fieldsOf(line: string): { fields: string[]; quoted: boolean } {
+  if (!line.includes('"')) return { fields: line.split(',').map((field) => field.trim()), quoted: false };
+  const fields: string[] = [];
+  let field = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (inQuotes && c === '"' && line[i + 1] === '"') {
+      field += '"';
+      i++;
+    } else if (c === '"') {
+      inQuotes = !inQuotes;
+    } else if (c === ',' && !inQuotes) {
+      fields.push(field.trim());
+      field = '';
+    } else {
+      field += c;
+    }
+  }
+  fields.push(field.trim());
+  return { fields, quoted: true };
+}
+
 export function parseImport(text: string): { users: ImportLine[]; errors: { line: number; message: string }[] } {
   const users: ImportLine[] = [];
   const errors: { line: number; message: string }[] = [];
+  let first = true;
+  // `trim` also drops a byte-order mark and the `\r` of Windows line endings.
   text.split('\n').forEach((raw, index) => {
     const line = index + 1;
     const trimmed = raw.trim();
     if (trimmed === '' || trimmed.startsWith('#')) return;
-    const fields = trimmed.split(',').map((field) => field.trim());
+    const { fields, quoted } = fieldsOf(trimmed);
+    // A spreadsheet's header row, naming the columns.
+    const header = first && fields[0]?.toLowerCase() === 'username';
+    first = false;
+    if (header) return;
     if (fields.length < 3 || !fields[0] || !fields[1] || !fields[2]) {
       errors.push({ line, message: 'needs a username, an e-mail and a password, separated by commas' });
       return;
     }
     const [username = '', email = ''] = fields;
-    const password = fields.length > 3 ? fields.slice(2, -1).join(',') : (fields[2] ?? '');
+    // Unquoted, a password may still hold commas when an allowed IP follows it.
+    const password = fields.length > 3 && !quoted ? fields.slice(2, -1).join(',') : (fields[2] ?? '');
     const addresses = fields.length > 3 ? (fields.at(-1) ?? '').split(/\s+/).filter(Boolean) : [];
     const allowedNetworks: string[] = [];
     for (const address of addresses) {

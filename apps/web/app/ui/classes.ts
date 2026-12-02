@@ -107,6 +107,7 @@ export const css = {
   check: 'form-check mb-0',
   checkInput: 'form-check-input oj-control',
   checkLabel: 'form-check-label',
+  switch: 'form-check form-switch mb-0',
   /** Controls that should not stretch (filters, short numbers). */
   /** `auto` fits the content, but never beyond its container (long option labels on a phone). */
   inputWidth: { xs: 'oj-w-xs', sm: 'oj-w-sm', md: 'oj-w-md', auto: 'w-auto mw-100' },

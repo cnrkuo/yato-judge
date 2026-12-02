@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { UserLevel } from '@yato/contract';
 import { useMemo } from 'react';
-import { Form, Link, useNavigation, useSearchParams } from 'react-router';
+import { Form, Link, useNavigation, useSearchParams, useSubmit } from 'react-router';
 import { api, prefetch, submit } from '~/lib/api.server';
 import { checkImport, parseImport } from '~/lib/import-users';
 import { orpc } from '~/lib/orpc';
@@ -22,6 +22,7 @@ import {
   Notice,
   PageHeader,
   Stack,
+  Switch,
   Time,
   UserLink,
   useRoot,
@@ -59,6 +60,8 @@ export const shouldRevalidate = unlessOnlySearchChanged;
 
 /** At most this many users per import, as the API takes them. */
 const IMPORT_MAX = 300;
+/** Far more than 300 lines need; anything bigger is not a user list. */
+const IMPORT_FILE_MAX_BYTES = 512 * 1024;
 
 type Problem = { line: number; message: string };
 
@@ -73,15 +76,16 @@ export async function action({ request }: Route.ActionArgs) {
   if (intent === 'restriction') {
     const on = form.get('ipRestriction') === 'on';
     const result = await submit(request, (o) => api.admin.updateSiteSettings({ ipRestriction: on }, o));
-    return {
-      intent: 'restriction' as const,
-      ...result,
-      message: on ? 'The IP restriction is on.' : 'The IP restriction is off.',
-    };
+    return { intent: 'restriction' as const, ...result };
   }
 
   if (intent === 'import') {
-    const text = String(form.get('users') ?? '');
+    // A chosen file is used instead of the pasted text.
+    const file = form.get('file');
+    if (file instanceof File && file.size > IMPORT_FILE_MAX_BYTES) {
+      return { intent: 'import' as const, ok: false as const, error: 'The file is too large.', problems: [], text: '' };
+    }
+    const text = file instanceof File && file.size > 0 ? await file.text() : String(form.get('users') ?? '');
     const refuse = (error: string, problems: Problem[] = []) => ({
       intent: 'import' as const,
       ok: false as const,
@@ -128,74 +132,75 @@ export const meta: Route.MetaFunction = () => [{ title: 'Administration' }];
 
 type Judge = Awaited<ReturnType<typeof api.admin.listJudges>>[number];
 type ActionData = Route.ComponentProps['actionData'];
+type AdminUser = Awaited<ReturnType<typeof api.admin.listUsers>>['items'][number];
 
-/** The IP restriction switch and the bulk import of accounts. */
-function UsersAndIps({ actionData }: { actionData: ActionData }) {
+/** The IP restriction: one switch, saved as soon as it is flipped. */
+function IpRestriction() {
   const { data: settings } = useQuery(orpc.admin.siteSettings.queryOptions());
-  const pending = useNavigation().formData?.get('intent');
-  const on = settings?.ipRestriction ?? false;
+  const navigation = useNavigation();
+  const submit = useSubmit();
+  // While saving, show where the switch is going.
+  const saving = navigation.formData?.get('intent') === 'restriction' ? navigation.formData : null;
+  const on = saving ? saving.get('ipRestriction') === 'on' : (settings?.ipRestriction ?? false);
+  return (
+    <Form method="post">
+      <input type="hidden" name="intent" value="restriction" />
+      <input type="hidden" name="ipRestriction" value={on ? 'off' : 'on'} />
+      <Switch label="IP restriction" checked={on} onChange={(event) => submit(event.currentTarget.form)} />
+      <noscript>
+        <Button variant="secondary" size="sm">
+          {on ? 'Turn off' : 'Turn on'}
+        </Button>
+      </noscript>
+    </Form>
+  );
+}
+
+/** Accounts created at once, from a file or pasted lines. */
+function ImportUsers({ actionData }: { actionData: ActionData }) {
+  const pending = useNavigation().formData?.get('intent') === 'import';
   const imported = actionData?.intent === 'import' ? actionData : null;
   return (
-    <Card title="Users and IP restriction">
-      <Stack gap="lg">
-        <Form method="post">
-          <Stack gap="sm">
-            {actionData?.intent === 'restriction' && <Notice result={actionData} />}
-            <input type="hidden" name="intent" value="restriction" />
-            <input type="hidden" name="ipRestriction" value={on ? 'off' : 'on'} />
-            <Cluster>
-              <Badge tone={on ? 'success' : 'neutral'}>{on ? 'On' : 'Off'}</Badge>
-              <strong>IP restriction</strong>
-              <Button variant="secondary" size="sm" busy={pending === 'restriction'}>
-                {on ? 'Turn off' : 'Turn on'}
-              </Button>
-            </Cluster>
-            <Muted small>
-              While it is on, an account with allowed IP addresses can log in and be used only from them; elsewhere it
-              counts as logged out. Accounts without allowed addresses, and administrators, are never held back.
-            </Muted>
-          </Stack>
-        </Form>
-
-        <Form method="post">
-          <Stack gap="sm">
-            {imported && <Notice result={imported} />}
-            {imported && !imported.ok && imported.problems.length > 0 && (
-              <Callout tone="danger">
-                <ul>
-                  {imported.problems.map((problem) => (
-                    <li key={`${problem.line}-${problem.message}`}>
-                      Line {problem.line}: {problem.message}
-                    </li>
-                  ))}
-                </ul>
-              </Callout>
-            )}
-            <input type="hidden" name="intent" value="import" />
-            <Field
-              label="Import users"
-              hint={`One per line: username, e-mail, password, allowed IP. The allowed IP is optional and may list several addresses or networks separated by spaces. Lines starting with # are skipped. Every account is created, or none; usernames and e-mails already registered are refused. At most ${IMPORT_MAX} at a time.`}>
-              <textarea
-                // A new, empty box after a successful import; the text stays after a refused one.
-                key={imported?.ok ? `done-${imported.created}` : 'import'}
-                className={css.monoInput}
-                name="users"
-                rows={8}
-                spellCheck={false}
-                placeholder={'# username, e-mail, password, allowed IP\nann, ann@example.com, k7#qP2x, 192.168.222.27'}
-                defaultValue={imported && !imported.ok ? imported.text : ''}
-              />
-            </Field>
-            <div>
-              <Button busy={pending === 'import'}>Import</Button>
-            </div>
-          </Stack>
-        </Form>
-      </Stack>
+    <Card title="Import users">
+      {/* A fresh, empty form after a successful import; a refused one keeps the lines to fix. */}
+      <Form method="post" encType="multipart/form-data" key={imported?.ok ? `done-${imported.created}` : 'import'}>
+        <Stack gap="sm">
+          {imported && <Notice result={imported} />}
+          {imported && !imported.ok && imported.problems.length > 0 && (
+            <Callout tone="danger">
+              <ul>
+                {imported.problems.map((problem) => (
+                  <li key={`${problem.line}-${problem.message}`}>
+                    Line {problem.line}: {problem.message}
+                  </li>
+                ))}
+              </ul>
+            </Callout>
+          )}
+          <input type="hidden" name="intent" value="import" />
+          <Field
+            label="File"
+            hint="CSV or text, one user per line: username, e-mail, password, allowed IP (optional, several separated by spaces).">
+            <input type="file" name="file" accept=".csv,.txt,text/csv,text/plain" />
+          </Field>
+          <Field label="Or paste the lines">
+            <textarea
+              className={css.monoInput}
+              name="users"
+              rows={6}
+              spellCheck={false}
+              placeholder="ann, ann@example.com, k7#qP2x, 192.168.222.27"
+              defaultValue={imported && !imported.ok ? imported.text : ''}
+            />
+          </Field>
+          <div>
+            <Button busy={pending}>Import</Button>
+          </div>
+        </Stack>
+      </Form>
     </Card>
   );
 }
-type AdminUser = Awaited<ReturnType<typeof api.admin.listUsers>>['items'][number];
 
 function Judges({ actionData }: { actionData: ActionData }) {
   const queryClient = useQueryClient();
@@ -409,9 +414,10 @@ function Users() {
 export default function Admin({ actionData }: Route.ComponentProps) {
   return (
     <>
-      <PageHeader title="Administration" />
+      <PageHeader title="Administration" actions={<IpRestriction />} />
       <Stack gap="lg">
-        <UsersAndIps actionData={actionData} />
+        {actionData?.intent === 'restriction' && !actionData.ok && <Notice result={actionData} />}
+        <ImportUsers actionData={actionData} />
         <Judges actionData={actionData} />
         <Users />
       </Stack>
