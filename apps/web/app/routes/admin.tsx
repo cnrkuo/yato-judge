@@ -146,7 +146,7 @@ function UsersAndIps({ actionData }: { actionData: ActionData }) {
             <Cluster>
               <Badge tone={on ? 'success' : 'neutral'}>{on ? 'On' : 'Off'}</Badge>
               <strong>IP restriction</strong>
-              <Button variant={on ? 'secondary' : 'primary'} size="sm" busy={pending === 'restriction'}>
+              <Button variant="secondary" size="sm" busy={pending === 'restriction'}>
                 {on ? 'Turn off' : 'Turn on'}
               </Button>
             </Cluster>

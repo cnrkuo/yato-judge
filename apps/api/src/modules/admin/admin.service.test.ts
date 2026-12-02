@@ -1,7 +1,7 @@
 import { UserLevel } from '@yato/contract';
 import { describe, expect, it } from 'vitest';
 import { sha256 } from '../../common/crypto.js';
-import { ConflictError, ForbiddenError } from '../../common/errors.js';
+import { ConflictError, ForbiddenError, NotFoundError } from '../../common/errors.js';
 import { actor, admin, fake, root, user } from '../../testing/fixtures.js';
 import type { IpGate } from '../auth/ip-gate.js';
 import type { SessionRepository } from '../auth/session.repository.js';
@@ -196,5 +196,30 @@ describe('AdminService site settings', () => {
   it('is for administrators only', async () => {
     await expect(service().admin.siteSettings(user)).rejects.toThrow(ForbiddenError);
     await expect(service().admin.updateSiteSettings(user, { ipRestriction: true })).rejects.toThrow(ForbiddenError);
+  });
+});
+
+describe('AdminService.getUser', () => {
+  it('gives an administrator the account by username, allowed addresses included', async () => {
+    const account = {
+      id: 51,
+      username: 'li',
+      email: 'li@example.com',
+      level: UserLevel.USER,
+      nickname: null,
+      allowedNetworks: ['192.168.222.27/32'],
+      createdAt: new Date('2026-01-01T00:00:00Z'),
+    };
+    const { admin: service_ } = service(target, {
+      findByUsername: async (name: string) => (name === 'li' ? account : undefined),
+    });
+    await expect(service_.getUser(admin, 'li')).resolves.toMatchObject({
+      id: 51,
+      username: 'li',
+      allowedNetworks: ['192.168.222.27/32'],
+      createdAt: '2026-01-01T00:00:00.000Z',
+    });
+    await expect(service_.getUser(admin, 'nobody')).rejects.toThrow(NotFoundError);
+    await expect(service_.getUser(user, 'li')).rejects.toThrow(ForbiddenError);
   });
 });
