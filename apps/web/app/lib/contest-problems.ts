@@ -36,3 +36,6 @@ export function addProblemLine(text: string, slot: string, problemId: number): s
   const kept = text.replace(/\s+$/, '');
   return `${kept}${kept ? '\n' : ''}${slot} ${problemId}`;
 }
+
+/** A slot as teachers name it: `pA`, `pB`. */
+export const slotName = (slot: string): string => `p${slot}`;
