@@ -1,7 +1,7 @@
 /**
  * Slots and their variants. A contest's problems are grouped by tag; a tag
  * on several problems is a slot with variants, and each participant gets
- * one of them by the host number of the machine they started the exam on.
+ * one of them by their host number (the last part of their allowed IP).
  */
 
 export interface Slot<T> {
@@ -23,23 +23,9 @@ export function slotsOf<T extends { tag: string }>(rows: readonly T[]): Slot<T>[
 
 /**
  * The variant a participant gets: `host mod N`, so with two variants even
- * hosts get the first and odd hosts the second. A slot with one problem is
- * everyone's; one with several is nobody's until the host is known.
+ * hosts get the first and odd hosts the second. Without a host number (no
+ * allowed IP) a participant gets the first.
  */
 export function variantOf<T>(variants: readonly T[], host: number | null): T | null {
-  if (variants.length === 1) return variants[0] ?? null;
-  if (host === null || variants.length === 0) return null;
-  return variants[host % variants.length] ?? null;
-}
-
-/**
- * A tag shared by several problems in a contest without lab networks, which
- * would have no host numbers to choose by; `null` when there is none.
- */
-export function repeatedTagWithoutLab(
-  problems: readonly { tag: string }[],
-  labNetworks: readonly string[],
-): string | null {
-  if (labNetworks.length > 0) return null;
-  return slotsOf(problems).find((slot) => slot.variants.length > 1)?.tag ?? null;
+  return variants[(host ?? 0) % Math.max(variants.length, 1)] ?? null;
 }

@@ -26,11 +26,10 @@ export class ContestController {
       register: os.register.handler(({ input }) => this.contests.register(actor, input.id, input.password)),
       participants: os.participants.handler(({ input }) => this.contests.participants(actor, input.id)),
       setParticipant: os.setParticipant.handler(async ({ input }) => {
-        await this.contests.setParticipant(actor, input.id, input.userId, input.state, input.note, input.host);
+        await this.contests.setParticipant(actor, input.id, input.userId, input.state, input.note);
         return OK;
       }),
       scoreboard: os.scoreboard.handler(({ input }) => this.contests.scoreboard(actor, input.id)),
-      seats: os.seats.handler(({ input }) => this.contests.seats(actor, input.id)),
     };
   }
 }

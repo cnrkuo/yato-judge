@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { repeatedTagWithoutLab, slotsOf, variantOf } from './variants.js';
+import { slotsOf, variantOf } from './variants.js';
 
 const rows = [
   { problemId: 12, tag: 'A' },
@@ -36,18 +36,7 @@ describe('variantOf', () => {
     expect(variantOf([9], 37)).toBe(9);
   });
 
-  it('gives nothing of a slot with variants before the host is known', () => {
-    expect(variantOf([12, 15], null)).toBeNull();
-  });
-});
-
-describe('repeatedTagWithoutLab', () => {
-  it('names a tag shared by several problems when there are no lab networks', () => {
-    expect(repeatedTagWithoutLab(rows, [])).toBe('A');
-  });
-
-  it('accepts shared tags with lab networks, and unique tags without', () => {
-    expect(repeatedTagWithoutLab(rows, ['10.1.5.0/24'])).toBeNull();
-    expect(repeatedTagWithoutLab(rows.slice(0, 2), [])).toBeNull();
+  it('gives the first variant to a participant without a host number (no allowed IP)', () => {
+    expect(variantOf([12, 15], null)).toBe(12);
   });
 });
