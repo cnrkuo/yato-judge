@@ -230,12 +230,14 @@ function StatementCard({ problem, notice, pending }: SectionProps & { problem: P
           <Field
             label="Tags"
             hint="Only administrators see tags; use them to find similar problems for exam variants. Separate them with commas.">
-            {/* Keyed so a save shows the tags as stored (normalised, sorted), not as typed. */}
             <input
-              key={problem.updatedAt}
               name="tags"
               defaultValue={problem.tags.join(', ')}
               placeholder="loops, easy"
+              // Shows the tags as they will be stored (normalised, sorted) once you move on.
+              onBlur={(event) => {
+                event.currentTarget.value = splitTags(event.currentTarget.value).join(', ');
+              }}
             />
           </Field>
           <Field
