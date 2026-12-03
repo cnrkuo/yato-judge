@@ -499,6 +499,11 @@ export const ContestProblemSchema = type({
    */
   variant: 'number.integer',
   variants: 'number.integer',
+  /**
+   * Whether the viewer may open the problem: participants may while the
+   * contest runs; once it ends, a hidden problem is closed to them again.
+   */
+  canOpen: 'boolean',
 });
 
 export const ContestSummarySchema = type({

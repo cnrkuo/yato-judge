@@ -81,9 +81,14 @@ export class ContestRepository {
         tag: contestProblems.tag,
         state: contestProblems.state,
         title: problems.title,
+        // Who may read the problem outside the contest (see `satisfies`).
+        contentAccess: problems.contentAccess,
+        ownerId: problems.ownerId,
+        ownerLevel: users.level,
       })
       .from(contestProblems)
       .innerJoin(problems, eq(problems.id, contestProblems.problemId))
+      .innerJoin(users, eq(users.id, problems.ownerId))
       .where(eq(contestProblems.contestId, contestId))
       .orderBy(asc(contestProblems.priority));
   }

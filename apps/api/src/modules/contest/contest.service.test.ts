@@ -1,8 +1,8 @@
-import { ContestProblemState, ContestStyle, Language, RegisterType, TeamState } from '@yato/contract';
+import { AccessLevel, ContestProblemState, ContestStyle, Language, RegisterType, TeamState } from '@yato/contract';
 import { describe, expect, it } from 'vitest';
 import { BadRequestError, ConflictError, ForbiddenError, UnauthorizedError } from '../../common/errors.js';
 import { config } from '../../config.js';
-import { admin, fake, guest, minutesFrom, user } from '../../testing/fixtures.js';
+import { admin, fake, guest, minutesFrom, root, user } from '../../testing/fixtures.js';
 import type { ProblemRepository } from '../problem/problem.repository.js';
 import type { SubmissionRepository } from '../submission/submission.repository.js';
 import type { UserRepository } from '../user/user.repository.js';
@@ -224,6 +224,47 @@ describe('ContestService.get and settings', () => {
         [12, 1, 2],
         [9, 1, 1],
         [15, 2, 2],
+      ]);
+    });
+  });
+
+  describe('which problems can be opened', () => {
+    const rows = [
+      { problemId: 1, tag: 'A', state: ContestProblemState.NORMAL, title: 'Hidden', contentAccess: AccessLevel.HIDDEN },
+      { problemId: 2, tag: 'B', state: ContestProblemState.NORMAL, title: 'Open', contentAccess: AccessLevel.OPEN },
+      { problemId: 3, tag: 'C', state: ContestProblemState.NORMAL, title: 'Staff', contentAccess: AccessLevel.ADMIN },
+    ].map((row) => ({ ...row, ownerId: root.id, ownerLevel: root.level }));
+    const as = (contest: ReturnType<typeof contestRow>) =>
+      service(contest, {
+        listParticipants: async () => [],
+        listProblems: async () => rows,
+        registrationOf: async () => ({ state: TeamState.ACCEPTED, host: null }),
+      }).service;
+    const ended = contestRow({ startAt: minutesFrom(now, -120), endAt: minutesFrom(now, -60) });
+    const canOpen = async (contest: ReturnType<typeof contestRow>, actor = user) =>
+      (await as(contest).get(actor, 1)).problems.map((p) => [p.problemId, p.canOpen]);
+
+    it('lets participants open every problem while the contest runs', async () => {
+      expect(await canOpen(contestRow())).toEqual([
+        [1, true],
+        [2, true],
+        [3, true],
+      ]);
+    });
+
+    it('after it ends, lets them open only what they could read anyway', async () => {
+      expect(await canOpen(ended)).toEqual([
+        [1, false],
+        [2, true],
+        [3, false],
+      ]);
+    });
+
+    it('lets managers open what their own level allows', async () => {
+      expect(await canOpen(ended, admin)).toEqual([
+        [1, false],
+        [2, true],
+        [3, true],
       ]);
     });
   });

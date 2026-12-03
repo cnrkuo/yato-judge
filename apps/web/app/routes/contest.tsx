@@ -119,7 +119,15 @@ const problemColumns = (contestId: number): Column<Contest['problems'][number]>[
   {
     id: 'title',
     header: 'Title',
-    cell: (p) => <Link to={`/problems/${p.problemId}?contest=${contestId}`}>{p.title}</Link>,
+    // Once the contest has ended, a hidden problem is closed to participants.
+    cell: (p) =>
+      p.canOpen ? (
+        <Link to={`/problems/${p.problemId}?contest=${contestId}`}>{p.title}</Link>
+      ) : (
+        <span>
+          {p.title} <Muted small>· closed</Muted>
+        </span>
+      ),
   },
   {
     id: 'state',

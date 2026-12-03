@@ -10,7 +10,7 @@ import {
   RegisterType,
   TeamState,
 } from '@yato/contract';
-import { type Actor, isAdmin, requireAdmin, requireUser } from '../../common/actor.js';
+import { type Actor, isAdmin, requireAdmin, requireUser, satisfies } from '../../common/actor.js';
 import { hasDuplicates } from '../../common/collections.js';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../common/errors.js';
 import { type PageInput, pageOf } from '../../common/pagination.js';
@@ -117,7 +117,21 @@ export class ContestService {
       myState,
       canManage,
       canEnter,
-      problems: canEnter ? this.problemsFor(problemRows, canManage, registration?.host ?? null) : [],
+      problems: canEnter
+        ? this.problemsFor(problemRows, canManage, registration?.host ?? null).map((problem) => ({
+            problemId: problem.problemId,
+            tag: problem.tag,
+            title: problem.title,
+            state: problem.state,
+            variant: problem.variant,
+            variants: problem.variants,
+            // Participants read every problem while the contest runs (see
+            // `contestGrant`); otherwise only what they may read anyway.
+            canOpen:
+              (isParticipating(myState) && phaseOf(contest, now) === ContestPhase.RUNNING) ||
+              satisfies(actor, { id: problem.ownerId, level: problem.ownerLevel }, problem.contentAccess),
+          }))
+        : [],
     };
   }
 

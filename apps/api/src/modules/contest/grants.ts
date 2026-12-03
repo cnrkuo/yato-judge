@@ -33,9 +33,10 @@ export interface ContestGrant {
 export const NO_GRANT: ContestGrant = { read: false, submit: false, languages: LANGUAGES, cooldowns: [] };
 
 /**
- * What the user's running or finished contests allow on a problem that may
- * be hidden from the public: reading it once the contest has started, and
- * submitting while it runs unless the contest made the problem read-only.
+ * What the user's running contests allow on a problem that may be hidden
+ * from the public: reading it while the contest runs (once it ends, a hidden
+ * problem is closed to participants again), and submitting unless the
+ * contest made the problem read-only.
  * `entries` only holds contests that have started, list the problem
  * visibly and have the user as a participant.
  *
@@ -52,6 +53,7 @@ export function contestGrant(entries: readonly ContestEntry[], now: Date): Conte
   const own = entries.filter((entry) => variantOf(entry.variantProblemIds, entry.host) === entry.problemId);
   if (own.length === 0) return NO_GRANT;
   const running = own.filter((entry) => now < entry.endAt);
+  if (running.length === 0) return NO_GRANT;
   return {
     read: true,
     submit: running.some((entry) => entry.problemState === ContestProblemState.NORMAL),

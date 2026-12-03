@@ -32,8 +32,8 @@ describe('contestGrant', () => {
     });
   });
 
-  it('keeps the statement readable but closes submissions once the contest ended', () => {
-    expect(contestGrant([entry(ended)], now)).toMatchObject({ read: true, submit: false });
+  it('closes a hidden problem to participants once the contest ended', () => {
+    expect(contestGrant([entry(ended)], now)).toMatchObject({ read: false, submit: false });
   });
 
   it('never opens submissions for a read-only contest problem', () => {
