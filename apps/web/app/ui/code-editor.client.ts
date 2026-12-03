@@ -21,6 +21,7 @@ import { createHighlighterCore } from 'shiki/core';
 import { createOnigurumaEngine } from 'shiki/engine/oniguruma';
 import { highlightTheme, resolveTheme } from '~/lib/highlight-theme';
 import { code as codeCss } from './classes';
+import { type ContentChange, overflow } from './max-length';
 
 // Diffing, links and word suggestions run in a worker, bundled and served
 // from this site like everything else.
@@ -153,12 +154,16 @@ export interface CodeEditor {
 /**
  * Opens an editor in `host`, starting from what `source` holds (typed before
  * the editor loaded, or restored by the browser). `source` keeps receiving
- * every change, so the surrounding form submits it as before.
+ * every change, so the surrounding form submits it as before, and its
+ * `maxLength` holds in the editor too: what goes past it is cut from the end
+ * of what was just typed, pasted or loaded. `onLimit` hears when that
+ * happens (true) and when the text is shorter than the limit again (false).
  */
 export async function mountCodeEditor(
   host: HTMLElement,
   source: HTMLTextAreaElement,
   language: EditorLanguage,
+  onLimit: (reached: boolean) => void = () => {},
 ): Promise<CodeEditor> {
   await setUpHighlighting(source);
   const style = getComputedStyle(source);
@@ -183,8 +188,47 @@ export async function mountCodeEditor(
     ...plainBrackets,
     ...(language === 'markdown' ? PROSE : {}),
   });
-  const changes = editor.onDidChangeModelContent(() => {
+  const model = editor.getModel();
+  // Line breaks count once, as the textarea and the API count them.
+  model?.setEOL(monaco.editor.EndOfLineSequence.LF);
+  // `maxLength` is -1 when the textarea has none.
+  const limit = source.maxLength >= 0 ? source.maxLength : Number.POSITIVE_INFINITY;
+  // Monaco applies a whole edit before it reports it, one event per typed
+  // character, so the overflow is cut once the edit's events are all in.
+  let edits: (readonly ContentChange[])[] = [];
+  let cutting = false;
+  let reached = false;
+  const cutOverflow = () => {
+    const batch = edits;
+    edits = [];
+    // The editor may have gone in the meantime.
+    if (!model || model.isDisposed()) return;
+    const excess = model.getValueLength() - limit;
+    if (excess <= 0) return;
+    cutting = true;
+    editor.executeEdits(
+      'max-length',
+      overflow(batch, excess).map(({ offset, length }) => ({
+        range: monaco.Range.fromPositions(model.getPositionAt(offset), model.getPositionAt(offset + length)),
+        text: '',
+      })),
+    );
+    cutting = false;
+    // Where the text now ends.
+    const position = editor.getPosition();
+    if (position) editor.revealPositionInCenterIfOutsideViewport(position);
+    reached = true;
+    onLimit(true);
+  };
+  const changes = editor.onDidChangeModelContent((event) => {
     source.value = editor.getValue();
+    if (cutting || limit === Number.POSITIVE_INFINITY) return;
+    if (reached && model && model.getValueLength() < limit) {
+      reached = false;
+      onLimit(false);
+    }
+    if (edits.length === 0) queueMicrotask(cutOverflow);
+    edits.push(event.changes);
   });
   // The editor measures characters; web fonts arrive later than it starts.
   void document.fonts?.ready.then(() => monaco.editor.remeasureFonts());

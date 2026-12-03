@@ -88,6 +88,8 @@ function EditorInput({
   const host = useRef<HTMLDivElement>(null);
   const editor = useRef<CodeEditor | null>(null);
   const [ready, setReady] = useState(false);
+  // The editor cut what went past `maxLength`.
+  const [atLimit, setAtLimit] = useState(false);
 
   useEffect(() => {
     const source = area.current;
@@ -109,7 +111,7 @@ function EditorInput({
 
     let cancelled = false;
     import('./code-editor.client')
-      .then(({ mountCodeEditor }) => (cancelled ? null : mountCodeEditor(mount, source, language())))
+      .then(({ mountCodeEditor }) => (cancelled ? null : mountCodeEditor(mount, source, language(), setAtLimit)))
       .then((created) => {
         if (!created) return;
         // Unmounted while the editor was loading.
@@ -167,6 +169,12 @@ function EditorInput({
         />
         <div ref={host} className={css.editorHost} />
       </div>
+      {/* Always there, so screen readers announce it when it fills. */}
+      <output className={atLimit ? `d-block ${kit.fieldHint}` : undefined}>
+        {atLimit &&
+          maxLength !== undefined &&
+          `Up to ${maxLength.toLocaleString('en-US')} characters: the rest was left out.`}
+      </output>
       {fromFile && (
         <label className={css.fileLink}>
           or load it from a file
