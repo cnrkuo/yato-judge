@@ -103,6 +103,7 @@ export async function action({ request, params }: Route.ActionArgs): Promise<Fee
             scoreGroups,
             // Browsers submit textareas with CRLF line breaks.
             checker: String(form.get('checker') ?? '').replaceAll('\r\n', '\n'),
+            strictOutput: form.get('strictOutput') === 'on',
           },
           o,
         ),
@@ -331,6 +332,12 @@ function StatementCard({ problem, notice, pending }: SectionProps & { problem: P
               defaultValue={problem.checker}
             />
           </Fieldset>
+
+          <CheckField
+            name="strictOutput"
+            defaultChecked={problem.strictOutput}
+            label="Exact output: without a checker, extra or missing spaces and line breaks are a Presentation Error. Answer files must then end exactly as programs should print, normally with a line break; Windows line endings do not matter."
+          />
 
           <CheckField
             name="submitOpen"

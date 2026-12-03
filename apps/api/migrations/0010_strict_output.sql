@@ -1,0 +1,1 @@
+ALTER TABLE "problems" ADD COLUMN "strict_output" boolean DEFAULT true NOT NULL;

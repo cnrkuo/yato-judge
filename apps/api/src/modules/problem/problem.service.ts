@@ -114,6 +114,7 @@ export class ProblemService {
       scoreMode: problem.scoreMode as ScoreMode,
       scoreGroups: problem.scoreGroups,
       hasChecker: problem.checker !== '',
+      strictOutput: problem.strictOutput,
       languages: [...languages],
       // Contestants could read the expected answers' logic out of it.
       checker: canEdit ? problem.checker : '',

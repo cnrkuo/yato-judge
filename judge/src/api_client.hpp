@@ -42,6 +42,8 @@ struct Task {
   std::vector<Testcase> testcases;
   /** Unset for problems judged by comparing with the expected output. */
   std::optional<CheckerSource> checker;
+  /** Without a checker: whether every space and line break must match (see `checker::Comparison`). */
+  bool strict_output = false;
 };
 
 struct TestResult {

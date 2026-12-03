@@ -6,6 +6,7 @@
 using judge::Verdict;
 using judge::checker::compare;
 using judge::checker::compare_files;
+using judge::checker::Comparison;
 using judge::checker::interpret;
 
 TEST_CASE("the checker accepts output that matches line by line") {
@@ -30,6 +31,30 @@ TEST_CASE("the checker says where wrong output differs") {
   CHECK(compare("1\n2\n", "1\n").message == "Output ends early: expected 2 lines, got 1");
   CHECK(compare("1\n", "1\n2\n").message == "Extra output after line 1");
   CHECK(compare("abc", "ABC").verdict == Verdict::WrongAnswer);
+}
+
+TEST_CASE("an exact comparison accepts only the same text, line endings aside") {
+  CHECK(compare("1 2\n3\n", "1 2\n3\n", Comparison::Exact).verdict == Verdict::Accepted);
+  CHECK(compare("", "", Comparison::Exact).verdict == Verdict::Accepted);
+  // Answer files written on Windows end their lines with CRLF.
+  CHECK(compare("1 2\r\n3\r\n", "1 2\n3\n", Comparison::Exact).verdict == Verdict::Accepted);
+  CHECK(compare("1\n", "1\r\n", Comparison::Exact).verdict == Verdict::Accepted);
+}
+
+TEST_CASE("an exact comparison calls extra or missing spaces and line breaks a presentation error") {
+  const auto trailing = compare("1 2\n3\n", "1 2  \n3\n", Comparison::Exact);
+  CHECK(trailing.verdict == Verdict::PresentationError);
+  CHECK(trailing.message == "Tokens match, but whitespace or line breaks differ, from line 1");
+  CHECK(compare("1\n", "1\n\n", Comparison::Exact).verdict == Verdict::PresentationError);
+  CHECK(compare("1\n", "1", Comparison::Exact).verdict == Verdict::PresentationError);
+  CHECK(compare("1\n2\n", "1\n2 \n", Comparison::Exact).message ==
+        "Tokens match, but whitespace or line breaks differ, from line 2");
+  CHECK(compare("1\n2\n", "1\n2 \n", Comparison::Exact).score == 0.0);
+}
+
+TEST_CASE("an exact comparison still calls other differences a wrong answer, saying where") {
+  CHECK(compare("1\n2\n", "1\n3\n", Comparison::Exact).verdict == Verdict::WrongAnswer);
+  CHECK(compare("1\n2\n", "1\n3\n", Comparison::Exact).message == "Line 2 differs");
 }
 
 TEST_CASE("comparing files reports unreadable files as a judge error") {

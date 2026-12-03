@@ -337,7 +337,10 @@ Report Runner::judge(const Task& task, const Progress& progress) {
 
     const std::string expected_path = testdata(testcase, false);
     report.results.push_back(to_result(testcase, sandbox::run(run), task.time_limit_ms, [&] {
-      if (!task.checker) return checker::compare_files(expected_path, output_path);
+      if (!task.checker) {
+        return checker::compare_files(expected_path, output_path,
+                                      task.strict_output ? checker::Comparison::Exact : checker::Comparison::Lenient);
+      }
       return run_checker(checker_box, io / "checker.log", input_path, output_path, expected_path);
     }));
     if (progress) progress(testcase, report.results.back());

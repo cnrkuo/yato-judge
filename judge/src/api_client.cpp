@@ -117,6 +117,8 @@ std::optional<Task> ApiClient::fetch(const std::vector<std::string>& languages) 
       checker->at("source").get_to(source.source);
       task.checker = std::move(source);
     }
+    // Older APIs do not send it: they compared leniently.
+    if (const auto strict = item.find("strictOutput"); strict != item.end()) strict->get_to(task.strict_output);
     return task;
   } catch (const json::exception& error) {
     throw ApiError(std::string("malformed /judge/fetch response: ") + error.what());

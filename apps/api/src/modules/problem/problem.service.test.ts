@@ -120,7 +120,13 @@ describe('ProblemService.editable', () => {
 
 describe('ProblemService.get', () => {
   const withChecker = (checker: string, entries: ContestEntry[] = []) => {
-    const found = { ...problem(AccessLevel.OPEN, true), checker, createdAt: new Date(), updatedAt: new Date() };
+    const found = {
+      ...problem(AccessLevel.OPEN, true),
+      checker,
+      strictOutput: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
     const problems = fake<ProblemRepository>({
       findById: async () => ({ problem: found, owner }),
       countTestcases: async () => 0,
@@ -133,6 +139,10 @@ describe('ProblemService.get', () => {
     const service = withChecker('int main() {}');
     expect(await service.get(user, 7)).toMatchObject({ hasChecker: true, checker: '', canEdit: false });
     expect(await service.get(admin, 7)).toMatchObject({ hasChecker: true, checker: 'int main() {}', canEdit: true });
+  });
+
+  it('tells everyone whether output must match exactly', async () => {
+    expect(await withChecker('').get(user, 7)).toMatchObject({ strictOutput: true });
   });
 
   it('reports no checker for problems without one', async () => {

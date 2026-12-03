@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { Language, Verdict } from './enums.js';
+import { JudgeTaskSchema } from './schemas.js';
 
 /**
  * The C++ judge cannot import this package, so the values it shares with
@@ -26,6 +27,14 @@ describe('the judge machine agrees with the contract', () => {
       CompileError: Verdict.CE,
       JudgeError: Verdict.JE,
     });
+  });
+
+  it('reads every field of a task the API hands out', () => {
+    const shape = JudgeTaskSchema.json as { required?: { key: string }[]; optional?: { key: string }[] };
+    const keys = [...(shape.required ?? []), ...(shape.optional ?? [])].map(({ key }) => key);
+    expect(keys).toContain('strictOutput');
+    const parser = judgeSource('api_client.cpp');
+    for (const key of keys) expect(parser, key).toContain(`"${key}"`);
   });
 
   it('ships a toolchain for every language a submission may use, and no others', () => {

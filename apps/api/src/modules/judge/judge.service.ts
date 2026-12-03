@@ -159,6 +159,7 @@ export class JudgeService {
         outputSha256,
       })),
       checker: found.problem.checker ? { sha256: sha256(found.problem.checker), source: found.problem.checker } : null,
+      strictOutput: found.problem.strictOutput,
     };
   }
 

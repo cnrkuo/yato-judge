@@ -13,7 +13,7 @@ import type { JudgeRepository, JudgeRow } from './judge.repository.js';
 import { JudgeService } from './judge.service.js';
 
 /** In-memory stand-ins for the queue and the tables `fetch` touches. */
-function setup(waiting: { id: number; language: string }[], checker = '') {
+function setup(waiting: { id: number; language: string }[], checker = '', strictOutput = true) {
   const events = localEvents();
   const {
     queue: judgeQueue,
@@ -57,7 +57,7 @@ function setup(waiting: { id: number; language: string }[], checker = '') {
   const problems = {
     findById: async () => {
       hooks.whileAssembling();
-      return { problem: { timeLimitMs: 1000, memoryLimitKb: 65536, checker } };
+      return { problem: { timeLimitMs: 1000, memoryLimitKb: 65536, checker, strictOutput } };
     },
     listTestcases: async () => [],
   } as unknown as ProblemRepository;
@@ -93,6 +93,11 @@ describe('JudgeService.fetch and checkers', () => {
     const source = '#include "testlib.h"\nint main() {}\n';
     const { service } = setup([{ id: 1, language: 'cpp' }], source);
     expect((await service.fetch(judge)).task?.checker).toEqual({ sha256: sha256(source), source });
+  });
+
+  it("tells the judge whether the problem's output must match exactly", async () => {
+    expect((await setup([{ id: 1, language: 'cpp' }]).service.fetch(judge)).task?.strictOutput).toBe(true);
+    expect((await setup([{ id: 1, language: 'cpp' }], '', false).service.fetch(judge)).task?.strictOutput).toBe(false);
   });
 });
 
