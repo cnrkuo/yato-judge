@@ -53,6 +53,7 @@ describe('problemDetails', () => {
     memoryLimitKb: 262_144,
     scoreMode: ScoreMode.AVERAGE,
     hasChecker: false,
+    strictOutput: true,
     contentAccess: AccessLevel.OPEN,
   };
 
@@ -61,8 +62,12 @@ describe('problemDetails', () => {
       ['Time limit', '1000 ms'],
       ['Memory limit', '256 MB'],
       ['Scoring', 'Per testcase'],
-      ['Checker', 'Standard'],
+      ['Checker', 'Exact match'],
     ]);
+  });
+
+  it('tells students when spaces and line breaks do not have to match', () => {
+    expect(new Map(problemDetails({ ...problem, strictOutput: false })).get('Checker')).toBe('Standard');
   });
 
   it('names subtask scoring, a special judge, and a hidden statement', () => {

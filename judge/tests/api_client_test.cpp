@@ -61,6 +61,27 @@ TEST_CASE("a long-polling fetch asks the API to wait, and sends the judge's lang
   CHECK(body.at("languages") == nlohmann::json{"cpp", "py3"});
 }
 
+TEST_CASE("a task says whether its output must match exactly; an older API means it need not") {
+  FakeApi api;
+  std::string task;
+  api.server().Post("/judge/fetch", [&](const httplib::Request& /*request*/, httplib::Response& response) {
+    response.set_content(task, "application/json");
+  });
+  judge::ApiClient client(api.url(), "token", 0);
+  const std::string fields =
+      R"("submissionId":1,"problemId":2,"language":"cpp","code":"","timeLimitMs":1000,"memoryLimitKb":65536,)"
+      R"("testcases":[],"checker":null)";
+  const auto strict_output = [&](const std::string& extra) {
+    task = R"({"task":{)" + fields + extra + "}}";
+    const auto fetched = client.fetch({"cpp"});
+    REQUIRE(fetched.has_value());
+    return fetched->strict_output;
+  };
+  CHECK(strict_output(R"(,"strictOutput":true)"));
+  CHECK_FALSE(strict_output(R"(,"strictOutput":false)"));
+  CHECK_FALSE(strict_output(""));
+}
+
 TEST_CASE("without long polling a fetch asks for an answer at once") {
   FakeApi api;
   std::string sent;

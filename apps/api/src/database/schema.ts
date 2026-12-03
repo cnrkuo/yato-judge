@@ -87,6 +87,8 @@ export const problems = pgTable(
     scoreGroups: jsonb().$type<[number, number][]>().notNull().default([]),
     /** C++ source of the problem's own checker; empty to compare with the expected output. */
     checker: text().notNull().default(''),
+    /** Without a checker: whether output must match exactly, spaces and line breaks included. */
+    strictOutput: boolean().notNull().default(true),
     /** Administrators' index for finding similar problems; normalised and sorted (see `ProblemTagsSchema`). */
     tags: varchar({ length: 40 }).array().notNull().default([]),
     createdAt: createdAt(),

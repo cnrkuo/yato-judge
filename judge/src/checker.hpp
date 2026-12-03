@@ -14,20 +14,30 @@ struct Outcome {
   std::string message;
 };
 
+/** How strictly the default checker reads whitespace (a problem's setting). */
+enum class Comparison {
+  /** Trailing whitespace on a line and trailing blank lines do not count. */
+  Lenient,
+  /** Every space and line break counts; only CRLF is read as LF. */
+  Exact,
+};
+
 /**
  * Default checker, comparing the contestant's output with the expected one.
  *
- * - Accepted: identical after dropping trailing whitespace on every line
- *   and trailing blank lines.
+ * - Accepted: identical, after dropping trailing whitespace on every line
+ *   and trailing blank lines when the comparison is lenient, or with CRLF
+ *   read as LF when it is exact.
  * - Presentation Error: the whitespace-separated tokens match but the
- *   layout differs.
+ *   layout differs; an exact comparison names the first line that differs.
  * - Wrong Answer otherwise; the message names the first differing line
  *   without revealing the expected content.
  */
-Outcome compare(std::string_view expected, std::string_view actual);
+Outcome compare(std::string_view expected, std::string_view actual, Comparison comparison = Comparison::Lenient);
 
 /** Reads both files and delegates to compare(). */
-Outcome compare_files(const std::string& expected_path, const std::string& actual_path);
+Outcome compare_files(const std::string& expected_path, const std::string& actual_path,
+                      Comparison comparison = Comparison::Lenient);
 
 /**
  * Reads the result of a problem's own checker, run as

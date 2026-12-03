@@ -71,6 +71,13 @@
       "when": 1796195780495,
       "tag": "0009_problem_tags",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796277573378,
+      "tag": "0010_strict_output",
+      "breakpoints": true
     }
   ]
 }

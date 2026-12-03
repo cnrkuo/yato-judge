@@ -48,6 +48,25 @@ bool same_tokens(std::string_view a, std::string_view b) {
   }
 }
 
+/** The text with every CRLF read as LF. */
+std::string without_cr(std::string_view text) {
+  std::string out;
+  out.reserve(text.size());
+  for (std::size_t i = 0; i < text.size(); ++i) {
+    if (text[i] == '\r' && i + 1 < text.size() && text[i + 1] == '\n') continue;
+    out.push_back(text[i]);
+  }
+  return out;
+}
+
+/** The line, counted from 1, where two texts first differ. */
+std::size_t first_differing_line(std::string_view a, std::string_view b) {
+  std::size_t same = 0;
+  while (same < a.size() && same < b.size() && a[same] == b[same]) ++same;
+  const std::string_view before = a.substr(0, same);
+  return 1 + static_cast<std::size_t>(std::count(before.begin(), before.end(), '\n'));
+}
+
 std::string_view trimmed(std::string_view text) {
   while (!text.empty() && is_space(text.front())) text.remove_prefix(1);
   while (!text.empty() && is_space(text.back())) text.remove_suffix(1);
@@ -122,13 +141,12 @@ Outcome interpret(int exit_code, std::string_view report) {
   }
 }
 
-Outcome compare(std::string_view expected, std::string_view actual) {
+namespace {
+
+/** Wrong Answer, naming the first line that differs (trailing whitespace aside). */
+Outcome wrong_answer(std::string_view expected, std::string_view actual) {
   const auto want = normalized_lines(expected);
   const auto got = normalized_lines(actual);
-  if (want == got) return {Verdict::Accepted, 1.0, ""};
-  if (same_tokens(expected, actual)) {
-    return {Verdict::PresentationError, 0.0, "Tokens match but whitespace or line breaks differ"};
-  }
   std::size_t line = 0;
   while (line < want.size() && line < got.size() && want[line] == got[line]) ++line;
   std::string message;
@@ -142,12 +160,33 @@ Outcome compare(std::string_view expected, std::string_view actual) {
   return {Verdict::WrongAnswer, 0.0, message};
 }
 
-Outcome compare_files(const std::string& expected_path, const std::string& actual_path) {
+}  // namespace
+
+Outcome compare(std::string_view expected, std::string_view actual, Comparison comparison) {
+  if (comparison == Comparison::Exact) {
+    const std::string want = without_cr(expected);
+    const std::string got = without_cr(actual);
+    if (want == got) return {Verdict::Accepted, 1.0, ""};
+    if (same_tokens(want, got)) {
+      return {
+          Verdict::PresentationError, 0.0,
+          format("Tokens match, but whitespace or line breaks differ, from line %zu", first_differing_line(want, got))};
+    }
+    return wrong_answer(expected, actual);
+  }
+  if (normalized_lines(expected) == normalized_lines(actual)) return {Verdict::Accepted, 1.0, ""};
+  if (same_tokens(expected, actual)) {
+    return {Verdict::PresentationError, 0.0, "Tokens match but whitespace or line breaks differ"};
+  }
+  return wrong_answer(expected, actual);
+}
+
+Outcome compare_files(const std::string& expected_path, const std::string& actual_path, Comparison comparison) {
   const auto expected = read_file(expected_path);
   if (!expected) return {Verdict::JudgeError, 0.0, "Cannot read the expected output"};
   const auto actual = read_file(actual_path);
   if (!actual) return {Verdict::JudgeError, 0.0, "Cannot read the program output"};
-  return compare(*expected, *actual);
+  return compare(*expected, *actual, comparison);
 }
 
 }  // namespace judge::checker

@@ -314,6 +314,8 @@ export const ProblemSchema = type({
   scoreGroups: ScoreGroupsSchema,
   /** Whether outputs are judged by the problem's own checker rather than compared. */
   hasChecker: 'boolean',
+  /** Without a checker: whether output must match exactly, spaces and line breaks included. */
+  strictOutput: 'boolean',
   /**
    * Languages the viewer may submit in: all of them, unless a running
    * contest they take part in lists this problem and allows fewer.
@@ -342,6 +344,7 @@ export const ProblemUpdateInputSchema = type({
   'memoryLimitKb?': '4096 <= number.integer <= 4194304',
   'scoreMode?': ScoreModeSchema,
   'scoreGroups?': ScoreGroupsSchema,
+  'strictOutput?': 'boolean',
   /**
    * C++ source of a checker, normally written with testlib.h and run as
    * `checker <input> <output> <answer>`; empty to compare with the expected
@@ -725,6 +728,12 @@ export const JudgeTaskSchema = type({
     sha256: 'string',
     source: 'string',
   }).or('null'),
+  /**
+   * Without a checker: every space and line break must match the expected
+   * output (CRLF read as LF), or the verdict is Presentation Error. Otherwise
+   * trailing spaces on a line and trailing blank lines do not count.
+   */
+  strictOutput: 'boolean',
 });
 
 export const JudgeTestResultSchema = type({

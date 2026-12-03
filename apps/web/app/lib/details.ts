@@ -38,13 +38,15 @@ export function problemDetails(problem: {
   memoryLimitKb: number;
   scoreMode: string;
   hasChecker: boolean;
+  strictOutput: boolean;
   contentAccess: number;
 }): Fact[] {
   return [
     ['Time limit', `${problem.timeLimitMs} ms`],
     ['Memory limit', `${Math.round(problem.memoryLimitKb / 1024)} MB`],
     ['Scoring', problem.scoreMode === ScoreMode.GROUP_MIN ? 'Subtasks' : 'Per testcase'],
-    ['Checker', problem.hasChecker ? 'Special judge' : 'Standard'],
+    // Students need to know whether stray spaces and line breaks count.
+    ['Checker', problem.hasChecker ? 'Special judge' : problem.strictOutput ? 'Exact match' : 'Standard'],
     ...(problem.contentAccess === AccessLevel.OPEN ? [] : [['Visibility', 'Hidden'] satisfies Fact]),
   ];
 }
