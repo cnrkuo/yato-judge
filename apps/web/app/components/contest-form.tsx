@@ -159,10 +159,10 @@ export function ContestForm({
               <>
                 One per line, in scoreboard order: <code>&lt;slot&gt; &lt;problem id&gt; [hidden|readonly]</code>, or
                 pick a slot and search above. Participants can read and submit these problems during the contest even
-                while they are hidden from the public list. Write one slot on several lines to make variants: each
-                participant gets one of them by the last number of their allowed IP address (even and odd for two, and
-                so on), so neighbours get different problems. With nothing typed, the search suggests problems sharing
-                tags with the slot's.
+                while they are hidden from the public list; once it ends, hidden ones are closed to them again. Write
+                one slot on several lines to make variants: each participant gets one of them by the last number of
+                their allowed IP address (even and odd for two, and so on), so neighbours get different problems. With
+                nothing typed, the search suggests problems sharing tags with the slot's.
               </>
             }>
             <Stack gap="sm">

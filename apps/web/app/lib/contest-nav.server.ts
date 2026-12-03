@@ -19,7 +19,10 @@ export async function contestNav(request: Request): Promise<ContestNavData | nul
     return {
       id,
       title: contest.title,
-      problems: contest.problems.map(({ problemId, tag, title }) => ({ problemId, tag, title })),
+      // Only those the viewer may open: hidden ones close when the contest ends.
+      problems: contest.problems
+        .filter((p) => p.canOpen)
+        .map(({ problemId, tag, title }) => ({ problemId, tag, title })),
       scoreboard: contest.canManage || contest.phase !== ContestPhase.PREPARING,
     };
   } catch (error) {
