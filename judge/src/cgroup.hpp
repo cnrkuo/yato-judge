@@ -30,10 +30,11 @@ struct Preparation {
 
 /**
  * Prepares this judge's memory cgroup under the cgroup filesystem at `root`
- * (v1 or v2, whichever is mounted there). Needs root and a writable cgroup
- * filesystem; on cgroup v2 it also enables the memory controller on the way
- * down. `instance` names this judge's directory and must be unique among
- * the judges sharing the host.
+ * (v1 or v2, whichever is mounted there). Needs write access to it: root, or
+ * a subtree delegated to the judge's uid (the container entrypoint does that).
+ * Without it, `unavailable` says what failed. On cgroup v2 it also enables
+ * the memory controller on the way down. `instance` names this judge's
+ * directory and must be unique among the judges sharing the host.
  */
 Preparation prepare_memory_cgroup(const std::string& root, const std::string& instance);
 

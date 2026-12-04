@@ -122,7 +122,7 @@ TEST_CASE("the runner turns runtime failures into verdicts") {
 
 TEST_CASE("the runner reports memory-limit kills as such") {
   if (!judge::testing::sandbox_settings().memory_cgroup) {
-    MESSAGE("skipped: no memory cgroup (run the tests as root)");
+    MESSAGE("skipped: no memory cgroup (needs a writable cgroup v2 with the memory controller; see README.md)");
     return;
   }
   Bench bench("runner-mle");

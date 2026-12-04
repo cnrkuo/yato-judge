@@ -42,6 +42,7 @@ class ScopedEnv {
 struct CleanEnv {
   ScopedEnv url{"YATO_API_URL", nullptr};
   ScopedEnv token{"YATO_JUDGE_TOKEN", nullptr};
+  ScopedEnv cgroup_root{"YATO_CGROUP_ROOT", nullptr};
 };
 
 std::string config_file(const std::string& name, const std::string& json) {
@@ -118,6 +119,20 @@ TEST_CASE("the memory cgroup is on by default and can be turned off") {
       load_config(config_file("cgroup-off.json", R"({"token": "t", "memory_cgroup": false, "cgroup_root": "/cg"})"));
   CHECK_FALSE(off.memory_cgroup);
   CHECK(off.cgroup_root == "/cg");
+}
+
+TEST_CASE("YATO_CGROUP_ROOT overrides cgroup_root in the file") {
+  const CleanEnv clean;
+  const ScopedEnv root("YATO_CGROUP_ROOT", "/b");
+  const auto config = load_config(config_file("cgroup-env.json", R"({"token": "t", "cgroup_root": "/a"})"));
+  CHECK(config.cgroup_root == "/b");
+}
+
+TEST_CASE("an empty YATO_CGROUP_ROOT is ignored") {
+  const CleanEnv clean;
+  const ScopedEnv root("YATO_CGROUP_ROOT", "");
+  const auto config = load_config(config_file("cgroup-env-empty.json", R"({"token": "t", "cgroup_root": "/a"})"));
+  CHECK(config.cgroup_root == "/a");
 }
 
 TEST_CASE("a broken configuration is refused with a reason") {

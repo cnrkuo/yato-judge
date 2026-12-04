@@ -121,8 +121,7 @@ Preparation prepare_v1(const fs::path& root, const std::string& instance) {
 }  // namespace
 
 Preparation prepare_memory_cgroup(const std::string& root, const std::string& instance) {
-  if (::geteuid() != 0) return {std::nullopt, "the judge does not run as root"};
-  struct statfs info {};
+  struct statfs info{};
   if (::statfs(root.c_str(), &info) != 0) return {std::nullopt, "no cgroup filesystem at " + root};
   return info.f_type == CGROUP2_SUPER_MAGIC ? prepare_v2(root, instance) : prepare_v1(root, instance);
 }

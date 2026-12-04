@@ -45,6 +45,7 @@ services:
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-256}
     volumes: [api_data:/var/lib/yato/data]
     ports: ["${API_BIND:-127.0.0.1}:${API_PORT:-3001}:3001"]
+    networks: [default, judge]
     depends_on:
       postgres: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
@@ -70,22 +71,32 @@ services:
 
   judge:
     <<: *restart
+    cap_drop: [ALL]
+    cap_add: [SYS_ADMIN, CHOWN, SETUID, SETGID, SETPCAP]
     build:
       context: .
       dockerfile: judge/Dockerfile
       secrets: [ca]
     image: yato/judge:${YATO_TAG:-latest}
     security_opt:
-      [seccomp=unconfined, apparmor=unconfined, systempaths=unconfined]
+      - no-new-privileges:true
+      - seccomp=./judge/seccomp.json
+      - apparmor=unconfined
+      - systempaths=unconfined
+    mem_limit: ${JUDGE_MEMORY:-4g}
+    pids_limit: ${JUDGE_PIDS:-1024}
     environment:
       YATO_API_URL: http://api:3001
       YATO_JUDGE_TOKEN: ${JUDGE_TOKEN}
-    cgroup: host
+    networks: [judge]
     volumes:
       - judge_work:/var/lib/yato-judge
-      - /sys/fs/cgroup:/sys/fs/cgroup:rw
     depends_on:
       api: { condition: service_healthy }
+
+networks:
+  judge:
+    internal: true
 
 secrets:
   ca:

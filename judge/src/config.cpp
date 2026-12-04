@@ -78,6 +78,7 @@ Config load_config(const std::string& path) {
 
   if (const char* url = std::getenv("YATO_API_URL"); url && *url != '\0') config.api_url = url;
   if (const char* token = std::getenv("YATO_JUDGE_TOKEN"); token && *token != '\0') config.token = token;
+  if (const char* root = std::getenv("YATO_CGROUP_ROOT"); root && *root != '\0') config.cgroup_root = root;
 
   if (config.token.empty()) throw std::runtime_error("no judge token configured (\"token\" or YATO_JUDGE_TOKEN)");
   if (config.fetch_wait_sec < 0) throw std::runtime_error("fetch_wait_sec must be 0 or more");

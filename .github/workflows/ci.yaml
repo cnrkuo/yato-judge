@@ -32,8 +32,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: docker compose -f compose.yaml config --quiet
+      - run: sh judge/scripts/check-container.sh static compose.yaml
       - name: Validate config
         run: docker compose -f compose.prod.yaml config --quiet
+        env:
+          POSTGRES_PASSWORD: ci
+          RABBITMQ_PASSWORD: ci
+          SESSION_SECRET: ci
+          JUDGE_TOKEN: yato_judge_ci_only_0123456789abcdef0123456789
+      - name: Judge container privileges
+        run: sh judge/scripts/check-container.sh static compose.prod.yaml
         env:
           POSTGRES_PASSWORD: ci
           RABBITMQ_PASSWORD: ci
@@ -51,10 +59,10 @@ jobs:
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Production
         run: sh docker/prod.sh
-      - name: Self-test
-        run: >
-          docker compose -f compose.prod.yaml --env-file .env.production
-          run --rm --no-deps -T judge judge-selftest
+      - name: Judge container
+        run: sh judge/scripts/check-container.sh run compose.prod.yaml .env.production
+      - name: Seccomp profile
+        run: sh judge/scripts/check-seccomp.sh yato/judge:latest
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:

@@ -131,7 +131,7 @@ RunResult reserve_memory(const Jail& jail) {
 
 bool has_memory_cgroup() {
   if (judge::testing::sandbox_settings().memory_cgroup) return true;
-  MESSAGE("skipped: no memory cgroup (run the tests as root)");
+  MESSAGE("skipped: no memory cgroup (needs a writable cgroup v2 with the memory controller; see README.md)");
   return false;
 }
 

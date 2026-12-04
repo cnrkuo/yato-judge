@@ -45,6 +45,7 @@ services:
       # Lets the judge service below log in. Development only.
       BUNDLED_JUDGE_TOKEN: yato_judge_development_only_not_a_secret
     ports: ["127.0.0.1:3001:3001"]
+    networks: [default, judge]
     healthcheck:
       test:
         [
@@ -73,27 +74,27 @@ services:
       api: { condition: service_started }
 
   judge:
-    cap_add:
-      - SYS_ADMIN
+    cap_drop: [ALL]
+    cap_add: [SYS_ADMIN, CHOWN, SETUID, SETGID, SETPCAP]
     build:
       context: .
       dockerfile: judge/Dockerfile
       secrets: [ca]
     image: yato-dev-judge
     security_opt:
-      [
-        seccomp=unconfined,
-        apparmor=unconfined,
-        systempaths=unconfined,
-        label=disable,
-      ]
+      - no-new-privileges:true
+      - seccomp=./judge/seccomp.json
+      - apparmor=unconfined
+      - systempaths=unconfined
+      - label=disable
+    mem_limit: ${JUDGE_MEMORY:-4g}
+    pids_limit: ${JUDGE_PIDS:-1024}
     environment:
       YATO_API_URL: http://api:3001
       YATO_JUDGE_TOKEN: yato_judge_development_only_not_a_secret
-    cgroup: host
+    networks: [judge]
     volumes:
       - judge_work:/var/lib/yato-judge
-      - /sys/fs/cgroup:/sys/fs/cgroup:rw
     depends_on:
       api: { condition: service_healthy }
 
@@ -114,6 +115,10 @@ services:
     hostname: rabbitmq
     ports: ["127.0.0.1:5672:5672", "127.0.0.1:15672:15672"]
     volumes: [rabbitmq:/var/lib/rabbitmq]
+
+networks:
+  judge:
+    internal: true
 
 secrets:
   ca:

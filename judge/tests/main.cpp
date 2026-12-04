@@ -39,6 +39,11 @@ fs::path fresh_dir(const std::string& name) {
   return dir;
 }
 
+std::string cgroup_root() {
+  const char* root = std::getenv("YATO_CGROUP_ROOT");
+  return root != nullptr && *root != '\0' ? root : "/sys/fs/cgroup";
+}
+
 std::string testlib_path() {
   const char* path = std::getenv("YATO_TESTLIB");
   return path != nullptr ? path : YATO_TESTLIB_DEFAULT;
@@ -65,12 +70,13 @@ int main(int argc, char** argv) {
   const char* nsjail = std::getenv("NSJAIL");
   g_settings.nsjail = nsjail != nullptr ? nsjail : "nsjail";
   g_settings.init = fs::canonical("/proc/self/exe").string();
-  // As root, the tests run with a memory cgroup like the judge does
-  // (YATO_TEST_CGROUP=0 turns it off); as another user, without.
+  // Where a memory cgroup can be prepared (root, or a delegated subtree named
+  // by YATO_CGROUP_ROOT), the tests run with one like the judge does
+  // (YATO_TEST_CGROUP=0 turns it off); elsewhere, without.
   const char* use_cgroup = std::getenv("YATO_TEST_CGROUP");
   if (use_cgroup == nullptr || std::strcmp(use_cgroup, "0") != 0) {
     const auto prepared =
-        judge::cgroup::prepare_memory_cgroup("/sys/fs/cgroup", judge::cgroup::default_instance_name());
+        judge::cgroup::prepare_memory_cgroup(judge::testing::cgroup_root(), judge::cgroup::default_instance_name());
     g_settings.memory_cgroup = prepared.cgroup;
     std::printf("[judge tests] memory: %s\n", prepared.cgroup
                                                   ? ("cgroup v" + std::to_string(prepared.cgroup->version)).c_str()
