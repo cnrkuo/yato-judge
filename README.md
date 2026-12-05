@@ -5,21 +5,24 @@
 | Part | Stack |
 | --- | --- |
 | Contract | oRPC, ArkType |
-| API | NestJS 12 (node:http adapter), Drizzle ORM, PostgreSQL 18, RabbitMQ 4 |
-| Web | React Router 8, React 19, Bootstrap 5.3, TanStack Query & Table |
-| Judge | C++, nsjail; GCC, Clang, Python |
+| API | NestJS 12, Drizzle ORM, PostgreSQL 18, RabbitMQ 4 |
+| Web | React Router 8, React 19, Bootstrap 5, TanStack Query & Table |
+| Judge | C++, nsjail; GCC, Clang, CPython |
 | Deployment | Docker Compose |
 
-You can try it right now on <https://oj.cnrkuo.cc>.
+Demo: <https://yato.cnrkuo.cc>
 
-## Installation
+## Deployment
 
-For most users, the most convinient way of getting it running is Docker Compose:
+For most users, the most convenient way of getting it running is Docker Compose:
 
-1. Install [Docker](https://www.docker.com/), [Docker Compose](https://docs.docker.com/compose/), [Node.js](https://nodejs.org/) v26 and [PNPM](https://pnpm.io/) v12. A `.tool-versions` file is also provided so that [asdf](https://asdf-vm.com/) can pin the versions of the latter two.
-2. Run `pnpm docker:prod`.
+1. Install [Git](https://git-scm.com/), [Docker](https://www.docker.com/) and [Docker Compose](https://docs.docker.com/compose/).
+2. Clone the repository with `git clone https://github.com/cnrkuo/yato-judge.git`.
+3. Locate with `cd yato-judge`.
+4. Run `sh docker/prod.sh`.
+5. Configure a reverse proxy.
 
-You should see the system up and running after these steps. Postgres and RabbitMQ will start alongside the Web app, API server and judge daemon with automatic configuration.
+You should see the system up and running after these steps. PostgreSQL and RabbitMQ will start alongside the Web app, API server and judge daemon with automatic configuration.
 
 Although YATO is expected to behave properly in any Docker-compatible x86_64 environment, we recommend deploying it on **Debian 13** or **Ubuntu 26.04 LTS**, as those are the platforms on which we mainly run our tests and deploy our own instances.
 

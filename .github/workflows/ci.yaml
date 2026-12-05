@@ -15,10 +15,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .tool-versions
-          cache: pnpm
       - run: pnpm i --frozen-lockfile
       - run: pnpm lint
       - run: pnpm --filter @yato/contract build
@@ -64,10 +60,6 @@ jobs:
       - name: Seccomp profile
         run: sh judge/scripts/check-seccomp.sh yato/judge:latest
       - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .tool-versions
-          cache: pnpm
       - run: pnpm i --frozen-lockfile
       - run: pnpm --filter @yato/web exec playwright install --with-deps chromium
       - run: pnpm test:e2e
