@@ -2,9 +2,12 @@ node_modules/
 dist/
 build/
 .react-router/
-.env
 *.tsbuildinfo
 data/
 judge/config.json
+.env
 .env.production
 compose.override.yaml
+
+.vscode/
+.idea/
