@@ -1,16 +1,14 @@
 # cnrkuo/yato-judge
 
-**YATO Judge** stands for **Y**et **A**nother **T**rashy **O**nline **Judge**, an open-source online judge with problems, automatic judging, contests (with live scoreboards) and training boards. It is a TypeScript monorepo with a C++ judge: a shared [oRPC](https://orpc.dev/) contract connects a [NestJS](https://nestjs.com/) API and a server-rendered [React Router](https://reactrouter.com/) Web app, and judge machines run each submission in an [nsjail](https://github.com/google/nsjail) sandbox.
+**YATO Judge** stands for **Y**et **A**nother **T**rashy **O**nline **Judge**, an open-source online judge with support for varoius programming languages and features specifically for computer labs in schools. It is written in full-stack TypeScript ([React Router](https://reactrouter.com/) + [NestJS](https://nestjs.com/) + [oRPC](https://orpc.dev/)) with [nsjail](https://github.com/google/nsjail) serving as the judge daemon.
 
-| Part | Stack |
-| --- | --- |
-| Contract | oRPC, ArkType |
-| API | NestJS 12, Drizzle ORM, PostgreSQL 18, RabbitMQ 4 |
-| Web | React Router 8, React 19, Bootstrap 5, TanStack Query & Table |
-| Judge | C++, nsjail; GCC, Clang, CPython |
-| Deployment | Docker Compose |
+## Demo
 
-Demo: <https://yato.cnrkuo.cc>
+You can visit the fully-functional demo site at <https://yato.cnrkuo.cc>; it runs on a 4C4T Debian 13 VPS in Los Angeles. Quick preview:
+
+![Homepage](./docs/photos/home.png)
+![Problem page](./docs/photos/problem.png)
+![Submission page](./docs/photos/submission.png)
 
 ## Deployment
 
@@ -22,7 +20,7 @@ For most users, the most convenient way of getting it running is Docker Compose:
 4. Run `sh docker/prod.sh`.
 5. Configure a reverse proxy.
 
-You should see the system up and running after these steps. PostgreSQL and RabbitMQ will start alongside the Web app, API server and judge daemon with automatic configuration.
+You should see the system up and running with automatic configuration after these steps.
 
 Although YATO is expected to behave properly in any Docker-compatible x86_64 environment, we recommend deploying it on **Debian 13** or **Ubuntu 26.04 LTS**, as those are the platforms on which we mainly run our tests and deploy our own instances.
 
@@ -56,3 +54,5 @@ docker compose -f compose.prod.yaml --env-file .env.production restart api
 
 &copy; 2026 Conor Kuo et al. Licensed under [Apache 2.0](https://github.com/cnrkuo/yato-judge/blob/master/LICENSE).  
 Made with love for the open-source community, with help from [Claude Code](https://claude.com/product/claude-code).
+
+Special thanks to [Sky Online Judge](https://github.com/TFcis/SkyOnlinejudge) for architectural inspiration.
