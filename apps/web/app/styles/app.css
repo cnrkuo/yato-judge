@@ -33,8 +33,10 @@
   --oj-verdict-neutral: #b7b7b7; /* white: waiting, judging, JE, SE */
 }
 
-html {
-  font-size: 18px;
+@media screen and (min-width: 1200px) {
+  html {
+    font-size: 18px;
+  }
 }
 
 @font-face {
