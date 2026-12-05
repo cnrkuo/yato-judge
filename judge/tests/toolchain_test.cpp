@@ -70,7 +70,7 @@ std::string compile_and_run(const std::string& name, std::vector<std::string> co
 }  // namespace
 
 TEST_CASE("g++ compiles C++23 with libstdc++ inside the sandbox") {
-  CHECK(compile_and_run("gcc-cpp23", {"/usr/bin/g++", "-std=c++23"}) == "1 4 9 16 4 odd libstdc++\n");
+  CHECK(compile_and_run("gcc-cpp23", {"/usr/bin/g++", "-std=gnu++23"}) == "1 4 9 16 4 odd libstdc++\n");
 }
 
 TEST_CASE("clang++ compiles C++23 with libc++ inside the sandbox") {

@@ -40,7 +40,7 @@ describe('contestDetails', () => {
         participants: 0,
       }),
     );
-    expect(plain.get('Languages')).toBe('C, C++17');
+    expect(plain.get('Languages')).toBe('C, GCC C++17');
     expect(plain.get('Cooldown')).toBe('None');
     expect(plain.get('Freeze')).toBe('None');
     expect(plain.get('Participants')).toBe('0');

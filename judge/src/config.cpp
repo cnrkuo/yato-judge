@@ -12,8 +12,8 @@ namespace judge {
 std::map<std::string, LanguageSpec> default_languages() {
   return {
       {"c", {"main.c", {"/usr/bin/gcc", "-std=c11", "-O2", "-o", "main", "main.c", "-lm"}, {"./main"}}},
-      {"cpp", {"main.cpp", {"/usr/bin/g++", "-std=c++17", "-O2", "-o", "main", "main.cpp"}, {"./main"}}},
-      {"cpp23", {"main.cpp", {"/usr/bin/g++", "-std=c++23", "-O2", "-o", "main", "main.cpp"}, {"./main"}}},
+      {"cpp", {"main.cpp", {"/usr/bin/g++", "-std=gnu++17", "-O2", "-o", "main", "main.cpp"}, {"./main"}}},
+      {"cpp23", {"main.cpp", {"/usr/bin/g++", "-std=gnu++23", "-O2", "-o", "main", "main.cpp"}, {"./main"}}},
       // Clang with LLVM's libc++ instead of libstdc++ (apt: clang libc++-dev libc++abi-dev).
       {"clang-cpp17",
        {"main.cpp", {"/usr/bin/clang++", "-std=c++17", "-stdlib=libc++", "-O2", "-o", "main", "main.cpp"}, {"./main"}}},
