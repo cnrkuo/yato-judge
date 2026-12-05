@@ -70,7 +70,7 @@ image() { compose config --format json | jq -r '.services.judge.image'; }
 # file's judge service are not all expressible there, so state the essentials.
 docker_opts() {
   # shellcheck disable=SC2086 # the extra options are meant to be split
-  echo "--security-opt no-new-privileges --security-opt systempaths=unconfined --security-opt seccomp=$here/seccomp.json ${YATO_CHECK_DOCKER_OPTS:-}"
+  echo "--security-opt no-new-privileges --security-opt apparmor=unconfined --security-opt systempaths=unconfined --security-opt seccomp=$here/seccomp.json ${YATO_CHECK_DOCKER_OPTS:-}"
 }
 
 judge_run() { compose run --rm --no-deps -T judge "$@"; }
@@ -131,7 +131,7 @@ case_fallback() {
   elif ! printf '%s\n' "$out" | grep -q 'memory: rlimits only'; then
     fail fallback "judge did not fall back to rlimits"
   elif ! printf '%s\n' "$out" | grep -Eq '\| 0 failed \|'; then
-    fail fallback "$(printf '%s\n' "$out" | tail -5)"
+    fail fallback "$(printf '%s\n' "$out" | grep -E 'TEST CASE:|ERROR:' | head -10; printf '%s\n' "$out" | tail -5)"
   else
     pass fallback
   fi

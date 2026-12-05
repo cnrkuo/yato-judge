@@ -19,7 +19,8 @@ run() { # run <entrypoint> [args…]
   shift
   # shellcheck disable=SC2086 # the extra options are meant to be split
   docker run --rm --user 10001:10001 --cap-drop ALL --security-opt no-new-privileges \
-    --security-opt systempaths=unconfined --security-opt "seccomp=$profile" ${YATO_CHECK_DOCKER_OPTS:-} \
+    --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+    --security-opt "seccomp=$profile" ${YATO_CHECK_DOCKER_OPTS:-} \
     --entrypoint "$entrypoint" "$image" "$@"
 }
 
