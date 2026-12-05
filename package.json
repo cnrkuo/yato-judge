@@ -2,7 +2,6 @@
   "name": "yato-judge",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@12.21.0",
   "devEngines": {
     "runtime": {
       "name": "node",
