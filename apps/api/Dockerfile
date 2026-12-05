@@ -1,19 +1,17 @@
-ARG BUILD_IMAGE=docker.io/library/node:26-trixie-slim
+ARG BUILD_IMAGE=ghcr.io/pnpm/pnpm:12
 ARG RUNTIME_IMAGE=gcr.io/distroless/nodejs26-debian13:nonroot-amd64
 
 FROM ${BUILD_IMAGE} AS build
 ENV PNPM_HOME=/pnpm CI=true
 WORKDIR /src
 COPY package.json ./
-RUN --mount=type=secret,id=ca \
-    if [ -s /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi && \
-    npm install --global --no-fund --no-audit "$(node -p "require('./package.json').packageManager")"
+RUN --mount=type=secret,id=ca if [ -s /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi
 COPY pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY packages/contract/package.json packages/contract/
 COPY apps/api/package.json apps/api/
 RUN --mount=type=cache,id=yato-pnpm,target=/pnpm/store --mount=type=secret,id=ca \
-    if [ -s /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi && \
-    pnpm install --frozen-lockfile --filter '@yato/api...'
+  if [ -s /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi && \
+  pnpm install --frozen-lockfile --filter '@yato/api...'
 COPY packages/contract/tsconfig.json packages/contract/
 COPY packages/contract/src packages/contract/src
 COPY apps/api/tsconfig.json apps/api/tsconfig.build.json apps/api/
@@ -21,9 +19,9 @@ COPY apps/api/src apps/api/src
 COPY apps/api/migrations apps/api/migrations
 RUN pnpm --filter '@yato/api...' run build
 RUN --mount=type=cache,id=yato-pnpm,target=/pnpm/store --mount=type=secret,id=ca \
-    if [ -s /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi && \
-    pnpm --filter @yato/api deploy --prod --legacy /out && rm -rf /out/src && \
-    mkdir -p /data
+  if [ -s /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi && \
+  pnpm --filter @yato/api deploy --prod --legacy /out && rm -rf /out/src && \
+  mkdir -p /data
 
 FROM ${RUNTIME_IMAGE}
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3001 DATA_DIR=/var/lib/yato/data
