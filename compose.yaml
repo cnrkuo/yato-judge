@@ -105,7 +105,7 @@ services:
       POSTGRES_PASSWORD: yato
       POSTGRES_DB: yato
     ports: ["127.0.0.1:5432:5432"]
-    volumes: [postgres18:/var/lib/postgresql]
+    volumes: [postgres:/var/lib/postgresql]
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "yato"]
       interval: 2s
@@ -130,5 +130,5 @@ volumes:
   api_node_modules:
   web_node_modules:
   judge_work:
-  postgres18:
+  postgres:
   rabbitmq:

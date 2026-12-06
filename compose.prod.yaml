@@ -11,7 +11,7 @@ services:
       POSTGRES_USER: yato
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run docker/prod.sh to create .env.production}
       POSTGRES_DB: yato
-    volumes: [postgres18:/var/lib/postgresql]
+    volumes: [postgres:/var/lib/postgresql]
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "yato"]
       interval: 5s
@@ -103,7 +103,7 @@ secrets:
     environment: BUILD_CA_CERT
 
 volumes:
-  postgres18:
+  postgres:
   rabbitmq:
   api_data:
   judge_work:
