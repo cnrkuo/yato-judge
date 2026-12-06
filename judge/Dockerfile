@@ -1,5 +1,4 @@
-ARG DEBIAN_IMAGE=docker.io/library/debian:trixie-20261123@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
-FROM ${DEBIAN_IMAGE} AS base
+FROM docker.io/library/debian:trixie-20261123@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2 AS base
 RUN sed -i 's|http://deb.debian.org/debian$|http://opensource.nchc.org.tw/debian|' \
   /etc/apt/sources.list.d/debian.sources \
   && echo 'Acquire::Retries "5";' > /etc/apt/apt.conf.d/80-retries
