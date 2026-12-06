@@ -4,7 +4,7 @@ RUN sed -i 's|http://deb.debian.org/debian$|http://opensource.nchc.org.tw/debian
   && echo 'Acquire::Retries "5";' > /etc/apt/apt.conf.d/80-retries
 
 FROM base AS build
-RUN apt update && DEBIAN_FRONTEND=noninteractive apt install -y -q --no-install-recommends \
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
   ca-certificates cmake g++ make git pkg-config libssl-dev \
   bison flex protobuf-compiler libprotobuf-dev libnl-route-3-dev
 COPY judge/scripts/install-nsjail.sh /tmp/install-nsjail.sh
@@ -18,7 +18,7 @@ COPY judge/tests judge/tests
 RUN cmake -S judge -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j"$(nproc)"
 
 FROM base AS exec
-RUN apt update && DEBIAN_FRONTEND=noninteractive apt install -y -q --no-install-recommends \
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
   gcc g++ libc6-dev clang libc++-dev libc++abi-dev python3 \
   libprotobuf32t64 libnl-route-3-200 libssl3t64 ca-certificates \
   && rm -rf /var/lib/apt/lists/*
