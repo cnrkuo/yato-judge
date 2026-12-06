@@ -6,7 +6,7 @@ x-restart: &restart
 services:
   postgres:
     <<: *restart
-    image: docker.io/library/postgres:18-alpine
+    image: docker.io/library/postgres:19-alpine
     environment:
       POSTGRES_USER: yato
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run docker/prod.sh to create .env.production}
