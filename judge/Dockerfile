@@ -1,7 +1,4 @@
-# Build from the repository root:
-# docker build -f judge/Dockerfile -t yato/judge .
-
-ARG DEBIAN_IMAGE=docker.io/library/debian:trixie
+ARG DEBIAN_IMAGE=docker.io/library/debian:trixie-20261123@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
 FROM ${DEBIAN_IMAGE} AS base
 RUN sed -i 's|http://deb.debian.org/debian$|http://opensource.nchc.org.tw/debian|' \
   /etc/apt/sources.list.d/debian.sources \
@@ -22,7 +19,6 @@ COPY judge/tests judge/tests
 RUN cmake -S judge -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j"$(nproc)"
 
 FROM base AS exec
-# On Debian 13: GCC 14, Clang 19 with libc++, Python 3.13.
 RUN apt update && DEBIAN_FRONTEND=noninteractive apt install -y -q --no-install-recommends \
   gcc g++ libc6-dev clang libc++-dev libc++abi-dev python3 \
   libprotobuf32t64 libnl-route-3-200 libssl3t64 ca-certificates \

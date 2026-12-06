@@ -1,11 +1,10 @@
-ARG BUILD_IMAGE=ghcr.io/pnpm/pnpm:12
-ARG RUNTIME_IMAGE=gcr.io/distroless/nodejs26-debian13:nonroot-amd64
+ARG BUILD_IMAGE=ghcr.io/pnpm/pnpm:12.26.0@sha256:a786cedd8eb12b4952d107fc1fd803b1f5dbd09bbe6b3ff324bdbabcb582e842
+ARG RUNTIME_IMAGE=gcr.io/distroless/nodejs26-debian13:nonroot-amd64@sha256:16c7da8df866907a5b5627e545ef57228927dcc921dbdd905c8df9ab3889d9a2
 
 FROM ${BUILD_IMAGE} AS build
 ENV PNPM_HOME=/pnpm CI=true
 WORKDIR /src
 COPY package.json ./
-RUN --mount=type=secret,id=ca if [ -s /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi
 COPY pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY packages/contract/package.json packages/contract/
 COPY apps/api/package.json apps/api/

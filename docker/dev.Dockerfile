@@ -1,4 +1,4 @@
-ARG NODE_IMAGE=ghcr.io/pnpm/pnpm:12
+ARG NODE_IMAGE=ghcr.io/pnpm/pnpm:12.26.0@sha256:a786cedd8eb12b4952d107fc1fd803b1f5dbd09bbe6b3ff324bdbabcb582e842
 FROM ${NODE_IMAGE}
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true \
   npm_config_store_dir=/workspace/node_modules/.pnpm-store
