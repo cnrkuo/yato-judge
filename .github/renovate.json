@@ -1,0 +1,18 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "C++ dependencies",
+  "extends": ["config:recommended"],
+  "enabledManagers": ["custom.regex"],
+  "schedule": ["* 0-5 * * 1"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "GitHub release tag commit",
+      "managerFilePatterns": ["/^judge/CMakeLists\\.txt$/", "/^judge/scripts/install-nsjail\\.sh$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\nset\\(\\w+ (?<currentDigest>[0-9a-f]{40})\\) # (?<currentValue>\\S+)",
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\nNSJAIL_TAG=\"(?<currentValue>[^\"]+)\"\\nNSJAIL_COMMIT=\"(?<currentDigest>[0-9a-f]{40})\""
+      ]
+    }
+  ]
+}

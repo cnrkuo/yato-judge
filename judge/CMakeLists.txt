@@ -4,56 +4,51 @@ project(yato_judge LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
-# compile_commands.json for clang-tidy (`pnpm lint:judge`) and editors.
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
-# Third-party code is fetched at configure time; both libraries are
-# header-only and pinned to a release.
-include(FetchContent)
-FetchContent_Declare(nlohmann_json
-  URL https://github.com/nlohmann/json/releases/download/v3.11.3/json.tar.xz
-  URL_HASH SHA256=d6c65aca6b1ed68e7a182f4757257b107ae403032760ed6ef121c9d55e81757d
-  DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
-FetchContent_MakeAvailable(nlohmann_json)
+function(yato_fetch repo commit path dest)
+  if(EXISTS ${dest})
+    return()
+  endif()
+  file(DOWNLOAD https://raw.githubusercontent.com/${repo}/${commit}/${path} ${dest}
+    TLS_VERIFY ON STATUS status)
+  list(GET status 0 code)
+  if(NOT code EQUAL 0)
+    file(REMOVE ${dest})
+    message(FATAL_ERROR "Downloading ${path} from ${repo} at ${commit} failed: ${status}")
+  endif()
+endfunction()
 
-set(HTTPLIB_VERSION v0.18.3)
-set(HTTPLIB_DIR ${CMAKE_BINARY_DIR}/_deps/httplib-${HTTPLIB_VERSION})
-if(NOT EXISTS ${HTTPLIB_DIR}/httplib.h)
-  file(DOWNLOAD
-    https://raw.githubusercontent.com/yhirose/cpp-httplib/${HTTPLIB_VERSION}/httplib.h
-    ${HTTPLIB_DIR}/httplib.h
-    EXPECTED_HASH SHA256=a0a0c13dc086663863dbe6730a19716f7d3744904b6205496e8301750814dbd5
-    TLS_VERIFY ON)
-endif()
+# renovate: datasource=github-tags depName=nlohmann/json
+set(JSON_COMMIT 9cca280a4d0ccf0c08f47a99aa71d1b0e52f8d03) # v3.11.3
+set(JSON_DIR ${CMAKE_BINARY_DIR}/_deps/json-${JSON_COMMIT})
+yato_fetch(nlohmann/json ${JSON_COMMIT} single_include/nlohmann/json.hpp ${JSON_DIR}/nlohmann/json.hpp)
+add_library(nlohmann_json INTERFACE)
+target_include_directories(nlohmann_json SYSTEM INTERFACE ${JSON_DIR})
+
+# renovate: datasource=github-tags depName=yhirose/cpp-httplib
+set(HTTPLIB_COMMIT a7bc00e3307fecdb4d67545e93be7b88cfb1e186) # v0.18.3
+set(HTTPLIB_DIR ${CMAKE_BINARY_DIR}/_deps/httplib-${HTTPLIB_COMMIT})
+yato_fetch(yhirose/cpp-httplib ${HTTPLIB_COMMIT} httplib.h ${HTTPLIB_DIR}/httplib.h)
 add_library(httplib INTERFACE)
 target_include_directories(httplib SYSTEM INTERFACE ${HTTPLIB_DIR})
 find_package(Threads REQUIRED)
 target_link_libraries(httplib INTERFACE Threads::Threads)
-# HTTPS towards the API is available when OpenSSL development files are installed.
 find_package(OpenSSL QUIET)
 if(OpenSSL_FOUND)
   target_compile_definitions(httplib INTERFACE CPPHTTPLIB_OPENSSL_SUPPORT)
   target_link_libraries(httplib INTERFACE OpenSSL::SSL OpenSSL::Crypto)
 endif()
 
-# testlib.h is not compiled into the judge: it is installed next to it and
-# handed to the checkers problems come with (`testlib_path` in the config).
-set(TESTLIB_VERSION 0.9.41)
-set(TESTLIB_DIR ${CMAKE_BINARY_DIR}/_deps/testlib-${TESTLIB_VERSION})
-if(NOT EXISTS ${TESTLIB_DIR}/testlib.h)
-  file(DOWNLOAD
-    https://raw.githubusercontent.com/MikeMirzayanov/testlib/${TESTLIB_VERSION}/testlib.h
-    ${TESTLIB_DIR}/testlib.h
-    EXPECTED_HASH SHA256=70f74c570f2b45d63086ae6e4c41bbb5c5ffd4428cba9914bbc0396d29be10d8
-    TLS_VERIFY ON)
-endif()
-# A stable path for packaging (judge/Dockerfile).
+# renovate: datasource=github-tags depName=MikeMirzayanov/testlib
+set(TESTLIB_COMMIT 68f9f300b6abebec82d2a68d8ca04394f2664fb6) # 0.9.41
+set(TESTLIB_DIR ${CMAKE_BINARY_DIR}/_deps/testlib-${TESTLIB_COMMIT})
+yato_fetch(MikeMirzayanov/testlib ${TESTLIB_COMMIT} testlib.h ${TESTLIB_DIR}/testlib.h)
 configure_file(${TESTLIB_DIR}/testlib.h ${CMAKE_BINARY_DIR}/testlib.h COPYONLY)
 
-# Everything except main() lives in a library so the tests can link it.
 add_library(judge_core STATIC
   src/api_client.cpp
   src/cgroup.cpp
@@ -62,22 +57,16 @@ add_library(judge_core STATIC
   src/runner.cpp
   src/sandbox.cpp)
 target_include_directories(judge_core PUBLIC src)
-target_link_libraries(judge_core PUBLIC nlohmann_json::nlohmann_json httplib)
+target_link_libraries(judge_core PUBLIC nlohmann_json httplib)
 target_compile_options(judge_core PUBLIC -Wall -Wextra -Wpedantic)
 
 add_executable(yato-judge src/main.cpp)
 target_link_libraries(yato-judge PRIVATE judge_core)
 
-# Tests use doctest, a single header, fetched and pinned like cpp-httplib.
-set(DOCTEST_VERSION v2.4.11)
-set(DOCTEST_DIR ${CMAKE_BINARY_DIR}/_deps/doctest-${DOCTEST_VERSION})
-if(NOT EXISTS ${DOCTEST_DIR}/doctest.h)
-  file(DOWNLOAD
-    https://raw.githubusercontent.com/doctest/doctest/${DOCTEST_VERSION}/doctest/doctest.h
-    ${DOCTEST_DIR}/doctest.h
-    EXPECTED_HASH SHA256=44faa038e9c3f9728efbda143748d01124ea0a27f4bf78f35a15d8fab2e039fb
-    TLS_VERIFY ON)
-endif()
+# renovate: datasource=github-tags depName=doctest/doctest
+set(DOCTEST_COMMIT ae7a13539fb71f270b87eb2e874fbac80bc8dda2) # v2.4.11
+set(DOCTEST_DIR ${CMAKE_BINARY_DIR}/_deps/doctest-${DOCTEST_COMMIT})
+yato_fetch(doctest/doctest ${DOCTEST_COMMIT} doctest/doctest.h ${DOCTEST_DIR}/doctest.h)
 
 enable_testing()
 add_executable(judge_tests
@@ -91,7 +80,6 @@ add_executable(judge_tests
   tests/toolchain_test.cpp)
 target_include_directories(judge_tests SYSTEM PRIVATE ${DOCTEST_DIR})
 target_link_libraries(judge_tests PRIVATE judge_core)
-# Used when YATO_TESTLIB is not set, i.e. when run from the build tree.
 target_compile_definitions(judge_tests PRIVATE YATO_TESTLIB_DEFAULT="${CMAKE_BINARY_DIR}/testlib.h")
 add_test(NAME judge_tests COMMAND judge_tests)
 

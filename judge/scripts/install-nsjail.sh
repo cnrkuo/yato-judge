@@ -8,6 +8,7 @@
 # Requires: apt (for the build dependencies), git, a C++20 compiler.
 set -euo pipefail
 
+# renovate: datasource=github-tags depName=google/nsjail
 NSJAIL_TAG="3.6"
 NSJAIL_COMMIT="f78475530b46d0186111a9096b30725f816b55fe"
 PREFIX="${PREFIX:-/usr/local}"
