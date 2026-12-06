@@ -64,7 +64,7 @@ add_executable(yato-judge src/main.cpp)
 target_link_libraries(yato-judge PRIVATE judge_core)
 
 # renovate: datasource=github-tags depName=doctest/doctest
-set(DOCTEST_COMMIT ae7a13539fb71f270b87eb2e874fbac80bc8dda2) # v2.4.11
+set(DOCTEST_COMMIT 2d0a9359a60c51affe2a9bebb1be1dca47868151) # v2.5.3
 set(DOCTEST_DIR ${CMAKE_BINARY_DIR}/_deps/doctest-${DOCTEST_COMMIT})
 yato_fetch(doctest/doctest ${DOCTEST_COMMIT} doctest/doctest.h ${DOCTEST_DIR}/doctest.h)
 
