@@ -28,7 +28,7 @@ jobs:
           config.fallback_models: '["openrouter/openai/gpt-6.2-sol", "openrouter/google/gemini-4-neon"]'
           config.custom_model_max_tokens: "256000"
           openrouter.reasoning_effort: "medium"
-          config.response_language: "zh-TW"
+          config.response_language: "en"
           config.restricted_mode: "true"
           config.patch_extra_lines_before: "10"
           config.patch_extra_lines_after: "3"
