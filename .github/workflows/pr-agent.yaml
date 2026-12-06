@@ -1,0 +1,43 @@
+name: PR Agent Review
+on:
+  issue_comment:
+    types: [created]
+
+jobs:
+  pr-agent:
+    runs-on: ubuntu-latest
+    if: |
+      github.event.issue.pull_request &&
+      github.event.sender.type != 'Bot' &&
+      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association) &&
+      (startsWith(github.event.comment.body, '/review') || startsWith(github.event.comment.body, '/ask'))
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: docker://pragent/pr-agent:0.51.0-github_action
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          openrouter__key: ${{ secrets.OPENROUTER_API_KEY }}
+          model_routing.enable: "true"
+          model_routing.rules: '[{max_hunks = 5, max_patch_chars = 15000, model = "openrouter/openai/gpt-6-luna"}]'
+          # openrouter/{<https://openrouter.ai/models>}
+          config.model: "openrouter/anthropic/claude-sonnet-5.5"
+          config.fallback_models: '["openrouter/openai/gpt-6.2-sol", "openrouter/google/gemini-4-neon"]'
+          config.custom_model_max_tokens: "256000"
+          openrouter.reasoning_effort: "medium"
+          config.response_language: "zh-TW"
+          config.restricted_mode: "true"
+          config.patch_extra_lines_before: "10"
+          config.patch_extra_lines_after: "3"
+          pr_reviewer.num_max_findings: "10"
+          pr_reviewer.require_risk_assessment: "true"
+          pr_reviewer.require_failure_modes: "true"
+          pr_reviewer.require_priority_files: "true"
+          pr_reviewer.require_can_be_split_review: "true"
+          pr_reviewer.enable_large_pr_chunking: "true"
+          pr_reviewer.max_number_of_calls: "3"
+          pr_reviewer.enable_review_labels_security: "false"
+          pr_reviewer.enable_review_labels_effort: "false"
