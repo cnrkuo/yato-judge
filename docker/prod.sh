@@ -22,10 +22,11 @@ SESSION_SECRET=$(secret)
 # Shared by the API and the bundled judge container.
 JUDGE_TOKEN=yato_judge_$(secret)
 
-# Where the web app is published. Serve it through a TLS reverse proxy;
-# set COOKIE_SECURE=false only to try it out over plain HTTP.
-# With the proxy on this host, use 127.0.0.1: see "Running behind a reverse proxy" in README.md.
-WEB_BIND=0.0.0.0
+# Where the web app is published: only to a TLS reverse proxy on this host,
+# see "Reverse Proxy" in README.md. 0.0.0.0 publishes it to every network,
+# past host firewalls such as ufw; use it only for a proxy on another machine,
+# or with COOKIE_SECURE=false to try it out over plain HTTP.
+WEB_BIND=127.0.0.1
 WEB_PORT=3000
 COOKIE_SECURE=true
 # The API is published for judges on other machines; keep it private.
@@ -46,7 +47,7 @@ SITE_TIMEZONE=Asia/Taipei
 # SUBMIT_INTERVAL_SEC=60
 # Image tag of yato/api, yato/web and yato/judge.
 # YATO_TAG=latest
-# Builds behind a TLS-intercepting proxy: export BUILD_CA_CERT="$(cat proxy-ca.pem)"
+# Builds behind a TLS-intercepting proxy: export BUILD_CA_CERT="\$(cat proxy-ca.pem)"
 # before running docker/prod.sh.
 ENV
   echo "Created $env_file with new secrets."
