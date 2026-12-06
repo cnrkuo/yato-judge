@@ -30,7 +30,7 @@ add_library(nlohmann_json INTERFACE)
 target_include_directories(nlohmann_json SYSTEM INTERFACE ${JSON_DIR})
 
 # renovate: datasource=github-tags depName=yhirose/cpp-httplib
-set(HTTPLIB_COMMIT a7bc00e3307fecdb4d67545e93be7b88cfb1e186) # v0.18.3
+set(HTTPLIB_COMMIT 1f59c57662156cc07bd7638b68534d90b430dff1) # v0.70.0
 set(HTTPLIB_DIR ${CMAKE_BINARY_DIR}/_deps/httplib-${HTTPLIB_COMMIT})
 yato_fetch(yhirose/cpp-httplib ${HTTPLIB_COMMIT} httplib.h ${HTTPLIB_DIR}/httplib.h)
 add_library(httplib INTERFACE)
