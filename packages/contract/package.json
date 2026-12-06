@@ -18,11 +18,11 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@orpc/contract": "^1.16.2",
-    "arktype": "^2.2.9"
+    "@orpc/contract": "^1.16.7",
+    "arktype": "^2.2.10"
   },
   "devDependencies": {
     "typescript": "^7.0.2",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   }
 }
