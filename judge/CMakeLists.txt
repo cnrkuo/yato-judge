@@ -23,7 +23,7 @@ function(yato_fetch repo commit path dest)
 endfunction()
 
 # renovate: datasource=github-tags depName=nlohmann/json
-set(JSON_COMMIT 9cca280a4d0ccf0c08f47a99aa71d1b0e52f8d03) # v3.11.3
+set(JSON_COMMIT 55f93686c01528224f448c19128836e7df245f72) # v3.12.0
 set(JSON_DIR ${CMAKE_BINARY_DIR}/_deps/json-${JSON_COMMIT})
 yato_fetch(nlohmann/json ${JSON_COMMIT} single_include/nlohmann/json.hpp ${JSON_DIR}/nlohmann/json.hpp)
 add_library(nlohmann_json INTERFACE)
