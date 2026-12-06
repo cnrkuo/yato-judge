@@ -22,7 +22,12 @@ For most users, the most convenient way of getting it running is Docker Compose:
 
 You should see the system up and running with automatic configuration after these steps.
 
-Although YATO is expected to behave properly in any Docker-compatible x86_64 environment, we recommend deploying it on **Debian 13** or **Ubuntu 26.04 LTS**, as those are the platforms on which we mainly run our tests and deploy our own instances.
+Although YATO is expected to behave properly in any Docker-compatible x86_64 environment, we recommend deploying it on **Debian 13** or **Ubuntu 26.04 LTS**, as those are the platforms on which we mainly run our tests and deploy our own instances. On Ubuntu 24.04 and later, allow unprivileged user namespaces before installing:
+
+```sh
+echo 'kernel.apparmor_restrict_unprivileged_userns = 0' | sudo tee /etc/sysctl.d/99-yato.conf
+sudo sysctl --system
+```
 
 Manual installation is possible, but not yet practical at this (rather early) stage of development. Detailed documentation on this will be available soon.
 
