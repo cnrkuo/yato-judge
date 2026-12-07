@@ -114,6 +114,8 @@ func TestLoad_BrokenConfiguration_IsRefusedWithAReason(t *testing.T) {
 		{"bad syntax", file(t, "{ nope"), "invalid config"},
 		{"wrong type", file(t, `{"token": "t", "max_processes": "many"}`), "invalid config"},
 		{"unterminated comment", file(t, `{"token": "t"} /* open`), "invalid config"},
+		{"stray closing brace", file(t, `{"token": "t"} }`), "invalid config"},
+		{"second value", file(t, `{"token": "t"} {}`), "invalid config"},
 		{"language without run", file(t, `{"token": "t", "languages": {"lua": {"source": "main.lua"}}}`), "lua"},
 		{"no token", file(t, `{}`), "no judge token"},
 		{"negative wait", file(t, `{"token": "t", "fetch_wait_sec": -1}`), "fetch_wait_sec"},

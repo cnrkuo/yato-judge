@@ -42,7 +42,10 @@ func New(baseURL, token string, fetchWaitSec int) (*Client, error) {
 
 func newClient(baseURL, token string, fetchWaitSec int, timeout time.Duration) *Client {
 	return &Client{
-		http:         &http.Client{},
+		// A redirect is answered as an HTTP error, not followed: the API
+		// never redirects, and a page it leads to (a proxy's login) cannot
+		// have taken the call.
+		http:         &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 		timeout:      timeout,
 		base:         strings.TrimRight(baseURL, "/"),
 		token:        token,

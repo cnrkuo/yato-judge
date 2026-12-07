@@ -179,7 +179,7 @@ func (r *Runner) baseSpec(root string) sandbox.RunSpec {
 }
 
 // prepare creates root/box and root/io and saves the source in the box.
-// header, when not empty, is copied into the box too.
+// header (testlib), when not empty, is copied into the box as testlib.h.
 func (r *Runner) prepare(spec config.LanguageSpec, code, root, header string) error {
 	box, io := filepath.Join(root, "box"), filepath.Join(root, "io")
 	if err := os.RemoveAll(root); err != nil {
@@ -200,7 +200,8 @@ func (r *Runner) prepare(spec config.LanguageSpec, code, root, header string) er
 		return err
 	}
 	if header != "" {
-		if err := copyFile(header, filepath.Join(box, filepath.Base(header)), 0o644); err != nil {
+		// Under the name checkers include, whatever the file is called here.
+		if err := copyFile(header, filepath.Join(box, "testlib.h"), 0o644); err != nil {
 			return err
 		}
 	}
@@ -354,7 +355,12 @@ func (r *Runner) Judge(task judge.Task, progress func(judge.Testcase, judge.Test
 		return judge.Report{}, errors.New("checker has a malformed content hash")
 	}
 
-	root := filepath.Join(r.config.WorkDir, fmt.Sprintf("%d-%d", task.SubmissionID, os.Getpid()))
+	// A directory of its own: after a claim expires, another judge sharing
+	// work_dir (often with our PID) may be judging this submission too.
+	root, err := os.MkdirTemp(r.config.WorkDir, fmt.Sprintf("%d-*", task.SubmissionID))
+	if err != nil {
+		return judge.Report{}, fmt.Errorf("cannot prepare the work directory: %w", err)
+	}
 	defer os.RemoveAll(root)
 	if failed := r.build(spec, task.Code, root, ""); failed != nil {
 		return judge.Failed(task.SubmissionID, failed.verdict, failed.message), nil

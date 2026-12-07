@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -162,7 +163,8 @@ func decode(data []byte, config *Config) error {
 	if err := decoder.Decode(config); err != nil {
 		return err
 	}
-	if decoder.More() {
+	// Only the end may follow: More() alone misses a stray "}" or "]".
+	if _, err := decoder.Token(); err != io.EOF {
 		return errors.New("unexpected data after the configuration")
 	}
 	return nil

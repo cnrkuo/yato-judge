@@ -345,3 +345,18 @@ func TestDownloadTestdata_SlowHeadersThenSlowBody_IsNotCutOff(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func TestReport_RedirectedToAPageThatAnswers_IsAnError(t *testing.T) {
+	// A proxy sending the judge to its login page: the API never saw the report.
+	api := newFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/judge/report" {
+			http.Redirect(w, r, "/login", http.StatusFound)
+			return
+		}
+		_, _ = io.WriteString(w, "<html>sign in</html>")
+	})
+	err := client(t, api.server.URL, 0).Report(context.Background(), judge.Report{SubmissionID: 41})
+	if err == nil || !strings.Contains(err.Error(), "302") {
+		t.Errorf("error = %v, want one naming the redirect", err)
+	}
+}

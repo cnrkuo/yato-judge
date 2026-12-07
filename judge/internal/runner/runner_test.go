@@ -477,6 +477,18 @@ func TestJudge_TestlibChecker_AcceptsAnyRightAnswerAndExplainsWrongOnes(t *testi
 	}
 }
 
+func TestJudge_TestlibUnderAVersionedFileName_IsIncludedAsTestlibH(t *testing.T) {
+	b := jailBench(t)
+	versioned := filepath.Join(jailtest.Dir(t), "testlib-0.9.41.h")
+	jailtest.WriteFile(t, versioned, jailtest.ReadFile(jailtest.Testlib()))
+	b.config.TestlibPath = versioned
+	task := b.task("py3", "print(3, 7)", []io{{"10\n", "10\n"}})
+	task.Checker = checkerSource(1, splitChecker)
+	if got := verdicts(b.judge(task)); !slices.Equal(got, []judge.Verdict{judge.Accepted}) {
+		t.Errorf("verdicts %v", got)
+	}
+}
+
 func TestJudge_FailedRun_IsNotCheckedByTheChecker(t *testing.T) {
 	b := jailBench(t)
 	task := b.task("py3", "print(1, 1)\nraise SystemExit(3)", []io{{"2\n", "2\n"}})
@@ -642,6 +654,22 @@ func TestJudge_WorkDirectory_IsRemovedAfterwards(t *testing.T) {
 	b.judge(b.task("py3", "print(3)", sums))
 	if entries, _ := os.ReadDir(b.config.WorkDir); len(entries) != 0 {
 		t.Errorf("left %v", entries)
+	}
+}
+
+func TestJudge_SameSubmissionAnotherJudgeWithOurPIDIsJudging_IsLeftAlone(t *testing.T) {
+	b := jailBench(t)
+	task := b.task("py3", "print(3)", sums)
+	// A claim that expired mid-run: another judge on the volume, often with
+	// our PID, judges this submission too.
+	theirs := filepath.Join(b.config.WorkDir, fmt.Sprintf("%d-%d", task.SubmissionID, os.Getpid()), "box", "main.py")
+	if err := os.MkdirAll(filepath.Dir(theirs), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	jailtest.WriteFile(t, theirs, "theirs")
+	b.judge(task)
+	if content, err := os.ReadFile(theirs); string(content) != "theirs" {
+		t.Errorf("the other judge's source is now %q (%v)", content, err)
 	}
 }
 
