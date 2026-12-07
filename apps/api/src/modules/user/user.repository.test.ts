@@ -83,4 +83,12 @@ describe('UserRepository.list', () => {
     const { rows, total } = await repository().list({ page: 1, pageSize: 50 }, 'school');
     expect({ ids: rows.map((row) => row.id), total }).toEqual({ ids: [alice.id, bob.id], total: 2 });
   });
+
+  it('matches wildcard characters in the search literally', async () => {
+    const underscored = await insertUser(db(), { username: 'a_b' });
+    await insertUser(db(), { username: 'axb' });
+    await insertUser(db(), { username: 'a%b' });
+    const { rows, total } = await repository().list({ page: 1, pageSize: 50 }, 'a_b');
+    expect({ ids: rows.map((row) => row.id), total }).toEqual({ ids: [underscored.id], total: 1 });
+  });
 });

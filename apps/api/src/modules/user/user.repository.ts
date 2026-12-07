@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, count, eq, ilike, inArray, ne, or, sql } from 'drizzle-orm';
+import { likePattern } from '../../common/like.js';
 import { offsetOf, type PageInput } from '../../common/pagination.js';
 import { type Database, DB } from '../../database/database.module.js';
 import { users } from '../../database/schema.js';
@@ -117,7 +118,8 @@ export class UserRepository {
   }
 
   async list(page: PageInput, search?: string): Promise<{ rows: UserRow[]; total: number }> {
-    const where = search ? or(ilike(users.username, `%${search}%`), ilike(users.email, `%${search}%`)) : undefined;
+    const pattern = search ? likePattern(search) : undefined;
+    const where = pattern ? or(ilike(users.username, pattern), ilike(users.email, pattern)) : undefined;
     const [rows, [total]] = await Promise.all([
       this.db.select().from(users).where(where).orderBy(users.id).limit(page.pageSize).offset(offsetOf(page)),
       this.db.select({ n: count() }).from(users).where(where),
