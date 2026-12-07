@@ -1,0 +1,86 @@
+import { UserLevel } from '@yato/contract';
+import { describe, expect, it } from 'vitest';
+import { insertUser, useTestDatabase } from '../../testing/database.js';
+import { type NewUser, UserRepository } from './user.repository.js';
+
+const db = useTestDatabase();
+const repository = () => new UserRepository(db());
+
+const newUser = (username: string, email = `${username}@example.com`): NewUser => ({
+  username,
+  email,
+  passwordHash: 'x',
+  level: UserLevel.USER,
+});
+
+describe('UserRepository.findByUsername', () => {
+  it('ignores case', async () => {
+    const alice = await insertUser(db(), { username: 'Alice' });
+    expect((await repository().findByUsername('aLICE'))?.id).toBe(alice.id);
+  });
+});
+
+describe('UserRepository.findByIdentifier', () => {
+  it.each(['ALICE@Example.com', 'alice'])('finds the account by %s', async (identifier) => {
+    const alice = await insertUser(db(), { username: 'Alice', email: 'alice@example.com' });
+    expect((await repository().findByIdentifier(identifier))?.id).toBe(alice.id);
+  });
+});
+
+describe('UserRepository.registrationClash', () => {
+  it('names the e-mail address when it is taken, whatever its case', async () => {
+    await insertUser(db(), { username: 'alice', email: 'alice@example.com' });
+    expect(await repository().registrationClash('Alice@Example.com', 'someone')).toBe('email');
+  });
+
+  it('names the username when only it is taken', async () => {
+    await insertUser(db(), { username: 'alice', email: 'alice@example.com' });
+    expect(await repository().registrationClash('new@example.com', 'ALICE')).toBe('username');
+  });
+
+  it('finds no clash for new identifiers', async () => {
+    await insertUser(db(), { username: 'alice' });
+    expect(await repository().registrationClash('bob@example.com', 'bob')).toBeNull();
+  });
+});
+
+describe('UserRepository.usernameTaken', () => {
+  it("does not count the user's own account", async () => {
+    const alice = await insertUser(db(), { username: 'alice' });
+    expect(await repository().usernameTaken('Alice', alice.id)).toBe(false);
+  });
+
+  it('counts another account using the name in another case', async () => {
+    await insertUser(db(), { username: 'alice' });
+    const bob = await insertUser(db(), { username: 'bob' });
+    expect(await repository().usernameTaken('Alice', bob.id)).toBe(true);
+  });
+});
+
+describe('UserRepository.createMany', () => {
+  it('creates none of the accounts when one cannot be created', async () => {
+    await insertUser(db(), { username: 'taken' });
+    await expect(repository().createMany([newUser('fresh'), newUser('taken', 'other@example.com')])).rejects.toThrow();
+    expect(await repository().count()).toBe(1);
+  });
+});
+
+describe('UserRepository.clashes', () => {
+  it('returns the usernames and e-mail addresses already in use, as they were asked for', async () => {
+    await insertUser(db(), { username: 'alice', email: 'alice@example.com' });
+    expect(await repository().clashes(['ALICE', 'bob'], ['Alice@example.com', 'bob@example.com'])).toEqual({
+      usernames: ['ALICE'],
+      emails: ['Alice@example.com'],
+    });
+  });
+});
+
+describe('UserRepository.list', () => {
+  it('searches usernames and e-mail addresses, without regard to case', async () => {
+    const alice = await insertUser(db(), { username: 'alice', email: 'a@school.example' });
+    const bob = await insertUser(db(), { username: 'bob', email: 'bob@SCHOOL.example' });
+    await insertUser(db(), { username: 'carol', email: 'carol@home.example' });
+    const { rows, total } = await repository().list({ page: 1, pageSize: 50 }, 'school');
+    expect({ ids: rows.map((row) => row.id), total }).toEqual({ ids: [alice.id, bob.id], total: 2 });
+  });
+});

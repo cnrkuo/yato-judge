@@ -1,7 +1,7 @@
 import { ORPCError } from '@orpc/nest';
 import { describe, expect, it } from 'vitest';
 import { ForbiddenError } from './errors.js';
-import { withTypedErrors } from './orpc.js';
+import { orpcConfig, withTypedErrors } from './orpc.js';
 
 describe('withTypedErrors', () => {
   it('passes events through and turns a late domain error into its contract error', async () => {
@@ -35,5 +35,40 @@ describe('withTypedErrors', () => {
     const failing = withTypedErrors(events());
     await failing.next();
     await expect(failing.next()).rejects.toThrow('boom');
+  });
+});
+
+describe('orpcConfig interceptor', () => {
+  const intercept = orpcConfig.interceptors![0]!;
+  const run = (next: () => Promise<unknown>) =>
+    (intercept as (options: { next: () => Promise<unknown> }) => Promise<unknown>)({ next });
+
+  it('returns what the procedure returns', async () => {
+    await expect(run(async () => 'answer')).resolves.toBe('answer');
+  });
+
+  it('turns a domain error into its contract error', async () => {
+    const failure = await run(async () => {
+      throw new ForbiddenError('Not yours');
+    }).catch((error: unknown) => error);
+    expect(failure).toMatchObject({ constructor: ORPCError, code: 'FORBIDDEN', message: 'Not yours' });
+  });
+
+  it('passes contract errors through unchanged', async () => {
+    const thrown = new ORPCError('NOT_FOUND');
+    await expect(
+      run(async () => {
+        throw thrown;
+      }),
+    ).rejects.toBe(thrown);
+  });
+
+  it('rethrows an unexpected error, for a 500', async () => {
+    const thrown = new TypeError('bug');
+    await expect(
+      run(async () => {
+        throw thrown;
+      }),
+    ).rejects.toBe(thrown);
   });
 });

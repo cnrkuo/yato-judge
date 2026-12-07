@@ -10,7 +10,11 @@ function service(problems: Partial<Record<keyof ProblemRepository, unknown>> = {
   return new AttachmentService(
     fake<ProblemService>({ editable: async () => ({}), access: async () => ({}) }),
     fake<ProblemRepository>({ upsertAttachment: async () => undefined, ...problems }),
-    fake<StorageService>({ put: async () => undefined, get: async () => Buffer.from('data') }),
+    fake<StorageService>({
+      put: async () => undefined,
+      get: async () => Buffer.from('data'),
+      delete: async () => undefined,
+    }),
   );
 }
 
@@ -26,6 +30,18 @@ describe('AttachmentService', () => {
     for (const name of ['../secret', '.hidden', 'a b.png', 'x'.repeat(65)]) {
       await expect(service().upload(admin, 1, new File(['x'], name))).rejects.toThrow(BadRequestError);
     }
+  });
+
+  it('rejects files over 32 MB', async () => {
+    const file = new File(['x'], 'big.bin');
+    Object.defineProperty(file, 'size', { value: 32 * 1024 * 1024 + 1 });
+    await expect(service().upload(admin, 1, file)).rejects.toThrow(BadRequestError);
+  });
+
+  it('reports deleting an attachment that is not on record', async () => {
+    await expect(service({ deleteAttachment: async () => false }).delete(admin, 1, 'gone.png')).rejects.toThrow(
+      NotFoundError,
+    );
   });
 
   it('only serves attachments that are on record', async () => {

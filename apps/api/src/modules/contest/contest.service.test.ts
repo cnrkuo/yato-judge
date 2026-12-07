@@ -1,6 +1,12 @@
 import { AccessLevel, ContestProblemState, ContestStyle, Language, RegisterType, TeamState } from '@yato/contract';
 import { describe, expect, it } from 'vitest';
-import { BadRequestError, ConflictError, ForbiddenError, UnauthorizedError } from '../../common/errors.js';
+import {
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  UnauthorizedError,
+} from '../../common/errors.js';
 import { config } from '../../config.js';
 import { admin, fake, guest, minutesFrom, root, user } from '../../testing/fixtures.js';
 import type { ProblemRepository } from '../problem/problem.repository.js';
@@ -349,5 +355,25 @@ describe('ContestService.scoreboard', () => {
     const open = boardOf();
     await open.service.scoreboard(user, 1);
     expect(open.calls.forScoreboard[0]?.[4]).toEqual([]);
+  });
+});
+
+describe('ContestService.setParticipant', () => {
+  const known = { findById: async (id: number) => (id === user.id ? { id } : undefined) };
+
+  it("stores an administrator's decision with its note", async () => {
+    const { service: contests, calls } = service(contestRow(), {}, known);
+    await contests.setParticipant(admin, 1, user.id, TeamState.ACCEPTED, 'Room 3');
+    expect(calls.setParticipant).toEqual([[1, user.id, TeamState.ACCEPTED, 'Room 3']]);
+  });
+
+  it('refuses "not registered" as a state', async () => {
+    const { service: contests } = service(contestRow(), {}, known);
+    await expect(contests.setParticipant(admin, 1, user.id, TeamState.NOT_REGISTERED)).rejects.toThrow(BadRequestError);
+  });
+
+  it('reports an unknown user', async () => {
+    const { service: contests } = service(contestRow(), {}, known);
+    await expect(contests.setParticipant(admin, 1, 404, TeamState.ACCEPTED)).rejects.toThrow(NotFoundError);
   });
 });

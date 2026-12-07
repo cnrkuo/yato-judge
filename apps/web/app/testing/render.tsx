@@ -1,0 +1,53 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, render, screen } from '@testing-library/react';
+import type { ComponentType } from 'react';
+import { createRoutesStub } from 'react-router';
+import { afterEach } from 'vitest';
+
+/** Test-only helpers for component tests (jsdom). Not part of the build. */
+
+// Vitest runs without globals here, so Testing Library cannot clean up by itself.
+afterEach(cleanup);
+
+export interface RootData {
+  user: { id: number; username: string; level: number } | null;
+  siteName: string;
+  timeZone: string;
+  offset: string;
+}
+
+/**
+ * Renders `Page` at `url` below a stand-in for the root route, so
+ * `useRoot()`, links and search params work as on the site, and waits for
+ * it to appear. `Page` may read `useActionData` after `action` runs.
+ */
+export async function renderPage(
+  Page: ComponentType,
+  {
+    url = '/',
+    root = {},
+    action,
+  }: { url?: string; root?: Partial<RootData>; action?: (args: { request: Request }) => unknown } = {},
+) {
+  const data: RootData = { user: null, siteName: 'Judge', timeZone: 'Asia/Taipei', offset: '+08:00', ...root };
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const Stub = createRoutesStub([
+    {
+      id: 'root',
+      path: '/',
+      loader: () => data,
+      HydrateFallback: () => null,
+      Component: () => (
+        <QueryClientProvider client={client}>
+          <main data-testid="page">
+            <Page />
+          </main>
+        </QueryClientProvider>
+      ),
+      action,
+    },
+  ]);
+  const rendered = render(<Stub initialEntries={[url]} />);
+  await screen.findByTestId('page');
+  return rendered;
+}

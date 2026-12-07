@@ -1,0 +1,77 @@
+// @vitest-environment jsdom
+
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { AccessLevel, ContestStyle, LANGUAGE_LABEL, Language, RegisterType } from '@yato/contract';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderPage } from '~/testing/render';
+import { ContestForm, type ContestFormValues } from './contest-form';
+
+const api = vi.hoisted(() => ({ problem: { find: vi.fn() } }));
+vi.mock('~/lib/orpc', async () => {
+  const { createTanstackQueryUtils } = await import('@orpc/tanstack-query');
+  return { api, orpc: createTanstackQueryUtils(api as never) };
+});
+// Monaco cannot run in jsdom; the description stays a plain text box.
+vi.mock('~/ui/code-editor.client', () => ({ mountCodeEditor: () => Promise.reject(new Error('no editor')) }));
+
+const values = (overrides: Partial<ContestFormValues> = {}): ContestFormValues => ({
+  title: 'Weekly',
+  description: '',
+  style: ContestStyle.ICPC,
+  startAt: '2026-12-01T01:00:00.000Z',
+  endAt: '2026-12-01T04:00:00.000Z',
+  registerType: RegisterType.OPEN,
+  registerPassword: '',
+  freezeSec: 3600,
+  penaltySec: 1200,
+  languages: [],
+  submitCooldownSec: null,
+  problems: 'A 12',
+  ...overrides,
+});
+
+const form = (overrides: Partial<ContestFormValues> = {}) =>
+  renderPage(() => <ContestForm values={values(overrides)} submitLabel="Save" />);
+
+const checked = () =>
+  screen
+    .getAllByRole('checkbox')
+    .filter((box) => (box as HTMLInputElement).checked)
+    .map((box) => (box as HTMLInputElement).value);
+
+beforeEach(() => {
+  api.problem.find.mockReset().mockResolvedValue([]);
+});
+
+describe('ContestForm', () => {
+  it('checks every language for a contest that allows any', async () => {
+    await form({ languages: [] });
+    expect(checked()).toHaveLength(Object.keys(LANGUAGE_LABEL).length);
+  });
+
+  it('checks only the languages a contest allows', async () => {
+    await form({ languages: [Language.C, Language.PYTHON3] });
+    expect(checked()).toEqual([Language.C, Language.PYTHON3]);
+  });
+
+  it('writes a problem picked in the search into the problems box, in the chosen slot', async () => {
+    api.problem.find.mockResolvedValue([
+      { id: 30, title: 'Paths', contentAccess: AccessLevel.OPEN, tags: [], shared: 0 },
+    ]);
+    await form();
+    await userEvent.type(screen.getByRole('combobox', { name: 'Find a problem to add' }), 'paths');
+    await userEvent.click(await screen.findByRole('option', { name: /Paths/ }));
+    expect((screen.getByRole('textbox', { name: 'Problems, one per line' }) as HTMLTextAreaElement).value).toBe(
+      'A 12\nB 30',
+    );
+  });
+
+  it('shows times in minutes where the form asks for minutes', async () => {
+    await form({ penaltySec: 1200, freezeSec: 3600 });
+    expect([
+      (screen.getByRole('spinbutton', { name: /Penalty per rejected attempt/ }) as HTMLInputElement).value,
+      (screen.getByRole('spinbutton', { name: /Scoreboard freeze/ }) as HTMLInputElement).value,
+    ]).toEqual(['20', '60']);
+  });
+});
