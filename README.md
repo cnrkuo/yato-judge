@@ -2,7 +2,7 @@
 
 [![codecov](https://codecov.io/gh/cnrkuo/yato-judge/branch/master/graph/badge.svg)](https://codecov.io/gh/cnrkuo/yato-judge)
 
-**YATO Judge** stands for **Y**et **A**nother **T**rashy **O**nline **Judge**: an open-source online judge for school computer labs, with support for multiple programming languages. It is a full-stack TypeScript application ([React Router](https://reactrouter.com/) + [NestJS](https://nestjs.com/) + [oRPC](https://orpc.dev/)), and [nsjail](https://github.com/google/nsjail) serves as the judge daemon.
+**YATO Judge** stands for **Y**et **A**nother **T**rashy **O**nline **Judge**: an open-source online judge for school computer labs, with support for multiple programming languages. It is a full-stack TypeScript application ([React Router](https://reactrouter.com/) + [NestJS](https://nestjs.com/) + [oRPC](https://orpc.dev/)), and a [Go](https://go.dev/) judge daemon runs every submission in an [nsjail](https://github.com/google/nsjail) sandbox.
 
 ## Demo
 
@@ -56,6 +56,12 @@ A refused attempt gets HTTP 429 (Too Many Requests) with a message that says how
 ```sh
 docker compose -f compose.prod.yaml --env-file .env.production restart api
 ```
+
+## Judge
+
+The judge daemon lives in `judge/`: a Go module with no dependencies outside the standard library, plus `judge/init/yato-init.c`, a small static C program that runs as PID 1 inside every jail. Its configuration is documented in `judge/config.example.json`.
+
+With Go installed, `pnpm test:judge` runs the unit tests and `pnpm lint:judge` runs `gofmt`, `go vet` and `staticcheck`. The tests that start real jails skip themselves without nsjail; `pnpm test:coverage:judge` runs every test inside the judge's Docker image instead, with the container's privileges, and writes a coverage report to `coverage/judge`. On an SELinux host, set `YATO_CHECK_DOCKER_OPTS="--security-opt label=disable"` first.
 
 ## Credits
 

@@ -85,12 +85,13 @@ NoNewPrivs:	1"
 }
 
 case_selftest() {
-  out="$(judge_run judge-selftest 2>&1)" || true
+  # -test.v names every skipped test; with a memory cgroup, none may skip.
+  out="$(judge_run judge-selftest -test.v 2>&1)" || true
   if ! printf '%s\n' "$out" | grep -q '\[judge tests\] memory: cgroup v2'; then
     fail selftest "no memory cgroup: $(printf '%s\n' "$out" | grep -E 'memory:|warning' | head -2)"
-  elif printf '%s\n' "$out" | grep -q 'skipped: no memory cgroup'; then
-    fail selftest "cgroup tests were skipped"
-  elif ! printf '%s\n' "$out" | grep -Eq '\| 0 failed \|'; then
+  elif printf '%s\n' "$out" | grep -q '^--- SKIP'; then
+    fail selftest "tests were skipped: $(printf '%s\n' "$out" | grep -A1 '^--- SKIP' | head -4)"
+  elif ! printf '%s\n' "$out" | grep -q '^judge-selftest: 0 failed$'; then
     fail selftest "$(printf '%s\n' "$out" | tail -5)"
   else
     pass selftest
@@ -130,8 +131,8 @@ case_fallback() {
     fail fallback "no start-up warning: $(printf '%s\n' "$out" | head -3)"
   elif ! printf '%s\n' "$out" | grep -q 'memory: rlimits only'; then
     fail fallback "judge did not fall back to rlimits"
-  elif ! printf '%s\n' "$out" | grep -Eq '\| 0 failed \|'; then
-    fail fallback "$(printf '%s\n' "$out" | grep -E 'TEST CASE:|ERROR:' | head -10; printf '%s\n' "$out" | tail -5)"
+  elif ! printf '%s\n' "$out" | grep -q '^judge-selftest: 0 failed$'; then
+    fail fallback "$(printf '%s\n' "$out" | grep -E '^--- FAIL|_test\.go:' | head -10; printf '%s\n' "$out" | tail -5)"
   else
     pass fallback
   fi

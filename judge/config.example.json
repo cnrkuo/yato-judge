@@ -19,11 +19,15 @@
   "run_gid": 65534,
   // nsjail binary (judge/scripts/install-nsjail.sh); a bare name is looked up in PATH.
   "nsjail_path": "/usr/local/bin/nsjail",
-  // Enforce memory limits with a cgroup per run (needs a writable cgroup
+  // The program that runs as PID 1 inside every jail (judge/init/yato-init.c,
+  // linked statically). nsjail mounts it into the jail, so every directory
+  // above it must be searchable by the submissions' uid.
+  "init_path": "/usr/local/libexec/yato-judge/yato-init",
+  // Enforce memory limits with a cgroup per run (needs a writable cgroup v2
   // filesystem: root, or a subtree delegated to the judge's uid; otherwise the
   // judge falls back to rlimits and says why).
   "memory_cgroup": true,
-  // The cgroup filesystem, or the delegated subtree. YATO_CGROUP_ROOT in the
+  // The cgroup v2 filesystem, or the delegated subtree. YATO_CGROUP_ROOT in the
   // environment takes precedence (the container entrypoint sets it).
   "cgroup_root": "/sys/fs/cgroup",
 

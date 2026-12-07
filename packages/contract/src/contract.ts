@@ -145,7 +145,7 @@ const admin = {
 };
 
 /**
- * Protocol spoken by the C++ judge machines. Authenticated with a judge
+ * Protocol spoken by the judge machines (judge/). Authenticated with a judge
  * token (`Authorization: Bearer <token>`), not a user session.
  */
 const judge = {

@@ -1,16 +1,35 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "C++ dependencies",
+  "description": "Judge dependencies: Go, nsjail and testlib.h",
   "extends": ["config:recommended"],
-  "enabledManagers": ["custom.regex"],
+  "enabledManagers": ["custom.regex", "gomod", "dockerfile"],
   "schedule": ["* 0-5 * * 1"],
+  "packageRules": [
+    {
+      "description": "Of the Dockerfiles' images, only the judge's Go toolchain",
+      "matchManagers": ["dockerfile"],
+      "matchPackageNames": ["!golang", "!docker.io/library/golang"],
+      "enabled": false
+    },
+    {
+      "description": "Raise the go directive with the toolchain",
+      "matchManagers": ["gomod"],
+      "matchDepNames": ["go"],
+      "rangeStrategy": "bump"
+    },
+    {
+      "description": "One update for go.mod and the build image",
+      "matchPackageNames": ["go", "golang", "docker.io/library/golang"],
+      "groupName": "Go"
+    }
+  ],
   "customManagers": [
     {
       "customType": "regex",
       "description": "Pinned commit of a release tag or branch",
-      "managerFilePatterns": ["/^judge/CMakeLists\\.txt$/", "/^judge/scripts/install-nsjail\\.sh$/"],
+      "managerFilePatterns": ["/^judge/Dockerfile$/", "/^judge/scripts/install-nsjail\\.sh$/"],
       "matchStrings": [
-        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\nset\\(\\w+ (?<currentDigest>[0-9a-f]{40})\\) # (?<currentValue>\\S+)",
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+) tag=(?<currentValue>\\S+)\\nARG \\w+=(?<currentDigest>[0-9a-f]{40})",
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\nNSJAIL_BRANCH=\"(?<currentValue>[^\"]+)\"\\nNSJAIL_COMMIT=\"(?<currentDigest>[0-9a-f]{40})\""
       ]
     }
