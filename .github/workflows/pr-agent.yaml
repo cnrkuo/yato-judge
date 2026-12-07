@@ -21,11 +21,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           openrouter__key: ${{ secrets.OPENROUTER_API_KEY }}
-          model_routing.enable: "true"
-          model_routing.rules: '[{max_hunks = 5, max_patch_chars = 15000, model = "openrouter/openai/gpt-6-luna"}]'
           # openrouter/{<https://openrouter.ai/models>}
-          config.model: "openrouter/anthropic/claude-sonnet-5.5"
-          config.fallback_models: '["openrouter/openai/gpt-6.2-sol", "openrouter/google/gemini-4-neon"]'
+          config.model: "openrouter/openai/gpt-6.2-sol"
+          config.fallback_models: '["openrouter/google/gemini-4-neon"]'
           config.custom_model_max_tokens: "256000"
           openrouter.reasoning_effort: "medium"
           config.response_language: "en"
