@@ -81,12 +81,12 @@ func prepareDirs(workDir, cacheDir string) error {
 // init (nsjail mounts them from inside a user namespace, so every parent
 // directory must be searchable by the submissions' uid: chmod o+x).
 func probe(box *sandbox.Sandbox, workDir string) error {
-	dir := filepath.Join(workDir, ".probe")
-	_ = os.RemoveAll(dir)
-	defer os.RemoveAll(dir)
-	if err := os.Mkdir(dir, 0o755); err != nil {
+	// A directory of its own: other judges may share work_dir.
+	dir, err := os.MkdirTemp(workDir, ".probe-*")
+	if err != nil {
 		return err
 	}
+	defer os.RemoveAll(dir)
 	if err := os.Chmod(dir, 0o755); err != nil {
 		return err
 	}
@@ -108,12 +108,13 @@ func probe(box *sandbox.Sandbox, workDir string) error {
 // configureSandbox sets the sandbox up and checks it works, preferring a
 // memory cgroup. When the cgroup cannot be prepared, or jails fail with it,
 // the judge carries on with rlimits only and says why. The cgroup returned,
-// if any, is the judge's to release.
-func configureSandbox(cfg config.Config) (*sandbox.Sandbox, *cgroup.MemoryCgroup, error) {
+// if any, is the judge's to release; instance names it among the judges
+// sharing the cgroup root.
+func configureSandbox(cfg config.Config, instance string) (*sandbox.Sandbox, *cgroup.MemoryCgroup, error) {
 	settings := sandbox.Settings{Nsjail: cfg.NsjailPath, Init: cfg.InitPath, RunUID: cfg.RunUID, RunGID: cfg.RunGID}
 	withoutCgroup := "disabled in the configuration"
 	if cfg.MemoryCgroup {
-		memory, err := cgroup.Prepare(cfg.CgroupRoot, cgroup.DefaultInstanceName())
+		memory, err := cgroup.Prepare(cfg.CgroupRoot, instance)
 		if err != nil {
 			withoutCgroup = err.Error()
 		} else {
@@ -153,7 +154,7 @@ func run(args []string, getenv func(string) string) int {
 		judge.Log("FATAL", "%v", err)
 		return 1
 	}
-	box, memory, err := configureSandbox(cfg)
+	box, memory, err := configureSandbox(cfg, cgroup.DefaultInstanceName())
 	if err != nil {
 		judge.Log("FATAL", "sandbox self-test failed: %v", err)
 		return 1

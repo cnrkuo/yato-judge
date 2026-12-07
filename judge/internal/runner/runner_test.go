@@ -505,6 +505,36 @@ func TestJudge_CompiledChecker_IsCachedOnceUnderItsHash(t *testing.T) {
 	}
 }
 
+func TestJudge_CheckerAnotherJudgeWithOurPIDIsBuilding_IsLeftAlone(t *testing.T) {
+	b := jailBench(t)
+	task := b.task("py3", "print(1, 1)", []io{{"2\n", "2\n"}})
+	task.Checker = checkerSource(1, splitChecker)
+	b.judge(task)
+	cached, _ := filepath.Glob(filepath.Join(b.config.CacheDir, "checker-*"))
+	if len(cached) != 1 {
+		t.Fatalf("cached checkers %v", cached)
+	}
+	// Judges in other containers on the same volume often have the same PID.
+	pid := os.Getpid()
+	theirs := []string{
+		filepath.Join(b.config.WorkDir, fmt.Sprintf(".checker-%d", pid), "box", "checker.cpp"),
+		fmt.Sprintf("%s.part-%d", cached[0], pid),
+	}
+	for _, path := range theirs {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		jailtest.WriteFile(t, path, "theirs")
+	}
+	_ = os.Remove(cached[0])
+	b.judge(task)
+	for _, path := range theirs {
+		if content, err := os.ReadFile(path); string(content) != "theirs" {
+			t.Errorf("%s is now %q (%v)", path, content, err)
+		}
+	}
+}
+
 func TestJudge_CheckerBuiltByAnotherCompilerCommand_IsAnotherCacheEntry(t *testing.T) {
 	b := jailBench(t)
 	task := b.task("py3", "print(1, 1)", []io{{"2\n", "2\n"}})
@@ -583,6 +613,26 @@ int main(int argc, char* argv[]) {
 }
 `)
 	if result := b.judge(task).Results[0]; result.Verdict != judge.Accepted || result.Message != "checked without testlib" {
+		t.Errorf("result %+v", result)
+	}
+}
+
+func TestJudge_CheckerOnATestcaseWhoseInputIsItsAnswer_SeesBothFiles(t *testing.T) {
+	b := jailBench(t)
+	task := b.task("py3", "print(input())", nil)
+	same := b.cached("echo\n") // one file in the cache, both input and answer
+	task.Testcases = []judge.Testcase{{ID: 1, InputSHA256: same, OutputSHA256: same}}
+	task.Checker = checkerSource(6, `#include <fstream>
+#include <string>
+static std::string slurp(const char* path) {
+  std::ifstream file(path);
+  std::string text;
+  std::getline(file, text);
+  return text;
+}
+int main(int, char* argv[]) { return slurp(argv[1]) == "echo" && slurp(argv[3]) == "echo" ? 0 : 1; }
+`)
+	if result := b.judge(task).Results[0]; result.Verdict != judge.Accepted {
 		t.Errorf("result %+v", result)
 	}
 }

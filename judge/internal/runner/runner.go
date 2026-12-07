@@ -258,7 +258,12 @@ func (r *Runner) compiledChecker(source judge.CheckerSource) (string, *failure) 
 		return cached, nil
 	}
 
-	root := filepath.Join(r.config.WorkDir, fmt.Sprintf(".checker-%d", os.Getpid()))
+	// Names of our own: judges in other containers sharing the volume may
+	// have our PID, and may be building this very checker.
+	root, err := os.MkdirTemp(r.config.WorkDir, ".checker-*")
+	if err != nil {
+		return "", &failure{judge.JudgeError, "Cannot build the checker: " + err.Error()}
+	}
 	defer os.RemoveAll(root)
 	spec := config.LanguageSpec{Source: "checker.cpp", Compile: r.config.CheckerCompile}
 	if failed := r.build(spec, source.Source, root, header); failed != nil {
@@ -269,14 +274,15 @@ func (r *Runner) compiledChecker(source judge.CheckerSource) (string, *failure) 
 		return "", &failure{judge.JudgeError, message + ":\n" + failed.message}
 	}
 	// Copy-then-rename so a crash never leaves half a binary in the cache.
-	partial := fmt.Sprintf("%s.part-%d", cached, os.Getpid())
-	_ = os.Remove(partial)
-	err := copyFile(filepath.Join(root, "box", "checker"), partial, 0o755)
+	staging, err := os.MkdirTemp(r.config.CacheDir, ".checker-part-*")
 	if err == nil {
-		err = os.Rename(partial, cached)
+		defer os.RemoveAll(staging)
+		partial := filepath.Join(staging, "checker")
+		if err = copyFile(filepath.Join(root, "box", "checker"), partial, 0o755); err == nil {
+			err = os.Rename(partial, cached)
+		}
 	}
 	if err != nil {
-		_ = os.Remove(partial)
 		return "", &failure{judge.JudgeError, "Cannot store the compiled checker: " + err.Error()}
 	}
 	return cached, nil
@@ -284,8 +290,9 @@ func (r *Runner) compiledChecker(source judge.CheckerSource) (string, *failure) 
 
 // runChecker runs the checker in box, which holds its binary, on one testcase.
 func (r *Runner) runChecker(box, logPath, inputPath, outputPath, expectedPath string) checker.Outcome {
-	for source, name := range map[string]string{inputPath: "input", outputPath: "output", expectedPath: "answer"} {
-		if err := place(source, filepath.Join(box, name)); err != nil {
+	// A list, not a map keyed by source: the input and the answer may be one cached file.
+	for _, file := range [][2]string{{inputPath, "input"}, {outputPath, "output"}, {expectedPath, "answer"}} {
+		if err := place(file[0], filepath.Join(box, file[1])); err != nil {
 			return checker.Outcome{Verdict: judge.JudgeError, Message: "Cannot hand the testcase to the checker: " + err.Error()}
 		}
 	}

@@ -70,6 +70,7 @@ func (c *Client) post(ctx context.Context, procedure string, body any) (*http.Re
 		request.Header.Set("Content-Type", "application/json")
 		var response *http.Response
 		if response, err = c.http.Do(request); err == nil {
+			timer.Reset(c.timeout) // the answer has begun
 			response.Body = &watchedBody{response.Body, timer, c.timeout, cancel}
 			return checkStatus(url, response)
 		}

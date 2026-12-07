@@ -327,3 +327,19 @@ func TestFetch_APISilentPastTheTimeout_IsAnError(t *testing.T) {
 		t.Errorf("error = %v", err)
 	}
 }
+
+func TestDownloadTestdata_SlowHeadersThenSlowBody_IsNotCutOff(t *testing.T) {
+	// 150 ms to answer, 150 ms more to the first byte: never 200 ms of silence.
+	api := newFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(150 * time.Millisecond)
+		w.WriteHeader(http.StatusOK)
+		w.(http.Flusher).Flush()
+		time.Sleep(150 * time.Millisecond)
+		_, _ = io.WriteString(w, "01")
+	})
+	destination := filepath.Join(t.TempDir(), "hash")
+	c := newClient(api.server.URL, "secret", 0, 200*time.Millisecond)
+	if err := c.DownloadTestdata(context.Background(), 7, "input", destination); err != nil {
+		t.Error(err)
+	}
+}
