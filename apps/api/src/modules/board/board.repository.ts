@@ -119,7 +119,7 @@ export class BoardRepository {
           inArray(submissions.problemId, problemIds),
           gte(submissions.createdAt, from),
           lt(submissions.createdAt, to),
-          notInArray(submissions.verdict, [Verdict.WJ, Verdict.JUDGING]),
+          notInArray(submissions.verdict, [Verdict.Q, Verdict.JUDGING]),
         ),
       )
       .groupBy(submissions.userId, submissions.problemId);

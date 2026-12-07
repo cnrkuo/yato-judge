@@ -193,7 +193,7 @@ export class SubmissionRepository {
       .where(
         and(
           eq(submissions.id, id),
-          eq(submissions.verdict, Verdict.WJ),
+          eq(submissions.verdict, Verdict.Q),
           languages ? inArray(submissions.language, [...languages]) : undefined,
         ),
       )
@@ -206,7 +206,7 @@ export class SubmissionRepository {
     const [row] = await this.db
       .select({ language: submissions.language })
       .from(submissions)
-      .where(and(eq(submissions.id, id), eq(submissions.verdict, Verdict.WJ)));
+      .where(and(eq(submissions.id, id), eq(submissions.verdict, Verdict.Q)));
     return row?.language;
   }
 
@@ -217,7 +217,7 @@ export class SubmissionRepository {
   async release(id: number, judgeId: number): Promise<boolean> {
     const rows = await this.db
       .update(submissions)
-      .set({ verdict: Verdict.WJ, judgeId: null, judgeStartedAt: null })
+      .set({ verdict: Verdict.Q, judgeId: null, judgeStartedAt: null })
       .where(and(eq(submissions.id, id), eq(submissions.judgeId, judgeId), eq(submissions.verdict, Verdict.JUDGING)))
       .returning({ id: submissions.id });
     return rows.length > 0;
@@ -227,7 +227,7 @@ export class SubmissionRepository {
   async releaseStale(startedBefore: Date): Promise<number[]> {
     const rows = await this.db
       .update(submissions)
-      .set({ verdict: Verdict.WJ, judgeId: null, judgeStartedAt: null })
+      .set({ verdict: Verdict.Q, judgeId: null, judgeStartedAt: null })
       .where(and(eq(submissions.verdict, Verdict.JUDGING), sql`${submissions.judgeStartedAt} < ${startedBefore}`))
       .returning({ id: submissions.id });
     return rows.map((row) => row.id);
@@ -238,7 +238,7 @@ export class SubmissionRepository {
     const rows = await this.db
       .select({ id: submissions.id })
       .from(submissions)
-      .where(and(eq(submissions.verdict, Verdict.WJ), sql`${submissions.createdAt} < ${createdBefore}`))
+      .where(and(eq(submissions.verdict, Verdict.Q), sql`${submissions.createdAt} < ${createdBefore}`))
       .orderBy(asc(submissions.id))
       .limit(limit);
     return rows.map((row) => row.id);
@@ -259,7 +259,7 @@ export class SubmissionRepository {
     const rows = await this.db
       .update(submissions)
       .set({
-        verdict: Verdict.WJ,
+        verdict: Verdict.Q,
         score: 0,
         timeMs: 0,
         memoryKb: 0,
@@ -317,7 +317,7 @@ export class SubmissionRepository {
       .where(
         and(
           eq(submissions.userId, userId),
-          notInArray(submissions.verdict, [Verdict.WJ, Verdict.JUDGING]),
+          notInArray(submissions.verdict, [Verdict.Q, Verdict.JUDGING]),
           problemIds ? inArray(submissions.problemId, problemIds) : undefined,
         ),
       )

@@ -21,7 +21,7 @@ const review = (fields: Record<string, string>) =>
     params: { id: '41' },
   } as unknown as Parameters<typeof action>[0]);
 
-const submission = { id: 41, code: 'print(3)', language: 'py3', verdict: Verdict.WJ };
+const submission = { id: 41, code: 'print(3)', language: 'py3', verdict: Verdict.Q };
 
 beforeEach(() => {
   api.submission.get.mockReset();

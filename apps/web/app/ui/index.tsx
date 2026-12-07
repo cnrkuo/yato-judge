@@ -295,7 +295,7 @@ const VERDICT_KIND: Record<Verdict, VerdictKind> = {
   [Verdict.RE]: 'runtime',
   [Verdict.CE]: 'compile',
   [Verdict.RF]: 'restricted',
-  [Verdict.WJ]: 'neutral',
+  [Verdict.Q]: 'neutral',
   [Verdict.JUDGING]: 'neutral',
   [Verdict.JE]: 'neutral',
   [Verdict.SE]: 'neutral',

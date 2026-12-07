@@ -136,7 +136,7 @@ describe('submission page, while the submission is judged', () => {
     api.submission.watch.mockResolvedValue(live.events);
     await open();
     await live.send({ type: 'result', total: 3, result: result(0) });
-    await live.send({ type: 'snapshot', submission: submission({ verdict: Verdict.WJ }) });
+    await live.send({ type: 'snapshot', submission: submission({ verdict: Verdict.Q }) });
     await screen.findByText(/Waiting for a judge…/);
     expect(screen.queryByRole('tab', { name: /Testcases/ })).toBeNull();
   });

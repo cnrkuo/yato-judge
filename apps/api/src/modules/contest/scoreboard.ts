@@ -88,7 +88,7 @@ export interface Scoreboard {
 }
 
 /** Verdicts that do not count as an attempt. */
-const IGNORED = new Set<number>([Verdict.WJ, Verdict.JUDGING, Verdict.CE, Verdict.JE, Verdict.SE]);
+const IGNORED = new Set<number>([Verdict.Q, Verdict.JUDGING, Verdict.CE, Verdict.JE, Verdict.SE]);
 
 /** Last tie-break: solutions in C rank before C++, C++ before Python. */
 const LANGUAGE_ORDER: Record<string, number> = {

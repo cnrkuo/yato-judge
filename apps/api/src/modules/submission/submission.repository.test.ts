@@ -244,7 +244,7 @@ describe('SubmissionRepository.requeue', () => {
 
     expect(await repository().requeue({ problemId: problem.id })).toEqual([a.id, b.id]);
     expect(await repository().findById(a.id)).toMatchObject({
-      verdict: Verdict.WJ,
+      verdict: Verdict.Q,
       score: 0,
       compileMessage: '',
       judgeId: null,
@@ -299,7 +299,7 @@ describe('SubmissionRepository statistics', () => {
     await insertSubmission(db(), { problemId: problem.id, userId: author.id, verdict: Verdict.WA });
     await insertSubmission(db(), { problemId: problem.id, userId: author.id, verdict: Verdict.AC });
     await insertSubmission(db(), { problemId: unsolved.id, userId: author.id, verdict: Verdict.TLE });
-    await insertSubmission(db(), { problemId: pending.id, userId: author.id, verdict: Verdict.WJ });
+    await insertSubmission(db(), { problemId: pending.id, userId: author.id, verdict: Verdict.Q });
 
     expect(await repository().bestVerdicts(author.id)).toEqual(
       new Map([

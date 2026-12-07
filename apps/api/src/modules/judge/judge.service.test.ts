@@ -23,7 +23,7 @@ function setup(waiting: { id: number; language: string }[], checker = '', strict
   const rows = new Map<
     number,
     { id: number; language: string; problemId: number; code: string; verdict: number; judgeId: number | null }
-  >(waiting.map((s) => [s.id, { ...s, problemId: 1, code: '', verdict: Verdict.WJ, judgeId: null }]));
+  >(waiting.map((s) => [s.id, { ...s, problemId: 1, code: '', verdict: Verdict.Q, judgeId: null }]));
   const seen: { judgeId: number; languages?: readonly string[] }[] = [];
   /** Runs inside `claim`, after the row was claimed: lets a test act at that moment. */
   const hooks: { afterClaim: () => void; whileAssembling: () => void } = {
@@ -34,19 +34,19 @@ function setup(waiting: { id: number; language: string }[], checker = '', strict
   const submissions = {
     claim: async (id: number, judgeId: number, languages?: readonly string[]) => {
       const row = rows.get(id);
-      if (!row || row.verdict !== Verdict.WJ || (languages && !languages.includes(row.language))) return undefined;
+      if (!row || row.verdict !== Verdict.Q || (languages && !languages.includes(row.language))) return undefined;
       Object.assign(row, { verdict: Verdict.JUDGING, judgeId });
       hooks.afterClaim();
       return row;
     },
     waitingLanguage: async (id: number) => {
       const row = rows.get(id);
-      return row?.verdict === Verdict.WJ ? row.language : undefined;
+      return row?.verdict === Verdict.Q ? row.language : undefined;
     },
     release: async (id: number, judgeId: number) => {
       const row = rows.get(id);
       if (row?.verdict !== Verdict.JUDGING || row.judgeId !== judgeId) return false;
-      Object.assign(row, { verdict: Verdict.WJ, judgeId: null });
+      Object.assign(row, { verdict: Verdict.Q, judgeId: null });
       return true;
     },
     findById: async (id: number) => rows.get(id),
@@ -73,7 +73,7 @@ function setup(waiting: { id: number; language: string }[], checker = '', strict
   );
   /** A new submission, written and queued as the write-queue consumer does. */
   const submit = async (id: number, language: string, { announce = true } = {}) => {
-    rows.set(id, { id, language, problemId: 1, code: '', verdict: Verdict.WJ, judgeId: null });
+    rows.set(id, { id, language, problemId: 1, code: '', verdict: Verdict.Q, judgeId: null });
     if (announce) await judgeQueue.push(id, language);
     else queue.push({ submissionId: id });
   };
@@ -195,7 +195,7 @@ describe('JudgeService.fetch, waiting (long polling)', () => {
     // Its next look at the queue skips the Python submission and keeps waiting.
     await vi.advanceTimersByTimeAsync(2000);
     expect(fetch.state.answered).toBe(false);
-    expect(rows.get(6)?.verdict).toBe(Verdict.WJ);
+    expect(rows.get(6)?.verdict).toBe(Verdict.Q);
     await submit(7, 'cpp');
     await vi.advanceTimersByTimeAsync(0);
     expect((await fetch.done).task?.submissionId).toBe(7);
@@ -230,7 +230,7 @@ describe('JudgeService.fetch, waiting (long polling)', () => {
     expect(await fetch.done).toEqual({ task: null });
     await submit(9, 'cpp');
     await vi.advanceTimersByTimeAsync(10_000);
-    expect(rows.get(9)?.verdict).toBe(Verdict.WJ);
+    expect(rows.get(9)?.verdict).toBe(Verdict.Q);
   });
 
   it('gives a submission back when the judge hung up while it was being claimed', async () => {
@@ -238,7 +238,7 @@ describe('JudgeService.fetch, waiting (long polling)', () => {
     const hangUp = new AbortController();
     hooks.afterClaim = () => hangUp.abort();
     expect(await service.fetch(judge, ['cpp'], { waitSec: 20, signal: hangUp.signal })).toEqual({ task: null });
-    expect(rows.get(4)).toMatchObject({ verdict: Verdict.WJ, judgeId: null });
+    expect(rows.get(4)).toMatchObject({ verdict: Verdict.Q, judgeId: null });
     expect(ids(queue)).toEqual([4]);
   });
 
@@ -247,7 +247,7 @@ describe('JudgeService.fetch, waiting (long polling)', () => {
     const hangUp = new AbortController();
     hooks.whileAssembling = () => hangUp.abort();
     expect(await service.fetch(judge, ['cpp'], { waitSec: 20, signal: hangUp.signal })).toEqual({ task: null });
-    expect(rows.get(4)).toMatchObject({ verdict: Verdict.WJ, judgeId: null });
+    expect(rows.get(4)).toMatchObject({ verdict: Verdict.Q, judgeId: null });
     expect(ids(queue)).toEqual([4]);
   });
 

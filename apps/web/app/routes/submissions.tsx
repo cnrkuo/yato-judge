@@ -26,7 +26,7 @@ import { type Column, DataTable, Pager } from '~/ui/data-table';
 import type { Route } from './+types/submissions';
 
 const verdicts = Object.values(Verdict);
-const isPending = (verdict: Verdict) => verdict === Verdict.WJ || verdict === Verdict.JUDGING;
+const isPending = (verdict: Verdict) => verdict === Verdict.Q || verdict === Verdict.JUDGING;
 
 /** The list query for a given query string — shared by the loader and the page. */
 function listInput(params: URLSearchParams) {
