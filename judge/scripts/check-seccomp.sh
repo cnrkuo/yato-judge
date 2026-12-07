@@ -27,7 +27,7 @@ run() { # run <entrypoint> [args…]
 echo "check-seccomp: (a) judge-selftest under $profile"
 output="$(run judge-selftest 2>&1)" || true
 printf '%s\n' "$output" | tail -4
-printf '%s\n' "$output" | grep -Eq '\| 0 failed \|' || { echo "check-seccomp: FAIL: self-test failed" >&2; exit 1; }
+printf '%s\n' "$output" | grep -q '^judge-selftest: 0 failed$' || { echo "check-seccomp: FAIL: self-test failed" >&2; exit 1; }
 
 echo "check-seccomp: (b) add_key is still denied"
 errno="$(run python3 -c '

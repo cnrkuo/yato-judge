@@ -3,35 +3,47 @@ RUN sed -i 's|http://deb.debian.org/debian$|http://opensource.nchc.org.tw/debian
   /etc/apt/sources.list.d/debian.sources \
   && echo 'Acquire::Retries "5";' > /etc/apt/apt.conf.d/80-retries
 
-FROM base AS build
+# nsjail and testlib.h, fetched by pinned commit.
+FROM base AS fetch
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
-  ca-certificates cmake g++ make git pkg-config libssl-dev \
-  bison flex protobuf-compiler libprotobuf-dev libnl-route-3-dev
+  ca-certificates curl g++ make git pkg-config bison flex protobuf-compiler libprotobuf-dev libnl-route-3-dev
 COPY judge/scripts/install-nsjail.sh /tmp/install-nsjail.sh
+# renovate: datasource=github-tags depName=MikeMirzayanov/testlib tag=0.9.41
+ARG TESTLIB_COMMIT=68f9f300b6abebec82d2a68d8ca04394f2664fb6
 RUN --mount=type=secret,id=ca \
   if [ -s /run/secrets/ca ]; then cp /run/secrets/ca /usr/local/share/ca-certificates/build-ca.crt && update-ca-certificates; fi && \
-  PREFIX=/opt/nsjail /tmp/install-nsjail.sh
-WORKDIR /src
-COPY judge/CMakeLists.txt judge/
-COPY judge/src judge/src
-COPY judge/tests judge/tests
-ARG JUDGE_COVERAGE=OFF
-RUN cmake -S judge -B build -DCMAKE_BUILD_TYPE=Release -DJUDGE_COVERAGE="$JUDGE_COVERAGE" \
-  && cmake --build build -j"$(nproc)"
+  PREFIX=/opt/nsjail /tmp/install-nsjail.sh && \
+  curl -fsSL --retry 5 -o /opt/testlib.h \
+    "https://raw.githubusercontent.com/MikeMirzayanov/testlib/$TESTLIB_COMMIT/testlib.h"
+
+# The daemon, the in-jail init (static: it needs nothing from the jail's
+# /usr) and the integration tests, which judge-selftest runs in the image.
+FROM docker.io/library/golang:1.27.4-trixie@sha256:0265811751813d84b20ece57dc7af6c2f9832595c5e8dc3d138f05aca9f9bf28 AS build
+ENV CGO_ENABLED=0 GOTOOLCHAIN=local GOFLAGS=-trimpath
+WORKDIR /src/judge
+COPY judge/go.mod ./
+COPY judge/cmd cmd
+COPY judge/internal internal
+COPY judge/init init
+RUN go build -o /out/yato-judge ./cmd/yato-judge \
+  && gcc -static -O2 -Wall -Wextra -Werror -o /out/yato-init init/yato-init.c \
+  && for package in cgroup runner sandbox; do go test -c -o "/out/tests/$package.test" "./internal/$package"; done
 
 FROM base AS exec
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
   gcc g++ libc6-dev clang libc++-dev libc++abi-dev python3 \
-  libprotobuf32t64 libnl-route-3-200 libssl3t64 ca-certificates \
+  libprotobuf32t64 libnl-route-3-200 ca-certificates \
   && rm -rf /var/lib/apt/lists/*
 RUN groupadd --system --gid 10001 judge \
   && useradd --system --uid 10001 --gid 10001 --create-home --home-dir /home/judge --shell /usr/sbin/nologin judge \
   && mkdir -p /var/lib/yato-judge /usr/local/share/yato-judge \
   && chown judge:judge /var/lib/yato-judge
-COPY --from=build /opt/nsjail/bin/nsjail /usr/local/bin/nsjail
-COPY --from=build /src/build/yato-judge /usr/local/bin/yato-judge
-COPY --from=build /src/build/judge_tests /usr/local/bin/judge-selftest
-COPY --from=build /src/build/testlib.h /usr/local/share/yato-judge/testlib.h
+COPY --from=fetch /opt/nsjail/bin/nsjail /usr/local/bin/nsjail
+COPY --from=fetch /opt/testlib.h /usr/local/share/yato-judge/testlib.h
+COPY --from=build /out/yato-judge /usr/local/bin/yato-judge
+COPY --from=build /out/yato-init /usr/local/libexec/yato-judge/yato-init
+COPY --from=build /out/tests /usr/local/libexec/yato-judge/tests
+COPY --chmod=0755 judge/scripts/judge-selftest.sh /usr/local/bin/judge-selftest
 ENV YATO_TESTLIB=/usr/local/share/yato-judge/testlib.h
 ENV YATO_API_URL=http://api:3001
 COPY --chmod=0755 judge/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
@@ -39,13 +51,13 @@ VOLUME /var/lib/yato-judge
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 CMD ["yato-judge"]
 
-# judge/scripts/coverage.sh builds this with JUDGE_COVERAGE=ON: the self-test
-# writes its .gcda counts next to the build's .gcno files, for gcovr, which
-# also reads the headers the judge was built with.
+# judge/scripts/coverage.sh runs every test here, unit and integration, with
+# the Go toolchain and the module's source, as the judge's uid.
 FROM exec AS coverage
-RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends gcovr libssl-dev \
-  && rm -rf /var/lib/apt/lists/*
-COPY --from=build --chown=judge:judge /src /src
+COPY --from=build /usr/local/go /usr/local/go
+ENV PATH=/usr/local/go/bin:$PATH GOCACHE=/tmp/go-cache GOTOOLCHAIN=local CGO_ENABLED=0 GOFLAGS=-buildvcs=false
+COPY --from=build /src/judge /src/judge
+COPY judge/config.example.json /src/judge/
 
 # The default target: the release image.
 FROM exec

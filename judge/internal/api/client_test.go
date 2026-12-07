@@ -1,0 +1,264 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/cnrkuo/yato-judge/judge/internal/judge"
+)
+
+// fakeAPI answers every request with handle and records the last one.
+type fakeAPI struct {
+	server *httptest.Server
+	path   string
+	auth   string
+	body   map[string]any
+}
+
+func newFakeAPI(t *testing.T, handle func(w http.ResponseWriter, r *http.Request)) *fakeAPI {
+	t.Helper()
+	api := &fakeAPI{}
+	api.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		api.path, api.auth = r.URL.Path, r.Header.Get("Authorization")
+		data, _ := io.ReadAll(r.Body)
+		api.body = nil
+		_ = json.Unmarshal(data, &api.body)
+		handle(w, r)
+	}))
+	t.Cleanup(api.server.Close)
+	return api
+}
+
+func reply(body string) func(http.ResponseWriter, *http.Request) {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, body)
+	}
+}
+
+func client(t *testing.T, url string, waitSec int) *Client {
+	t.Helper()
+	c, err := New(url, "secret", waitSec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+const noTask = `{"task":null}`
+
+const taskFields = `"submissionId":41,"problemId":2,"language":"cpp","code":"int main(){}","timeLimitMs":1000,` +
+	`"memoryLimitKb":65536,"testcases":[{"id":7,"ordinal":0,"inputSha256":"in","outputSha256":"out"}]`
+
+func TestNew_URLWithoutHTTPScheme_IsRefused(t *testing.T) {
+	if _, err := New("api:3001", "secret", 0); err == nil {
+		t.Error("New accepted an address without http:// or https://")
+	}
+}
+
+func TestClient_EveryCall_CarriesTheTokenUnderTheBasePath(t *testing.T) {
+	api := newFakeAPI(t, reply(noTask))
+	if _, err := client(t, api.server.URL+"/api/", 0).Fetch(context.Background(), nil); err != nil {
+		t.Fatal(err)
+	}
+	if api.path != "/api/judge/fetch" || api.auth != "Bearer secret" {
+		t.Errorf("path = %q, authorization = %q", api.path, api.auth)
+	}
+}
+
+func TestFetch_LongPolling_AsksTheAPIToWaitForTheJudgesLanguages(t *testing.T) {
+	api := newFakeAPI(t, reply(noTask))
+	if _, err := client(t, api.server.URL, 25).Fetch(context.Background(), []string{"cpp", "py3"}); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := json.Marshal(api.body)
+	if string(got) != `{"languages":["cpp","py3"],"waitSec":25}` {
+		t.Errorf("body = %s", got)
+	}
+}
+
+func TestFetch_WithoutLongPolling_DoesNotAskTheAPIToWait(t *testing.T) {
+	api := newFakeAPI(t, reply(noTask))
+	if _, err := client(t, api.server.URL, 0).Fetch(context.Background(), []string{"cpp"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, asked := api.body["waitSec"]; asked {
+		t.Errorf("body = %v, want no waitSec", api.body)
+	}
+}
+
+func TestFetch_NothingQueued_ReturnsNoTask(t *testing.T) {
+	api := newFakeAPI(t, reply(noTask))
+	task, err := client(t, api.server.URL, 0).Fetch(context.Background(), []string{"cpp"})
+	if task != nil || err != nil {
+		t.Errorf("Fetch = %v, %v; want nil, nil", task, err)
+	}
+}
+
+func TestFetch_Task_IsReadWithItsTestcasesAndChecker(t *testing.T) {
+	api := newFakeAPI(t, reply(`{"task":{`+taskFields+`,"checker":{"sha256":"abc","source":"src"},"strictOutput":true}}`))
+	task, err := client(t, api.server.URL, 0).Fetch(context.Background(), []string{"cpp"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := judge.Task{
+		SubmissionID: 41, ProblemID: 2, Language: "cpp", Code: "int main(){}", TimeLimitMs: 1000, MemoryLimitKb: 65536,
+		Testcases:    []judge.Testcase{{ID: 7, Ordinal: 0, InputSHA256: "in", OutputSHA256: "out"}},
+		Checker:      &judge.CheckerSource{SHA256: "abc", Source: "src"},
+		StrictOutput: true,
+	}
+	got, _ := json.Marshal(task)
+	wanted, _ := json.Marshal(want)
+	if string(got) != string(wanted) {
+		t.Errorf("task = %s\nwant   %s", got, wanted)
+	}
+}
+
+func TestFetch_TaskFromAnOlderAPI_HasNoCheckerAndLenientOutput(t *testing.T) {
+	api := newFakeAPI(t, reply(`{"task":{`+taskFields+`}}`))
+	task, err := client(t, api.server.URL, 0).Fetch(context.Background(), []string{"cpp"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if task.Checker != nil || task.StrictOutput {
+		t.Errorf("checker = %v, strictOutput = %v", task.Checker, task.StrictOutput)
+	}
+}
+
+func TestFetch_MalformedAnswer_IsAnError(t *testing.T) {
+	for _, body := range []string{`not json`, `{}`, `{"task":{}}`, `{"task":{"submissionId":"forty-one"}}`} {
+		api := newFakeAPI(t, reply(body))
+		_, err := client(t, api.server.URL, 0).Fetch(context.Background(), []string{"cpp"})
+		if err == nil || !strings.Contains(err.Error(), "malformed /judge/fetch response") {
+			t.Errorf("%s: error = %v", body, err)
+		}
+	}
+}
+
+func TestClient_HTTPError_SaysWhatTheAPIAnswered(t *testing.T) {
+	api := newFakeAPI(t, func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "judge disabled", http.StatusForbidden)
+	})
+	_, err := client(t, api.server.URL, 0).Fetch(context.Background(), []string{"cpp"})
+	if err == nil || !strings.Contains(err.Error(), "403") || !strings.Contains(err.Error(), "judge disabled") {
+		t.Errorf("error = %v", err)
+	}
+}
+
+func TestFetch_CancelledContext_CutsAHeldFetchShort(t *testing.T) {
+	release := make(chan struct{})
+	api := newFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
+		select { // held like a long poll
+		case <-release:
+		case <-r.Context().Done():
+		}
+	})
+	defer close(release)
+	ctx, cancel := context.WithCancel(context.Background())
+	time.AfterFunc(100*time.Millisecond, cancel)
+	started := time.Now()
+	_, err := client(t, api.server.URL, 25).Fetch(ctx, []string{"cpp"})
+	if err == nil || time.Since(started) > 2*time.Second {
+		t.Errorf("Fetch returned %v after %v; want an error within 2 s", err, time.Since(started))
+	}
+}
+
+func TestReport_IsSentWithItsResults(t *testing.T) {
+	api := newFakeAPI(t, reply(`{}`))
+	verdict := judge.CompileError
+	err := client(t, api.server.URL, 0).Report(context.Background(), judge.Report{
+		SubmissionID: 41, Verdict: &verdict, CompileMessage: "error",
+		Results: []judge.TestResult{{TestcaseID: 7, Verdict: judge.Accepted, TimeMs: 12, MemoryKb: 3400, Score: 1, Message: "ok"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ := json.Marshal(api.body)
+	want := `{"compileMessage":"error","results":[{"memoryKb":3400,"message":"ok","score":1,"testcaseId":7,` +
+		`"timeMs":12,"verdict":20}],"submissionId":41,"verdict":70}`
+	if api.path != "/judge/report" || string(got) != want {
+		t.Errorf("POST %s %s\nwant /judge/report %s", api.path, got, want)
+	}
+}
+
+func TestReport_WithoutAVerdict_LeavesItOut(t *testing.T) {
+	api := newFakeAPI(t, reply(`{}`))
+	if err := client(t, api.server.URL, 0).Report(context.Background(), judge.Report{SubmissionID: 41}); err != nil {
+		t.Fatal(err)
+	}
+	if _, sent := api.body["verdict"]; sent || api.body["results"] == nil {
+		t.Errorf("body = %v, want no verdict and an empty results list", api.body)
+	}
+}
+
+func TestReport_LongMessages_AreCutOnACharacterBoundary(t *testing.T) {
+	api := newFakeAPI(t, reply(`{}`))
+	long := strings.Repeat("é", 9000) // 18,000 bytes
+	err := client(t, api.server.URL, 0).Report(context.Background(), judge.Report{
+		SubmissionID: 41, CompileMessage: long, Results: []judge.TestResult{{Message: long}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	compile := api.body["compileMessage"].(string)
+	message := api.body["results"].([]any)[0].(map[string]any)["message"].(string)
+	if compile != strings.Repeat("é", 8000)+"\n[truncated]" || message != strings.Repeat("é", 500)+"\n[truncated]" {
+		t.Errorf("compile message %d bytes, result message %d bytes", len(compile), len(message))
+	}
+}
+
+func TestReport_InvalidUTF8_IsReplacedNotRefused(t *testing.T) {
+	api := newFakeAPI(t, reply(`{}`))
+	err := client(t, api.server.URL, 0).Report(context.Background(), judge.Report{SubmissionID: 41, CompileMessage: "a\xffb"})
+	if err != nil || api.body["compileMessage"] != "a�b" {
+		t.Errorf("error = %v, compileMessage = %q", err, api.body["compileMessage"])
+	}
+}
+
+func TestProgress_SendsTheResultWithItsOrdinalAndTheTotal(t *testing.T) {
+	api := newFakeAPI(t, reply(`{}`))
+	err := client(t, api.server.URL, 0).Progress(context.Background(), 41, 2, 5,
+		judge.TestResult{TestcaseID: 9, Verdict: judge.WrongAnswer})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ := json.Marshal(api.body)
+	want := `{"result":{"memoryKb":0,"message":"","ordinal":2,"score":0,"testcaseId":9,"timeMs":0,"verdict":30},` +
+		`"submissionId":41,"total":5}`
+	if api.path != "/judge/progress" || string(got) != want {
+		t.Errorf("POST %s %s\nwant /judge/progress %s", api.path, got, want)
+	}
+}
+
+func TestDownloadTestdata_SavesTheFileAskedFor(t *testing.T) {
+	api := newFakeAPI(t, reply("1 2\n"))
+	destination := filepath.Join(t.TempDir(), "hash")
+	if err := client(t, api.server.URL, 0).DownloadTestdata(context.Background(), 7, "input", destination); err != nil {
+		t.Fatal(err)
+	}
+	saved, _ := os.ReadFile(destination)
+	asked, _ := json.Marshal(api.body)
+	if string(saved) != "1 2\n" || string(asked) != `{"kind":"input","testcaseId":7}` {
+		t.Errorf("saved %q after asking %s", saved, asked)
+	}
+}
+
+func TestDownloadTestdata_Failure_LeavesNothingInTheCache(t *testing.T) {
+	api := newFakeAPI(t, func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "gone", http.StatusNotFound)
+	})
+	dir := t.TempDir()
+	err := client(t, api.server.URL, 0).DownloadTestdata(context.Background(), 7, "input", filepath.Join(dir, "hash"))
+	entries, _ := os.ReadDir(dir)
+	if err == nil || len(entries) != 0 {
+		t.Errorf("error = %v, %d files left", err, len(entries))
+	}
+}
