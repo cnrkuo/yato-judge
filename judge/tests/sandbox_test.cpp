@@ -170,6 +170,26 @@ TEST_CASE("without a memory cgroup, an address-space limit bounds memory") {
   CHECK(reserved.exit_code != 0);
 }
 
+TEST_CASE("without a memory cgroup, a program may start threads beside much memory") {
+  auto settings = judge::testing::sandbox_settings();
+  settings.memory_cgroup.reset();
+  const judge::testing::ScopedSandbox rlimits_only(settings);
+  const Jail jail("sandbox-threads");
+  // Each thread's stack is reserved address space, which the rlimit counts.
+  RunSpec spec = jail.shell("");
+  spec.argv = {"/usr/bin/python3", "-c", R"(import threading
+held = bytearray(64 << 20)
+threads = [threading.Thread(target=sum, args=(range(1000),)) for _ in range(8)]
+for thread in threads: thread.start()
+for thread in threads: thread.join()
+print(len(threads))
+)"};
+  const RunResult result = run(spec);
+  INFO(jail.out());
+  CHECK(result.status == Status::Exited);
+  CHECK(jail.out() == "8\n");
+}
+
 TEST_CASE("the syscall policy kills escape attempts and fails sockets softly") {
   const Jail jail("sandbox-seccomp");
   const RunResult escape = jail.run_shell("exec unshare -U true");

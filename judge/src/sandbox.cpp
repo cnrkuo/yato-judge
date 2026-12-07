@@ -13,6 +13,7 @@
 
 #include <fcntl.h>
 #include <poll.h>
+#include <sys/mman.h>
 #include <sys/prctl.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
@@ -38,6 +39,15 @@ constexpr const char* kInitPath = "/.yato-init";
 constexpr int kStatusFd = 3;
 /** nsjail logs to this descriptor; the judge reads it only when something failed. */
 constexpr int kLogFd = 4;
+/** nsjail reads `kNsjailConfig` from this descriptor. */
+constexpr int kConfigFd = 5;
+/**
+ * What nsjail takes from a config file rather than its flags. Release 3.6
+ * multiplies `--rlimit_stack inf` into a finite 16 EiB, which glibc would
+ * then reserve for every new thread. Unlimited, the main thread grows its
+ * stack within the memory limit, and threads get glibc's small default.
+ */
+constexpr std::string_view kNsjailConfig = "rlimit_stack_type: INF\n";
 /** How nsjail reports a jail it had to kill (shell convention: 128 + signal). */
 constexpr int kKilledStatus = 128 + SIGKILL;
 /**
@@ -208,7 +218,9 @@ std::vector<std::string> nsjail_args(const RunSpec& spec) {
   // Flag/value pairs share a line.
   // clang-format off
   std::vector<std::string> args = {
-      g_settings.nsjail, "--mode", "o",
+      // A config file resets every flag before it.
+      g_settings.nsjail, "--config", "/proc/self/fd/" + std::to_string(kConfigFd),
+      "--mode", "o",
       "--log_fd", std::to_string(kLogFd),
       // nsjail lowers priority by default; judged timings must not depend on it.
       "--nice_level", "0",
@@ -217,7 +229,6 @@ std::vector<std::string> nsjail_args(const RunSpec& spec) {
       "--group", gid + ":" + outer_gid + ":1",
       // nsjail's own defaults (4 GiB, 600 s, 1 MiB files, 32 files) are all replaced.
       "--rlimit_as", address_space_limit(limits),
-      "--rlimit_stack", mib(limits.memory_kb),
       // One-second granularity; the exact CPU limit is judged from the usage report.
       "--rlimit_cpu", std::to_string((limits.cpu_ms + 999) / 1000 + 1),
       "--rlimit_fsize", mib(limits.output_kb),
@@ -262,11 +273,18 @@ std::vector<std::string> nsjail_args(const RunSpec& spec) {
     write_best_effort(log_fd, "cannot open the standard streams\n");
     ::_exit(kExitSetupFailed);
   }
-  // Lift the pipes clear of 0–4 first, so no dup2 below overwrites a source.
+  int config_fd = ::memfd_create("nsjail-config", MFD_CLOEXEC);
+  if (config_fd < 0 ||
+      ::write(config_fd, kNsjailConfig.data(), kNsjailConfig.size()) != static_cast<ssize_t>(kNsjailConfig.size())) {
+    write_best_effort(log_fd, "cannot write nsjail's config\n");
+    ::_exit(kExitSetupFailed);
+  }
+  // Lift the descriptors clear of 0–5 first, so no dup2 below overwrites a source.
   status_fd = ::fcntl(status_fd, F_DUPFD_CLOEXEC, 10);
   log_fd = ::fcntl(log_fd, F_DUPFD_CLOEXEC, 10);
-  if (status_fd < 0 || log_fd < 0 || ::dup2(in, 0) < 0 || ::dup2(out, 1) < 0 || ::dup2(err, 2) < 0 ||
-      ::dup2(status_fd, kStatusFd) < 0 || ::dup2(log_fd, kLogFd) < 0) {
+  config_fd = ::fcntl(config_fd, F_DUPFD_CLOEXEC, 10);
+  if (status_fd < 0 || log_fd < 0 || config_fd < 0 || ::dup2(in, 0) < 0 || ::dup2(out, 1) < 0 || ::dup2(err, 2) < 0 ||
+      ::dup2(status_fd, kStatusFd) < 0 || ::dup2(log_fd, kLogFd) < 0 || ::dup2(config_fd, kConfigFd) < 0) {
     ::_exit(kExitSetupFailed);
   }
   std::vector<char*> argv;

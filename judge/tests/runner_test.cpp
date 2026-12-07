@@ -200,6 +200,44 @@ print(a + b)
   }
 }
 
+TEST_CASE("the main thread may recurse as deep as the memory limit allows") {
+  // About 100 MiB of stack, well past the usual 8 MiB.
+  const char* const deep = R"(#include <stdio.h>
+static long depth(long n) {
+  volatile char pad[64];
+  pad[0] = (char)n;
+  return n == 0 ? 0 : depth(n - 1) + (pad[0] & 1);
+}
+int main(void) {
+  long long a, b;
+  if (scanf("%lld %lld", &a, &b) != 2) return 1;
+  if (depth(1000000) != 500000) return 2;
+  printf("%lld\n", a + b);
+  return 0;
+}
+)";
+  const char* const endless = R"(#include <stdio.h>
+static long depth(long n) {
+  volatile char pad[64];
+  pad[0] = (char)n;
+  return depth(n + 1) + (pad[0] & 1);
+}
+int main(void) { printf("%ld\n", depth(0)); }
+)";
+  Bench bench("runner-recursion");
+  const Report report = bench.runner.judge(bench.task("c", deep, kSums));
+  REQUIRE(report.results.size() == 2);
+  for (const auto& result : report.results) {
+    CAPTURE(result.message);
+    CHECK(result.verdict == Verdict::Accepted);
+  }
+  const Report overflow = bench.runner.judge(bench.task("c", endless, {{"", ""}}));
+  REQUIRE(overflow.results.size() == 1);
+  const Verdict verdict = overflow.results[0].verdict;
+  CAPTURE(overflow.results[0].message);
+  CHECK((verdict == Verdict::RuntimeError || verdict == Verdict::MemoryLimitExceeded));
+}
+
 TEST_CASE("the runner gives each testcase its own verdict") {
   Bench bench("runner-mixed");
   // Right on the first testcase only.
