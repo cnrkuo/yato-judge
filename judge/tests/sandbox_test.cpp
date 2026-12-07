@@ -209,6 +209,37 @@ TEST_CASE("the program is alone: no network but loopback, no other processes, no
   CHECK_FALSE(fs::exists(jail.box / "straggler"));
 }
 
+TEST_CASE("the program cannot write the report the init gives the judge") {
+  const Jail jail("sandbox-report");
+  // The init runs as the program's uid; were it dumpable, its report pipe
+  // would be open to the program at /proc/1/fd/3. Zeros read as "exited
+  // with 0, used nothing".
+  const RunResult forged = jail.run_shell("head -c 4096 /dev/zero > /proc/1/fd/3; exit 3");
+  CHECK(forged.status == Status::Exited);
+  CHECK(forged.exit_code == 3);
+}
+
+TEST_CASE("CPU time spent in processes the program never waits for counts") {
+  const Jail jail("sandbox-workers");
+  // A worker burns a second of CPU and leaves; the program waits for word
+  // from it, not for it, so the worker is reaped only after the program ends.
+  RunSpec spec = jail.shell("");
+  spec.argv = {"/usr/bin/python3", "-c", R"(import os, time
+r, w = os.pipe()
+if os.fork() == 0:
+    end = time.process_time() + 1.0
+    while time.process_time() < end:
+        pass
+    os.write(w, b'x')
+    os._exit(0)
+os.read(r, 1)
+)"};
+  spec.limits.cpu_ms = 500;
+  const RunResult result = run(spec);
+  INFO(result.error);
+  CHECK(result.status == Status::TimeLimit);
+}
+
 TEST_CASE("the sandbox refuses a run it cannot describe") {
   const RunResult result = run(RunSpec{});
   CHECK(result.status == Status::InternalError);

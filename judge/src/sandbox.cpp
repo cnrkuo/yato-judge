@@ -440,6 +440,10 @@ int init_main(int argc, char** argv) {
   if (argc < 4) return kExitInitFailed;
   const int report_fd = std::atoi(argv[2]);
   ::fcntl(report_fd, F_SETFD, FD_CLOEXEC);
+  // The program runs as this process's uid. Were this process dumpable, the
+  // program could open /proc/1/fd/<report_fd> and write a report of its own
+  // before this one. (exec makes the program dumpable again; that is fine.)
+  if (::prctl(PR_SET_DUMPABLE, 0) != 0) return kExitInitFailed;
 
   const pid_t child = ::fork();
   if (child < 0) return kExitInitFailed;
@@ -449,12 +453,26 @@ int init_main(int argc, char** argv) {
     write_best_effort(STDERR_FILENO, message);
     ::_exit(kExitCannotExecute);
   }
-  // As PID 1 this process also inherits every orphan; only the program's own
-  // status matters, and the namespace takes the rest down when it exits.
+  // As PID 1 this process also inherits every orphan, reaped here as they
+  // come. The program's own status is the run's.
   ExitReport report{};
-  while (::wait4(child, &report.status, 0, &report.usage) < 0) {
-    if (errno != EINTR) return kExitInitFailed;
+  for (;;) {
+    int status = 0;
+    const pid_t reaped = ::wait(&status);
+    if (reaped == child) {
+      report.status = status;
+      break;
+    }
+    if (reaped < 0 && errno != EINTR) return kExitInitFailed;
   }
+  // Whatever the program leaves running goes down with it, and everything is
+  // reaped before usage is read: CPU time and memory of processes the program
+  // never waited for count too, or a solution could hand its work to such
+  // processes and report almost none of it.
+  ::kill(-1, SIGKILL);
+  while (::wait(nullptr) > 0 || errno == EINTR) {
+  }
+  ::getrusage(RUSAGE_CHILDREN, &report.usage);
   write_best_effort(report_fd, &report, sizeof report);
   return 0;
 }
