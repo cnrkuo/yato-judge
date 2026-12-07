@@ -30,7 +30,7 @@ import (
 
 // Testdata downloads testcase files; api.Client in production.
 type Testdata interface {
-	DownloadTestdata(ctx context.Context, testcaseID int, kind, destination string) error
+	DownloadTestdata(ctx context.Context, testcaseID int, kind, hash, destination string) error
 }
 
 // Runner judges tasks.
@@ -163,7 +163,7 @@ func (r *Runner) testdata(testcase judge.Testcase, kind, hash string) (string, e
 	if _, err := os.Stat(path); err == nil {
 		return path, nil
 	}
-	if err := r.api.DownloadTestdata(context.Background(), testcase.ID, kind, path); err != nil {
+	if err := r.api.DownloadTestdata(context.Background(), testcase.ID, kind, hash, path); err != nil {
 		return "", err
 	}
 	return path, nil

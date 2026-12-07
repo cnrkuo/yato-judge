@@ -6,6 +6,8 @@ package api
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -55,8 +57,8 @@ func newClient(baseURL, token string, fetchWaitSec int, timeout time.Duration) *
 
 // post sends body as JSON to procedure and returns the response, which the
 // caller must close. A status outside 2xx is an error. The API may stay
-// silent for at most c.timeout at a time, before it answers or between two
-// reads of its answer: a large testdata file may take far longer in all.
+// silent for at most c.timeout at a time, before it answers or within one
+// read of its answer: a large testdata file may take far longer in all.
 func (c *Client) post(ctx context.Context, procedure string, body any) (*http.Response, error) {
 	// encoding/json replaces invalid UTF-8 (e.g. in compiler output) rather than failing.
 	data, err := json.Marshal(body)
@@ -73,7 +75,7 @@ func (c *Client) post(ctx context.Context, procedure string, body any) (*http.Re
 		request.Header.Set("Content-Type", "application/json")
 		var response *http.Response
 		if response, err = c.http.Do(request); err == nil {
-			timer.Reset(c.timeout) // the answer has begun
+			timer.Stop() // the answer has begun; each read times its own wait
 			response.Body = &watchedBody{response.Body, timer, c.timeout, cancel}
 			return checkStatus(url, response)
 		}
@@ -95,6 +97,8 @@ func checkStatus(url string, response *http.Response) (*http.Response, error) {
 }
 
 // watchedBody is an answer whose every read gives the API another timeout.
+// Only the reads are timed: what the caller does between them (writing to a
+// slow disk) is no silence of the API's.
 type watchedBody struct {
 	io.ReadCloser
 	timer   *time.Timer
@@ -103,8 +107,9 @@ type watchedBody struct {
 }
 
 func (b *watchedBody) Read(p []byte) (int, error) {
-	n, err := b.ReadCloser.Read(p)
 	b.timer.Reset(b.timeout)
+	n, err := b.ReadCloser.Read(p)
+	b.timer.Stop()
 	return n, err
 }
 
@@ -188,10 +193,12 @@ func parseTask(data []byte) (*judge.Task, error) {
 	return &task, nil
 }
 
+// requireFields says which of names object lacks; null counts as absent
+// (Go would decode it as a zero value: no testcases, a time limit of 0).
 func requireFields(object map[string]json.RawMessage, names []string) error {
 	for _, name := range names {
-		if _, ok := object[name]; !ok {
-			return fmt.Errorf("%q is missing", name)
+		if value, ok := object[name]; !ok || string(value) == "null" {
+			return fmt.Errorf("%q is missing or null", name)
 		}
 	}
 	return nil
@@ -247,11 +254,12 @@ func (c *Client) Report(ctx context.Context, report judge.Report) error {
 	return err
 }
 
-// DownloadTestdata saves one testcase file ("input" or "output") at
-// destination. It streams to a temporary file of its own and renames it, so
-// a failure never leaves a truncated file in the cache, and judges sharing
-// the cache never write to the same file.
-func (c *Client) DownloadTestdata(ctx context.Context, testcaseID int, kind, destination string) error {
+// DownloadTestdata saves one testcase file ("input" or "output"), whose
+// SHA-256 is hash, at destination. It streams to a temporary file of its own
+// and renames it only once the content matches hash, so the cache never holds
+// a truncated or wrong file, and judges sharing the cache never write to the
+// same file.
+func (c *Client) DownloadTestdata(ctx context.Context, testcaseID int, kind, hash, destination string) error {
 	response, err := c.post(ctx, "/judge/testdata", map[string]any{"testcaseId": testcaseID, "kind": kind})
 	if err != nil {
 		return err
@@ -262,9 +270,13 @@ func (c *Client) DownloadTestdata(ctx context.Context, testcaseID int, kind, des
 		return fmt.Errorf("cannot write in %s: %w", filepath.Dir(destination), err)
 	}
 	partial := file.Name()
-	_, err = io.Copy(file, response.Body)
+	digest := sha256.New()
+	_, err = io.Copy(io.MultiWriter(file, digest), response.Body)
 	if closeErr := file.Close(); err == nil {
 		err = closeErr
+	}
+	if got := hex.EncodeToString(digest.Sum(nil)); err == nil && got != hash {
+		err = fmt.Errorf("its SHA-256 is %s, not %s", got, hash)
 	}
 	if err == nil {
 		err = os.Rename(partial, destination)

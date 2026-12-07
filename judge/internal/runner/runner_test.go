@@ -25,7 +25,7 @@ type fakeAPI struct {
 	downloads int
 }
 
-func (a *fakeAPI) DownloadTestdata(_ context.Context, testcaseID int, kind, destination string) error {
+func (a *fakeAPI) DownloadTestdata(_ context.Context, testcaseID int, kind, _, destination string) error {
 	a.downloads++
 	content, ok := a.files[fmt.Sprintf("%d/%s", testcaseID, kind)]
 	if !ok {
