@@ -4,17 +4,14 @@ import { NestFactory } from '@nestjs/core';
 import { type NestNodeApplication, NodeAdapter } from '@nestjs/platform-node';
 import { AppModule } from './app.module.js';
 import { limitRequestBodies } from './common/body-limit.js';
-import { TRUSTED_PROXIES } from './common/client-address.js';
 import { config } from './config.js';
 
 const MiB = 1024 * 1024;
 
 async function bootstrap() {
-  const adapter = new NodeAdapter({
-    // `request.ip` is the client the web server forwards in X-Forwarded-For,
-    // believed only from a loopback or private address like its own.
-    trustProxy: TRUSTED_PROXIES,
-  });
+  // No `trustProxy`: which client the web server forwards is for
+  // `clientAddressOf` to decide, which believes the web server alone.
+  const adapter = new NodeAdapter();
   // oRPC reads and parses request bodies itself (JSON and multipart
   // uploads), so no body parser may touch the stream.
   const app = await NestFactory.create<NestNodeApplication>(AppModule, adapter, { bodyParser: false });

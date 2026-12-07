@@ -1,23 +1,45 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { isIP } from 'node:net';
+import { config } from '../config.js';
+
+/** The header the web server sends `PROXY_SECRET` in, next to `X-Forwarded-For`. */
+export const PROXY_SECRET_HEADER = 'x-proxy-secret';
+
+type Request = { headers: Record<string, string | string[] | undefined>; socket: { remoteAddress?: string } };
 
 /**
- * The peers whose `X-Forwarded-For` the HTTP adapter believes (its
- * `trustProxy`), as `@fastify/proxy-addr` presets: loopback (127.0.0.0/8, ::1), link-local
- * (169.254.0.0/16, fe80::/10) and private networks (10.0.0.0/8,
- * 172.16.0.0/12, 192.168.0.0/16, fc00::/7). The web server runs on such an
- * address and forwards the address of its own client; from anyone else the
- * header could say anything, so their own address is taken instead. The same
- * set as `trusted()` in apps/web/app/server.ts.
+ * The address of the client behind a request. The web server forwards its
+ * visitor's address in `X-Forwarded-For`, which is believed only from the
+ * web server: with `PROXY_SECRET` set, from requests that carry it (the web
+ * server's container has some private address, and so do lab machines that
+ * can reach a published API port); without it, from loopback only (the web
+ * server on this host). Everyone else, judges included, is taken at their
+ * own address, as is a peer that forwards something that is not an address.
  */
-export const TRUSTED_PROXIES = ['loopback', 'linklocal', 'uniquelocal'];
+export function clientAddressOf(request: Request, secret: string = config.proxySecret): string {
+  const peer = request.socket.remoteAddress ?? '';
+  const believed = secret ? sameSecret(request.headers[PROXY_SECRET_HEADER], secret) : isLoopback(peer);
+  if (!believed) return peer;
+  // The right-most entry is the one the web server wrote.
+  const forwarded = header(request.headers['x-forwarded-for'])?.split(',').at(-1)?.trim() ?? '';
+  return isIP(forwarded) ? forwarded : peer;
+}
 
-/**
- * The address of the client behind a request: `request.ip` (see
- * `TRUSTED_PROXIES`), unless a trusted peer forwarded something that is not
- * an IP address, which the adapter takes as it is; then the peer's own.
- */
-export function clientAddressOf(request: { ip?: string; socket: { remoteAddress?: string } }): string {
-  return request.ip && isIP(request.ip) ? request.ip : (request.socket.remoteAddress ?? '');
+function header(value: string | string[] | undefined): string | undefined {
+  return typeof value === 'string' ? value : undefined;
+}
+
+function sameSecret(sent: string | string[] | undefined, secret: string): boolean {
+  const given = header(sent);
+  if (given === undefined) return false;
+  // Digests have one length, which timingSafeEqual needs; the secret's own is not given away.
+  const digest = (text: string) => createHash('sha256').update(text).digest();
+  return timingSafeEqual(digest(given), digest(secret));
+}
+
+function isLoopback(address: string): boolean {
+  const ip = address.replace(/^::ffff:(?=\d+\.\d+\.\d+\.\d+$)/, '');
+  return ip === '::1' || (isIP(ip) === 4 && ip.startsWith('127.'));
 }
 
 /**

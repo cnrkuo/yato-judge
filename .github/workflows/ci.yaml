@@ -35,6 +35,7 @@ jobs:
           POSTGRES_PASSWORD: ci
           RABBITMQ_PASSWORD: ci
           SESSION_SECRET: ci
+          PROXY_SECRET: yato_proxy_ci_only_0123456789abcdef0123456789
           JUDGE_TOKEN: yato_judge_ci_only_0123456789abcdef0123456789
       - name: Judge container privileges
         run: sh judge/scripts/check-container.sh static compose.prod.yaml
@@ -42,6 +43,7 @@ jobs:
           POSTGRES_PASSWORD: ci
           RABBITMQ_PASSWORD: ci
           SESSION_SECRET: ci
+          PROXY_SECRET: yato_proxy_ci_only_0123456789abcdef0123456789
           JUDGE_TOKEN: yato_judge_ci_only_0123456789abcdef0123456789
 
   stack:

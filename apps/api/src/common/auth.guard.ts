@@ -35,7 +35,7 @@ export const CurrentActor = createParamDecorator((_: unknown, context: Execution
 
 /**
  * Injects the client's address: the one the web server forwards when the
- * request comes through it (see `TRUSTED_PROXIES`), else the peer's own.
+ * request comes through it (see `clientAddressOf`), else the peer's own.
  */
 export const ClientAddress = createParamDecorator((_: unknown, context: ExecutionContext): string => {
   return clientAddressOf(context.switchToHttp().getRequest<NodeRequest>());

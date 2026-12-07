@@ -40,6 +40,7 @@ services:
       DATABASE_URL: postgres://yato:${POSTGRES_PASSWORD}@postgres:5432/yato
       RABBITMQ_URL: amqp://yato:${RABBITMQ_PASSWORD}@rabbitmq:5672
       BUNDLED_JUDGE_TOKEN: ${JUDGE_TOKEN:?run docker/prod.sh to create .env.production}
+      PROXY_SECRET: ${PROXY_SECRET:?run docker/prod.sh to add it to .env.production}
       JUDGE_TIMEOUT_SEC: ${JUDGE_TIMEOUT_SEC:-600}
       SUBMIT_INTERVAL_SEC: ${SUBMIT_INTERVAL_SEC:-60}
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-256}
@@ -60,6 +61,7 @@ services:
     environment:
       API_URL: http://api:3001
       SESSION_SECRET: ${SESSION_SECRET:?run docker/prod.sh to create .env.production}
+      PROXY_SECRET: ${PROXY_SECRET:?run docker/prod.sh to add it to .env.production}
       SITE_NAME: ${SITE_NAME:-YATO Judge}
       SITE_TIMEZONE: ${SITE_TIMEZONE:-Asia/Taipei}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}

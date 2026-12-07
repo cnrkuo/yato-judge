@@ -1,5 +1,5 @@
 import { currentClientAddress } from '~/lib/client-address.server';
-import { apiUrl } from '~/lib/orpc';
+import { apiUrl, forwardingHeaders } from '~/lib/orpc';
 import { getToken } from '~/lib/session.server';
 import type { Route } from './+types/rpc';
 
@@ -40,8 +40,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (token) headers.set('Authorization', `Bearer ${token}`);
   // The API believes X-Forwarded-For from this server: send the address the
   // server resolved, never the one the browser sent.
-  const address = currentClientAddress();
-  if (address) headers.set('X-Forwarded-For', address);
+  for (const [name, value] of Object.entries(forwardingHeaders(currentClientAddress()))) headers.set(name, value);
 
   const upstream = await fetch(`${apiUrl()}/${procedure}`, {
     method: 'POST',

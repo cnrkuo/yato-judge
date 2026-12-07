@@ -1,5 +1,12 @@
 import { resolve } from 'node:path';
 
+/** A secret from the environment: empty when unset, else at least 32 characters. */
+function secret(name: string): string {
+  const value = process.env[name] ?? '';
+  if (value !== '' && value.length < 32) throw new Error(`${name} must be at least 32 characters long`);
+  return value;
+}
+
 function int(name: string, fallback: number): number {
   const raw = process.env[name];
   if (raw === undefined || raw === '') return fallback;
@@ -34,5 +41,12 @@ export const config = {
    */
   bundledJudgeToken: process.env.BUNDLED_JUDGE_TOKEN ?? '',
   bundledJudgeName: process.env.BUNDLED_JUDGE_NAME || 'bundled',
+  /**
+   * Shared with the web server, which sends it with the visitor's address it
+   * forwards (`X-Forwarded-For`). Unset, that address is believed from
+   * loopback only, which suits a web server on the same host and nothing
+   * else: behind Docker every visitor would seem to be the web container.
+   */
+  proxySecret: secret('PROXY_SECRET'),
   maxUploadBytes: int('MAX_UPLOAD_MB', 256) * 1024 * 1024,
 };

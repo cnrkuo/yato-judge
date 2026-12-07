@@ -44,6 +44,8 @@ services:
       DATA_DIR: /workspace/apps/api/data
       # Lets the judge service below log in. Development only.
       BUNDLED_JUDGE_TOKEN: yato_judge_development_only_not_a_secret
+      # Shared with the web service, whose forwarded visitor addresses it vouches for. Development only.
+      PROXY_SECRET: yato_proxy_development_only_not_a_secret
     ports: ["127.0.0.1:3001:3001"]
     networks: [default, judge]
     healthcheck:
@@ -67,6 +69,7 @@ services:
     environment:
       API_URL: http://api:3001
       SESSION_SECRET: development-only
+      PROXY_SECRET: yato_proxy_development_only_not_a_secret
       COOKIE_SECURE: "false"
     ports: ["127.0.0.1:3000:3000"]
     depends_on:

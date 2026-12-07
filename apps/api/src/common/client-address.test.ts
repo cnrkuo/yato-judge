@@ -2,15 +2,10 @@ import { Controller, Get, Module, Req } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { type NestNodeApplication, NodeAdapter, type NodeRequest } from '@nestjs/platform-node';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { addressKey, clientAddressOf, TRUSTED_PROXIES } from './client-address.js';
+import { addressKey, clientAddressOf } from './client-address.js';
 
 @Controller()
 class EchoController {
-  @Get('ip')
-  ip(@Req() request: NodeRequest) {
-    return request.ip;
-  }
-
   @Get('client')
   client(@Req() request: NodeRequest) {
     return clientAddressOf(request);
@@ -25,15 +20,12 @@ let adapter: NodeAdapter;
 let app: NestNodeApplication;
 
 beforeAll(async () => {
-  adapter = new NodeAdapter({ trustProxy: TRUSTED_PROXIES });
+  adapter = new NodeAdapter();
   app = await NestFactory.create<NestNodeApplication>(EchoModule, adapter, { logger: false });
   await app.init();
 });
 
 afterAll(() => app.close());
-
-const ask = (path: string, remoteAddress: string, forwardedFor: string) =>
-  adapter.inject({ method: 'GET', url: path, remoteAddress, headers: { 'x-forwarded-for': forwardedFor } });
 
 describe('addressKey', () => {
   it.each([
@@ -54,27 +46,57 @@ describe('addressKey', () => {
   });
 });
 
-describe('TRUSTED_PROXIES', () => {
+const SECRET = 'a-proxy-secret-of-forty-characters-00000';
+const request = (remoteAddress: string, headers: Record<string, string> = {}) => ({
+  headers,
+  socket: { remoteAddress },
+});
+
+describe('clientAddressOf without PROXY_SECRET', () => {
   it.each([
     ['127.0.0.1', '203.0.113.7', '203.0.113.7'],
     ['::1', '203.0.113.7', '203.0.113.7'],
-    ['172.18.0.5', '203.0.113.7', '203.0.113.7'],
-    ['fd00::5', '203.0.113.7', '203.0.113.7'],
-    ['169.254.1.1', '203.0.113.7', '203.0.113.7'],
-    ['::ffff:172.18.0.1', '203.0.113.7', '203.0.113.7'],
+    ['::ffff:127.0.0.1', '203.0.113.7', '203.0.113.7'],
+    // Lab machines and containers have private addresses too: only the web
+    // server on this very host is believed.
+    ['172.18.0.5', '203.0.113.7', '172.18.0.5'],
+    ['192.168.222.30', '192.168.222.27', '192.168.222.30'],
+    ['fd00::5', '203.0.113.7', 'fd00::5'],
+    ['169.254.1.1', '203.0.113.7', '169.254.1.1'],
     ['198.51.100.9', '203.0.113.7', '198.51.100.9'],
+    // The right-most entry is the one the web server wrote.
     ['127.0.0.1', '6.6.6.6, 203.0.113.7', '203.0.113.7'],
-  ])('from %s forwarding %s, the client is %s', async (remoteAddress, forwardedFor, ip) => {
-    expect((await ask('/ip', remoteAddress, forwardedFor)).body).toBe(ip);
+  ])('from %s forwarding %s, the client is %s', (remoteAddress, forwardedFor, ip) => {
+    expect(clientAddressOf(request(remoteAddress, { 'x-forwarded-for': forwardedFor }), '')).toBe(ip);
+  });
+
+  it('takes the peer at its own address when what it forwards is not an IP address', () => {
+    // Each such string would otherwise be a fresh rate-limit key.
+    expect(clientAddressOf(request('127.0.0.1', { 'x-forwarded-for': 'x'.repeat(8000) }), '')).toBe('127.0.0.1');
+  });
+
+  it('reads real requests', async () => {
+    const ask = (remoteAddress: string) =>
+      adapter.inject({ method: 'GET', url: '/client', remoteAddress, headers: { 'x-forwarded-for': '203.0.113.7' } });
+    expect((await ask('127.0.0.1')).body).toBe('203.0.113.7');
+    expect((await ask('172.18.0.5')).body).toBe('172.18.0.5');
   });
 });
 
-describe('clientAddressOf', () => {
-  it.each([
-    { forwarded: 'an address', forwardedFor: '203.0.113.7', ip: '203.0.113.7' },
-    // The adapter takes this for the client's address: each such string would be a fresh key.
-    { forwarded: '8 000 characters that are not an address', forwardedFor: 'x'.repeat(8000), ip: '127.0.0.1' },
-  ])('from 127.0.0.1 forwarding $forwarded, the client is $ip', async ({ forwardedFor, ip }) => {
-    expect((await ask('/client', '127.0.0.1', forwardedFor)).body).toBe(ip);
+describe('clientAddressOf with PROXY_SECRET', () => {
+  const forwarded = { 'x-forwarded-for': '203.0.113.7' };
+
+  it('believes X-Forwarded-For from any peer that sends the secret, as the web server does', () => {
+    expect(clientAddressOf(request('172.18.0.5', { ...forwarded, 'x-proxy-secret': SECRET }), SECRET)).toBe(
+      '203.0.113.7',
+    );
+  });
+
+  it('takes everyone else at their own address, loopback included', () => {
+    expect(clientAddressOf(request('192.168.222.30', forwarded), SECRET)).toBe('192.168.222.30');
+    expect(clientAddressOf(request('192.168.222.30', { ...forwarded, 'x-proxy-secret': 'guess' }), SECRET)).toBe(
+      '192.168.222.30',
+    );
+    expect(clientAddressOf(request('127.0.0.1', forwarded), SECRET)).toBe('127.0.0.1');
   });
 });

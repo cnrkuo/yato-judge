@@ -18,6 +18,19 @@ export function apiUrl(): string {
 }
 
 /**
+ * Headers that tell the API the visitor's address: `X-Forwarded-For`, and
+ * `PROXY_SECRET`, without which the API believes it from loopback only.
+ * Server side only.
+ */
+export function forwardingHeaders(clientAddress: string | undefined): Record<string, string> {
+  if (!clientAddress) return {};
+  const headers: Record<string, string> = { 'x-forwarded-for': clientAddress };
+  const secret = process.env.PROXY_SECRET;
+  if (secret) headers['x-proxy-secret'] = secret;
+  return headers;
+}
+
+/**
  * The one API client of the web app, typed end to end by the shared oRPC
  * contract. It is the same object on both sides; only its transport differs:
  *
@@ -34,9 +47,8 @@ const link = new OpenAPILink<ClientContext>(
     ? {
         url: apiUrl(),
         headers: ({ context }) => {
-          const headers: Record<string, string> = {};
+          const headers = forwardingHeaders(context.clientAddress);
           if (context.token) headers.authorization = `Bearer ${context.token}`;
-          if (context.clientAddress) headers['x-forwarded-for'] = context.clientAddress;
           return headers;
         },
       }

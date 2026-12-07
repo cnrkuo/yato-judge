@@ -52,4 +52,14 @@ describe('the /rpc gateway', () => {
     await withClientAddress('203.0.113.7', () => call('problem/listAttachments', { 'X-Forwarded-For': '6.6.6.6' }));
     expect(received.at(-1)?.['x-forwarded-for']).toBe('203.0.113.7');
   });
+
+  it('vouches for the address with PROXY_SECRET, which no browser can send in its stead', async () => {
+    process.env.PROXY_SECRET = 'a-proxy-secret-of-forty-characters-00000';
+    await withClientAddress('203.0.113.7', () => call('problem/listAttachments', { 'X-Proxy-Secret': 'forged' }));
+    expect(received.at(-1)?.['x-proxy-secret']).toBe('a-proxy-secret-of-forty-characters-00000');
+
+    delete process.env.PROXY_SECRET;
+    await withClientAddress('203.0.113.7', () => call('problem/listAttachments', { 'X-Proxy-Secret': 'forged' }));
+    expect(received.at(-1)?.['x-proxy-secret']).toBeUndefined();
+  });
 });
