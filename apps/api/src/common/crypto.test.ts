@@ -16,4 +16,13 @@ describe('passwords', () => {
     expect(await verifyPassword('definitely-not-it', legacy)).toBe(false);
     expect(await verifyPassword('x', 'garbage')).toBe(false);
   });
+
+  it('refuses every password for a stored key that is not a whole one', async () => {
+    const hash = await hashPassword('correct horse');
+    const [scheme, salt, key] = hash.split('$');
+    // Not base64 at all: decodes to nothing, and nothing equals nothing.
+    expect(await verifyPassword('anything', `${scheme}$${salt}$!!!!`)).toBe(false);
+    // Cut short: a few bytes are guessed in no time.
+    expect(await verifyPassword('anything', `${scheme}$${salt}$${key?.slice(0, 4)}`)).toBe(false);
+  });
 });
