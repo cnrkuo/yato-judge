@@ -141,8 +141,8 @@ describe('submission page, while the submission is judged', () => {
     expect(screen.queryByRole('tab', { name: /Testcases/ })).toBeNull();
   });
 
-  it('asks the API again from time to time when the live stream breaks', async () => {
-    // Only the poll's clock is faked; rendering and the stream run as usual.
+  /** Opens the page on a submission being judged, with only the poll's clock faked. */
+  async function judging() {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     onTestFinished(() => void vi.useRealTimers());
     const live = stream();
@@ -150,10 +150,25 @@ describe('submission page, while the submission is judged', () => {
     api.submission.watch.mockResolvedValue(live.events);
     await open();
     await screen.findByText(/Judging…/);
+    return live;
+  }
+  const asked = () => api.submission.get.mock.calls.length;
+
+  it('asks the API again on the poll interval when the live stream breaks', async () => {
+    const live = await judging();
     await live.fail();
-    const before = api.submission.get.mock.calls.length;
+    const before = asked();
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    const untilTheInterval = asked();
     await act(() => vi.advanceTimersByTimeAsync(1500));
-    await vi.waitFor(() => expect(api.submission.get.mock.calls.length).toBeGreaterThan(before));
+    await vi.waitFor(() => expect([untilTheInterval, asked()]).toEqual([before, before + 1]));
+  });
+
+  it('does not poll while the live stream is up', async () => {
+    await judging();
+    const before = asked();
+    await act(() => vi.advanceTimersByTimeAsync(15_000));
+    expect(asked()).toBe(before);
   });
 });
 
