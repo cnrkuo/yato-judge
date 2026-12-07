@@ -83,14 +83,14 @@ describe('admin page, IP restriction', () => {
   });
 
   it('asks to turn the restriction on when it is off', async () => {
-    const action = vi.fn(async ({ request }: { request: Request }) => {
-      const form = await request.formData();
-      return { asked: form.get('ipRestriction') };
-    });
+    let submitted: Record<string, FormDataEntryValue> | undefined;
+    const action = async ({ request }: { request: Request }) => {
+      submitted = Object.fromEntries(await request.formData());
+      return null;
+    };
     await open({ action: action as never });
     await userEvent.click(screen.getByRole('switch'));
-    await waitFor(() => expect(action).toHaveBeenCalled());
-    expect(await action.mock.results[0]?.value).toEqual({ asked: 'on' });
+    await waitFor(() => expect(submitted).toEqual({ intent: 'restriction', ipRestriction: 'on' }));
   });
 });
 

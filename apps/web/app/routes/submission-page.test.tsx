@@ -4,7 +4,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Verdict } from '@yato/contract';
 import type { ComponentProps } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { renderPage } from '~/testing/render';
 import Submission from './submission';
 
@@ -142,13 +142,18 @@ describe('submission page, while the submission is judged', () => {
   });
 
   it('asks the API again from time to time when the live stream breaks', async () => {
+    // Only the poll's clock is faked; rendering and the stream run as usual.
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    onTestFinished(() => void vi.useRealTimers());
     const live = stream();
     api.submission.get.mockResolvedValue(submission());
     api.submission.watch.mockResolvedValue(live.events);
     await open();
-    const before = api.submission.get.mock.calls.length;
+    await screen.findByText(/Judging…/);
     await live.fail();
-    await waitFor(() => expect(api.submission.get.mock.calls.length).toBeGreaterThan(before), { timeout: 3000 });
+    const before = api.submission.get.mock.calls.length;
+    await act(() => vi.advanceTimersByTimeAsync(1500));
+    await vi.waitFor(() => expect(api.submission.get.mock.calls.length).toBeGreaterThan(before));
   });
 });
 
