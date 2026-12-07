@@ -1,5 +1,7 @@
+// The ArkType configuration must load before `arktype` itself; a side-effect
+// import keeps its place when imports are sorted.
+import './arktype-config.js';
 import { eventIterator, oc, populateContractRouterPaths } from '@orpc/contract';
-// `schemas.js` loads the ArkType configuration before `arktype` itself.
 import { type } from 'arktype';
 import * as s from './schemas.js';
 

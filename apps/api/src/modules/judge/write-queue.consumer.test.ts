@@ -53,6 +53,25 @@ describe('WriteQueueConsumer', () => {
     ]);
   });
 
+  it('writes only the columns a new submission sets, whatever else the command carries', async () => {
+    const { log, apply } = setup();
+    await apply({
+      type: 'submission.create',
+      id: 7,
+      problemId: 1,
+      userId: 2,
+      language: 'c',
+      code: 'x',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      verdict: 20,
+      score: 100,
+    } as WriteCommand);
+    expect(log[1]).toEqual([
+      'insert',
+      { id: 7, problemId: 1, userId: 2, language: 'c', code: 'x', createdAt: new Date('2026-01-01T00:00:00Z') },
+    ]);
+  });
+
   it('hands judge results to the result service', async () => {
     const { log, apply } = setup();
     const report = { submissionId: 7, compileMessage: '', results: [] };

@@ -33,8 +33,10 @@ export class WriteQueueConsumer implements OnModuleInit {
   private async apply(command: WriteCommand): Promise<void> {
     switch (command.type) {
       case 'submission.create': {
-        const { type: _, createdAt, ...row } = command;
-        await this.submissions.insert({ ...row, createdAt: new Date(createdAt) });
+        // Column by column: a key the command should not carry (a verdict, a
+        // score) must not reach the row, where no judge would correct it.
+        const { id, problemId, userId, language, code, createdAt } = command;
+        await this.submissions.insert({ id, problemId, userId, language, code, createdAt: new Date(createdAt) });
         // Only now that the row exists may a judge pick it up.
         await this.judgeQueue.push(command.id, command.language);
         return;

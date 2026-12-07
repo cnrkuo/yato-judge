@@ -145,6 +145,36 @@ describe('SubmissionService.create', () => {
     ]);
   });
 
+  it('queues only the fields a user may choose; the author, id, time and verdict are its own', async () => {
+    const { submissions, published } = service(publicCode);
+    const forged = {
+      problemId: 3,
+      language: Language.C,
+      code: 'x',
+      type: 'submission.result',
+      id: 1,
+      userId: admin.id,
+      createdAt: '2000-01-01T00:00:00.000Z',
+      verdict: Verdict.AC,
+      score: 100,
+    };
+    await submissions.create(user, forged);
+    expect(published).toEqual([
+      [
+        Queue.WRITES,
+        {
+          type: 'submission.create',
+          id: 77,
+          userId: user.id,
+          problemId: 3,
+          language: Language.C,
+          code: 'x',
+          createdAt: expect.not.stringMatching(/^2000-/),
+        },
+      ],
+    ]);
+  });
+
   it('needs a user account and an open problem', async () => {
     const input = { problemId: 3, language: Language.C, code: 'x' };
     await expect(service(publicCode).submissions.create(guest, input)).rejects.toThrow(UnauthorizedError);

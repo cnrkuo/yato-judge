@@ -1,3 +1,6 @@
+// Loads the ArkType configuration before any module that imports `arktype`.
+import './arktype-config.js';
+
 export * from './contract.js';
 export * from './enums.js';
 export * from './networks.js';

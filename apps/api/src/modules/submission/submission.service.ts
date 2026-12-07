@@ -96,13 +96,17 @@ export class SubmissionService {
     try {
       // Reserve the id, queue the insert, answer. The row appears as soon as
       // the write-queue consumer gets to it (normally within milliseconds).
+      // Fields are named one by one: the consumer writes every column the
+      // command carries, so nothing the client sent may pass through unnamed.
       const id = await this.submissions.reserveId();
       await this.broker.publish(Queue.WRITES, {
         type: 'submission.create',
         id,
         userId: actor.id,
+        problemId: input.problemId,
+        language: input.language,
+        code: input.code,
         createdAt: now.toISOString(),
-        ...input,
       } satisfies WriteCommand);
       return { id };
     } catch (error) {
