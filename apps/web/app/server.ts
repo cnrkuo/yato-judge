@@ -8,6 +8,7 @@ import { createHonoServer } from 'react-router-hono-server/node';
 import { api, as } from './lib/api.server';
 import { limitRequestBodies } from './lib/body-limit.server';
 import { clientAddress, trusted, withClientAddress } from './lib/client-address.server';
+import { securityHeaders } from './lib/security-headers.server';
 
 const MiB = 1024 * 1024;
 
@@ -31,6 +32,9 @@ export default await createHonoServer({
     server.use((c, next) =>
       withClientAddress(clientAddress(getConnInfo(c).remote.address, c.req.header('X-Forwarded-For')), next),
     );
+    // Around everything after it, so every page, file and redirect gets the
+    // security headers.
+    server.use(securityHeaders());
     // Next, so nothing reads an oversized body. 2 MiB covers every form and
     // API call outside the problem editor: the largest, a submission of up
     // to 100 000 characters, is under 1 MiB even URL-encoded.
