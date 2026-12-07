@@ -83,9 +83,6 @@ async function broker() {
   return { broker: instance, connect, disconnect };
 }
 
-/** Lets the handlers the broker started without awaiting them run. */
-const settle = () => new Promise((resolve) => setImmediate(resolve));
-
 afterEach(() => {
   vi.useRealTimers();
 });
@@ -146,11 +143,12 @@ describe('MessageBroker.consume', () => {
     const { others } = await connect();
     const delivered = message('{"op":"insert"}');
     others[0]!.deliver.get(Queue.WRITES)!(delivered);
-    await settle();
-    expect({ handled, settled: others[0]!.settled }).toEqual({
-      handled: [{ op: 'insert' }],
-      settled: [{ message: delivered, outcome: 'ack' }],
-    });
+    await vi.waitFor(() =>
+      expect({ handled, settled: others[0]!.settled }).toEqual({
+        handled: [{ op: 'insert' }],
+        settled: [{ message: delivered, outcome: 'ack' }],
+      }),
+    );
   });
 
   it('retries a message whose handler fails the first time', async () => {
@@ -160,8 +158,7 @@ describe('MessageBroker.consume', () => {
     });
     const { others } = await connect();
     others[0]!.deliver.get(Queue.WRITES)!(message('{}'));
-    await settle();
-    expect(others[0]!.settled.map((s) => s.outcome)).toEqual(['requeue']);
+    await vi.waitFor(() => expect(others[0]!.settled.map((s) => s.outcome)).toEqual(['requeue']));
   });
 
   it('dead-letters a message whose handler fails again on redelivery', async () => {
@@ -171,8 +168,7 @@ describe('MessageBroker.consume', () => {
     });
     const { others } = await connect();
     others[0]!.deliver.get(Queue.WRITES)!(message('{}', { redelivered: true }));
-    await settle();
-    expect(others[0]!.settled.map((s) => s.outcome)).toEqual(['dead-letter']);
+    await vi.waitFor(() => expect(others[0]!.settled.map((s) => s.outcome)).toEqual(['dead-letter']));
   });
 
   it('starts consuming again after a reconnect', async () => {
@@ -188,8 +184,7 @@ describe('MessageBroker.consume', () => {
     const { broker: b, connect } = await broker();
     const { others } = await connect();
     b.consume(Queue.WRITES, 1, async () => undefined);
-    await settle();
-    expect(others[0]?.deliver.has(Queue.WRITES)).toBe(true);
+    await vi.waitFor(() => expect(others[0]?.deliver.has(Queue.WRITES)).toBe(true));
   });
 });
 

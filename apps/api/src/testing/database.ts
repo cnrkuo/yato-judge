@@ -28,7 +28,7 @@ export function useTestDatabase(): () => Database {
   }, 60_000);
 
   beforeEach(async () => {
-    if (!client) return;
+    if (!client) throw new Error('useTestDatabase: the database did not start; see the error of beforeAll');
     const { rows } = await client.query<{ name: string }>(
       `select quote_ident(tablename) as name from pg_tables where schemaname = 'public'`,
     );
@@ -53,10 +53,10 @@ function inserted<T>([row]: T[]): T {
 }
 
 /** Gives each inserted user a username of its own, unless the test picks one. */
-let users = 0;
+let userCount = 0;
 
 export async function insertUser(db: Database, row: Partial<typeof schema.users.$inferInsert> = {}) {
-  const username = row.username ?? `member${++users}`;
+  const username = row.username ?? `member${++userCount}`;
   return inserted(
     await db
       .insert(schema.users)

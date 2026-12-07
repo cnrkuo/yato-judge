@@ -82,7 +82,9 @@ describe('scoreboard CSV loader', () => {
       problems: [],
       rows: [row({ user: { id: 1, username } })],
     });
-    expect(lines[1]?.split(',').slice(1, -6).join(',')).toBe(field);
+    // The row starts with the rank and the username, whatever columns follow.
+    const start = `1,${field},`;
+    expect(lines[1]?.slice(0, start.length)).toBe(start);
   });
 
   it('downloads as UTF-8 that spreadsheets recognise, named after the contest', async () => {
