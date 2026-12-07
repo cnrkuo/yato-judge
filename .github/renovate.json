@@ -7,11 +7,11 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "GitHub release tag commit",
+      "description": "Pinned commit of a release tag or branch",
       "managerFilePatterns": ["/^judge/CMakeLists\\.txt$/", "/^judge/scripts/install-nsjail\\.sh$/"],
       "matchStrings": [
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\nset\\(\\w+ (?<currentDigest>[0-9a-f]{40})\\) # (?<currentValue>\\S+)",
-        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\nNSJAIL_TAG=\"(?<currentValue>[^\"]+)\"\\nNSJAIL_COMMIT=\"(?<currentDigest>[0-9a-f]{40})\""
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\nNSJAIL_BRANCH=\"(?<currentValue>[^\"]+)\"\\nNSJAIL_COMMIT=\"(?<currentDigest>[0-9a-f]{40})\""
       ]
     }
   ]
