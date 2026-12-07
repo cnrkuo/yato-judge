@@ -3,7 +3,7 @@ import type { JudgeTaskMessage } from './commands.js';
 import { MessageBroker, Queue } from './message-broker.js';
 
 /**
- * Routing key announced on the events exchange whenever a task is queued:
+ * Routing key that announces each queued task on the events exchange:
  * `judge.queued.<language>`, or `judge.queued` when the caller does not
  * have the language at hand (which wakes every waiting judge).
  */
@@ -34,7 +34,7 @@ export interface Doorbell {
  * The queue of submissions waiting for a judge machine, and the doorbell
  * that judges long-polling `/judge/fetch` wait on.
  *
- * Every task put on the queue is also announced on the events exchange,
+ * Every queued task is also announced on the events exchange,
  * with the submission's language in the routing key when it is known. Each
  * API instance hears every announcement and wakes the fetches it holds for
  * judges that can run that language. Announcements are best effort, so a
@@ -52,8 +52,8 @@ export class JudgeQueue implements OnModuleInit, BeforeApplicationShutdown {
   }
 
   /**
-   * The HTTP server waits for requests in flight before it closes, so the
-   * fetches held open are answered now, empty, rather than at their deadline.
+   * The HTTP server waits for in-flight requests before it closes, so the
+   * open fetches get an empty answer now rather than at their deadline.
    */
   beforeApplicationShutdown(): void {
     this.closing = true;
@@ -75,12 +75,10 @@ export class JudgeQueue implements OnModuleInit, BeforeApplicationShutdown {
     this.broker.announce(language ? `${QUEUED}.${language}` : QUEUED, {});
   }
 
-  /** Takes the next task, or `undefined` when the queue is empty. */
   pull(): Promise<JudgeTaskMessage | undefined> {
     return this.broker.pull<JudgeTaskMessage>(Queue.JUDGE);
   }
 
-  /** Number of tasks waiting. */
   depth(): Promise<number> {
     return this.broker.depth(Queue.JUDGE);
   }

@@ -43,7 +43,7 @@ beforeAll(async () => {
 afterAll(() => app.close());
 
 /**
- * POSTs `size` bytes streamed in small chunks without a Content-Length
+ * Streams a POST of `size` bytes in small chunks without a Content-Length
  * (`Transfer-Encoding: chunked`). `sent()` tells how many the server has
  * pulled so far.
  */

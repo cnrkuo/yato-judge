@@ -62,13 +62,13 @@ export interface ScoreboardRow {
   /** ICPC: minutes to each accepted submission plus the penalty for earlier rejected ones. */
   penalty: number;
   score: number;
-  /** Seconds from the contest start to each counted submission, summed. */
+  /** Sum of the seconds from the contest start to each counted submission. */
   solveSeconds: number;
   /** Problems this row solved first. */
   firstBloods: number;
   /** Attempts with a verdict other than AC (compile and system errors are not attempts). */
   rejected: number;
-  /** CPU time and peak memory of the counted submissions, summed. */
+  /** Summed CPU time and peak memory of the counted submissions. */
   runTimeMs: number;
   memoryKb: number;
   cells: ScoreboardCell[];

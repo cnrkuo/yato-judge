@@ -32,7 +32,7 @@ function refuse(c: Context, max: number): Response {
  * Lets the request through when its body is at most `max` bytes. A declared
  * Content-Length is trusted (Node's HTTP parser never reads past it); a body
  * without one is read as it arrives, refused as soon as it passes `max`, and
- * otherwise handed on in full.
+ * otherwise handed on whole.
  */
 async function within(max: number, c: Context, next: Next) {
   const request = c.req.raw;

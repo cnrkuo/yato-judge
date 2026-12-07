@@ -23,7 +23,7 @@ const WATCH_RECHECK_MS = 10_000;
 const isPending = (verdict: Verdict) => verdict === Verdict.WJ || verdict === Verdict.JUDGING;
 
 /**
- * Why a submission made at `now` is refused, when the previous one was at
+ * Why a submission at `now` is refused, when the previous one was at
  * `previous` and users may submit once every `intervalSec` seconds.
  */
 /**
@@ -153,7 +153,7 @@ export class SubmissionService {
 
     const own = actor.id === row.userId;
     const admin = isAdmin(actor);
-    // Whoever may read the problem — contest participants included — may see
+    // Whoever may read the problem — including contest participants — may see
     // how others did on it (the scoreboard links here); the code has its own rule.
     if (!own && !admin) {
       await this.problemService.access(actor, row.problemId).catch((error: unknown) => {
@@ -207,7 +207,7 @@ export class SubmissionService {
           continue;
         }
         const current = await this.get(actor, id);
-        // Nothing heard and nothing new: keep waiting quietly.
+        // No event and no change: keep waiting quietly.
         if (!event && current.verdict === submission.verdict && current.judgedAt === submission.judgedAt) continue;
         submission = current;
         yield { type: 'snapshot' as const, submission };

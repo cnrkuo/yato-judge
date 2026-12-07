@@ -23,8 +23,6 @@ export async function getToken(request: Request): Promise<string | undefined> {
   return typeof value === 'string' && value ? value : undefined;
 }
 
-/** `Set-Cookie` header value that starts a session. */
 export const startSession = (token: string) => sessionCookie.serialize(token);
 
-/** `Set-Cookie` header value that ends the session. */
 export const endSession = () => sessionCookie.serialize('', { maxAge: 0 });

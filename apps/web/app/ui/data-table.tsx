@@ -27,7 +27,7 @@ export interface Column<T> {
   id: string;
   /** Text label; also used in the column menu. */
   header: string;
-  /** Rich header content when the label alone is not enough. */
+  /** Rich header content when only the label is not enough. */
   headerNode?: ReactNode;
   cell: (row: T) => ReactNode;
   /** Numbers are right-aligned with tabular figures. */
@@ -57,9 +57,8 @@ interface DataTableProps<T extends RowData> {
   rowKey: (row: T) => string | number;
   /** Shown instead of the table when there are no rows. */
   empty: ReactNode;
-  /** Filters, placed at the left of the toolbar. */
+  /** Filters at the left of the toolbar. */
   toolbar?: ReactNode;
-  /** Offer a menu to show and hide columns. */
   columnMenu?: boolean;
   /** Usually a `<Pager>`. */
   footer?: ReactNode;

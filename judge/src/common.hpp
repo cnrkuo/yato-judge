@@ -28,7 +28,6 @@ enum class Verdict : int {
   JudgeError = 80,
 };
 
-/** The whole file, or nothing when it cannot be opened. */
 inline std::optional<std::string> read_file(const std::string& path) {
   const std::ifstream file(path, std::ios::binary);
   if (!file) return std::nullopt;
@@ -37,7 +36,6 @@ inline std::optional<std::string> read_file(const std::string& path) {
   return std::move(buffer).str();
 }
 
-/** printf-style formatting into a std::string. */
 [[gnu::format(printf, 1, 2)]] inline std::string format(const char* fmt, ...) {
   va_list args;
   va_start(args, fmt);

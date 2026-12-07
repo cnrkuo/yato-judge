@@ -17,7 +17,7 @@ import { describe, expect, it } from 'vitest';
 const bootstrapCss = readFileSync(createRequire(import.meta.url).resolve('bootstrap/dist/css/bootstrap.css'), 'utf8');
 const appCss = readFileSync(join(import.meta.dirname, 'app.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
-/** Custom properties declared inside the first block whose selector matches. */
+/** Custom-property declarations of the first block whose selector matches. */
 function declarations(css: string, selector: RegExp): Record<string, string> {
   const match = selector.exec(css);
   if (!match) throw new Error(`No block for ${selector}`);

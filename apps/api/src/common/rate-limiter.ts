@@ -50,8 +50,8 @@ export class RateLimiter {
   }
 
   /**
-   * Takes back one event counted for `key` in its current window, for an
-   * event counted when it was let through and found not to count after all.
+   * Takes back one of the counted events of `key` in its current window: an
+   * admitted event that turned out not to count after all.
    * Does nothing when there is none to take back, and leaves the key where it
    * is in the order of eviction.
    */
@@ -60,7 +60,6 @@ export class RateLimiter {
     if (entry && entry.count > 0 && this.now() < entry.resetAt) entry.count--;
   }
 
-  /** Forgets everything counted for `key`. */
   reset(key: string): void {
     this.entries.delete(key);
   }

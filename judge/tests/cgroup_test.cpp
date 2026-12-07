@@ -25,7 +25,7 @@ TEST_CASE("without a usable cgroup filesystem the judge is told why") {
 TEST_CASE("the judge's memory cgroup is created and removed again") {
   const auto& active = judge::testing::sandbox_settings().memory_cgroup;
   if (!active) {
-    MESSAGE("skipped: no memory cgroup (needs a writable cgroup v2 with the memory controller; see README.md)");
+    MESSAGE("skipped: no memory cgroup (needs a writable cgroup v2 with the memory controller)");
     return;
   }
   const auto prepared = prepare_memory_cgroup(judge::testing::cgroup_root(), "test-" + std::to_string(::getpid()));

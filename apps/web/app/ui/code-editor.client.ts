@@ -23,8 +23,8 @@ import { highlightTheme, resolveTheme } from '~/lib/highlight-theme';
 import { code as codeCss } from './classes';
 import { type ContentChange, overflow } from './max-length';
 
-// Diffing, links and word suggestions run in a worker, bundled and served
-// from this site like everything else.
+// Diffing, links and word suggestions run in a worker, which this site
+// bundles and serves like any other script.
 self.MonacoEnvironment = { getWorker: () => new EditorWorker() };
 
 const THEME = highlightTheme.name ?? 'yato';
@@ -107,9 +107,9 @@ function setUpHighlighting(frame: HTMLElement): Promise<void> {
       engine: createOnigurumaEngine(import('shiki/wasm')),
     });
     shikiToMonaco(highlighter, monaco);
-    // The same token colours, over Monaco's dark theme for everything else
-    // (selection, cursor, indent guides), as before. (@shikijs/monaco types
-    // against monaco-editor-core, which this app does not install.)
+    // The same token colours, over Monaco's dark theme for the rest
+    // (selection, cursor, indent guides). The cast: @shikijs/monaco types
+    // against monaco-editor-core, which this app does not install.
     const tokens = textmateThemeToMonacoTheme(highlighter.getTheme(THEME)) as monaco.editor.IStandaloneThemeData;
     monaco.editor.defineTheme(THEME, { ...tokens, inherit: true });
   })();

@@ -55,7 +55,6 @@ class SignalTarget {
   ~SignalTarget() { g_api.store(nullptr); }
 };
 
-/** Milliseconds since `since`. */
 int elapsed_ms(std::chrono::steady_clock::time_point since) {
   return static_cast<int>(
       std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - since).count());
@@ -106,7 +105,6 @@ std::optional<std::string> probe_sandbox(const judge::Config& config) {
   return result.error.empty() ? judge::format("probe ended with status %d", result.exit_code) : result.error;
 }
 
-/** Removes the judge's memory cgroup when the daemon exits. */
 class ReleaseCgroup {
  public:
   explicit ReleaseCgroup(const std::optional<judge::cgroup::MemoryCgroup>& cgroup) : cgroup_(cgroup) {}

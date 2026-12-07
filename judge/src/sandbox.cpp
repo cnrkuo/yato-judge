@@ -278,7 +278,6 @@ std::string summarize_log(const std::string& log) {
   return errors.empty() ? "nsjail failed without a message" : errors;
 }
 
-/** Owns a file descriptor and closes it when it goes out of scope. */
 class UniqueFd {
  public:
   explicit UniqueFd(int fd = -1) : fd_(fd) {}
@@ -359,7 +358,7 @@ RunResult classify(const ExitReport& report, const Limits& limits, bool timed_ou
   } else if (WIFSIGNALED(report.status)) {
     // SIGKILL is the hard RLIMIT_CPU limit when it came in just under the
     // measured limit. Otherwise, with a memory cgroup, it is the kernel's
-    // OOM killer: nothing else in the jail sends SIGKILL (short of the
+    // OOM killer: no other process in the jail sends SIGKILL (short of the
     // program killing itself). Any other signal is a crash.
     const bool killed = result.signal == SIGKILL;
     if (killed && result.cpu_ms + 1000 >= limits.cpu_ms) {

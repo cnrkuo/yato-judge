@@ -5,7 +5,6 @@ export interface ContentChange {
   text: string;
 }
 
-/** A stretch of the text, by offset. */
 interface Span {
   start: number;
   length: number;

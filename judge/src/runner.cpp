@@ -29,7 +29,6 @@ std::string read_output(const fs::path& path) {
   return read_file(path.string()).value_or("");
 }
 
-/** Removes the task directory when judging ends, however it ends. */
 struct ScopedDirectory {
   fs::path path;
   ~ScopedDirectory() {
@@ -134,7 +133,7 @@ std::string Runner::testdata(const Testcase& testcase, bool input) {
 
 sandbox::RunSpec Runner::base_spec(const fs::path& root) const {
   // The jail sees only the box (as /box) and the system's /usr; the testdata
-  // cache, captured output in io/ and the judge's config are simply absent.
+  // cache, io/ (the standard streams' files) and the judge's config are absent.
   sandbox::RunSpec base;
   base.env = kEnvironment;
   base.cwd = (root / "box").string();
@@ -145,7 +144,7 @@ sandbox::RunSpec Runner::base_spec(const fs::path& root) const {
 std::variant<std::string, Runner::Failure> Runner::compiled_checker(const CheckerSource& checker) {
   if (!is_content_hash(checker.sha256)) throw ApiError("checker has a malformed content hash");
 
-  // A checker built with another compiler command or testlib.h is another binary.
+  // Another compiler command or testlib.h builds another binary.
   std::uint64_t build_id = 0xcbf29ce484222325ULL;
   for (const std::string& argument : config_.checker_compile) build_id = fingerprint(build_id, argument);
   const bool has_testlib = fs::is_regular_file(config_.testlib_path);

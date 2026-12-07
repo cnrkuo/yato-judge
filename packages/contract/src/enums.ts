@@ -1,5 +1,5 @@
 /**
- * Domain enums shared by the API and the web client.
+ * Shared domain enums of the API and the web client.
  *
  * Numeric values are kept identical to the legacy PHP implementation
  * (SkyOJ\Core\Permission\*, SkyOJ\Challenge\ResultCode, ...) so the

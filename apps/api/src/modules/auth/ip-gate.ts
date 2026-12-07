@@ -18,7 +18,6 @@ export class IpGate {
 
   constructor(private readonly settings: SiteSettingsRepository) {}
 
-  /** Whether `user` may be served at `address` now. */
   async check(
     user: { level: number; allowedNetworks: readonly string[] },
     address: string,

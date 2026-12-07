@@ -36,7 +36,6 @@ export function LanguageSelect({
   );
 }
 
-/** The editor's grammar for each judge language. */
 export const EDITOR_LANGUAGE: Record<Language, EditorLanguage> = {
   c: 'c',
   cpp: 'cpp',
@@ -54,7 +53,6 @@ interface EditorInputProps {
   maxLength?: number;
   defaultValue?: string;
   placeholder?: string;
-  /** Refuses to submit the form while empty. */
   required: boolean;
   /** The grammar; without one, the editor follows the form's `language` select. */
   language?: EditorLanguage;
@@ -67,7 +65,7 @@ interface EditorInputProps {
  *
  * The server renders a plain textarea, which works without JavaScript and
  * while the page loads. In the browser, Monaco then takes its place, in the
- * same box: the textarea stays where it was, hidden, and receives every
+ * same box: the hidden textarea stays where it was and receives every
  * change, so the form submits it as before.
  *
  * Put it in a `<Fieldset>` rather than a `<Field>`: a `<label>` would hand
@@ -156,7 +154,7 @@ function EditorInput({
           rows={rows}
           maxLength={maxLength}
           defaultValue={defaultValue}
-          // Code is not words; prose typed before the editor loads may be checked.
+          // Code is not words; prose may be spell-checked until the editor loads.
           spellCheck={prose ? undefined : false}
           autoCapitalize={prose ? undefined : 'off'}
           autoCorrect={prose ? undefined : 'off'}
@@ -257,7 +255,7 @@ export function MarkdownInput({
 }
 
 /**
- * Shows code highlighted on the server by `highlight()` (lib/highlight.server).
+ * Shows the server's `highlight()` output (lib/highlight.server).
  * The HTML comes from Shiki, never from the author directly.
  */
 export function CodeView({

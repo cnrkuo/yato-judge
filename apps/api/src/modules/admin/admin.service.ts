@@ -17,7 +17,7 @@ const isLanguage = (id: string): id is Language => LANGUAGES.has(id);
 /** A judge polls about once a second; silence for this long means it is gone. */
 export const JUDGE_ONLINE_WITHIN_MS = 30_000;
 
-/** Allowed addresses as stored: normal form (`192.168.222.27/32`), once each, in the order given. */
+/** Stores allowed addresses in normal form (`192.168.222.27/32`), without repeats, in the given order. */
 const normalizeNetworks = (networks: readonly string[]): string[] => [
   ...new Set(networks.flatMap((text) => parseNetwork(text)?.cidr ?? [])),
 ];
@@ -233,7 +233,7 @@ export class AdminService {
     return { ipRestriction: await this.settings.ipRestriction() };
   }
 
-  /** Turns the IP restriction on or off; it applies from the next request. */
+  /** Applies from the next request. */
   async updateSiteSettings(actor: Actor, input: { ipRestriction: boolean }): Promise<void> {
     requireAdmin(actor);
     await this.settings.setIpRestriction(input.ipRestriction);

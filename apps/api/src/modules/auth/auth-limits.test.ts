@@ -230,7 +230,7 @@ describe('AuthLimits registrations', () => {
     for (let i = 0; i < 99; i++) limits.admitRegistration(HOME);
     limits.admitRegistration(HOME);
     limits.registrationFailed(HOME);
-    // The 99 registrations made still count: one more is admitted, then none.
+    // The 99 earlier registrations still count: one more is admitted, then none.
     expect(() => limits.admitRegistration(HOME)).not.toThrow();
     expect(() => limits.admitRegistration(HOME)).toThrow(registrationRefused('60 minutes'));
   });

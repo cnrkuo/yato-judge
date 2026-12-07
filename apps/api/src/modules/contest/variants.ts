@@ -10,7 +10,7 @@ export interface Slot<T> {
   variants: T[];
 }
 
-/** The contest's problems grouped by tag, in the order the tags first appear. */
+/** Groups the contest's problems by tag, in the order the tags first appear. */
 export function slotsOf<T extends { tag: string }>(rows: readonly T[]): Slot<T>[] {
   const slots = new Map<string, T[]>();
   for (const row of rows) {

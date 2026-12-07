@@ -239,7 +239,7 @@ describe('SubmissionService.create rate limit', () => {
     await none.submissions.create(user, input);
     await none.submissions.create(user, input);
     expect(none.published).toHaveLength(2);
-    // Even without a wait the slot is taken: the next submission elsewhere is timed from it.
+    // Even without a wait the slot is taken: the user's next submission is timed from it.
     expect(none.slot.last).toBeDefined();
 
     const long = service(publicCode, true, true, LANGUAGES, [120]);
@@ -259,7 +259,7 @@ describe('SubmissionService.create rate limit', () => {
     slot.last = previous;
     slot.queueDown = true;
     await expect(submissions.create(user, input)).rejects.toThrow(ServiceUnavailableError);
-    // Not cleared: a submission elsewhere must still wait from 10 seconds ago.
+    // Not cleared: the user's next submission must still wait from 10 seconds ago.
     expect(slot.last).toBe(previous);
   });
 

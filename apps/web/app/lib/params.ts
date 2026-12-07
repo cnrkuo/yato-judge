@@ -1,7 +1,5 @@
 import { normalizeTag } from '@yato/contract';
 
-/** Helpers for reading route and query parameters in loaders and pages. */
-
 /** Positive integer route/query parameter, or a 404. */
 export function idParam(value: string | undefined | null): number {
   const id = Number(value);
@@ -26,12 +24,12 @@ export function paging(params: URLSearchParams, defaultSize = 50): { page: numbe
   return { page: positive(params.get('page')) ?? 1, pageSize: size && PAGE_SIZES.includes(size) ? size : defaultSize };
 }
 
-/** The Problems page's tag filter: every `?tag=`, normalised, once each. */
+/** The Problems page's tag filter: each normalised `?tag=`, once. */
 export const tagsParam = (params: URLSearchParams): string[] => [
   ...new Set(params.getAll('tag').map(normalizeTag).filter(Boolean)),
 ];
 
-/** The query string for the same list filtered by `tags` instead, from its first page. */
+/** The query string for the same list with a `tags` filter instead, from its first page. */
 export function withTags(params: URLSearchParams, tags: readonly string[]): string {
   const next = new URLSearchParams(params);
   next.delete('page');

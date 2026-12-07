@@ -65,7 +65,6 @@ struct RunSpec {
 
   /** Mount the work directory read-only (testcase runs) instead of read-write (compilation). */
   bool readonly_cwd = false;
-  /** Install the syscall filter. */
   bool syscall_filter = true;
   /** Pin the program to one CPU so timings are comparable across machines. */
   bool single_cpu = true;
@@ -108,17 +107,17 @@ struct RunResult {
  *
  * The program does not run as PID 1 of its namespace: `init_main` does, and
  * reports the program's exact exit status and resource usage back. (The
- * kernel ignores most signals sent to a PID 1, which would otherwise turn an
+ * kernel ignores most signals to a PID 1, which would otherwise turn an
  * output-limit kill into a plain exit, for instance.)
  */
 RunResult run(const RunSpec& spec);
 
-/** Argument that switches the executable into its in-jail init role. */
 /** Exit statuses the sandbox itself produces, following the shell's conventions. */
 inline constexpr int kExitInitFailed = 125;     // the init could not run or wait for the program
 inline constexpr int kExitSetupFailed = 126;    // the standard streams could not be set up
 inline constexpr int kExitCannotExecute = 127;  // the program (or nsjail) could not be executed
 
+/** Argument that switches the executable into its in-jail init role. */
 inline constexpr const char* kInitFlag = "--sandbox-init";
 
 /**

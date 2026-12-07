@@ -5,8 +5,8 @@ import { AdminUsernameSchema, accepts, EmailSchema, PasswordSchema, parseNetwork
  *
  *     username, e-mail, password, allowed IP
  *
- * The allowed IP part is optional and may hold several addresses or
- * networks separated by spaces. Blank lines and lines starting with `#` are
+ * The allowed IP part is optional and may hold several space-separated
+ * addresses or networks. Blank lines and lines starting with `#` are
  * skipped, and so is a header row (first field "username"). Files from
  * spreadsheets work too: quoted fields, a byte-order mark, Windows line
  * endings. Unquoted, a password may contain commas when an allowed IP

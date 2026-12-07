@@ -80,7 +80,6 @@ export const TimestampSchema = type('string').narrow(
     (ISO_INSTANT.test(value) && isRealDateTime(value)) ||
     ctx.mustBe('a valid date and time with a UTC offset, like 2026-03-01T08:00:00Z'),
 );
-/** An uploaded or downloaded file. */
 export const FileSchema = type('File');
 
 export const PageInputSchema = type({
@@ -88,7 +87,6 @@ export const PageInputSchema = type({
   pageSize: '1 <= number.integer <= 100 = 20',
 });
 
-/** One page of `t`. */
 export const paged = type('<t>', {
   items: 't[]',
   total: 'number.integer',
@@ -121,7 +119,7 @@ export const AllowedNetworksSchema = type('string')
 /**
  * A username as administrators may give it (bulk import, the admin user
  * page): 2–30 lowercase letters, digits, dots and underscores, not only
- * dots, at most two dots in a row. Digits alone are allowed, so student
+ * dots, at most two dots in a row. All-digit names are allowed, so student
  * numbers can be usernames.
  */
 export const AdminUsernameSchema = type('string.trim')
@@ -162,7 +160,7 @@ export const SessionUserSchema = UserRefSchema.merge({
 export const UserProfileSchema = UserRefSchema.merge({
   level: UserLevelSchema,
   nickname: 'string | null',
-  /** Self-introduction in Markdown (with TeX math), as written. */
+  /** Raw Markdown self-introduction (with TeX math). */
   introduction: 'string | null',
   /** The user's own picture, or their Gravatar when none is set. */
   avatarUrl: 'string | null',
@@ -206,7 +204,7 @@ export const UpdateProfileInputSchema = type({
   'avatarUrl?': 'string.url <= 500 | null',
 });
 
-/** Administrators editing someone else's account; no old password needed. */
+/** Administrators editing another user's account, without the old password. */
 export const AdminUpdateUserInputSchema = type({
   userId: IdSchema,
   'username?': AdminUsernameSchema,
@@ -215,7 +213,7 @@ export const AdminUpdateUserInputSchema = type({
   'allowedNetworks?': AllowedNetworksSchema,
 });
 
-/** Accounts created at once by an administrator: all of them, or none. */
+/** An administrator's bulk account creation: all accounts, or none. */
 export const ImportUsersInputSchema = type({
   users: type({
     username: AdminUsernameSchema,
@@ -250,10 +248,10 @@ export const ChangePasswordInputSchema = type({
 export const ScoreGroupsSchema = type(['number >= 0', 'number.integer >= 1']).array();
 
 // Tags are an administrators' index for finding similar problems (exam
-// variants); nobody else ever sees them, since a tag like "dp" gives away
+// variants); no one but administrators ever sees them, since a tag like "dp" gives away
 // the approach.
 
-/** A tag as stored: trimmed, inner whitespace collapsed to one space, lowercased. */
+/** Normalises a tag for storage: trims it, collapses inner whitespace to one space and lowercases it. */
 export const normalizeTag = (text: string): string => text.trim().replace(/\s+/g, ' ').toLowerCase();
 
 export const TAG_MAX_LENGTH = 40;
@@ -266,15 +264,15 @@ export const TagSchema = type('string')
   // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what it refuses
   .narrow((tag, ctx) => !/[,\u0000-\u001f\u007f]/.test(tag) || ctx.mustBe('free of commas and control characters'));
 
-/** Distinct tags, sorted, so a problem's list reads the same however it was typed. */
+/** Sorted distinct tags, so a problem's list reads the same however it was typed. */
 const distinctSorted = (tags: string[]) => [...new Set(tags)].sort();
 
-/** A problem's tags: normalised, deduplicated, sorted, at most 20. */
+/** A problem's normalised, deduplicated and sorted tags, at most 20. */
 export const ProblemTagsSchema = TagSchema.array()
   .pipe(distinctSorted)
   .to(type('string[]').atMostLength(TAGS_PER_PROBLEM));
 
-/** Tags typed as a comma-separated list, normalised, without empties or repeats, sorted. */
+/** Normalised, sorted tags from a comma-separated list, without empties or repeats. */
 export const splitTags = (text: string): string[] => distinctSorted(text.split(',').map(normalizeTag).filter(Boolean));
 
 export const TagCountSchema = type({
@@ -314,7 +312,7 @@ export const ProblemSchema = type({
   scoreGroups: ScoreGroupsSchema,
   /** Whether outputs are judged by the problem's own checker rather than compared. */
   hasChecker: 'boolean',
-  /** Without a checker: whether output must match exactly, spaces and line breaks included. */
+  /** Without a checker: whether output must match exactly, including spaces and line breaks. */
   strictOutput: 'boolean',
   /**
    * Languages the viewer may submit in: all of them, unless a running
@@ -346,7 +344,7 @@ export const ProblemUpdateInputSchema = type({
   'scoreGroups?': ScoreGroupsSchema,
   'strictOutput?': 'boolean',
   /**
-   * C++ source of a checker, normally written with testlib.h and run as
+   * C++ source of a checker, normally with testlib.h, to run as
    * `checker <input> <output> <answer>`; empty to compare with the expected
    * output instead.
    */
@@ -436,7 +434,7 @@ export const TestResultSchema = type({
   verdict: VerdictSchema,
   timeMs: 'number.integer',
   memoryKb: 'number.integer',
-  /** 0..1 fraction awarded by the checker. */
+  /** The checker's awarded fraction, 0..1. */
   score: 'number',
   message: 'string',
 });
@@ -488,7 +486,7 @@ export const SubmissionListInputSchema = PageInputSchema.merge({
 
 export const ContestProblemSchema = type({
   problemId: 'number.integer',
-  /** Short label shown on the scoreboard, e.g. "A". */
+  /** Short scoreboard label, e.g. "A". */
   tag: 'string',
   title: 'string',
   state: ContestProblemStateSchema,
@@ -621,7 +619,7 @@ export const ScoreboardSchema = type({
   frozen: 'boolean',
   /** One column per slot (tag). */
   problems: type({
-    /** The viewer's own problem of the slot, or its first for anyone else. */
+    /** The viewer's own problem of the slot, or its first for every other viewer. */
     problemId: 'number.integer',
     /** Every problem of the slot, in order; several when it has variants. */
     problemIds: 'number.integer[]',
@@ -637,9 +635,9 @@ export const ScoreboardSchema = type({
     /** ICPC penalty in minutes. */
     penalty: 'number.integer',
     /**
-     * Tie-breaks, in order: seconds from the start to each counted
-     * submission, summed; problems solved first; attempts other than AC;
-     * run time and memory of the counted submissions.
+     * Tie-breaks, in order: summed seconds from the start to each counted
+     * submission; first solves; non-AC attempts; run time and memory of the
+     * counted submissions.
      */
     solveSeconds: 'number.integer',
     firstBloods: 'number.integer',
@@ -712,7 +710,7 @@ export const JudgeMachineSchema = type({
   createdAt: TimestampSchema,
 });
 
-/** A unit of work handed to a judge machine. */
+/** A judge machine's unit of work. */
 export const JudgeTaskSchema = type({
   submissionId: 'number.integer',
   problemId: 'number.integer',
@@ -750,7 +748,7 @@ export const JudgeTestResultSchema = type({
   message: type('string <= 4096').default(''),
 });
 
-/** One finished testcase of a run still in progress; `judge.report` remains the result. */
+/** One finished testcase of an unfinished run; `judge.report` remains the result. */
 export const JudgeProgressInputSchema = type({
   submissionId: 'number.integer',
   /** Testcases in this run. */

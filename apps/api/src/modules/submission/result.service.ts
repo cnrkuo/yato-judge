@@ -4,7 +4,7 @@ import { type JudgeReport, judgedResult } from './judging.js';
 import { SubmissionEvents } from './submission.events.js';
 import { SubmissionRepository } from './submission.repository.js';
 
-/** Stores judges' reports as verdicts and scores. Called by the write-queue consumer. */
+/** Stores judges' reports as verdicts and scores. The write-queue consumer calls it. */
 @Injectable()
 export class SubmissionResultService {
   private readonly logger = new Logger(SubmissionResultService.name);

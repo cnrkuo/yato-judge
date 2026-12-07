@@ -27,8 +27,8 @@ app.use(trimTrailingSlash({ alwaysRedirect: true }));
 export default await createHonoServer({
   app,
   beforeAll(server) {
-    // First, so that every API call made for the request, the body limit's
-    // included, carries the visitor's address: the API limits logins by it.
+    // First, so that every API call for the request, including the body
+    // limit's, carries the visitor's address: the API limits logins by it.
     server.use((c, next) =>
       withClientAddress(clientAddress(getConnInfo(c).remote.address, c.req.header('X-Forwarded-For')), next),
     );

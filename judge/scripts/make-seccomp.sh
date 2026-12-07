@@ -1,5 +1,5 @@
 #!/bin/sh
-# Regenerates judge/seccomp.json: Docker's default seccomp profile, pinned,
+# Regenerates judge/seccomp.json: a pinned copy of Docker's default seccomp profile,
 # plus the few calls nsjail needs that Docker only allows with CAP_SYS_ADMIN.
 # The judge container does not have that capability once it runs (only its
 # entrypoint does), so the profile grants those calls directly instead of

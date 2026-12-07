@@ -36,7 +36,7 @@ TEST_CASE("the checker says where wrong output differs") {
 TEST_CASE("an exact comparison accepts only the same text, line endings aside") {
   CHECK(compare("1 2\n3\n", "1 2\n3\n", Comparison::Exact).verdict == Verdict::Accepted);
   CHECK(compare("", "", Comparison::Exact).verdict == Verdict::Accepted);
-  // Answer files written on Windows end their lines with CRLF.
+  // Windows answer files end their lines with CRLF.
   CHECK(compare("1 2\r\n3\r\n", "1 2\n3\n", Comparison::Exact).verdict == Verdict::Accepted);
   CHECK(compare("1\n", "1\r\n", Comparison::Exact).verdict == Verdict::Accepted);
 }

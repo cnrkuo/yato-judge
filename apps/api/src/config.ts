@@ -15,19 +15,16 @@ function int(name: string, fallback: number): number {
   return value;
 }
 
-/** Runtime configuration, read once from the environment. */
 export const config = {
   port: int('PORT', 3001),
   host: process.env.HOST ?? '127.0.0.1',
   databaseUrl: process.env.DATABASE_URL ?? 'postgres://yato:yato@localhost:5432/yato',
-  /** How long boot waits for PostgreSQL to come up. */
   databaseWaitSec: int('DATABASE_WAIT_SEC', 60),
   rabbitmqUrl: process.env.RABBITMQ_URL ?? 'amqp://guest:guest@localhost:5672',
-  /** How many queued writes are applied to PostgreSQL at the same time. */
   dbWriteConcurrency: int('DB_WRITE_CONCURRENCY', 8),
   dataDir: resolve(process.env.DATA_DIR ?? './data'),
   sessionTtlDays: int('SESSION_TTL_DAYS', 30),
-  /** A submission stuck in JUDGING longer than this is handed out again. */
+  /** A submission that stays in JUDGING longer than this is handed out again. */
   judgeTimeoutSec: int('JUDGE_TIMEOUT_SEC', 600),
   /**
    * Seconds a user must wait between two submissions (administrators are

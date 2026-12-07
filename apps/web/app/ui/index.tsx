@@ -1,7 +1,6 @@
 /**
  * The UI kit. Pages are composed from these components and write no class
  * names of their own; the Bootstrap classes behind them live in classes.ts.
- * See docs/design.md.
  */
 import { ContestPhase, VERDICT_LABEL, VERDICT_SHORT, Verdict } from '@yato/contract';
 import {
@@ -133,7 +132,7 @@ interface ButtonStyle {
 }
 
 /**
- * One primary button per view at most; everything else is `secondary`.
+ * One primary button per view at most; every other button is `secondary`.
  * `busy` shows a spinner and blocks repeated clicks.
  */
 export function Button({
@@ -156,7 +155,6 @@ export function Button({
   );
 }
 
-/** A navigation link that looks like a button. */
 export function ButtonLink({
   variant = 'secondary',
   size,
@@ -255,13 +253,13 @@ export function Switch({ label, ...props }: { label: ReactNode } & ComponentProp
   );
 }
 
-/** Feedback from an action: an error, or a confirmation. */
 /**
  * Errors come from the API, the validator and the forms, not all of them
  * punctuated; in an alert each reads as a sentence, ending with a full stop.
  */
 const sentence = (text: string) => (text === '' || /[.!?:]$/.test(text) ? text : `${text}.`);
 
+/** Feedback from an action: an error, or a confirmation. */
 export function Notice({ result }: { result?: { ok: boolean; error?: string; message?: string } | null }) {
   if (!result) return null;
   if (!result.ok) {

@@ -42,7 +42,7 @@ export interface ContestInput {
 
 const isParticipating = (state: number) => PARTICIPATING_STATES.includes(state as TeamState);
 
-/** Allowed languages as stored: once each, in menu order. */
+/** Stores allowed languages without repeats, in menu order. */
 const normalizeLanguages = (languages: readonly Language[]): Language[] =>
   LANGUAGES.filter((language) => languages.includes(language));
 
@@ -259,7 +259,6 @@ export class ContestService {
     }));
   }
 
-  /** Approves, rejects, hides or adds a participant. */
   async setParticipant(actor: Actor, id: number, userId: number, state: TeamState, note?: string): Promise<void> {
     requireAdmin(actor);
     await this.load(id);
@@ -270,15 +269,15 @@ export class ContestService {
 
   /**
    * Scoreboard rules, as in the legacy system:
-   * - Public (guests included) from the moment the contest starts.
-   * - Everyone except managers sees the frozen board: only submissions made
+   * - Public, even to guests, from the moment the contest starts.
+   * - Everyone except managers sees the frozen board: only submissions
    *   before the last `freezeSec` seconds count. It stays frozen after the
    *   contest ends, so results can be revealed at a ceremony; publish the
    *   final standings by setting the freeze to 0.
    * - Managers always see everything.
    * - HIDDEN teams appear only to managers and to themselves.
    * - Only submissions in the contest's allowed languages count. They are
-   *   refused at submission time already; this also covers ones made before
+   *   refused at submission time already; this also covers submissions from before
    *   their author registered, or before the allowed languages changed.
    */
   async scoreboard(actor: Actor, id: number) {

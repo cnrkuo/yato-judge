@@ -7,9 +7,9 @@ import { JudgeRepository } from './judge.repository.js';
 const MIN_TOKEN_LENGTH = 32;
 
 /**
- * Makes sure the judge described by `BUNDLED_JUDGE_TOKEN` exists, so the
- * judge container started by docker compose can log in without anyone
- * creating it in the admin UI first. The token is only stored hashed; an
+ * Makes sure the judge with the token `BUNDLED_JUDGE_TOKEN` exists, so docker
+ * compose's judge container can log in without anyone creating it in the
+ * admin UI first. Only the token's hash is stored; an
  * administrator can still disable or delete the judge (deleting it while
  * the variable is set recreates it at the next start).
  */

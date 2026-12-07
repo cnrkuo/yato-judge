@@ -30,7 +30,7 @@ export interface SubmissionFilter {
   username?: string;
   verdict?: number;
   /**
-   * Submissions to these problems made in `[from, to)`, in one of
+   * Submissions to these problems in `[from, to)`, in one of
    * `languages` (any when empty): those that count for a contest.
    */
   within?: { problemIds: number[]; from: Date; to: Date; languages: readonly string[] };
@@ -71,7 +71,7 @@ export class SubmissionRepository {
    * the user's row locked, so two requests at once cannot both get through,
    * whichever API instance serves them.
    *
-   * The time stored is at least 1 ms after the one before, so every slot
+   * The stored time is at least 1 ms after the one before, so every slot
    * taken is a different value, even for requests in the same millisecond;
    * it is returned as `slot`, which identifies this reservation for
    * `releaseSubmitSlot`. `previous` is the time it replaced: to restore it,
@@ -354,7 +354,7 @@ export class SubmissionRepository {
   }
 
   /**
-   * Submissions made in `[from, to)` that count towards a contest, oldest
+   * Submissions in `[from, to)` that count towards a contest, oldest
    * first: in one of `languages`, or in any when it is empty.
    */
   async forScoreboard(

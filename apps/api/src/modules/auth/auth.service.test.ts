@@ -14,7 +14,6 @@ import type { SessionRepository } from './session.repository.js';
 
 const HOME = '203.0.113.7';
 
-/** Limits as the API keeps them, from scratch. */
 const newLimits = () => new AuthLimits(new RateLimiter(), new RateLimiter());
 
 /** PHP `password_hash('secret', PASSWORD_BCRYPT)`. */

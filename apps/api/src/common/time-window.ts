@@ -1,6 +1,6 @@
 import { BadRequestError } from './errors.js';
 
-/** A period with both ends known, as stored for contests and scoreboards. */
+/** A period with two known ends, as contests and scoreboards store it. */
 export interface TimeWindow {
   startAt: Date;
   endAt: Date;

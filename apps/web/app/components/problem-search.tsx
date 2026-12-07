@@ -22,7 +22,7 @@ type Found = Awaited<ReturnType<typeof api.problem.find>>[number];
  * The contest editor's problem search, above the problems text box: choose
  * a slot, find a problem by title, tag or number, and `onAdd` writes it
  * into the slot. With nothing typed, it suggests problems sharing tags with
- * the slot's problems, for variants. Problems already listed are left out.
+ * the slot's problems, for variants. Already listed problems are left out.
  */
 export function ProblemSearch({ text, onAdd }: { text: string; onAdd: (slot: string, problemId: number) => void }) {
   const slots = readSlots(text);

@@ -1,13 +1,13 @@
 import { AccessLevel } from '@yato/contract';
 
-/** Who may read a statement, as offered by the problem editor. */
+/** The problem editor's options for who may read a statement. */
 export const ACCESS_OPTIONS = [
   [AccessLevel.OPEN, 'Everyone'],
   [AccessLevel.ADMIN, 'Administrators'],
   [AccessLevel.HIDDEN, 'Only me and higher-ranked administrators'],
 ] as const;
 
-/** A submitted access level; anything unexpected falls back to the most private one. */
+/** A submitted access level; an unexpected value falls back to the most private one. */
 export function parseAccess(value: FormDataEntryValue | null): AccessLevel {
   return ACCESS_OPTIONS.find(([level]) => String(level) === value)?.[0] ?? AccessLevel.HIDDEN;
 }

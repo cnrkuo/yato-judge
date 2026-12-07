@@ -48,7 +48,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   return { problem, testcases, attachments };
 }
 
-/** What each form on the page asks the action to do. */
 const Intent = {
   SAVE: 'save',
   UPLOAD_TESTDATA: 'upload-testdata',
@@ -244,7 +243,7 @@ function StatementCard({ problem, notice, pending }: SectionProps & { problem: P
               name="tags"
               defaultValue={problem.tags.join(', ')}
               placeholder="loops, easy"
-              // Shows the tags as they will be stored (normalised, sorted) once you move on.
+              // Shows the normalised, sorted tags as they will be stored once you move on.
               onBlur={(event) => {
                 event.currentTarget.value = splitTags(event.currentTarget.value).join(', ');
               }}

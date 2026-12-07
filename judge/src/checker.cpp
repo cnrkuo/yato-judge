@@ -48,7 +48,6 @@ bool same_tokens(std::string_view a, std::string_view b) {
   }
 }
 
-/** The text with every CRLF read as LF. */
 std::string without_cr(std::string_view text) {
   std::string out;
   out.reserve(text.size());
@@ -143,7 +142,7 @@ Outcome interpret(int exit_code, std::string_view report) {
 
 namespace {
 
-/** Wrong Answer, naming the first line that differs (trailing whitespace aside). */
+/** Wrong Answer, naming the first line that differs (ignoring trailing whitespace). */
 Outcome wrong_answer(std::string_view expected, std::string_view actual) {
   const auto want = normalized_lines(expected);
   const auto got = normalized_lines(actual);

@@ -3,7 +3,7 @@ import { isIP } from 'node:net';
 import { type Network, networkContains, parseNetwork } from '@yato/contract';
 
 let configured: { text: string; networks: Network[] } | undefined;
-/** `TRUSTED_PROXIES`: addresses or networks separated by commas or spaces; empty when unset. */
+/** `TRUSTED_PROXIES`: comma- or space-separated addresses or networks; empty when unset. */
 function trustedProxies(): Network[] {
   const text = process.env.TRUSTED_PROXIES?.trim() ?? '';
   if (configured?.text !== text) {
@@ -35,8 +35,8 @@ export function trusted(address: string | undefined): boolean {
  * The address of the visitor behind a request from `peer`. A trusted peer
  * (a reverse proxy) reports it in `X-Forwarded-For`, where every proxy
  * appends the address it was called from: the right-most entry not of our
- * own is the visitor, and anything to its left is theirs to make up. All
- * entries trusted → the left-most; an entry that is not an IP ends the
+ * own is the visitor, and anything to its left is theirs to make up. When
+ * every entry is trusted: the left-most; an entry that is not an IP ends the
  * walk at the last good address.
  */
 export function clientAddress(peer: string | undefined, forwardedFor: string | undefined): string | undefined {
@@ -54,7 +54,7 @@ export function clientAddress(peer: string | undefined, forwardedFor: string | u
 
 const current = new AsyncLocalStorage<string | undefined>();
 
-/** Runs `run` with `address` as the visitor's address for everything it does, awaits included. */
+/** Runs `run` with `address` as the visitor's address for everything it does, including awaits. */
 export function withClientAddress<T>(address: string | undefined, run: () => T): T {
   return current.run(address, run);
 }

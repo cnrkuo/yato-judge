@@ -65,7 +65,7 @@ const problem = {
   clearTestdata: base.input(byProblem).output(s.OkSchema),
   /** The start of one testcase's input and expected output, to read in the browser. */
   previewTestcase: base.input(byTestcase).output(s.TestcasePreviewSchema),
-  /** One testcase file in full. */
+  /** One whole testcase file. */
   getTestcaseFile: base.input(byTestcase.merge({ kind: s.TestcaseFileKindSchema })).output(s.FileSchema),
 
   listAttachments: base.input(byProblem).output(s.AttachmentSchema.array()),

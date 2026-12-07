@@ -14,7 +14,7 @@ export interface ContestNavData {
 export const inContest = (contest: { id: number } | null | undefined) => (contest ? `?contest=${contest.id}` : '');
 
 /**
- * Bar shown on problem and submission pages opened from a contest: the
+ * Bar on the problem and submission pages that a contest opened: the
  * contest's problems, its scoreboard and the viewer's submissions in it.
  * `current` marks the problem the page is about.
  */

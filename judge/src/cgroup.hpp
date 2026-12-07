@@ -31,7 +31,7 @@ struct Preparation {
 /**
  * Prepares this judge's memory cgroup under the cgroup filesystem at `root`
  * (v1 or v2, whichever is mounted there). Needs write access to it: root, or
- * a subtree delegated to the judge's uid (the container entrypoint does that).
+ * a delegated subtree of the judge's uid (the container entrypoint does that).
  * Without it, `unavailable` says what failed. On cgroup v2 it also enables
  * the memory controller on the way down. `instance` names this judge's
  * directory and must be unique among the judges sharing the host.
@@ -48,7 +48,7 @@ std::string default_instance_name();
  */
 void remove_jail_cgroups(const MemoryCgroup& cgroup);
 
-/** Removes the judge's cgroup directory, with any jail cgroups left in it; failures are ignored. */
+/** Removes the judge's cgroup directory, with any remaining jail cgroups in it; failures are ignored. */
 void release(const MemoryCgroup& cgroup);
 
 }  // namespace judge::cgroup

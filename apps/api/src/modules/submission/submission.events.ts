@@ -28,8 +28,8 @@ const routingKey = (submissionId: number) => `submission.${submissionId}`;
  *
  * Whichever API instance learns something announces it on the events
  * exchange; every instance hears it and passes it to the streams it serves.
- * Each instance also remembers the testcases of runs in flight, so a viewer
- * who arrives halfway is shown the testcases already done. None of this is
+ * Each instance also remembers the testcases of in-flight runs, so a viewer
+ * who arrives halfway is shown the finished testcases. None of this is
  * durable — the database stays the only truth, and streams fall back to it.
  */
 @Injectable()
@@ -72,7 +72,7 @@ export class SubmissionEvents implements OnModuleInit, OnApplicationShutdown {
     };
   }
 
-  /** The testcases of the current run heard of so far, in testcase order. */
+  /** Known testcases of the current run, in testcase order. */
   progressOf(submissionId: number): SubmissionProgress | undefined {
     const known = this.inFlight.get(submissionId);
     return known && { total: known.total, results: [...known.results].sort((a, b) => a.ordinal - b.ordinal) };
@@ -93,7 +93,7 @@ export class SubmissionEvents implements OnModuleInit, OnApplicationShutdown {
     for (const listener of this.listeners.get(submissionId) ?? []) listener(event);
   }
 
-  /** Drops remembered progress last touched before `before` (a judge that died mid-run). */
+  /** Drops remembered progress without updates since `before` (a judge that died mid-run). */
   forgetStale(before: number): void {
     for (const [id, known] of this.inFlight) if (known.touchedAt < before) this.inFlight.delete(id);
   }

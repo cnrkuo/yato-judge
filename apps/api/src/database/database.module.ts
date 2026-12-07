@@ -8,7 +8,6 @@ import * as schema from './schema.js';
 
 export type Database = NodePgDatabase<typeof schema>;
 
-/** Injection token for the Drizzle database handle. */
 export const DB = Symbol('DB');
 const POOL = Symbol('POOL');
 

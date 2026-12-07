@@ -64,7 +64,7 @@ const isPending = (verdict: Verdict) => verdict === Verdict.WJ || verdict === Ve
 type Submission = Awaited<ReturnType<typeof api.submission.get>>;
 type Result = Submission['results'][number];
 
-/** The testcases a judge has finished so far in the run in progress. */
+/** The finished testcases of the current run. */
 interface LiveRun {
   total: number;
   results: Result[];
@@ -166,7 +166,7 @@ export default function Submission({ loaderData, actionData }: Route.ComponentPr
   );
   if (!submission) return null;
   const pending = isPending(submission.verdict);
-  // While a run is in progress, the testcases done so far; afterwards the stored ones.
+  // While a run is in progress, the finished testcases; afterwards the stored ones.
   const results = run?.results ?? submission.results;
 
   const tabs = [

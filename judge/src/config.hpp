@@ -7,7 +7,7 @@
 
 namespace judge {
 
-/** How to build and run submissions written in one language. */
+/** How to build and run submissions in one language. */
 struct LanguageSpec {
   /** File name the submitted code is saved as. */
   std::string source;
@@ -47,8 +47,8 @@ struct Config {
    */
   bool memory_cgroup = true;
   /**
-   * Where the cgroup filesystem is mounted, or the subtree delegated to the
-   * judge. `YATO_CGROUP_ROOT` in the environment takes precedence.
+   * Where the cgroup filesystem is mounted, or the judge's delegated
+   * subtree. `YATO_CGROUP_ROOT` in the environment takes precedence.
    */
   std::string cgroup_root = "/sys/fs/cgroup";
 
@@ -62,7 +62,7 @@ struct Config {
    * testlib.h sits next to the source, so `#include "testlib.h"` works.
    */
   std::vector<std::string> checker_compile = {"/usr/bin/g++", "-std=c++20", "-O2", "-o", "checker", "checker.cpp"};
-  /** testlib.h handed to checkers; without it only checkers that do not include it build. */
+  /** testlib.h for checkers; without it only checkers that do not include it build. */
   std::string testlib_path = "/usr/local/share/yato-judge/testlib.h";
   /** Limits for one checker run. */
   std::int64_t checker_time_ms = 10000;

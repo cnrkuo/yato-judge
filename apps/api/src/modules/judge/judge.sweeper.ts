@@ -11,7 +11,7 @@ const ORPHAN_GRACE_MS = 60_000;
 /**
  * Keeps the judge queue and the database in agreement.
  *
- * - A submission stuck in "Judging" past `JUDGE_TIMEOUT_SEC` lost its judge:
+ * - A submission still "Judging" after `JUDGE_TIMEOUT_SEC` lost its judge:
  *   it goes back to waiting and is queued again.
  * - When the judge queue is empty yet submissions are still waiting, their
  *   tasks were lost (broker reset, crash between two steps): queue them again.

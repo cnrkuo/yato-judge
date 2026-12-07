@@ -16,7 +16,7 @@ describe('overflow', () => {
   });
 
   it('follows text typed one character per edit, as Monaco reports a typed run', () => {
-    // 20 characters typed after 1990, reported as 20 edits of one character; 10 too many.
+    // 20 typed characters after 1990, as 20 one-character edits; 10 too many.
     const events = Array.from({ length: 20 }, (_, i) => [edit(1990 + i, 'x')]);
     expect(overflow(events, 10)).toEqual([{ offset: 2000, length: 10 }]);
   });

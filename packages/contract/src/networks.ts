@@ -1,5 +1,5 @@
 /**
- * IP addresses and networks, for contests taken only from a computer lab.
+ * IP addresses and networks, for lab-only contests.
  * Shared by the API (who may use an account, which seat a request comes
  * from) and the web app (reading the contest form).
  */
@@ -59,7 +59,7 @@ function ipv6(text: string): bigint | null {
   return groups.reduce((value, group) => (value << 16n) | BigInt(group), 0n);
 }
 
-/** An address as written, without folding IPv4-mapped IPv6 into IPv4. */
+/** A literal address, without folding IPv4-mapped IPv6 into IPv4. */
 function literal(text: string): Address | null {
   const v4 = ipv4(text);
   if (v4 !== null) return { version: 4, value: v4 };
@@ -104,7 +104,7 @@ const maskOf = (version: 4 | 6, prefix: number) => {
 /**
  * `10.1.5.0/24`, `fd00::/64`, or a bare address, which is a network of one.
  * Host bits are cleared (`10.1.5.7/24` is `10.1.5.0/24`). `null` for
- * anything else.
+ * any other text.
  */
 export function parseNetwork(text: string): Network | null {
   const [written = '', prefixText, ...rest] = text.trim().split('/');
@@ -155,7 +155,6 @@ export function canonicalAddress(text: string): string | null {
   return address && format(address);
 }
 
-/** How many addresses the network holds. */
 export const networkSize = (network: Network): bigint => 1n << BigInt(BITS[network.version] - network.prefix);
 
 /**

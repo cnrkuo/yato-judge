@@ -35,7 +35,7 @@ export function forwardingHeaders(clientAddress: string | undefined): Record<str
  * contract. It is the same object on both sides; only its transport differs:
  *
  * - **On the web server** (loaders, actions, SSR) it calls the NestJS API
- *   directly, authenticates with the token passed as call context and
+ *   directly, authenticates with the call context's token and
  *   tells the API the visitor's address.
  * - **In the browser** it calls this site's own `/rpc/*` route, which adds
  *   the token from the http-only session cookie and forwards the call

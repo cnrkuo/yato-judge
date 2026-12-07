@@ -27,7 +27,7 @@ struct Testcase {
 struct CheckerSource {
   /** Hash of `source`, computed by the API; names the compiled checker in the cache. */
   std::string sha256;
-  /** C++, normally written with testlib.h. */
+  /** C++, normally with testlib.h. */
   std::string source;
 };
 
@@ -40,7 +40,7 @@ struct Task {
   std::int64_t time_limit_ms = 0;
   std::int64_t memory_limit_kb = 0;
   std::vector<Testcase> testcases;
-  /** Unset for problems judged by comparing with the expected output. */
+  /** Unset for a plain comparison with the expected output. */
   std::optional<CheckerSource> checker;
   /** Without a checker: whether every space and line break must match (see `checker::Comparison`). */
   bool strict_output = false;
@@ -91,9 +91,9 @@ class ApiClient {
    */
   std::optional<Task> fetch(const std::vector<std::string>& languages);
   /**
-   * Makes the fetch in progress, and every later one, fail with ApiError at
+   * Makes the current fetch, and every later one, fail with ApiError at
    * once, so a judge that is stopping need not wait out a long poll. Never
-   * interrupts the other calls: a report in flight still gets through.
+   * interrupts the other calls: an in-flight report still gets through.
    * Async-signal-safe (atomics and shutdown(2) only): a signal handler may
    * call it.
    */
@@ -113,7 +113,7 @@ class ApiClient {
   std::unique_ptr<httplib::Client> http_;
   std::string base_path_;
   int fetch_wait_sec_ = 0;
-  /** The socket of the connection to the API, as last opened. */
+  /** The socket of the latest connection to the API. */
   std::atomic<int> socket_{-1};
   std::atomic<bool> fetching_{false};
   std::atomic<bool> cancelled_{false};

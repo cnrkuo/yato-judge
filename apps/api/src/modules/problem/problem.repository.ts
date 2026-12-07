@@ -29,7 +29,6 @@ export function visibleTo(actor: Actor): SQL {
   )!;
 }
 
-/** Problems with a tag matching the `LIKE` pattern. */
 const tagMatches = (pattern: string): SQL =>
   sql`exists (select 1 from unnest(${problems.tags}) as t(tag) where t.tag ilike ${pattern})`;
 

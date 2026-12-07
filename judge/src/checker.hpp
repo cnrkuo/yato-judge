@@ -35,7 +35,6 @@ enum class Comparison {
  */
 Outcome compare(std::string_view expected, std::string_view actual, Comparison comparison = Comparison::Lenient);
 
-/** Reads both files and delegates to compare(). */
 Outcome compare_files(const std::string& expected_path, const std::string& actual_path,
                       Comparison comparison = Comparison::Lenient);
 

@@ -147,7 +147,6 @@ export class ProblemService {
     await this.problems.update(id, patch);
   }
 
-  /** Every tag on a problem the administrator may see, with its count. */
   async tags(actor: Actor) {
     requireAdmin(actor);
     return this.problems.tagCounts(actor);

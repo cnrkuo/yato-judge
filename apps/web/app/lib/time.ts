@@ -4,8 +4,8 @@
  * explicit zone also keeps server-rendered and hydrated markup identical.
  *
  * Time-zone arithmetic is done by date-fns with `@date-fns/tz`: a `TZDate`
- * is an instant viewed in a zone, so formatting, rounding and adding days
- * follow that zone's calendar, daylight-saving changes included.
+ * is a zoned view of an instant, so formatting, rounding and adding days
+ * follow that zone's calendar, including daylight-saving changes.
  */
 import { TZDate } from '@date-fns/tz';
 import { addDays, addHours, addYears, format, startOfHour } from 'date-fns';

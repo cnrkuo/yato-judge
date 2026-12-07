@@ -4,7 +4,7 @@ export interface ScoredResult {
   /** Zero-based testcase position. */
   ordinal: number;
   verdict: number;
-  /** 0..1 fraction awarded for this testcase. */
+  /** Awarded fraction of this testcase's score, 0..1. */
   score: number;
 }
 

@@ -18,7 +18,7 @@ import { StorageModule } from './storage/storage.module.js';
 
 /**
  * Layering: Controller (oRPC contract, transport) -> Service (business rules,
- * authorization) -> Repository (Drizzle queries). See docs/architecture.md.
+ * authorization) -> Repository (Drizzle queries).
  */
 @Module({
   imports: [

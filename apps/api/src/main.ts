@@ -9,8 +9,8 @@ import { config } from './config.js';
 const MiB = 1024 * 1024;
 
 async function bootstrap() {
-  // No `trustProxy`: which client the web server forwards is for
-  // `clientAddressOf` to decide, which believes the web server alone.
+  // Forwarded client addresses are left to `clientAddressOf`, which believes
+  // only the web server.
   const adapter = new NodeAdapter();
   // oRPC reads and parses request bodies itself (JSON and multipart
   // uploads), so no body parser may touch the stream.
@@ -18,7 +18,7 @@ async function bootstrap() {
 
   const server = app.getHttpServer();
   // Outlive the idle timeout of HTTP clients (the web server, judges) so a
-  // pooled connection is never closed underneath a request in flight.
+  // pooled connection is never closed underneath an in-flight request.
   server.keepAliveTimeout = 65_000;
   // No overall time limit per request (Node's default is five minutes): a
   // large upload on a slow link may take longer. Bodies are held to a size

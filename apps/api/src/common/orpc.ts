@@ -4,7 +4,6 @@ import { DomainError } from './errors.js';
 
 const logger = new Logger('oRPC');
 
-/** Result of procedures that only report success (`OkSchema`). */
 export const OK = { ok: true } as const;
 
 const typed = (error: DomainError) => new ORPCError(error.code, { message: error.message });
@@ -25,7 +24,7 @@ export async function* withTypedErrors<T>(events: AsyncIterable<T>): AsyncGenera
 
 /**
  * Translates service-layer {@link DomainError}s into the typed errors declared
- * in the contract, and logs anything unexpected before it becomes a 500.
+ * in the contract, and logs any unexpected error before it becomes a 500.
  */
 export const orpcConfig: ORPCModuleConfig = {
   interceptors: [

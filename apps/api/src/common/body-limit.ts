@@ -1,7 +1,6 @@
 import type { NodeAdapter } from '@nestjs/platform-node';
 import { ORPCError } from '@orpc/nest';
 
-/** Largest request bodies, by procedure. */
 export interface BodyLimits {
   /** Every procedure not listed below. */
   defaultBytes: number;

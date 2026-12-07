@@ -24,7 +24,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const inline = INLINE_TYPES[extension];
   return new Response(file.stream(), {
     headers: {
-      // Only known-safe types render in the browser; everything else (HTML,
+      // Only known-safe types render in the browser; every other type (HTML,
       // SVG, ...) downloads, so uploads cannot run scripts on this origin.
       'Content-Type': inline ?? 'application/octet-stream',
       'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename="${params.name}"`,

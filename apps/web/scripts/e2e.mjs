@@ -13,7 +13,7 @@
  * Exits with status 1 on the first failure.
  *
  * On a fresh site (`docker compose up`, `pnpm docker:prod`) nothing needs
- * configuring: the first account registered becomes the owner. Elsewhere,
+ * configuring: the first registered account becomes the owner. Elsewhere,
  * pass an administrator's credentials.
  *
  * Environment:

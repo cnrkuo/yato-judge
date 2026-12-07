@@ -18,7 +18,7 @@ using judge::sandbox::Status;
 namespace {
 
 /**
- * A shell script run in `<dir>/box`, writing to `<dir>/out` — outside the
+ * Runs a shell script in `<dir>/box`, writing to `<dir>/out` — outside the
  * box, like the judge's private io/ directory.
  */
 struct Jail {
@@ -94,7 +94,7 @@ TEST_CASE("the sandbox enforces the time limits") {
   const RunResult slept = run(asleep);
   CHECK(slept.status == Status::TimeLimit);
   CHECK(slept.wall_ms < 3000);
-  // A jail stopped at the wall-clock limit leaves no cgroup behind.
+  // A jail that the wall-clock limit stops leaves no cgroup behind.
   if (const auto& cgroup = judge::testing::sandbox_settings().memory_cgroup) {
     for (const auto& entry : fs::directory_iterator(cgroup->path)) {
       CHECK_MESSAGE(!entry.path().filename().string().starts_with("NSJAIL."), entry.path().string());
@@ -131,7 +131,7 @@ RunResult reserve_memory(const Jail& jail) {
 
 bool has_memory_cgroup() {
   if (judge::testing::sandbox_settings().memory_cgroup) return true;
-  MESSAGE("skipped: no memory cgroup (needs a writable cgroup v2 with the memory controller; see README.md)");
+  MESSAGE("skipped: no memory cgroup (needs a writable cgroup v2 with the memory controller)");
   return false;
 }
 

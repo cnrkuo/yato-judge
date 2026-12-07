@@ -2,7 +2,6 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { isIP } from 'node:net';
 import { config } from '../config.js';
 
-/** The header the web server sends `PROXY_SECRET` in, next to `X-Forwarded-For`. */
 export const PROXY_SECRET_HEADER = 'x-proxy-secret';
 
 type Request = { headers: Record<string, string | string[] | undefined>; socket: { remoteAddress?: string } };
@@ -13,7 +12,7 @@ type Request = { headers: Record<string, string | string[] | undefined>; socket:
  * web server: with `PROXY_SECRET` set, from requests that carry it (the web
  * server's container has some private address, and so do lab machines that
  * can reach a published API port); without it, from loopback only (the web
- * server on this host). Everyone else, judges included, is taken at their
+ * server on this host). Everyone else, including judges, is taken at their
  * own address, as is a peer that forwards something that is not an address.
  */
 export function clientAddressOf(request: Request, secret: string = config.proxySecret): string {

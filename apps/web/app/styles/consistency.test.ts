@@ -3,9 +3,9 @@ import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * The interface rules of docs/design.md, enforced. If one of these fails,
- * the fix is almost never to relax the test: use a UI-kit component, or add
- * the class to ui/classes.ts.
+ * Enforce the interface rules. If one of these fails, the fix is almost
+ * never to relax the test: use a UI-kit component, or add the class to
+ * ui/classes.ts.
  */
 
 const appDir = join(import.meta.dirname, '..');

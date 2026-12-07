@@ -30,7 +30,7 @@
   --oj-verdict-runtime: #7cbdff; /* blue: RE */
   --oj-verdict-compile: #e5ae0d; /* gold: CE */
   --oj-verdict-restricted: #ff88d6; /* pink: RF */
-  --oj-verdict-neutral: #b7b7b7; /* white: waiting, judging, JE, SE */
+  --oj-verdict-neutral: #b7b7b7; /* grey: waiting, judging, JE, SE */
 }
 
 @media screen and (min-width: 1200px) {
@@ -385,7 +385,7 @@ blockquote {
 
 /*
  * <CodeInput>, <MarkdownInput>: Monaco is laid over the textarea, which keeps the box. The
- * frame copies the look of a .form-control.oj-control, focus ring included.
+ * frame copies the look of a .form-control.oj-control, including the focus ring.
  */
 .oj-editor {
   position: relative;
@@ -490,7 +490,7 @@ blockquote {
   white-space: normal !important;
 }
 
-/* Details cards (ui Details): one fact per row, label left, value right. */
+/* Details cards (ui Details): one fact per row, label on the left, value on the right. */
 .oj-details-row {
   display: flex;
   justify-content: space-between;

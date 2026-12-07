@@ -6,14 +6,6 @@ export default defineConfig({
   build: {
     manifest: true,
     cssMinify: 'lightningcss',
-    // rollupOptions: {
-    //   plugins: [
-    //     corejsPlugin({
-    //       targets: ['baseline widely available', 'Firefox ESR'],
-    //       exclude: [/^esnext\./],
-    //     }),
-    //   ],
-    // },
   },
   plugins: [reactRouter(), reactRouterHonoServer()],
   resolve: { tsconfigPaths: true },

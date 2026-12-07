@@ -18,7 +18,7 @@ const id = () => integer().primaryKey().generatedAlwaysAsIdentity();
 /**
  * Timestamps come from the application's clock, like every other time the
  * API compares (submissions, judge claims, sessions); the database default
- * is only a fallback for rows written by hand.
+ * is only a fallback for hand-written rows.
  */
 const now = () => new Date();
 const createdAt = () => timestamp({ withTimezone: true }).notNull().defaultNow().$defaultFn(now);
@@ -87,9 +87,9 @@ export const problems = pgTable(
     scoreGroups: jsonb().$type<[number, number][]>().notNull().default([]),
     /** C++ source of the problem's own checker; empty to compare with the expected output. */
     checker: text().notNull().default(''),
-    /** Without a checker: whether output must match exactly, spaces and line breaks included. */
+    /** Without a checker: whether output must match exactly, including spaces and line breaks. */
     strictOutput: boolean().notNull().default(true),
-    /** Administrators' index for finding similar problems; normalised and sorted (see `ProblemTagsSchema`). */
+    /** Normalised, sorted tags: an administrators' index for finding similar problems (see `ProblemTagsSchema`). */
     tags: varchar({ length: 40 }).array().notNull().default([]),
     createdAt: createdAt(),
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow().$defaultFn(now),

@@ -59,7 +59,7 @@ export class AuthService {
       }
     } catch (error) {
       // A server error says nothing about the password: the attempt is not a
-      // failed login. A wrong password or a refusal stands as counted.
+      // failed login. A wrong password or a refusal keeps its count.
       if (!(error instanceof UnauthorizedError || error instanceof TooManyRequestsError)) {
         this.limits.loginAborted(address, input.identifier, user?.id);
       }
@@ -71,7 +71,7 @@ export class AuthService {
     if (!(await this.gate.check(user, address))) {
       throw new ForbiddenError('This account can only be used from its assigned computer.');
     }
-    // Accounts imported from the PHP system upgrade to the current scheme on first login.
+    // Accounts from the PHP system upgrade to the current scheme on first login.
     if (isLegacyHash(user.passwordHash)) {
       await this.users.update(user.id, { passwordHash: await hashPassword(input.password) });
     }
@@ -84,7 +84,7 @@ export class AuthService {
 
   /**
    * Resolves a bearer token to an actor; unknown tokens resolve to the guest.
-   * So does a session used away from the account's allowed addresses while
+   * So does a session away from the account's allowed addresses while
    * the IP restriction is on. The session stays: it counts again once the
    * restriction is off, or back at the assigned computer.
    */

@@ -19,7 +19,7 @@ import { readTestdataArchive, type TestcaseFiles } from './testdata-archive.js';
  */
 const MAX_TESTDATA_EXPANSION = 4;
 
-/** A problem's testcases: zip uploads, listing, inspection and removal. Editors only. */
+/** A problem's testcases: zip uploads, listing, inspection and removal, for editors only. */
 @Injectable()
 export class TestdataService {
   constructor(
@@ -77,7 +77,7 @@ export class TestdataService {
     return { testcase: { id, ordinal, name, inputSize, outputSize }, input, output };
   }
 
-  /** A testcase file in full, named as it was uploaded: `<name>.in` or `<name>.ans`. */
+  /** A whole testcase file, under its upload name: `<name>.in` or `<name>.ans`. */
   async file(actor: Actor, problemId: number, testcaseId: number, kind: TestcaseFileKind): Promise<File> {
     const testcase = await this.find(actor, problemId, testcaseId);
     const hash = kind === 'input' ? testcase.inputSha256 : testcase.outputSha256;

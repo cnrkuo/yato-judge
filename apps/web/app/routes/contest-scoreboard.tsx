@@ -29,7 +29,7 @@ type Cell = Row['cells'][number];
 
 const round = (value: number) => Math.round(value * 100) / 100;
 
-/** Tint of a result cell: solved, partially solved, or failed so far. */
+/** Tint of a solved, partially solved or (so far) failed result cell. */
 function cellTone(cell: Cell | undefined): string | undefined {
   if (!cell || cell.attempts === 0) return undefined;
   if (cell.accepted) return css.toneFill.success;

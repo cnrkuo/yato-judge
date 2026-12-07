@@ -162,7 +162,7 @@ function IpRestriction() {
   );
 }
 
-/** Accounts created at once, from a file or pasted lines. */
+/** Bulk account creation from a file or pasted lines. */
 function ImportUsers({ actionData }: { actionData: ActionData }) {
   const pending = useNavigation().formData?.get('intent') === 'import';
   const imported = actionData?.intent === 'import' ? actionData : null;

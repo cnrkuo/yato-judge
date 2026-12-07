@@ -17,7 +17,7 @@ import type { Route } from './+types/rpc';
 /**
  * Sessions are managed by form actions; judges do not go through the site;
  * files are uploaded through the problem editor's form actions, the only
- * requests allowed bodies larger than a few MiB (`lib/body-limit.server`).
+ * requests that may carry bodies over a few MiB (`lib/body-limit.server`).
  */
 const BLOCKED = /^(auth\/|judge\/|problem\/upload)/;
 const PROCEDURE = /^[A-Za-z]+\/[A-Za-z]+$/;

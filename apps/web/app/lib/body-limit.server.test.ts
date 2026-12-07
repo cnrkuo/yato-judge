@@ -39,7 +39,7 @@ afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
 const bytes = (size: number) => Uint8Array.from({ length: size }, (_, i) => i % 251);
 
 /**
- * POSTs `body` streamed in small chunks without a Content-Length
+ * Streams a POST of `body` in small chunks without a Content-Length
  * (`Transfer-Encoding: chunked`). `sent()` tells how much the server has
  * pulled so far.
  */

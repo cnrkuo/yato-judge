@@ -10,7 +10,6 @@ export interface ContestEntry {
   languages: readonly string[];
   /** Seconds between a participant's submissions; null for the site's default. */
   submitCooldownSec: number | null;
-  /** The problem asked about. */
   problemId: number;
   /** Every problem of its slot (its tag) in the contest, in order; just `problemId` for most. */
   variantProblemIds: readonly number[];

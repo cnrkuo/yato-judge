@@ -21,7 +21,7 @@ export const root = actor(3, UserLevel.ROOT);
 
 /**
  * Stands in for a class the code under test depends on: only the members a
- * test provides exist, anything else fails loudly when called.
+ * test provides exist, any other member fails loudly when called.
  */
 export function fake<T>(members: Partial<Record<keyof T, unknown>>): T {
   return new Proxy(members, {

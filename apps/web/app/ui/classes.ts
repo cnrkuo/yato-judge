@@ -112,15 +112,17 @@ export const css = {
   /** A fieldset's legend, sized like a field label: Bootstrap's reboot sizes legends as headings. */
   groupLabel: 'form-label fs-6',
   fieldHint: 'form-text',
-  // `oj-control` gives fields a border visible against the page (3 : 1).
+  // `oj-control` gives fields a border that stands out against the page (3 : 1).
   input: 'form-control oj-control',
   select: 'form-select oj-control',
   check: 'form-check mb-0',
   checkInput: 'form-check-input oj-control',
   checkLabel: 'form-check-label',
   switch: 'form-check form-switch mb-0',
-  /** Controls that should not stretch (filters, short numbers). */
-  /** `auto` fits the content, but never beyond its container (long option labels on a phone). */
+  /**
+   * Controls that should not stretch (filters, short numbers). `auto` fits
+   * the content, but never beyond its container (long option labels on a phone).
+   */
   inputWidth: { xs: 'oj-w-xs', sm: 'oj-w-sm', md: 'oj-w-md', auto: 'w-auto mw-100' },
   monoInput: 'font-monospace oj-code-size',
 
@@ -148,7 +150,7 @@ export const css = {
 
   // ---- data display
   stat: 'card card-body py-2',
-  /** A "Details" card: label left, value right, a rule between rows. */
+  /** A "Details" card: label on the left, value on the right, a rule between rows. */
   details: 'oj-details mb-0',
   detailsRow: 'oj-details-row',
   detailsLabel: 'fw-normal text-body-secondary',
@@ -199,7 +201,7 @@ export const table = {
   stale: 'opacity-50',
 };
 
-/** Base UI primitives dressed as Bootstrap components. */
+/** Base UI primitives with the look of Bootstrap components. */
 export const overlay = {
   // `position-static` keeps the menu in flow inside Base UI's positioner.
   menu: 'dropdown-menu show position-static shadow oj-pop',

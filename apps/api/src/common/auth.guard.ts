@@ -28,7 +28,6 @@ export class AuthGuard implements CanActivate {
   }
 }
 
-/** Injects the actor resolved by {@link AuthGuard}. */
 export const CurrentActor = createParamDecorator((_: unknown, context: ExecutionContext): Actor => {
   return context.switchToHttp().getRequest<AuthedRequest>().actor ?? GUEST;
 });
@@ -41,7 +40,6 @@ export const ClientAddress = createParamDecorator((_: unknown, context: Executio
   return clientAddressOf(context.switchToHttp().getRequest<NodeRequest>());
 });
 
-/** Injects the raw bearer token, if any. */
 export const BearerToken = createParamDecorator((_: unknown, context: ExecutionContext): string | undefined => {
   return context.switchToHttp().getRequest<AuthedRequest>().bearerToken;
 });

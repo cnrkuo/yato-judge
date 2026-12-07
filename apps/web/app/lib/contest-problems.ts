@@ -9,7 +9,7 @@ export interface Slot {
   problemIds: number[];
 }
 
-/** The slots written so far, in the order they first appear, with their problems. */
+/** The written slots, in the order they first appear, with their problems. */
 export function readSlots(text: string): Slot[] {
   const slots = new Map<string, number[]>();
   for (const line of text.split(/\r?\n/)) {

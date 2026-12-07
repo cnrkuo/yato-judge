@@ -114,7 +114,7 @@ describe('RateLimiter', () => {
       limiter.forgive('b');
       // `b` took no slot from `a`...
       expect(limiter.retryAfter('a', rule)).toBe(60_000);
-      // ...and has no event taken back in advance.
+      // ...and none of its events was taken back in advance.
       limiter.hit('b', rule);
       expect(limiter.retryAfter('b', rule)).toBe(60_000);
     });

@@ -14,7 +14,6 @@ import { highlightTheme } from './highlight-theme';
  * variables (`--shiki-token-keyword`, …) which `styles/app.css` defines.
  */
 
-/** Grammars are loaded once, on first use. */
 let highlighter: Promise<HighlighterCore> | undefined;
 function getHighlighter(): Promise<HighlighterCore> {
   highlighter ??= createHighlighterCore({

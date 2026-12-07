@@ -1,6 +1,6 @@
 import { naturalOrder, type TestcaseFiles } from './testdata-archive.js';
 
-/** A testcase as stored: content hashes and sizes of its two files. */
+/** A stored testcase: content hashes and sizes of its two files. */
 export interface StoredTestcase {
   name: string;
   inputSha256: string;
@@ -45,7 +45,7 @@ export interface TestdataPreview {
 /**
  * Shows the start of a testdata file (`head`, of a file `size` bytes long)
  * as text. Files with NUL bytes or invalid UTF-8 are binary and show
- * nothing. A character cut in half by the end of `head` is left out, and
+ * nothing. A half character at the end of `head` is left out, and
  * a byte-order mark is kept: it is part of the data a program reads.
  */
 export function previewOf(head: Uint8Array, size: number): TestdataPreview {

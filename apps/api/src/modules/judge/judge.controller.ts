@@ -7,7 +7,6 @@ import { JudgeService } from './judge.service.js';
 
 const os = implement(contract.judge);
 
-/** Endpoints called by the C++ judge machines. */
 @Controller()
 export class JudgeController {
   constructor(private readonly judge: JudgeService) {}

@@ -45,7 +45,7 @@ export function parseContestForm(form: FormData) {
     };
   }
   // One checkbox per language. Every one checked means any language, so
-  // that languages added to the judge later are allowed as well.
+  // that new judge languages are allowed as well.
   const checked = form.getAll('languages');
   const languages = LANGUAGES.filter((language) => checked.includes(language));
   if (languages.length === 0) return { ok: false as const, error: 'Allow at least one language' };

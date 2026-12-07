@@ -12,7 +12,7 @@ import { SubmissionEvents } from '../submission/submission.events.js';
 import { SubmissionRepository, type SubmissionRow } from '../submission/submission.repository.js';
 import { JudgeRepository, type JudgeRow } from './judge.repository.js';
 
-/** Upper bound on outdated tasks skipped by one look at the queue. */
+/** Most outdated tasks one look at the queue may skip. */
 const MAX_SKIPPED_TASKS = 50;
 
 /** Longest a fetch is held open for a judge, whatever it asks for. */
@@ -79,7 +79,7 @@ export class JudgeService {
         await this.judges.touch(judge.id, languages);
         touchedAt = Date.now();
       }
-      // Listen before looking, so a task queued in between is not missed.
+      // Listen before looking, so a task that arrives in between is not missed.
       const doorbell = this.queue.listen(languages);
       try {
         const submission = await this.claimNext(judge, languages);

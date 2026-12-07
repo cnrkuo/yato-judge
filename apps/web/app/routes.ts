@@ -39,6 +39,5 @@ export default [
   route('admin', 'routes/admin.tsx'),
   route('admin/users/:username', 'routes/admin-user.tsx'),
 
-  // Gateway for the browser's oRPC client.
   route('rpc/*', 'routes/rpc.ts'),
 ] satisfies RouteConfig;

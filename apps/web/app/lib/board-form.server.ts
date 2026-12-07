@@ -11,7 +11,7 @@ export function parseBoardForm(form: FormData) {
   const startAt = start.iso;
   const endAt = end.iso;
 
-  // Users: ids separated by commas, spaces or new lines.
+  // Users: comma-, space- or newline-separated ids.
   const userIds = text('users')
     .split(/[\s,]+/)
     .filter(Boolean)

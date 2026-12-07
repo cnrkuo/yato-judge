@@ -18,9 +18,9 @@ namespace judge {
  * every testcase inside the sandbox and checks the output.
  *
  * Task layout under `work_dir`:
- *   <task>/box/   source and binary; the program's (read-only) cwd
- *   <task>/io/    captured output; never visible to the program
- *
+ *   <task>/box/       source and binary; the program's (read-only) cwd
+ *   <task>/io/        a copy of the input and the captured output; never
+ *                     visible to the program
  *   <task>/checker/   the checker's (read-only) cwd, when the problem has one
  *
  * A problem's own checker is compiled once and kept in the cache. It runs in

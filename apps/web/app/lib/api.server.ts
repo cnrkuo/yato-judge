@@ -20,7 +20,7 @@ export async function as(request: Request): Promise<CallOptions> {
 
 /**
  * Runs an API call for a loader. Contract errors become the matching HTTP
- * response (rendered by the route error boundary); a missing session
+ * response, which the route error boundary renders; a missing session
  * redirects to the login page and back.
  */
 export async function load<T>(
@@ -111,7 +111,6 @@ export async function submit<T>(
   }
 }
 
-/** Turns validation issues into a readable sentence. */
 function describe(error: ORPCError<string, unknown>): string {
   const issues = (error.data as { issues?: { message: string }[] } | undefined)?.issues;
   if (!issues?.length) return error.message;

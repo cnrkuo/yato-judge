@@ -12,7 +12,6 @@ import { config } from '../config.js';
 export const Queue = {
   /** Database writes waiting to be applied, see `WriteQueueConsumer`. */
   WRITES: 'yato.writes',
-  /** Submissions waiting for a judge machine. */
   JUDGE: 'yato.judge',
   /** Write commands that failed twice; kept for inspection. */
   DEAD: 'yato.dead',
@@ -62,9 +61,8 @@ export class MessageBroker implements OnModuleInit, OnApplicationShutdown {
   private readonly consumers: Consumer[] = [];
   private readonly subscriptions: Subscription[] = [];
   private connection?: RecoveringChannelModel;
-  /** The live connection, while there is one. */
   private model?: ChannelModel;
-  /** Publishes and pulls. Replaced after every reconnect. */
+  /** Replaced after every reconnect. */
   private channel?: ConfirmChannel;
   private ready: Promise<void> = new Promise(() => undefined);
   private markReady: () => void = () => undefined;
@@ -246,14 +244,12 @@ export class MessageBroker implements OnModuleInit, OnApplicationShutdown {
     }
   }
 
-  /** Takes one message off a queue, or `undefined` when it is empty. */
   async pull<T>(queue: Queue): Promise<T | undefined> {
     const channel = await this.connected();
     const message = await channel.get(queue, { noAck: true });
     return message ? (JSON.parse(message.content.toString('utf8')) as T) : undefined;
   }
 
-  /** Number of messages waiting in a queue. */
   async depth(queue: Queue): Promise<number> {
     const channel = await this.connected();
     return (await channel.checkQueue(queue)).messageCount;

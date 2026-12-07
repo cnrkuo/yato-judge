@@ -125,7 +125,7 @@ TEST_CASE("the runner turns runtime failures into verdicts") {
 
 TEST_CASE("the runner reports memory-limit kills as such") {
   if (!judge::testing::sandbox_settings().memory_cgroup) {
-    MESSAGE("skipped: no memory cgroup (needs a writable cgroup v2 with the memory controller; see README.md)");
+    MESSAGE("skipped: no memory cgroup (needs a writable cgroup v2 with the memory controller)");
     return;
   }
   Bench bench("runner-mle");
@@ -211,7 +211,7 @@ TEST_CASE("a compiled checker is cached under its content hash") {
   }
   CHECK(cached == 1);
 
-  // Same hash: the binary is reused, the source not even looked at.
+  // Same hash: the binary is reused, and nothing even looks at the source.
   task.checker->source = "this does not compile";
   CHECK(bench.runner.judge(task).results.at(0).verdict == Verdict::Accepted);
 
@@ -259,7 +259,7 @@ TEST_CASE("a checker that fails, crashes or hangs is a judge error for that test
 TEST_CASE("a checker sees its three files and nothing else of the judge") {
   Bench bench("runner-checker-jail");
   Task task = bench.task("py3", "print('out')", {{"in\n", "ans\n"}});
-  // No testlib: exit statuses alone are enough. Fails unless the files hold
+  // No testlib: the exit status is enough. Fails unless the files hold
   // what they should, are read-only, and the submission's box is absent.
   task.checker = checker(5, R"(#include <cstdio>
 #include <fstream>

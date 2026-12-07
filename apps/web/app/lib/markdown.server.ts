@@ -25,9 +25,9 @@ import { highlightToHast } from './highlight.server';
  *
  * Safety: raw HTML in the source is dropped, the generated tree is
  * sanitized (GitHub's allow-list: no scripts, event handlers or
- * `javascript:` URLs), and only then are the generated parts inserted: MathML
- * produced by Temml from the TeX and code markup produced by Shiki — neither
- * is taken from the author.
+ * `javascript:` URLs), and only then are the generated parts inserted:
+ * Temml's MathML from the TeX and Shiki's code markup — neither is taken
+ * from the author.
  */
 
 const hasClass = (node: Element, name: string) =>

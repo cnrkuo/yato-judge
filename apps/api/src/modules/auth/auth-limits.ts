@@ -47,7 +47,7 @@ interface Counter {
  * ever reaches that limiter to push the account's counts out of it.
  *
  * An attempt is counted the moment it is admitted, as though it will count
- * (a login as failed, a registration as made), and taken back when it turns
+ * (a login as a failure, a registration as a success), and taken back when it turns
  * out not to. Its outcome is only known after an `await`, so counting
  * afterwards would let parallel attempts all pass before any of them was
  * counted.
@@ -144,7 +144,7 @@ export class AuthLimits {
     this.accounts.forgive(account.failures);
   }
 
-  /** Counts a registration, provisionally as made; throws when the address reached its limit. */
+  /** Provisionally counts a registration as a success; throws when the address reached its limit. */
   admitRegistration(address: string): void {
     const client = addressKey(address);
     this.admit(
@@ -162,7 +162,7 @@ export class AuthLimits {
 
   /**
    * Counts the attempt on every counter, unless some of them were already at
-   * their limit: then it is refused and counted on those alone. The message
+   * their limit: then it is refused and counted only on those. The message
    * names the longest wait among them: only then could the attempt go through.
    *
    * A refusal is logged only when it is the first by one of those limits in
@@ -186,8 +186,8 @@ export class AuthLimits {
 }
 
 /**
- * The keys a login attempt is counted under. JSON keeps keys made of
- * different parts apart, whatever an account name holds.
+ * The keys a login attempt is counted under. JSON keeps composite keys
+ * apart, whatever an account name holds.
  */
 function loginKeys(address: string, identifier: string) {
   const client = addressKey(address);
