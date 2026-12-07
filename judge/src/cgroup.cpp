@@ -52,7 +52,8 @@ int write_control(const fs::path& file, const std::string& value) {
 /** Why a directory could not be created, in words an operator can act on. */
 std::string cannot_create(const fs::path& dir, const std::error_code& error) {
   if (error.value() == EROFS) {
-    return "the cgroup filesystem is read-only (in Docker, mount /sys/fs/cgroup read-write; see docs/deployment.md)";
+    return "the cgroup filesystem is read-only (in Docker, give the container CAP_SYS_ADMIN, as compose.prod.yaml "
+           "does, so its entrypoint can remount it read-write)";
   }
   return "cannot create " + dir.string() + ": " + error.message();
 }
