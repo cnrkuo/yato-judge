@@ -24,7 +24,7 @@ import { highlightToHast } from './highlight.server';
  * Fenced code blocks are highlighted with Shiki, also here.
  *
  * Safety: raw HTML in the source is dropped, the generated tree is
- * sanitized (GitHub's allow-list: no scripts, event handlers or
+ * sanitized (GitHub's whitelist: no scripts, event handlers or
  * `javascript:` URLs), and only then are the generated parts inserted:
  * Temml's MathML from the TeX and Shiki's code markup — neither is taken
  * from the author.
