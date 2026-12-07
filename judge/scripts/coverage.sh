@@ -1,8 +1,8 @@
 #!/bin/sh
 # Measures the judge's line and branch coverage: builds an instrumented image,
-# runs its self-test with the judge container's privileges, and writes HTML,
-# lcov and Cobertura reports to coverage/judge. Fails when the self-test fails
-# or line coverage drops below the threshold.
+# runs its self-test with the judge container's privileges, and writes HTML
+# and lcov reports to coverage/judge. Fails when the self-test fails or line
+# coverage drops below the threshold.
 #
 #   sh judge/scripts/coverage.sh
 #
@@ -34,7 +34,9 @@ docker run --rm --cap-drop ALL --cap-add SYS_ADMIN --cap-add CHOWN --cap-add SET
     tail -3 /coverage/selftest.log
     gcovr --root /src/judge --object-directory /src/build --filter /src/judge/src/ \
       --exclude-unreachable-branches --exclude-throw-branches \
-      --html-details /coverage/index.html --lcov /coverage/lcov.info --cobertura /coverage/cobertura.xml \
+      --html-details /coverage/index.html --lcov /coverage/lcov.info \
       --print-summary --fail-under-line "$1" || status=$?
+    # /src has the repository'"'"'s layout; Codecov needs repository paths.
+    sed -i "s|^SF:/src/|SF:|" /coverage/lcov.info
     exit "$status"
   ' coverage "$min_lines"
