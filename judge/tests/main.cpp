@@ -56,8 +56,10 @@ void write_file(const fs::path& path, const std::string& content) {
 }  // namespace judge::testing
 
 int main(int argc, char** argv) {
-  // The sandbox uses this binary as the init process inside each jail.
-  if (argc >= 2 && std::strcmp(argv[1], judge::sandbox::kInitFlag) == 0) return judge::sandbox::init_main(argc, argv);
+  // The sandbox uses this binary as the init process inside each jail. _exit
+  // skips a coverage build's dump of its counts, which cannot be written in a
+  // jail and would land in the program's stderr.
+  if (argc >= 2 && std::strcmp(argv[1], judge::sandbox::kInitFlag) == 0) ::_exit(judge::sandbox::init_main(argc, argv));
 
   std::string pattern = "/var/tmp/yato-judge-test-XXXXXX";
   if (::mkdtemp(pattern.data()) == nullptr) {

@@ -15,7 +15,9 @@ WORKDIR /src
 COPY judge/CMakeLists.txt judge/
 COPY judge/src judge/src
 COPY judge/tests judge/tests
-RUN cmake -S judge -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j"$(nproc)"
+ARG JUDGE_COVERAGE=OFF
+RUN cmake -S judge -B build -DCMAKE_BUILD_TYPE=Release -DJUDGE_COVERAGE="$JUDGE_COVERAGE" \
+  && cmake --build build -j"$(nproc)"
 
 FROM base AS exec
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
@@ -36,3 +38,14 @@ COPY --chmod=0755 judge/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 VOLUME /var/lib/yato-judge
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 CMD ["yato-judge"]
+
+# judge/scripts/coverage.sh builds this with JUDGE_COVERAGE=ON: the self-test
+# writes its .gcda counts next to the build's .gcno files, for gcovr, which
+# also reads the headers the judge was built with.
+FROM exec AS coverage
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends gcovr libssl-dev \
+  && rm -rf /var/lib/apt/lists/*
+COPY --from=build --chown=judge:judge /src /src
+
+# The default target: the release image.
+FROM exec

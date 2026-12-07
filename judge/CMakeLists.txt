@@ -8,6 +8,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
+option(JUDGE_COVERAGE "Instrument the judge for line and branch coverage (gcov)" OFF)
 
 function(yato_fetch repo commit path dest)
   if(EXISTS ${dest})
@@ -59,6 +60,11 @@ add_library(judge_core STATIC
 target_include_directories(judge_core PUBLIC src)
 target_link_libraries(judge_core PUBLIC nlohmann_json httplib)
 target_compile_options(judge_core PUBLIC -Wall -Wextra -Wpedantic)
+if(JUDGE_COVERAGE)
+  # Unoptimised, every line keeps its own code, so counts map back to the source.
+  target_compile_options(judge_core PUBLIC --coverage -O0)
+  target_link_options(judge_core PUBLIC --coverage)
+endif()
 
 add_executable(yato-judge src/main.cpp)
 target_link_libraries(yato-judge PRIVATE judge_core)

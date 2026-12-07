@@ -19,7 +19,12 @@ jobs:
       - run: pnpm lint
       - run: pnpm --filter @yato/contract build
       - run: pnpm typecheck
-      - run: pnpm test
+      - run: pnpm test:coverage
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-node
+          path: coverage/node
 
   compose:
     runs-on: ubuntu-latest
@@ -45,6 +50,22 @@ jobs:
           SESSION_SECRET: ci
           PROXY_SECRET: yato_proxy_ci_only_0123456789abcdef0123456789
           JUDGE_TOKEN: yato_judge_ci_only_0123456789abcdef0123456789
+
+  judge-coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BUILD_CA_CERT: ""
+    steps:
+      - uses: actions/checkout@v7
+      - name: Allow unprivileged user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: sh judge/scripts/coverage.sh
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-judge
+          path: coverage/judge
 
   stack:
     runs-on: ubuntu-latest

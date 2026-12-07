@@ -17,6 +17,8 @@
     "build": "pnpm -r run build",
     "typecheck": "pnpm -r run typecheck",
     "test": "pnpm -r run test",
+    "test:coverage": "vitest run --coverage",
+    "test:coverage:judge": "sh judge/scripts/coverage.sh",
     "dev:contract": "pnpm --filter @yato/contract dev",
     "dev:api": "pnpm --filter @yato/api dev",
     "dev:web": "pnpm --filter @yato/web dev",
@@ -33,6 +35,8 @@
     "test:e2e": "pnpm --filter @yato/web test:e2e"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9"
+    "@biomejs/biome": "2.6.9",
+    "@vitest/coverage-v8": "^5.1.2",
+    "vitest": "^5.1.2"
   }
 }
