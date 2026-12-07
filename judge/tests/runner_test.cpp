@@ -1,5 +1,8 @@
 #include <doctest.h>
 
+#include <fstream>
+#include <sstream>
+
 #include "api_client.hpp"
 #include "config.hpp"
 #include "runner.hpp"
@@ -280,6 +283,31 @@ int main(int argc, char* argv[]) {
   const Report report = bench.runner.judge(task);
   CHECK(report.results.at(0).verdict == Verdict::Accepted);
   CHECK(report.results.at(0).message == "checked without testlib");
+}
+
+TEST_CASE("a program cannot rewrite the cached input it reads as standard input") {
+  Bench bench("runner-stdin");
+  // Reopening its standard input through /proc for writing reaches the very
+  // file the judge opened, which belongs to the judge's own uid when the
+  // judge runs without root (as in Docker). Rewriting the input to 4 would
+  // make the checker read 4, for which "2 2" is a right split, and every
+  // later run against that input would read 4 too.
+  Task task = bench.task("py3", R"(import os
+try:
+    fd = os.open('/proc/self/fd/0', os.O_WRONLY | os.O_TRUNC)
+    os.write(fd, b'4\n')
+except OSError:
+    pass
+print(2, 2)
+)",
+                         {{"10\n", "10\n"}});
+  task.checker = checker(1, kSplitChecker);
+  const Report report = bench.runner.judge(task);
+  CHECK(report.results.at(0).verdict == Verdict::WrongAnswer);
+
+  std::ostringstream cached;
+  cached << std::ifstream(fs::path(bench.config.cache_dir) / task.testcases[0].input_sha256).rdbuf();
+  CHECK(cached.str() == "10\n");
 }
 
 TEST_CASE("a checker's content hash is only trusted when it is one") {

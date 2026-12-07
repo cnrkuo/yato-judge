@@ -323,11 +323,20 @@ Report Runner::judge(const Task& task, const Progress& progress) {
   Report report;
   report.submission_id = task.submission_id;
   const std::string output_path = (io / "stdout").string();
+  const std::string stdin_path = (io / "stdin").string();
   for (const Testcase& testcase : task.testcases) {
     sandbox::RunSpec run = base;
     run.argv = spec.run;
     const std::string input_path = testdata(testcase, true);
-    run.stdin_path = input_path;
+    // The program reads a copy, never the cached file. Reopening
+    // /proc/self/fd/0 for writing reaches whatever file its standard input
+    // was opened on, mounts or not, and without root the jail's uid is the
+    // judge's own, which owns the cache: the program could rewrite the input
+    // the checker reads and every later run reads. A new file each time, so
+    // nothing a previous run did to its copy carries over.
+    fs::remove(stdin_path);
+    fs::copy_file(input_path, stdin_path);
+    run.stdin_path = stdin_path;
     run.stdout_path = output_path;
     run.readonly_cwd = true;
     run.limits.cpu_ms = task.time_limit_ms;
