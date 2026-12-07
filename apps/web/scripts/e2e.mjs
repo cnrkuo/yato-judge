@@ -130,7 +130,7 @@ async function judge(page, problemId, { language, code }) {
   await page.click('button:has-text("Submit")');
   await page.waitForURL(/\/submissions\/\d+/);
   await page.waitForFunction(
-    () => !/Waiting|Judging/.test(document.querySelector('[aria-live]')?.textContent ?? 'Waiting'),
+    () => !/Waiting|In Queue|Judging/.test(document.querySelector('[aria-live]')?.textContent ?? 'Waiting'),
     null,
     { timeout: VERDICT_TIMEOUT_MS },
   );
