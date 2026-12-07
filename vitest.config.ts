@@ -7,11 +7,11 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['apps/api/src/**/*.ts', 'apps/web/app/**/*.{ts,tsx}', 'packages/contract/src/**/*.ts'],
-      exclude: ['**/*.test.{ts,tsx}', 'apps/api/src/testing/**'],
+      exclude: ['**/*.test.{ts,tsx}', 'apps/api/src/testing/**', 'apps/web/app/testing/**'],
       reporter: ['text-summary', 'html', 'lcov'],
       reportsDirectory: 'coverage/node',
       // Just below the coverage on 2026-12-07; raise them as tests are added.
-      thresholds: { statements: 49, branches: 42, functions: 34, lines: 50 },
+      thresholds: { statements: 72, branches: 65, functions: 61, lines: 73 },
     },
   },
 });

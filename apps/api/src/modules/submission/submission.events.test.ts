@@ -1,7 +1,8 @@
 import { Verdict } from '@yato/contract';
 import { describe, expect, it } from 'vitest';
-import { localEvents } from '../../testing/fixtures.js';
-import { Mailbox, type SubmissionBusEvent } from './submission.events.js';
+import type { EventHandler, MessageBroker } from '../../messaging/message-broker.js';
+import { fake, localEvents } from '../../testing/fixtures.js';
+import { Mailbox, type SubmissionBusEvent, SubmissionEvents } from './submission.events.js';
 
 const result = (testcaseId: number, ordinal: number) => ({
   testcaseId,
@@ -45,6 +46,41 @@ describe('SubmissionEvents', () => {
     expect(events.progressOf(6)).toBeDefined();
     events.forgetStale(Date.now() + 1);
     expect(events.progressOf(6)).toBeUndefined();
+  });
+});
+
+describe('SubmissionEvents on the event bus', () => {
+  /** Events subscribed to a broker; `hear` delivers what the exchange would. */
+  function subscribed() {
+    let hear: EventHandler = () => undefined;
+    const events = new SubmissionEvents(
+      fake<MessageBroker>({
+        subscribe: (_pattern: string, handler: EventHandler) => {
+          hear = handler;
+        },
+      }),
+    );
+    events.onModuleInit();
+    return { events, hear: (key: string, payload: unknown) => hear(key, payload) };
+  }
+
+  it('passes an event to the listeners of the submission its routing key names', () => {
+    const { events, hear } = subscribed();
+    const heard: SubmissionBusEvent[] = [];
+    events.listen(5, (event) => heard.push(event));
+    hear('submission.5', { kind: 'changed' });
+    hear('submission.6', { kind: 'changed' });
+    events.onApplicationShutdown();
+    expect(heard).toEqual([{ kind: 'changed' }]);
+  });
+
+  it('ignores an event whose routing key names no submission', () => {
+    const { events, hear } = subscribed();
+    const heard: SubmissionBusEvent[] = [];
+    events.listen(5, (event) => heard.push(event));
+    hear('submission.five', { kind: 'changed' });
+    events.onApplicationShutdown();
+    expect(heard).toEqual([]);
   });
 });
 

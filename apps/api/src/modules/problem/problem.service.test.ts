@@ -1,6 +1,6 @@
-import { AccessLevel, ContestProblemState, LANGUAGES, Language, UserLevel } from '@yato/contract';
+import { AccessLevel, ContestProblemState, LANGUAGES, Language, ScoreMode, UserLevel } from '@yato/contract';
 import { describe, expect, it } from 'vitest';
-import { ForbiddenError, NotFoundError } from '../../common/errors.js';
+import { BadRequestError, ForbiddenError, NotFoundError } from '../../common/errors.js';
 import { actor, admin, fake, guest, root, user } from '../../testing/fixtures.js';
 import type { ContestRepository } from '../contest/contest.repository.js';
 import type { ContestEntry } from '../contest/grants.js';
@@ -229,5 +229,51 @@ describe('ProblemService tags', () => {
     expect(await service.tags(admin)).toEqual([{ tag: 'dp', problems: 3 }]);
     expect(await service.find(admin, { like: [7] })).toEqual(found);
     expect(limit).toBe(20);
+  });
+});
+
+describe('ProblemService.create', () => {
+  it('starts a new problem as a hidden draft', async () => {
+    const created: unknown[] = [];
+    const problems = fake<ProblemRepository>({
+      create: async (_ownerId: number, data: unknown) => {
+        created.push(data);
+        return 8;
+      },
+    });
+    const problemService = new ProblemService(problems, fake<SubmissionRepository>({}), fake<ContestRepository>({}));
+    await problemService.create(admin, 'Sum');
+    expect(created).toEqual([{ title: 'Sum', contentAccess: AccessLevel.HIDDEN, codeviewAccess: AccessLevel.HIDDEN }]);
+  });
+});
+
+describe('ProblemService.update', () => {
+  const editing = (stored: { scoreMode: string; scoreGroups: [number, number][] }) => {
+    const patches: unknown[] = [];
+    const problems = fake<ProblemRepository>({
+      findById: async () => ({ problem: { ...problem(AccessLevel.HIDDEN, false), ...stored }, owner }),
+      update: async (_id: number, patch: unknown) => void patches.push(patch),
+    });
+    return {
+      patches,
+      service: new ProblemService(problems, fake<SubmissionRepository>({}), fake<ContestRepository>({})),
+    };
+  };
+
+  it('refuses subtask scoring without subtasks', async () => {
+    const { service: problemService } = editing({ scoreMode: ScoreMode.AVERAGE, scoreGroups: [] });
+    await expect(problemService.update(admin, 7, { scoreMode: ScoreMode.GROUP_MIN })).rejects.toThrow(BadRequestError);
+  });
+
+  it('refuses to remove the last subtask while subtask scoring is on', async () => {
+    const { service: problemService } = editing({ scoreMode: ScoreMode.GROUP_MIN, scoreGroups: [[3, 100]] });
+    await expect(problemService.update(admin, 7, { scoreGroups: [] })).rejects.toThrow(BadRequestError);
+  });
+
+  it('accepts subtask scoring together with its subtasks', async () => {
+    const { service: problemService, patches } = editing({ scoreMode: ScoreMode.AVERAGE, scoreGroups: [] });
+    const patch = { scoreMode: ScoreMode.GROUP_MIN, scoreGroups: [[3, 100]] as [number, number][] };
+    await problemService.update(admin, 7, patch);
+    expect(patches).toEqual([patch]);
   });
 });
