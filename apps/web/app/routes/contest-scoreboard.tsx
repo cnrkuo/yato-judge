@@ -5,7 +5,7 @@ import { Link } from 'react-router';
 import { type api, prefetch } from '~/lib/api.server';
 import { orpc } from '~/lib/orpc';
 import { idParam } from '~/lib/params';
-import { formatElapsed } from '~/lib/time';
+import { formatDuration, formatElapsed } from '~/lib/time';
 import { Badge, Callout, Card, Cluster, css, Empty, Muted, PageHeader, Stack, UserLink, useRoot } from '~/ui';
 import { table } from '~/ui/classes';
 import { type Column, DataTable } from '~/ui/data-table';
@@ -58,7 +58,7 @@ function IcpcCell({ cell, contestId }: { cell: Cell; contestId: number }) {
   if (cell.attempts === 0) return <Muted>·</Muted>;
   if (!cell.accepted || cell.submissionId === null) {
     return (
-      <Tip label={`${cell.attempts} rejected`}>
+      <Tip label={`${cell.attempts} rejected attempt${cell.attempts === 1 ? '' : 's'}`}>
         <span>−{cell.attempts}</span>
       </Tip>
     );
@@ -223,8 +223,8 @@ export default function Scoreboard({ loaderData }: Route.ComponentProps) {
       <Stack>
         {board.frozen && (
           <Callout>
-            The scoreboard is frozen: submissions from the final stretch of the contest are not shown until the
-            organisers publish the final standings.
+            The scoreboard is frozen: submissions from the last {formatDuration(contest.freezeSec)} of the contest are
+            not shown until the organizers publish the final standings.
           </Callout>
         )}
         <Card flush>

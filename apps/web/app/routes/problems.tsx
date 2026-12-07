@@ -87,7 +87,7 @@ const columns: Column<Problem>[] = [
   },
   {
     id: 'rate',
-    header: 'AC rate',
+    header: 'Accepted %',
     align: 'right',
     descFirst: true,
     sortValue: (p) => (p.submissions ? p.accepted / p.submissions : -1),
@@ -199,7 +199,7 @@ export default function Problems({ actionData }: Route.ComponentProps) {
                           name="tag"
                           defaultValue=""
                           aria-label="Filter by tag">
-                          <option value="">{active.length > 0 ? 'And tag…' : 'Any tag'}</option>
+                          <option value="">{active.length > 0 ? 'Add tag…' : 'Any tag'}</option>
                           {tagCounts
                             .filter(({ tag }) => !active.includes(tag))
                             .map(({ tag, problems }) => (

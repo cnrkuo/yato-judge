@@ -130,7 +130,7 @@ export default function Problem({ loaderData, actionData }: Route.ComponentProps
                     <LanguageSelect languages={problem.languages} />
                     <Button busy={busy}>Submit</Button>
                     {problem.languages.length < LANGUAGES.length && (
-                      <Muted small>A contest you are taking part in allows only these languages.</Muted>
+                      <Muted small>Your contest allows only these languages.</Muted>
                     )}
                   </Cluster>
                 </Stack>

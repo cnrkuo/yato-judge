@@ -142,7 +142,7 @@ export class ProblemService {
     const mode = patch.scoreMode ?? problem.scoreMode;
     const groups = patch.scoreGroups ?? problem.scoreGroups;
     if (mode === ScoreMode.GROUP_MIN && groups.length === 0) {
-      throw new BadRequestError('Group-min scoring needs at least one score group');
+      throw new BadRequestError('Subtask scoring needs at least one subtask');
     }
     await this.problems.update(id, patch);
   }

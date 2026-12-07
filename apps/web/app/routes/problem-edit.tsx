@@ -113,7 +113,11 @@ export async function action({ request, params }: Route.ActionArgs): Promise<Fee
     case Intent.UPLOAD_TESTDATA: {
       if (!(file instanceof File) || file.size === 0) return failure('testdata', 'Choose a zip archive first');
       const result = await submit(request, (o) => api.problem.uploadTestdata({ problemId, archive: file }, o));
-      return feedback('testdata', result, ({ testcases }) => `Uploaded — the problem now has ${testcases} testcases.`);
+      return feedback(
+        'testdata',
+        result,
+        ({ testcases }) => `Uploaded — the problem now has ${testcases} testcase${testcases === 1 ? '' : 's'}.`,
+      );
     }
     case Intent.CLEAR_TESTDATA: {
       const result = await submit(request, (o) => api.problem.clearTestdata({ problemId }, o));
@@ -131,7 +135,11 @@ export async function action({ request, params }: Route.ActionArgs): Promise<Fee
     }
     case Intent.REJUDGE: {
       const result = await submit(request, (o) => api.submission.rejudgeProblem({ problemId }, o));
-      return feedback('rejudge', result, ({ count }) => `Queued ${count} submissions for rejudging.`);
+      return feedback('rejudge', result, ({ count }) =>
+        count === 0
+          ? 'This problem has no submissions to rejudge.'
+          : `Queued ${count} submission${count === 1 ? '' : 's'} for rejudging.`,
+      );
     }
     default:
       return failure('statement', 'Unknown action');
@@ -263,10 +271,10 @@ function StatementCard({ problem, notice, pending }: SectionProps & { problem: P
                 ))}
               </select>
             </Field>
-            <Field label="Other users' source code visible to" hint="Authors and administrators can always read it.">
+            <Field label="Submitted source code visible to">
               <select name="codeviewAccess" defaultValue={problem.codeviewAccess}>
                 <option value={AccessLevel.OPEN}>Everyone</option>
-                <option value={AccessLevel.HIDDEN}>Nobody else</option>
+                <option value={AccessLevel.HIDDEN}>Only its author and administrators</option>
               </select>
             </Field>
             <Field label="Time limit (ms)" hint="CPU time per testcase.">
@@ -292,7 +300,7 @@ function StatementCard({ problem, notice, pending }: SectionProps & { problem: P
             </Field>
             <Field label="Scoring">
               <select name="scoreMode" defaultValue={problem.scoreMode}>
-                <option value={ScoreMode.AVERAGE}>Average — 100 × passed ÷ total</option>
+                <option value={ScoreMode.AVERAGE}>Per testcase — 100 × passed ÷ total</option>
                 <option value={ScoreMode.GROUP_MIN}>Subtasks — a group scores only if all its testcases pass</option>
               </select>
             </Field>
@@ -336,7 +344,8 @@ function StatementCard({ problem, notice, pending }: SectionProps & { problem: P
           <CheckField
             name="strictOutput"
             defaultChecked={problem.strictOutput}
-            label="Exact output: without a checker, extra or missing spaces and line breaks are a Presentation Error. Answer files must then end exactly as programs should print, normally with a line break; Windows line endings do not matter."
+            label="Exact output"
+            hint="Without a checker, extra or missing spaces and line breaks give a Presentation Error. Answer files must then end exactly as programs should print, normally with a line break. Windows line endings do not matter."
           />
 
           <CheckField

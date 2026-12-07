@@ -73,7 +73,8 @@ function Registration({ contest, loggedIn }: { contest: Contest; loggedIn: boole
       );
   }
   if (contest.phase === ContestPhase.ENDED) return <Muted>This contest has ended.</Muted>;
-  if (contest.registerType === RegisterType.CLOSED) return <Muted>Registration is by invitation only.</Muted>;
+  if (contest.registerType === RegisterType.CLOSED)
+    return <Muted>Registration is by invitation only. Ask an organizer to add you.</Muted>;
   if (!loggedIn) {
     return (
       <Muted>
@@ -125,7 +126,7 @@ const problemColumns = (contestId: number): Column<Contest['problems'][number]>[
         <Link to={`/problems/${p.problemId}?contest=${contestId}`}>{p.title}</Link>
       ) : (
         <span>
-          {p.title} <Muted small>· closed</Muted>
+          {p.title} <Muted small>· no longer available</Muted>
         </span>
       ),
   },

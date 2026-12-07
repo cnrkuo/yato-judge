@@ -11,7 +11,7 @@ import type { Route } from './+types/board-new';
 export async function loader({ request }: Route.LoaderArgs) {
   const me = await load(request, (o) => api.auth.me(undefined, o));
   if (!me) throw redirect('/login?next=/scoreboards/new');
-  if (me.level < UserLevel.ADMIN) throw new Response('Administrator permission required', { status: 403 });
+  if (me.level < UserLevel.ADMIN) throw new Response('Only administrators can create scoreboards.', { status: 403 });
   return defaultBoardWindow(SITE_TIMEZONE);
 }
 

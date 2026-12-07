@@ -179,13 +179,14 @@ export class MessageBroker implements OnModuleInit, OnApplicationShutdown {
       let timer: NodeJS.Timeout | undefined;
       const timeout = new Promise<never>((_, reject) => {
         timer = setTimeout(
-          () => reject(new ServiceUnavailableError('The message queue is unavailable')),
+          () => reject(new ServiceUnavailableError('The server cannot reach its message queue. Try again in a minute')),
           CONNECT_WAIT_MS,
         );
       });
       await Promise.race([this.ready, timeout]).finally(() => clearTimeout(timer));
     }
-    if (!this.channel) throw new ServiceUnavailableError('The message queue is unavailable');
+    if (!this.channel)
+      throw new ServiceUnavailableError('The server cannot reach its message queue. Try again in a minute');
     return this.channel;
   }
 

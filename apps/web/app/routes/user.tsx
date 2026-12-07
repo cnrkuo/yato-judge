@@ -22,8 +22,8 @@ function role(level: UserLevel): string | null {
   return null;
 }
 
-function ProblemLinks({ ids }: { ids: number[] }) {
-  if (ids.length === 0) return <Empty>Nothing here yet.</Empty>;
+function ProblemLinks({ ids, empty }: { ids: number[]; empty: string }) {
+  if (ids.length === 0) return <Empty>{empty}</Empty>;
   return (
     <Cluster gap="xs">
       {ids.map((id) => (
@@ -74,10 +74,15 @@ export default function User({ loaderData: user }: Route.ComponentProps) {
 
       <Grid columns={2}>
         <Card title="Solved problems">
-          <ProblemLinks ids={stats.solvedProblemIds} />
+          <ProblemLinks ids={stats.solvedProblemIds} empty="No solved problems yet." />
         </Card>
         <Card title="Tried but not solved">
-          <ProblemLinks ids={stats.triedProblemIds} />
+          <ProblemLinks
+            ids={stats.triedProblemIds}
+            empty={
+              stats.solvedProblemIds.length > 0 ? 'Every problem tried so far is solved.' : 'No problems tried yet.'
+            }
+          />
         </Card>
       </Grid>
       <p>

@@ -18,7 +18,7 @@ export async function action({ request }: Route.ActionArgs) {
   return redirect('/', { headers: { 'Set-Cookie': await startSession(result.data.token) } });
 }
 
-export const meta: Route.MetaFunction = () => [{ title: 'Register' }];
+export const meta: Route.MetaFunction = () => [{ title: 'Create an account' }];
 
 export default function Register({ actionData }: Route.ComponentProps) {
   const busy = useNavigation().state !== 'idle';
@@ -35,7 +35,7 @@ export default function Register({ actionData }: Route.ComponentProps) {
               </Field>
               <Field
                 label="Username"
-                hint="Your unique handle, shown on scoreboards and in your profile's address: 2–30 lowercase letters, digits, dots and underscores; not only digits, and at most two dots in a row.">
+                hint="Your handle on scoreboards and in your profile's address. Use 2–30 lowercase letters, digits, dots and underscores — not only digits, and at most two dots in a row.">
                 <input
                   name="username"
                   autoComplete="username"
@@ -53,13 +53,13 @@ export default function Register({ actionData }: Route.ComponentProps) {
                 <input name="repeat" type="password" autoComplete="new-password" minLength={6} required />
               </Field>
               <Button block busy={busy}>
-                Register
+                Create account
               </Button>
             </Stack>
           </Form>
         </Card>
         <Muted small>
-          Already registered? <Link to="/login">Log in</Link>
+          Already have an account? <Link to="/login">Log in</Link>
         </Muted>
       </Stack>
     </Measure>

@@ -120,7 +120,7 @@ export function ContestForm({
             </Field>
             <Field
               label="Scoreboard freeze (minutes before the end)"
-              hint="0 disables freezing. A frozen board stays frozen after the contest; set this to 0 to publish the final standings.">
+              hint="0 leaves the board open until the contest ends. A frozen board stays frozen afterwards; set this to 0 to publish the final standings.">
               <input type="number" name="freezeMin" min={0} defaultValue={Math.round(values.freezeSec / 60)} />
             </Field>
             <Field
@@ -139,7 +139,7 @@ export function ContestForm({
 
           <CheckGroup
             label="Allowed languages"
-            hint="While the contest runs, participants can submit its problems only in the checked languages, from any page; submissions in other languages do not count on the scoreboard. With every box checked, any language is allowed, including ones added later.">
+            hint="While the contest runs, participants can submit only in the checked languages, from any page; other submissions do not count on the scoreboard. With every box checked, any language is allowed, including ones added later.">
             <Grid columns={2}>
               {LANGUAGES.map((language) => (
                 <CheckField
@@ -158,11 +158,11 @@ export function ContestForm({
             hint={
               <>
                 One per line, in scoreboard order: <code>&lt;slot&gt; &lt;problem id&gt; [hidden|readonly]</code>, or
-                pick a slot and search above. Participants can read and submit these problems during the contest even
-                while they are hidden from the public list; once it ends, hidden ones are closed to them again. Write
-                one slot on several lines to make variants: each participant gets one of them by the last number of
-                their allowed IP address (even and odd for two, and so on), so neighbours get different problems. With
-                nothing typed, the search suggests problems sharing tags with the slot's.
+                pick a slot and search above. Participants can read and submit these problems during the contest, even
+                while they are hidden from the public list; once it ends, hidden ones close to them again. Writing one
+                slot on several lines makes variants: each participant gets one, chosen by the last number of their
+                allowed IP address (even and odd for two), so neighbours get different problems. With nothing typed, the
+                search suggests problems sharing tags with this slot's.
               </>
             }>
             <Stack gap="sm">

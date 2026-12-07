@@ -190,7 +190,10 @@ export class AdminService {
       // Another request registered one of these since the check: say which, and create nothing.
       if (!isUniqueViolation(error)) throw error;
       const clashes = await this.importClashes(entries);
-      if (clashes.length === 0) throw new ConflictError('An account in this import was registered meanwhile');
+      if (clashes.length === 0)
+        throw new ConflictError(
+          'Someone registered one of these usernames or e-mail addresses during the import. Import again to see which',
+        );
       return { created: 0, errors: clashes };
     }
     return { created: rows.length, errors };

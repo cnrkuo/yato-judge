@@ -46,7 +46,7 @@ export function BoardForm({
                 required
               />
             </Field>
-            <Field label="Until" hint="Not included: submissions count up to this moment.">
+            <Field label="Until" hint="Submissions count up to, but not including, this moment.">
               <input
                 type="datetime-local"
                 name="endAt"

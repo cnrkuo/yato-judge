@@ -217,6 +217,10 @@ blockquote {
 .oj-table a {
   text-decoration: none;
 }
+.oj-score-cell a {
+  color: inherit;
+  text-decoration: none;
+}
 .oj-table a:hover {
   text-decoration: underline;
 }
@@ -251,10 +255,6 @@ blockquote {
   min-width: 3.5rem;
   line-height: 1.25;
   text-align: center;
-}
-.oj-score-cell a {
-  color: inherit;
-  text-decoration: none;
 }
 .oj-score-link {
   display: block;

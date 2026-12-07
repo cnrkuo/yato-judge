@@ -17,7 +17,7 @@ export async function action({ request }: Route.ActionArgs) {
 
   if (form.get('intent') === 'password') {
     if (form.get('newPassword') !== form.get('repeat')) {
-      return { intent: 'password', ok: false as const, error: 'The two passwords do not match' };
+      return { intent: 'password', ok: false as const, error: 'The two new passwords do not match' };
     }
     const result = await submit(request, (o) =>
       api.user.changePassword(
@@ -65,7 +65,9 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
               <Field label="Nickname" hint="Optional.">
                 <input name="nickname" defaultValue={profile.nickname ?? ''} maxLength={30} />
               </Field>
-              <Field label="Avatar URL" hint="Optional link to an image. Without one, your Gravatar is shown.">
+              <Field
+                label="Avatar URL"
+                hint="Optional link to an image. Without one, your Gravatar (the picture linked to your e-mail) is shown.">
                 <input name="avatarUrl" type="url" defaultValue={ownAvatar} maxLength={500} />
               </Field>
               <Fieldset
@@ -94,7 +96,7 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
               <Field label="Current password">
                 <input name="oldPassword" type="password" autoComplete="current-password" required />
               </Field>
-              <Field label="New password">
+              <Field label="New password" hint="At least 6 characters.">
                 <input name="newPassword" type="password" autoComplete="new-password" minLength={6} required />
               </Field>
               <Field label="Repeat new password">

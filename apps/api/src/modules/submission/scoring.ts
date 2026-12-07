@@ -24,7 +24,7 @@ function average(results: ScoredResult[]): number {
  * a group with no results earns nothing.
  */
 function groupMin(groups: readonly (readonly [number, number])[], results: ScoredResult[]): number {
-  if (groups.length === 0) throw new ScoreError('No score groups are configured for this problem');
+  if (groups.length === 0) throw new ScoreError('Subtask scoring is on, but this problem has no subtasks');
   let total = 0;
   let first = 0;
   for (const [groupScore, size] of groups) {

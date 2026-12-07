@@ -4,7 +4,7 @@ import { AccessLevel } from '@yato/contract';
 export const ACCESS_OPTIONS = [
   [AccessLevel.OPEN, 'Everyone'],
   [AccessLevel.ADMIN, 'Administrators'],
-  [AccessLevel.HIDDEN, 'Only me and higher-ranked admins'],
+  [AccessLevel.HIDDEN, 'Only me and higher-ranked administrators'],
 ] as const;
 
 /** A submitted access level; anything unexpected falls back to the most private one. */

@@ -144,11 +144,11 @@ export default function Submissions({ loaderData }: Route.ComponentProps) {
                   </select>
                 </Field>
                 <Button variant="secondary">Filter</Button>
-                {filtered && <ButtonLink to={clearTo}>Clear</ButtonLink>}
+                {filtered && <ButtonLink to={clearTo}>Clear filters</ButtonLink>}
               </Cluster>
             </Form>
           }
-          empty={<Empty>No submissions to show.</Empty>}
+          empty={<Empty>{filtered ? 'No submissions match these filters.' : 'No submissions yet.'}</Empty>}
           footer={list && <Pager page={list.page} pageSize={list.pageSize} total={list.total} sizes />}
         />
       </Card>

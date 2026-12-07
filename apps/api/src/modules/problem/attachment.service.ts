@@ -28,7 +28,8 @@ export class AttachmentService {
     if (!ATTACHMENT_NAME.test(file.name) || file.name.startsWith('.')) {
       throw new BadRequestError('File names may only contain letters, digits, ".", "_" and "-" (max 64 characters)');
     }
-    if (file.size > MAX_ATTACHMENT_BYTES) throw new BadRequestError('Attachment is too large');
+    if (file.size > MAX_ATTACHMENT_BYTES)
+      throw new BadRequestError(`The attachment is too large; the limit is ${MAX_ATTACHMENT_BYTES / 1024 / 1024} MB`);
     await this.storage.put(
       StorageService.attachmentKey(problemId, file.name),
       new Uint8Array(await file.arrayBuffer()),

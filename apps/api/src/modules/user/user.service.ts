@@ -53,7 +53,8 @@ export class UserService {
     requireLogin(actor);
     const user = await this.users.findById(actor.id);
     if (!user) throw new NotFoundError('User');
-    if (!(await verifyPassword(oldPassword, user.passwordHash))) throw new ForbiddenError('The old password is wrong');
+    if (!(await verifyPassword(oldPassword, user.passwordHash)))
+      throw new ForbiddenError('The current password is wrong');
     await this.users.update(actor.id, { passwordHash: await hashPassword(newPassword) });
   }
 }

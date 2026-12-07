@@ -66,7 +66,7 @@ export default function AdminUser({ loaderData: user, actionData }: Route.Compon
             <Notice result={actionData} />
             <Field
               label="Username"
-              hint="2–30 lowercase letters, digits, dots and underscores, at most two dots in a row; digits alone are fine, such as a student number. Users cannot change their own.">
+              hint="2–30 lowercase letters, digits, dots and underscores, at most two dots in a row; digits alone are fine, such as a student number. Users cannot change their own username.">
               <input
                 name="username"
                 defaultValue={user.username}
@@ -82,7 +82,7 @@ export default function AdminUser({ loaderData: user, actionData }: Route.Compon
             </Field>
             <Field
               label="Allowed IP addresses"
-              hint="Separated by spaces, like 192.168.222.27. While the IP restriction is on, this account can be used only from these. The last number of the first one picks the user's problem variants. Empty for anywhere.">
+              hint="Separated by spaces, like 192.168.222.27. While the IP restriction is on, this account can only be used from these addresses. The last number of the first address picks the user's problem variants. Leave empty to allow any address.">
               <input
                 name="allowedNetworks"
                 defaultValue={user.allowedNetworks.join(' ')}
@@ -90,11 +90,13 @@ export default function AdminUser({ loaderData: user, actionData }: Route.Compon
                 autoComplete="off"
               />
             </Field>
-            <Field label="New password" hint="Leave empty to keep the current one. The old password is not needed.">
+            <Field
+              label="New password"
+              hint="At least 6 characters. Leave empty to keep the current one; the old password is not needed.">
               <input name="newPassword" type="password" autoComplete="new-password" minLength={6} />
             </Field>
             <div>
-              <Button>Save</Button>
+              <Button>Save changes</Button>
             </div>
           </Stack>
         </Form>

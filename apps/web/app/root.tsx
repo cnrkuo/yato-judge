@@ -174,7 +174,7 @@ export default function App({ loaderData }: Route.ComponentProps) {
           </main>
           <footer className={shell.footer}>
             &copy; {new Date().getFullYear()} {siteName} ·{' '}
-            <a href="https://github.com/cnrkuo/yato-judge" target="_blank" rel="noreferer noopener">
+            <a href="https://github.com/cnrkuo/yato-judge" target="_blank" rel="noreferrer noopener">
               GitHub repo
             </a>
           </footer>
@@ -185,11 +185,19 @@ export default function App({ loaderData }: Route.ComponentProps) {
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  let title = 'Something went wrong';
-  let detail = 'An unexpected error occurred. Please try again.';
+  let title = 'This page did not load';
+  let detail = 'An unexpected error stopped it. Try reloading the page.';
   if (isRouteErrorResponse(error)) {
-    title = error.status === 404 ? 'Not found' : error.status === 403 ? 'Access denied' : `Error ${error.status}`;
-    detail = typeof error.data === 'string' && error.data ? error.data : error.statusText || detail;
+    const { status } = error;
+    // A status code means nothing to most people: name the problem instead.
+    if (status === 404) title = 'Not found';
+    else if (status === 403) title = 'Access denied';
+    else if (status >= 500) title = 'The server ran into a problem';
+    const given = typeof error.data === 'string' ? error.data : '';
+    // A bare "Not found" would only repeat the title.
+    if (given && given !== 'Not found') detail = given;
+    else if (status === 404) detail = 'There is nothing at this address. Check it, or start again from the home page.';
+    else if (error.statusText) detail = error.statusText;
   } else if (import.meta.env.DEV && error instanceof Error) {
     detail = error.message;
   }

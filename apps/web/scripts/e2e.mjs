@@ -77,7 +77,7 @@ async function signIn(page) {
     await page.fill('[name=username]', username);
     await page.fill('[name=password]', 'e2e-password');
     await page.fill('[name=repeat]', 'e2e-password');
-    await page.click('button:has-text("Register")');
+    await page.click('button:has-text("Create account")');
   }
   await page.waitForSelector('button:has-text("Log out")');
   if ((await page.locator('a[href="/admin"]').count()) === 0) {

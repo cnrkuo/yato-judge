@@ -173,7 +173,7 @@ function EditorInput({
       <output className={atLimit ? `d-block ${kit.fieldHint}` : undefined}>
         {atLimit &&
           maxLength !== undefined &&
-          `Up to ${maxLength.toLocaleString('en-US')} characters: the rest was left out.`}
+          `Only the first ${maxLength.toLocaleString('en-US')} characters were kept.`}
       </output>
       {fromFile && (
         <label className={css.fileLink}>

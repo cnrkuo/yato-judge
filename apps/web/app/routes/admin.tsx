@@ -83,7 +83,13 @@ export async function action({ request }: Route.ActionArgs) {
     // A chosen file is used instead of the pasted text.
     const file = form.get('file');
     if (file instanceof File && file.size > IMPORT_FILE_MAX_BYTES) {
-      return { intent: 'import' as const, ok: false as const, error: 'The file is too large.', problems: [], text: '' };
+      return {
+        intent: 'import' as const,
+        ok: false as const,
+        error: `The file is too large; the limit is ${Math.round(IMPORT_FILE_MAX_BYTES / 1024)} KB.`,
+        problems: [],
+        text: '',
+      };
     }
     const text = file instanceof File && file.size > 0 ? await file.text() : String(form.get('users') ?? '');
     const refuse = (error: string, problems: Problem[] = []) => ({
@@ -96,7 +102,7 @@ export async function action({ request }: Route.ActionArgs) {
     const parsed = parseImport(text);
     const problems = [...parsed.errors, ...checkImport(parsed.users)].sort((a, b) => a.line - b.line);
     if (problems.length > 0) return refuse('Nothing was imported. Fix these lines and import again:', problems);
-    if (parsed.users.length === 0) return refuse('There is nobody to import.');
+    if (parsed.users.length === 0) return refuse('Choose a file or paste at least one line to import.');
     if (parsed.users.length > IMPORT_MAX) return refuse(`Import at most ${IMPORT_MAX} users at a time.`);
     const result = await submit(request, (o) =>
       api.admin.importUsers({ users: parsed.users.map(({ line: _, ...user }) => user) }, o),
@@ -123,7 +129,7 @@ export async function action({ request }: Route.ActionArgs) {
   return {
     intent: 'judge' as const,
     ok: true as const,
-    message: `Judge "${result.data.judge.name}" created.`,
+    message: `Judge "${result.data.judge.name}" registered.`,
     token: result.data.token,
   };
 }
@@ -239,12 +245,17 @@ function Judges({ actionData }: { actionData: ActionData }) {
       align: 'right',
       cell: (j) => (
         <Cluster justify="end">
-          <Button variant="secondary" size="sm" onClick={() => toggle.mutate({ id: j.id, enabled: !j.enabled })}>
+          {/* Each row has the same buttons: their names say which judge they act on. */}
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-label={`${j.enabled ? 'Disable' : 'Enable'} ${j.name}`}
+            onClick={() => toggle.mutate({ id: j.id, enabled: !j.enabled })}>
             {j.enabled ? 'Disable' : 'Enable'}
           </Button>
           <Confirm
             trigger={
-              <Button variant="danger" size="sm">
+              <Button variant="danger" size="sm" aria-label={`Delete ${j.name}`}>
                 Delete
               </Button>
             }
@@ -275,10 +286,10 @@ function Judges({ actionData }: { actionData: ActionData }) {
           )}
           <Form method="post">
             <Cluster align="end" gap="md">
-              <Field label="Register a new judge">
+              <Field label="New judge name">
                 <input className={css.inputWidth.md} name="name" placeholder="e.g. judge-01" maxLength={64} required />
               </Field>
-              <Button>Create token</Button>
+              <Button>Register judge</Button>
             </Cluster>
           </Form>
         </Stack>
@@ -366,7 +377,9 @@ function Users() {
         align: 'right',
         cell: (u) =>
           u.id === me?.id || u.level < myLevel ? (
-            <Link to={`/admin/users/${encodeURIComponent(u.username)}`}>Edit</Link>
+            <Link to={`/admin/users/${encodeURIComponent(u.username)}`} aria-label={`Edit ${u.username}`}>
+              Edit
+            </Link>
           ) : null,
       },
     ],
@@ -404,7 +417,7 @@ function Users() {
             </Cluster>
           </Form>
         }
-        empty={<Empty>No users match.</Empty>}
+        empty={<Empty>No users match your search.</Empty>}
         footer={list && <Pager page={list.page} pageSize={list.pageSize} total={list.total} sizes />}
       />
     </Card>
@@ -414,7 +427,11 @@ function Users() {
 export default function Admin({ actionData }: Route.ComponentProps) {
   return (
     <>
-      <PageHeader title="Administration" actions={<IpRestriction />} />
+      <PageHeader
+        title="Administration"
+        meta="When IP restriction is on, an account with allowed IP addresses can only be used from those addresses."
+        actions={<IpRestriction />}
+      />
       <Stack gap="lg">
         {actionData?.intent === 'restriction' && !actionData.ok && <Notice result={actionData} />}
         <ImportUsers actionData={actionData} />

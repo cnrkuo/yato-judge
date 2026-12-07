@@ -277,10 +277,10 @@ export function Confirm({
             <AlertDialog.Title className={css.dialogTitle}>{title}</AlertDialog.Title>
             <AlertDialog.Description render={<div />}>{children}</AlertDialog.Description>
             <div className={css.dialogActions}>
-              <AlertDialog.Close className={kit.button({ variant: 'secondary' })}>Cancel</AlertDialog.Close>
               <AlertDialog.Close className={kit.button({ variant: 'danger' })} onClick={onConfirm}>
                 {confirmLabel}
               </AlertDialog.Close>
+              <AlertDialog.Close className={kit.button({ variant: 'secondary' })}>Cancel</AlertDialog.Close>
             </div>
           </div>
         </AlertDialog.Popup>

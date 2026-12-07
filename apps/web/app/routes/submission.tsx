@@ -53,7 +53,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   const verdict = Object.values(Verdict).find((value) => String(value) === form.get('verdict'));
   return {
     ...(await submit(request, (o) => api.submission.setComment({ id, comment, verdict }, o))),
-    message: 'Saved.',
+    message: 'Review saved.',
   };
 }
 
@@ -207,7 +207,7 @@ export default function Submission({ loaderData, actionData }: Route.ComponentPr
       content: (
         <CardBody>
           {codeHtml === null ? (
-            <Muted>The source code of this submission is not public.</Muted>
+            <Muted>Only the author and administrators can see this source code.</Muted>
           ) : (
             <CodeView html={codeHtml} />
           )}

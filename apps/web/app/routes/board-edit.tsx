@@ -7,7 +7,7 @@ import type { Route } from './+types/board-edit';
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const board = await load(request, (o) => api.board.get({ id: idParam(params.id) }, o));
-  if (!board.canManage) throw new Response('Administrator permission required', { status: 403 });
+  if (!board.canManage) throw new Response('Only administrators can edit this scoreboard.', { status: 403 });
   return {
     id: board.id,
     title: board.title,

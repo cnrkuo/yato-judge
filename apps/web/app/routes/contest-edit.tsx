@@ -54,7 +54,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     const result = await submit(request, (o) =>
       api.contest.setParticipant({ id, userId: Number(form.get('userId')), state }, o),
     );
-    return { intent: 'participant', ...result, message: 'Participant updated.' };
+    return { intent: 'participant', ...result, message: 'Participants updated.' };
   }
 
   const parsed = parseContestForm(form);
@@ -111,8 +111,8 @@ const participantColumns: Column<Participant>[] = [
               </option>
             ))}
           </select>
-          <Button variant="secondary" size="sm">
-            Set
+          <Button variant="secondary" size="sm" aria-label={`Save the state of ${p.user.username}`}>
+            Save
           </Button>
         </Cluster>
       </Form>

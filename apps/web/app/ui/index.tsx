@@ -222,11 +222,19 @@ export function Fieldset({ label, hint, children }: { label: string; hint?: Reac
   );
 }
 
-export function CheckField({ label, ...props }: { label: ReactNode } & ComponentProps<'input'>) {
+/** A checkbox with a short label; `hint` holds any longer explanation, in smaller text below it. */
+export function CheckField({
+  label,
+  hint,
+  ...props
+}: { label: ReactNode; hint?: ReactNode } & ComponentProps<'input'>) {
   return (
     <label className={css.check}>
       <input type="checkbox" className={css.checkInput} {...props} />
-      <span className={css.checkLabel}>{label}</span>
+      <span className={css.checkLabel}>
+        {label}
+        {hint && <span className={`d-block ${css.fieldHint}`}>{hint}</span>}
+      </span>
     </label>
   );
 }
@@ -248,12 +256,18 @@ export function Switch({ label, ...props }: { label: ReactNode } & ComponentProp
 }
 
 /** Feedback from an action: an error, or a confirmation. */
+/**
+ * Errors come from the API, the validator and the forms, not all of them
+ * punctuated; in an alert each reads as a sentence, ending with a full stop.
+ */
+const sentence = (text: string) => (text === '' || /[.!?:]$/.test(text) ? text : `${text}.`);
+
 export function Notice({ result }: { result?: { ok: boolean; error?: string; message?: string } | null }) {
   if (!result) return null;
   if (!result.ok) {
     return (
       <div role="alert" className={css.alert.danger}>
-        {result.error}
+        {sentence(result.error ?? '')}
       </div>
     );
   }

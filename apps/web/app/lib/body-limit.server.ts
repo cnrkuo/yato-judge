@@ -1,4 +1,5 @@
 import type { Context, MiddlewareHandler, Next } from 'hono';
+import { formatBytes } from './files';
 
 /**
  * The problem editor's form actions, the only requests that carry files.
@@ -17,10 +18,14 @@ export interface BodyLimits {
 }
 
 /** The oRPC client reads `/rpc` errors as JSON; pages show a 413's text in the error boundary. */
-function refuse(c: Context): Response {
+function refuse(c: Context, max: number): Response {
+  const limit = formatBytes(max);
   return c.req.path.startsWith('/rpc/')
-    ? c.json({ code: 'PAYLOAD_TOO_LARGE', status: 413, message: 'Request body is too large' }, 413)
-    : c.text('The upload is too large', 413);
+    ? c.json(
+        { code: 'PAYLOAD_TOO_LARGE', status: 413, message: `Request body is too large; the limit is ${limit}` },
+        413,
+      )
+    : c.text(`The upload is too large; the limit is ${limit}`, 413);
 }
 
 /**
@@ -34,7 +39,7 @@ async function within(max: number, c: Context, next: Next) {
   if (!request.body) return next();
   const declared = request.headers.get('Content-Length');
   if (declared !== null && !request.headers.has('Transfer-Encoding')) {
-    return Number(declared) > max ? refuse(c) : next();
+    return Number(declared) > max ? refuse(c, max) : next();
   }
 
   const chunks: Uint8Array[] = [];
@@ -44,7 +49,7 @@ async function within(max: number, c: Context, next: Next) {
     const { done, value } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > max) return refuse(c);
+    if (size > max) return refuse(c, max);
     chunks.push(value);
   }
   const body = new Uint8Array(size);

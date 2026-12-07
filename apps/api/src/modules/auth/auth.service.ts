@@ -55,7 +55,7 @@ export class AuthService {
       // And under the account's id, whichever of its names was given.
       if (user) this.limits.admitAccount(address, user.id);
       if (!user || !(await verifyPassword(input.password, user.passwordHash))) {
-        throw new UnauthorizedError('Wrong account or password');
+        throw new UnauthorizedError('Wrong e-mail, username or password');
       }
     } catch (error) {
       // A server error says nothing about the password: the attempt is not a

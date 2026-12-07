@@ -56,7 +56,7 @@ export default function Login({ loaderData, actionData }: Route.ComponentProps) 
           </Form>
         </Card>
         <Muted small>
-          No account yet? <Link to="/register">Register</Link>
+          No account yet? <Link to="/register">Create an account</Link>
         </Muted>
       </Stack>
     </Measure>

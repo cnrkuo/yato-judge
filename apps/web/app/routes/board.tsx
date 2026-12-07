@@ -68,7 +68,7 @@ export default function Board({ loaderData }: Route.ComponentProps) {
       },
       {
         id: 'ac',
-        header: 'AC',
+        header: 'Solved',
         align: 'right',
         descFirst: true,
         sortValue: (r) => r.accepted,
@@ -76,7 +76,7 @@ export default function Board({ loaderData }: Route.ComponentProps) {
       },
       {
         id: 'rate',
-        header: 'Rate',
+        header: 'Solved %',
         align: 'right',
         descFirst: true,
         hidden: true,
@@ -151,7 +151,12 @@ export default function Board({ loaderData }: Route.ComponentProps) {
             rowKey={(r) => r.user.id}
             columnMenu
             highlight={(r) => r.user.id === user?.id}
-            empty={<Empty>Nobody is on this scoreboard yet.</Empty>}
+            empty={
+              <Empty>
+                Nobody is on this scoreboard yet.
+                {board.canJoin ? ' Use Join to add yourself.' : ''}
+              </Empty>
+            }
           />
         </Card>
       </Stack>
