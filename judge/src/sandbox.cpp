@@ -7,6 +7,7 @@
 #include <cstring>
 #include <filesystem>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -57,13 +58,13 @@ struct ExitReport {
 };
 
 /**
- * Seccomp policy in nsjail's Kafel language. A deny-list: namespaces, the
- * user ids and file systems are what keep the program in; this kills on the
- * system calls that have no business in a solution, which is also what the
- * "Restricted Function" verdict reports. (Kafel names syscall 166 `umount`.)
+ * Seccomp rules both policies share, in nsjail's Kafel language. Namespaces,
+ * the user ids and file systems are what keep a program in; these kill on
+ * the system calls that have no business in a jail, which is also what the
+ * "Restricted Function" verdict reports. Kafel spells some calls as the
+ * kernel does: `umount` (166), `newfstat`, `newuname`, `sendfile64`.
  */
-constexpr const char* kSeccompPolicy =
-    "POLICY judge {"
+constexpr const char* kRestricted =
     "  KILL_PROCESS {"
     "    ptrace, process_vm_readv, process_vm_writev, mount, umount, pivot_root, chroot, unshare, setns,"
     "    bpf, perf_event_open, userfaultfd, io_uring_setup, kexec_load, init_module, finit_module,"
@@ -74,9 +75,60 @@ constexpr const char* kSeccompPolicy =
     "  },"
     // Runtimes probe these and cope with failure, so fail softly.
     "  ERRNO(1) { socket, socketpair },"
-    // glibc falls back to clone(), whose flags the rule above can inspect.
-    "  ERRNO(38) { clone3 }"
-    "} USE judge DEFAULT ALLOW";
+    // glibc falls back to clone(), whose flags the rules can inspect.
+    "  ERRNO(38) { clone3 }";
+
+// System calls x86-64 has beside their *at and newer forms, which glibc
+// still uses there; other architectures do not have them at all.
+#if defined(__x86_64__)
+constexpr const char* kLegacyCalls =
+    "    open, newstat, newlstat, access, readlink, unlink, mkdir, rmdir, rename, pipe, dup2, poll, select,"
+    "    fork, vfork, time, alarm, pause, getpgrp, arch_prctl,";
+#else
+constexpr const char* kLegacyCalls = "";
+#endif
+
+/**
+ * Everything else a build may do: compilers, linkers and checkers are
+ * trusted toolchains, and fork, exec and probe freely.
+ */
+std::string build_policy() {
+  return std::string("POLICY build {") + kRestricted + "} USE build DEFAULT ALLOW";
+}
+
+/**
+ * Only what solutions need, as traced from programs in every language the
+ * judge runs (threads, the clock, randomness, much memory, crashes) and the
+ * init around them. Anything else fails with ENOSYS, as on a kernel without
+ * it, which runtimes cope with. Left out on purpose: sched_setaffinity,
+ * which would undo --max_cpus.
+ */
+std::string solution_policy() {
+  return std::string("POLICY solution {") + kRestricted +
+         ","
+         "  ALLOW {"
+         "    read, write, readv, writev, pread64, pwrite64, lseek, close, dup, dup3, pipe2, fcntl,"
+         "    ppoll, pselect6, sendfile64, splice, copy_file_range, fadvise64, ftruncate, fsync, fdatasync,"
+         "    openat, newfstatat, newfstat, statx, statfs, fstatfs, faccessat, faccessat2, readlinkat,"
+         "    getcwd, getdents64, chdir, fchdir, umask, unlinkat, mkdirat, renameat, renameat2,"
+         "    brk, mmap, munmap, mremap, mprotect, madvise,"
+         "    execve, exit, exit_group, wait4, waitid, kill, tgkill, tkill,"
+         "    getpid, getppid, gettid, getuid, geteuid, getgid, getegid, getgroups, getpgid, setpgid,"
+         "    getrlimit, prlimit64, getrusage, sched_getaffinity, sched_yield, newuname, sysinfo,"
+         "    set_tid_address, set_robust_list, rseq, futex, getrandom,"
+         "    nanosleep, clock_nanosleep, clock_gettime, clock_getres, gettimeofday, setitimer, getitimer,"
+         "    rt_sigaction, rt_sigprocmask, rt_sigreturn, rt_sigsuspend, rt_sigpending, rt_sigtimedwait,"
+         "    sigaltstack, restart_syscall," +
+         kLegacyCalls +
+         // Threads and plain processes; namespaces are killed above.
+         "    clone { (clone_flags & 0x7e020000) == 0 },"
+         // Terminal checks (TCGETS, TIOCGWINSZ) and close-on-exec (FIONCLEX, FIOCLEX).
+         "    ioctl { cmd == 0x5401 || cmd == 0x5413 || cmd == 0x5450 || cmd == 0x5451 },"
+         // PR_GET_DUMPABLE, PR_SET_DUMPABLE (the init), PR_SET_NAME, PR_GET_NAME, PR_CAPBSET_READ.
+         "    prctl { option == 3 || option == 4 || option == 15 || option == 16 || option == 23 }"
+         "  }"
+         "} USE solution DEFAULT ERRNO(38)";
+}
 
 /**
  * Writes to `fd` from a child process that is about to exit; a failure cannot
@@ -178,7 +230,8 @@ std::vector<std::string> nsjail_args(const RunSpec& spec) {
   };
   // clang-format on
   if (spec.single_cpu) args.insert(args.end(), {"--max_cpus", "1"});
-  if (spec.syscall_filter) args.insert(args.end(), {"--seccomp_string", kSeccompPolicy});
+  args.insert(args.end(),
+              {"--seccomp_string", spec.syscalls == SyscallPolicy::Build ? build_policy() : solution_policy()});
 
   add_memory_cgroup(args, limits);
   add_system_mounts(args);

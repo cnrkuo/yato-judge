@@ -46,6 +46,7 @@ std::string compile_and_run(const std::string& name, std::vector<std::string> co
   compile.env = {"PATH=/usr/bin:/bin", "HOME=/tmp"};
   compile.cwd = box.string();
   compile.stdout_path = compile.stderr_path = out;
+  compile.syscalls = judge::sandbox::SyscallPolicy::Build;
   compile.single_cpu = false;
   compile.limits = {.cpu_ms = 30000,
                     .wall_ms = 60000,

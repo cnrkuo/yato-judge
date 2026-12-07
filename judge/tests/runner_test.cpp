@@ -103,6 +103,103 @@ TEST_CASE("the runner judges every testcase of a correct solution as accepted") 
   CHECK(report.results[1].testcase_id == 2);
 }
 
+TEST_CASE("solutions using threads, the clock, randomness and much memory are accepted in every language") {
+  const char* const c = R"(#define _POSIX_C_SOURCE 200809L
+#include <math.h>
+#include <pthread.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+static long long parts[2];
+static void* work(void* arg) {
+  for (long k = 0; k < 1000; ++k) parts[(long)arg] += k;
+  return NULL;
+}
+int main(void) {
+  long long a, b;
+  if (scanf("%lld %lld", &a, &b) != 2) return 1;
+  char* big = malloc(64 << 20);
+  memset(big, 1, 64 << 20);
+  struct timespec now;
+  clock_gettime(CLOCK_MONOTONIC, &now);
+  srand((unsigned)now.tv_nsec);
+  pthread_t thread;
+  pthread_create(&thread, NULL, work, (void*)1);
+  work((void*)0);
+  pthread_join(thread, NULL);
+  if (parts[0] != parts[1] || big[12345] != 1 || sqrt(4.0) != 2.0) return 2;
+  printf("%lld\n", a + b);
+}
+)";
+  const char* const cpp = R"(#include <chrono>
+#include <iostream>
+#include <random>
+#include <stdexcept>
+#include <thread>
+#include <unordered_map>
+#include <vector>
+int main() {
+  std::ios::sync_with_stdio(false);
+  std::cin.tie(nullptr);
+  long long a, b;
+  std::cin >> a >> b;
+  std::vector<int> big(16 << 20, 1);
+  std::mt19937 rng(std::random_device{}());
+  const auto start = std::chrono::steady_clock::now();
+  long long parts[2] = {};
+  const auto work = [&parts](int i) {
+    for (int k = 0; k < 1000; ++k) parts[i] += k;
+  };
+  std::thread thread(work, 1);
+  work(0);
+  thread.join();
+  std::unordered_map<int, int> seen{{static_cast<int>(rng() % 10), 1}};
+  try {
+    throw std::runtime_error("caught");
+  } catch (const std::exception&) {
+  }
+  if (parts[0] != parts[1] || big[12345] != 1 || std::chrono::steady_clock::now() < start) return 2;
+  std::cout << a + b << '\n';
+}
+)";
+  const char* const python = R"(import decimal, fractions, random, sys, threading, time
+sys.setrecursionlimit(10**6)
+threading.stack_size(64 << 20)
+def depth(n):
+    return 0 if n == 0 else depth(n - 1) + 1
+found = []
+thread = threading.Thread(target=lambda: found.append(depth(20000)))
+thread.start()
+thread.join()
+a, b = map(int, sys.stdin.readline().split())
+big = bytearray(64 << 20)
+random.seed()
+time.perf_counter()
+decimal.Decimal(1) / 3
+fractions.Fraction(1, 3)
+assert found == [20000]
+print(a + b)
+)";
+  std::vector<std::pair<std::string, const char*>> solutions = {
+      {"c", c}, {"cpp", cpp}, {"cpp23", cpp}, {"py3", python}};
+  if (fs::exists("/usr/bin/clang++") && fs::exists("/usr/lib/x86_64-linux-gnu/libc++.so")) {
+    solutions.emplace_back("clang-cpp17", cpp);
+  }
+
+  Bench bench("runner-busy");
+  for (const auto& [language, code] : solutions) {
+    CAPTURE(language);
+    const Report report = bench.runner.judge(bench.task(language, code, kSums));
+    CHECK_FALSE(report.verdict.has_value());
+    REQUIRE(report.results.size() == 2);
+    for (const auto& result : report.results) {
+      CAPTURE(result.message);
+      CHECK(result.verdict == Verdict::Accepted);
+    }
+  }
+}
+
 TEST_CASE("the runner gives each testcase its own verdict") {
   Bench bench("runner-mixed");
   // Right on the first testcase only.

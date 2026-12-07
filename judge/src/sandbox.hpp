@@ -51,6 +51,14 @@ struct Limits {
   std::int64_t tmp_kb = 16384;
 };
 
+/** Which system calls a jail allows. */
+enum class SyscallPolicy {
+  /** A submitted program: only what solutions need; anything else fails with ENOSYS. */
+  Solution,
+  /** A trusted toolchain (compiler, checker): anything but what would leave the jail. */
+  Build,
+};
+
 struct RunSpec {
   /** argv[0] is resolved inside the jail: absolute, or relative to the work directory. */
   std::vector<std::string> argv;
@@ -65,7 +73,7 @@ struct RunSpec {
 
   /** Mount the work directory read-only (testcase runs) instead of read-write (compilation). */
   bool readonly_cwd = false;
-  bool syscall_filter = true;
+  SyscallPolicy syscalls = SyscallPolicy::Solution;
   /** Pin the program to one CPU so timings are comparable across machines. */
   bool single_cpu = true;
 };
@@ -103,7 +111,8 @@ struct RunResult {
  * token — exists inside it. No network, no other processes. rlimits bound
  * CPU, output, processes and open files; memory is bounded by a cgroup when
  * one is configured, by an address-space rlimit otherwise. A seccomp policy
- * kills the program on dangerous system calls.
+ * (`spec.syscalls`) kills the program on dangerous system calls; a solution
+ * may make only the calls on its whitelist.
  *
  * The program does not run as PID 1 of its namespace: `init_main` does, and
  * reports the program's exact exit status and resource usage back. (The

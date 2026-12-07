@@ -181,6 +181,25 @@ TEST_CASE("the syscall policy kills escape attempts and fails sockets softly") {
   CHECK(jail.out().find("Operation not permitted") != std::string::npos);
 }
 
+TEST_CASE("a solution may make only the system calls it needs; a build may make more") {
+  const Jail jail("sandbox-whitelist");
+  // Allowed, sched_setaffinity would undo --max_cpus.
+  RunSpec spec = jail.shell("");
+  spec.argv = {"/usr/bin/python3", "-c", R"(import os
+try:
+    os.sched_setaffinity(0, os.sched_getaffinity(0))
+    print('changed')
+except OSError as error:
+    print(error.errno)
+)"};
+  CHECK(run(spec).status == Status::Exited);
+  CHECK(jail.out() == "38\n");
+
+  spec.syscalls = judge::sandbox::SyscallPolicy::Build;
+  CHECK(run(spec).status == Status::Exited);
+  CHECK(jail.out() == "changed\n");
+}
+
 TEST_CASE("the program sees only /usr, its box and a private /tmp") {
   const Jail jail("sandbox-fs");
   judge::testing::write_file(jail.dir / "secret", "expected answer\n");

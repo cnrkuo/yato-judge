@@ -197,6 +197,7 @@ checker::Outcome Runner::run_checker(const fs::path& box, const fs::path& log_pa
   check.env = kEnvironment;
   check.cwd = box.string();
   check.readonly_cwd = true;
+  check.syscalls = sandbox::SyscallPolicy::Build;
   check.argv = {"./checker", "input", "output", "answer"};
   check.stderr_path = log_path.string();
   check.limits.cpu_ms = config_.checker_time_ms;
@@ -255,7 +256,8 @@ std::optional<Runner::Failure> Runner::build(const LanguageSpec& spec, const std
     compile.argv = spec.compile;
     compile.stdout_path = log_path;
     compile.stderr_path = log_path;
-    // Compilers fork and exec freely (the policy allows it) and may use every CPU.
+    // Compilers fork and exec freely and may use every CPU.
+    compile.syscalls = sandbox::SyscallPolicy::Build;
     compile.single_cpu = false;
     compile.limits.cpu_ms = config_.compile_time_ms;
     compile.limits.wall_ms = config_.compile_time_ms * 2;
