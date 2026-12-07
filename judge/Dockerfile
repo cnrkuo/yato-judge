@@ -27,7 +27,8 @@ COPY judge/internal internal
 COPY judge/init init
 RUN go build -o /out/yato-judge ./cmd/yato-judge \
   && gcc -static -O2 -Wall -Wextra -Werror -o /out/yato-init init/yato-init.c \
-  && for package in cgroup runner sandbox; do go test -c -o "/out/tests/$package.test" "./internal/$package"; done
+  && for package in cmd/yato-judge internal/cgroup internal/runner internal/sandbox; do \
+    go test -c -o "/out/tests/${package##*/}.test" "./$package"; done
 
 FROM base AS exec
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \

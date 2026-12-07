@@ -12,6 +12,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -21,6 +22,7 @@ import (
 // Client talks to one API.
 type Client struct {
 	http         *http.Client
+	timeout      time.Duration
 	base         string
 	token        string
 	fetchWaitSec int
@@ -34,17 +36,24 @@ func New(baseURL, token string, fetchWaitSec int) (*Client, error) {
 		return nil, errors.New("api_url must start with http:// or https://")
 	}
 	wait := max(fetchWaitSec, 0)
+	// A held fetch must outlast its wait, with room for a slow network.
+	return newClient(baseURL, token, wait, time.Duration(max(60, wait+30))*time.Second), nil
+}
+
+func newClient(baseURL, token string, fetchWaitSec int, timeout time.Duration) *Client {
 	return &Client{
-		// A held fetch must outlast its wait, with room for a slow network.
-		http:         &http.Client{Timeout: time.Duration(max(60, wait+30)) * time.Second},
+		http:         &http.Client{},
+		timeout:      timeout,
 		base:         strings.TrimRight(baseURL, "/"),
 		token:        token,
-		fetchWaitSec: wait,
-	}, nil
+		fetchWaitSec: fetchWaitSec,
+	}
 }
 
 // post sends body as JSON to procedure and returns the response, which the
-// caller must close. A status outside 2xx is an error.
+// caller must close. A status outside 2xx is an error. The API may stay
+// silent for at most c.timeout at a time, before it answers or between two
+// reads of its answer: a large testdata file may take far longer in all.
 func (c *Client) post(ctx context.Context, procedure string, body any) (*http.Response, error) {
 	// encoding/json replaces invalid UTF-8 (e.g. in compiler output) rather than failing.
 	data, err := json.Marshal(body)
@@ -52,22 +61,53 @@ func (c *Client) post(ctx context.Context, procedure string, body any) (*http.Re
 		return nil, err
 	}
 	url := c.base + procedure
+	ctx, cancel := context.WithCancelCause(ctx)
+	silent := fmt.Errorf("no answer from the API for %v", c.timeout)
+	timer := time.AfterFunc(c.timeout, func() { cancel(silent) })
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(data))
-	if err != nil {
-		return nil, err
+	if err == nil {
+		request.Header.Set("Authorization", "Bearer "+c.token)
+		request.Header.Set("Content-Type", "application/json")
+		var response *http.Response
+		if response, err = c.http.Do(request); err == nil {
+			response.Body = &watchedBody{response.Body, timer, c.timeout, cancel}
+			return checkStatus(url, response)
+		}
+		err = fmt.Errorf("POST %s failed: %w", url, err)
 	}
-	request.Header.Set("Authorization", "Bearer "+c.token)
-	request.Header.Set("Content-Type", "application/json")
-	response, err := c.http.Do(request)
-	if err != nil {
-		return nil, fmt.Errorf("POST %s failed: %w", url, err)
-	}
+	timer.Stop()
+	cancel(nil)
+	return nil, err
+}
+
+// checkStatus closes response and returns an error if its status is outside 2xx.
+func checkStatus(url string, response *http.Response) (*http.Response, error) {
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		defer response.Body.Close()
 		text, _ := io.ReadAll(io.LimitReader(response.Body, 4096))
 		return nil, fmt.Errorf("POST %s returned HTTP %d: %s", url, response.StatusCode, truncated(string(text), 300))
 	}
 	return response, nil
+}
+
+// watchedBody is an answer whose every read gives the API another timeout.
+type watchedBody struct {
+	io.ReadCloser
+	timer   *time.Timer
+	timeout time.Duration
+	cancel  context.CancelCauseFunc
+}
+
+func (b *watchedBody) Read(p []byte) (int, error) {
+	n, err := b.ReadCloser.Read(p)
+	b.timer.Reset(b.timeout)
+	return n, err
+}
+
+func (b *watchedBody) Close() error {
+	b.timer.Stop()
+	b.cancel(nil)
+	return b.ReadCloser.Close()
 }
 
 // call posts body to procedure and reads the whole answer.
@@ -204,19 +244,20 @@ func (c *Client) Report(ctx context.Context, report judge.Report) error {
 }
 
 // DownloadTestdata saves one testcase file ("input" or "output") at
-// destination. It streams to a temporary file and renames it, so a failure
-// never leaves a truncated file in the cache.
+// destination. It streams to a temporary file of its own and renames it, so
+// a failure never leaves a truncated file in the cache, and judges sharing
+// the cache never write to the same file.
 func (c *Client) DownloadTestdata(ctx context.Context, testcaseID int, kind, destination string) error {
 	response, err := c.post(ctx, "/judge/testdata", map[string]any{"testcaseId": testcaseID, "kind": kind})
 	if err != nil {
 		return err
 	}
 	defer response.Body.Close()
-	partial := destination + ".part"
-	file, err := os.Create(partial)
+	file, err := os.CreateTemp(filepath.Dir(destination), filepath.Base(destination)+".part-*")
 	if err != nil {
-		return fmt.Errorf("cannot write %s: %w", partial, err)
+		return fmt.Errorf("cannot write in %s: %w", filepath.Dir(destination), err)
 	}
+	partial := file.Name()
 	_, err = io.Copy(file, response.Body)
 	if closeErr := file.Close(); err == nil {
 		err = closeErr

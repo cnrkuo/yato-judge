@@ -262,3 +262,68 @@ func TestDownloadTestdata_Failure_LeavesNothingInTheCache(t *testing.T) {
 		t.Errorf("error = %v, %d files left", err, len(entries))
 	}
 }
+
+func TestDownloadTestdata_AnotherJudgesPartialFile_IsLeftAlone(t *testing.T) {
+	api := newFakeAPI(t, reply("1 2\n"))
+	destination := filepath.Join(t.TempDir(), "hash")
+	// Another judge sharing the cache is downloading the same file.
+	if err := os.WriteFile(destination+".part", []byte("1 "), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := client(t, api.server.URL, 0).DownloadTestdata(context.Background(), 7, "input", destination); err != nil {
+		t.Fatal(err)
+	}
+	if theirs, err := os.ReadFile(destination + ".part"); string(theirs) != "1 " {
+		t.Errorf("the other judge's partial file is now %q (%v)", theirs, err)
+	}
+}
+
+// trickle sends body one byte every interval.
+func trickle(body string, interval time.Duration) func(http.ResponseWriter, *http.Request) {
+	return func(w http.ResponseWriter, r *http.Request) {
+		for i := range len(body) {
+			_, _ = io.WriteString(w, body[i:i+1])
+			w.(http.Flusher).Flush()
+			select {
+			case <-time.After(interval):
+			case <-r.Context().Done():
+				return
+			}
+		}
+	}
+}
+
+func TestDownloadTestdata_SlowButSteadyFile_IsNotCutOff(t *testing.T) {
+	// 10 bytes 50 ms apart: half a second in all, never 200 ms without data.
+	api := newFakeAPI(t, trickle("0123456789", 50*time.Millisecond))
+	destination := filepath.Join(t.TempDir(), "hash")
+	c := newClient(api.server.URL, "secret", 0, 200*time.Millisecond)
+	if err := c.DownloadTestdata(context.Background(), 7, "input", destination); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestDownloadTestdata_FileThatStalls_FailsAndLeavesNothingInTheCache(t *testing.T) {
+	// One byte, then 5 s of silence: far past the 200 ms the client waits.
+	api := newFakeAPI(t, trickle("01", 5*time.Second))
+	dir := t.TempDir()
+	c := newClient(api.server.URL, "secret", 0, 200*time.Millisecond)
+	err := c.DownloadTestdata(context.Background(), 7, "input", filepath.Join(dir, "hash"))
+	entries, _ := os.ReadDir(dir)
+	if err == nil || !strings.Contains(err.Error(), "no answer from the API") || len(entries) != 0 {
+		t.Errorf("error = %v, %d files left", err, len(entries))
+	}
+}
+
+func TestFetch_APISilentPastTheTimeout_IsAnError(t *testing.T) {
+	api := newFakeAPI(t, func(_ http.ResponseWriter, r *http.Request) {
+		select { // never answers in time
+		case <-time.After(5 * time.Second):
+		case <-r.Context().Done():
+		}
+	})
+	_, err := newClient(api.server.URL, "secret", 0, 200*time.Millisecond).Fetch(context.Background(), []string{"cpp"})
+	if err == nil || !strings.Contains(err.Error(), "no answer from the API") {
+		t.Errorf("error = %v", err)
+	}
+}
