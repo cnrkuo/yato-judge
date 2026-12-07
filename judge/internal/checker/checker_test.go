@@ -149,6 +149,7 @@ func TestInterpret_Points_GiveAClampedPartialScore(t *testing.T) {
 		{"points 40", Outcome{judge.Accepted, 1, ""}},
 		{"points -3", Outcome{judge.WrongAnswer, 0, ""}},
 		{"points \t 0.5", Outcome{judge.WrongAnswer, 0.5, ""}},
+		{"points 1e-999 too small", Outcome{judge.WrongAnswer, 0, "too small"}},
 	}
 	for _, c := range cases {
 		if got := Interpret(7, c.report); got != c.want {
@@ -158,7 +159,7 @@ func TestInterpret_Points_GiveAClampedPartialScore(t *testing.T) {
 }
 
 func TestInterpret_PointsWithoutANumber_IsAJudgeError(t *testing.T) {
-	for _, report := range []string{"points many", "points nan", "points inf"} {
+	for _, report := range []string{"points many", "points nan", "points inf", "points 1e999"} {
 		want := Outcome{judge.JudgeError, 0, "The checker reported points without a number"}
 		if got := Interpret(7, report); got != want {
 			t.Errorf("Interpret(7, %q) = %+v, want %+v", report, got, want)

@@ -60,7 +60,14 @@ type failure struct {
 
 // readOutput is a captured output file; empty when the program never created it.
 func readOutput(path string) string {
-	data, _ := os.ReadFile(path)
+	file, err := os.Open(path)
+	if err != nil {
+		return ""
+	}
+	defer file.Close()
+	// The API keeps 16000 bytes of a message and marks the rest as cut; more
+	// than that is read so it can, and no more, whatever the program wrote.
+	data, _ := io.ReadAll(io.LimitReader(file, 32*1024))
 	return string(data)
 }
 
@@ -105,7 +112,8 @@ func place(source, target string) error {
 	if err != nil {
 		return err
 	}
-	if err := os.Chmod(source, info.Mode().Perm()|0o044); err != nil {
+	mode := info.Mode().Perm() | 0o044
+	if err := os.Chmod(source, mode); err != nil {
 		return err
 	}
 	if err := os.Remove(target); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -114,7 +122,11 @@ func place(source, target string) error {
 	if os.Link(source, target) == nil {
 		return nil
 	}
-	return copyFile(source, target, 0o644)
+	// A copy keeps the source's mode (a checker stays executable), whatever the umask.
+	if err := copyFile(source, target, mode); err != nil {
+		return err
+	}
+	return os.Chmod(target, mode)
 }
 
 // toResult judges one run; check decides the verdict of a run that ended normally.
@@ -445,7 +457,11 @@ func (r *Runner) CheckToolchain(language string) error {
 	if !ok {
 		return nil
 	}
-	root := filepath.Join(r.config.WorkDir, fmt.Sprintf(".check-%s-%d", language, os.Getpid()))
+	// A directory of its own: judges sharing work_dir may have our PID.
+	root, err := os.MkdirTemp(r.config.WorkDir, ".check-"+language+"-*")
+	if err != nil {
+		return err
+	}
 	defer os.RemoveAll(root)
 	if failed := r.build(spec, code, root, ""); failed != nil {
 		return errors.New(failed.message)

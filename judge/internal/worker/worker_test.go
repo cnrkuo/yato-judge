@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -247,6 +248,22 @@ func TestWork_StopWhileJudging_StillReportsTheSubmission(t *testing.T) {
 	b.run()
 	if !slices.Equal(b.api.reportContextAlive, []bool{true}) || len(b.api.fetched) != 1 {
 		t.Errorf("report contexts alive %v after %d fetches; want [true] after 1", b.api.reportContextAlive, len(b.api.fetched))
+	}
+}
+
+func TestWork_StopWhileJudgingThenAFailedReport_IsLogged(t *testing.T) {
+	b := newBench(t, hands(task(41, 1)))
+	b.runner.judge = func(task judge.Task, _ func(judge.Testcase, judge.TestResult)) (judge.Report, error) {
+		b.api.stop() // SIGTERM arrives mid-run
+		return judge.Report{SubmissionID: task.SubmissionID}, nil
+	}
+	b.api.reportErrors = []error{errors.New("502 Bad Gateway")}
+	var log strings.Builder
+	judge.LogOutput = &log
+	t.Cleanup(func() { judge.LogOutput = io.Discard })
+	b.run()
+	if !strings.Contains(log.String(), "502 Bad Gateway") {
+		t.Errorf("log:\n%s", log.String())
 	}
 }
 

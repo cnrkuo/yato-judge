@@ -654,6 +654,22 @@ func TestCheckToolchain_WorkingLanguages_Pass(t *testing.T) {
 	}
 }
 
+func TestCheckToolchain_AnotherJudgeWithOurPIDChecking_IsLeftAlone(t *testing.T) {
+	b := jailBench(t)
+	// Judges in other containers on the same volume often have the same PID.
+	theirs := filepath.Join(b.config.WorkDir, fmt.Sprintf(".check-py3-%d", os.Getpid()), "box", "main.py")
+	if err := os.MkdirAll(filepath.Dir(theirs), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	jailtest.WriteFile(t, theirs, "theirs")
+	if err := b.runner().CheckToolchain("py3"); err != nil {
+		t.Fatal(err)
+	}
+	if content, err := os.ReadFile(theirs); string(content) != "theirs" {
+		t.Errorf("the other judge's source is now %q (%v)", content, err)
+	}
+}
+
 func TestCheckToolchain_CompilerWithoutItsLibrary_FailsNamingTheHeader(t *testing.T) {
 	b := jailBench(t)
 	b.config.Languages["broken"] = config.LanguageSpec{Source: "main.cpp", Compile: []string{"/usr/bin/g++", "-nostdinc++", "-o", "main", "main.cpp"}, Run: []string{"./main"}}

@@ -61,8 +61,9 @@ func Work(ctx context.Context, api API, runner Runner, options Options, clock Cl
 		case errors.Is(err, errDone):
 			judge.Log("INFO", "stopped")
 			return 0
-		case err != nil && ctx.Err() != nil:
+		case errors.Is(err, context.Canceled) && ctx.Err() != nil:
 			// A fetch cut short by SIGTERM/SIGINT: stopping, not a failure.
+			// Anything else (a report that failed while stopping) is logged.
 		case err != nil:
 			judge.Log("ERROR", "%v", err)
 			if options.Once {

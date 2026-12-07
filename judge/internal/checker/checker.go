@@ -3,6 +3,7 @@
 package checker
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -151,7 +152,9 @@ func leadingNumber(text string) (float64, string, bool) {
 	}
 	for end := min(len(text), 64); end > 0; end-- {
 		value, err := strconv.ParseFloat(text[:end], 64)
-		if err != nil {
+		// Out of range is still the whole number (strtod reads it all), not a
+		// cue to try a shorter one: 1e999 is infinite, not 1e99.
+		if err != nil && !errors.Is(err, strconv.ErrRange) {
 			continue
 		}
 		if math.IsNaN(value) || math.IsInf(value, 0) {

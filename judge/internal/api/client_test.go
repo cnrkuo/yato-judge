@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -166,8 +167,9 @@ func TestFetch_CancelledContext_CutsAHeldFetchShort(t *testing.T) {
 	time.AfterFunc(100*time.Millisecond, cancel)
 	started := time.Now()
 	_, err := client(t, api.server.URL, 25).Fetch(ctx, []string{"cpp"})
-	if err == nil || time.Since(started) > 2*time.Second {
-		t.Errorf("Fetch returned %v after %v; want an error within 2 s", err, time.Since(started))
+	// The worker tells a stop from a failure by context.Canceled.
+	if !errors.Is(err, context.Canceled) || time.Since(started) > 2*time.Second {
+		t.Errorf("Fetch returned %v after %v; want a cancellation within 2 s", err, time.Since(started))
 	}
 }
 
