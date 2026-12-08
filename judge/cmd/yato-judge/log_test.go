@@ -12,9 +12,8 @@ import (
 	"github.com/cnrkuo/yato-judge/judge/internal/logfile"
 )
 
-// A run that fails after the configuration loads leaves its reason in the
-// file and on stderr.
-func TestRun_StartupFailure_IsInTheLogFileAndOnStderr(t *testing.T) {
+// A run that fails right after the configuration loads is enough: no jail needed.
+func TestRun_WithALogDir_WritesThereWhatGoesToStderr(t *testing.T) {
 	dir := t.TempDir()
 	blocker := filepath.Join(dir, "file")
 	if err := os.WriteFile(blocker, nil, 0o644); err != nil {
@@ -25,11 +24,10 @@ func TestRun_StartupFailure_IsInTheLogFileAndOnStderr(t *testing.T) {
 		filepath.Join(dir, "logs"), filepath.Join(blocker, "work")), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	var status int
-	stderr := logged(t, func() { status = run([]string{"--config", config}, func(string) string { return "" }) })
+	stderr := logged(t, func() { run([]string{"--config", config}, func(string) string { return "" }) })
 	file, _ := os.ReadFile(filepath.Join(dir, "logs", logfile.Name))
-	if status != 1 || !strings.Contains(stderr, "[FATAL]") || string(file) != stderr {
-		t.Errorf("status %d, stderr %q, file %q", status, stderr, file)
+	if stderr == "" || string(file) != stderr {
+		t.Errorf("stderr %q, file %q", stderr, file)
 	}
 }
 

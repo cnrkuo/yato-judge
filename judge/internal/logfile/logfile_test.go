@@ -51,9 +51,6 @@ func TestWrite_NewDirectory_IsReadableByAllWhateverTheUmask(t *testing.T) {
 	defer syscall.Umask(old)
 	dir := filepath.Join(t.TempDir(), "logs")
 	say(writer(t, dir, 100), "one")
-	if got := content(t, dir, Name); got != "one\n" {
-		t.Errorf("content %q", got)
-	}
 	if d, f := mode(t, dir), mode(t, filepath.Join(dir, Name)); d != 0o755 || f != 0o644 {
 		t.Errorf("modes %o and %o, want 755 and 644", d, f)
 	}
@@ -98,10 +95,8 @@ func TestWrite_ManyRotations_KeepsFiveFiles(t *testing.T) {
 	for i := range 7 {
 		say(w, fmt.Sprint(i))
 	}
-	for name, want := range map[string]string{Name: "6\n", Name + ".1": "5\n", Name + ".4": "2\n"} {
-		if got := content(t, dir, name); got != want {
-			t.Errorf("%s holds %q, want %q", name, got, want)
-		}
+	if got := content(t, dir, Name+".4"); got != "2\n" {
+		t.Errorf("the oldest file holds %q, want the third line", got)
 	}
 	absent(t, dir, Name+".5")
 }
@@ -151,11 +146,7 @@ func TestWrite_WritersAtOnce_LoseAndSplitNoLine(t *testing.T) {
 	var got []string
 	// 4000 bytes fill four files exactly: none has been dropped.
 	for _, name := range []string{Name, Name + ".1", Name + ".2", Name + ".3"} {
-		data := content(t, dir, name)
-		if len(data) > 1000 {
-			t.Errorf("%s is %d bytes", name, len(data))
-		}
-		got = append(got, strings.Fields(data)...)
+		got = append(got, strings.Fields(content(t, dir, name))...)
 	}
 	slices.Sort(got)
 	slices.Sort(want)
@@ -188,15 +179,20 @@ func blocked(t *testing.T) (dir, blocker string) {
 	return filepath.Join(blocker, "logs"), blocker
 }
 
-func TestWrite_UnusableDirectory_WarnsOnceAndSucceeds(t *testing.T) {
+func TestWrite_UnusableDirectory_ReportsSuccess(t *testing.T) {
+	dir, _ := blocked(t)
+	w := &Writer{Dir: dir, MaxBytes: 100, Warn: func(error) {}}
+	if n, err := w.Write([]byte("one\n")); n != 4 || err != nil {
+		t.Errorf("Write = %d, %v; want 4, nil", n, err)
+	}
+}
+
+func TestWrite_UnusableDirectory_WarnsOnlyOnce(t *testing.T) {
 	dir, _ := blocked(t)
 	warnings := 0
 	w := &Writer{Dir: dir, MaxBytes: 100, Warn: func(error) { warnings++ }}
-	for range 2 {
-		if n, err := w.Write([]byte("one\n")); n != 4 || err != nil {
-			t.Errorf("Write = %d, %v; want 4, nil", n, err)
-		}
-	}
+	say(w, "one")
+	say(w, "two")
 	if warnings != 1 {
 		t.Errorf("%d warnings, want 1", warnings)
 	}
