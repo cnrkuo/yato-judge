@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { type UserLevel, Verdict } from '@yato/contract';
 import { type Actor, requireLogin, toActor } from '../../common/actor.js';
 import { hashPassword, md5, sha256, verifyPassword } from '../../common/crypto.js';
-import { ForbiddenError, NotFoundError } from '../../common/errors.js';
+import { ConflictError, ForbiddenError, NotFoundError } from '../../common/errors.js';
 import { AuthLimits } from '../auth/auth-limits.js';
 import { SubmissionRepository } from '../submission/submission.repository.js';
 import { type UserPatch, UserRepository } from './user.repository.js';
@@ -69,6 +69,11 @@ export class UserService {
       throw new ForbiddenError('The current password is wrong');
     this.limits.passwordChangeSucceeded(from.address, actor.id);
     const passwordHash = await hashPassword(newPassword);
-    await this.users.updateAndEndSessions(actor.id, { passwordHash }, sha256(from.token));
+    const saved = await this.users.updateAndEndSessions(
+      actor.id,
+      { passwordHash },
+      { keepTokenHash: sha256(from.token), ifPasswordHash: user.passwordHash },
+    );
+    if (!saved) throw new ConflictError('Your password was just changed elsewhere; this change was not saved');
   }
 }

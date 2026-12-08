@@ -81,7 +81,7 @@ describe('UserRepository.updateAndEndSessions', () => {
 
   it('saves the change and ends the sessions, but the one to keep', async () => {
     const user = await signedInTwice();
-    await repository().updateAndEndSessions(user.id, { passwordHash: 'new' }, 'here');
+    await repository().updateAndEndSessions(user.id, { passwordHash: 'new' }, { keepTokenHash: 'here' });
     expect([(await repository().findById(user.id))?.passwordHash, await liveSessions()]).toEqual(['new', ['here']]);
   });
 
@@ -89,6 +89,20 @@ describe('UserRepository.updateAndEndSessions', () => {
     const user = await signedInTwice();
     await repository().updateAndEndSessions(user.id, { passwordHash: 'new' });
     expect(await liveSessions()).toEqual([]);
+  });
+
+  it('changes nothing when the password is no longer the one that was checked', async () => {
+    const user = await signedInTwice();
+    const saved = await repository().updateAndEndSessions(
+      user.id,
+      { passwordHash: 'new' },
+      { ifPasswordHash: 'older' },
+    );
+    expect([saved, (await repository().findById(user.id))?.passwordHash, await liveSessions()]).toEqual([
+      false,
+      'old',
+      ['elsewhere', 'here'],
+    ]);
   });
 
   it('changes nothing when the sessions cannot be ended', async () => {

@@ -99,13 +99,27 @@ export class UserRepository {
    * Saves a change that must shut other sessions out, such as a new password,
    * and ends the user's sessions, all but the one with `keepTokenHash`. In one
    * transaction: the change never stands with the old sessions still open.
+   *
+   * With `ifPasswordHash`, does neither unless that is still the stored hash,
+   * so of two changes made from the same password only one goes through.
+   * Returns whether the change was saved.
    */
-  async updateAndEndSessions(id: number, patch: UserPatch, keepTokenHash?: string): Promise<void> {
-    await this.db.transaction(async (tx) => {
-      await tx.update(users).set(patch).where(eq(users.id, id));
+  async updateAndEndSessions(
+    id: number,
+    patch: UserPatch,
+    { keepTokenHash, ifPasswordHash }: { keepTokenHash?: string; ifPasswordHash?: string } = {},
+  ): Promise<boolean> {
+    return this.db.transaction(async (tx) => {
+      const [saved] = await tx
+        .update(users)
+        .set(patch)
+        .where(and(eq(users.id, id), ifPasswordHash ? eq(users.passwordHash, ifPasswordHash) : undefined))
+        .returning({ id: users.id });
+      if (!saved) return false;
       await tx
         .delete(sessions)
         .where(and(eq(sessions.userId, id), keepTokenHash ? ne(sessions.tokenHash, keepTokenHash) : undefined));
+      return true;
     });
   }
 

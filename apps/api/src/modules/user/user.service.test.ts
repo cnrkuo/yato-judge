@@ -2,7 +2,13 @@ import { Logger } from '@nestjs/common';
 import { Verdict } from '@yato/contract';
 import { describe, expect, it, vi } from 'vitest';
 import { hashPassword, sha256 } from '../../common/crypto.js';
-import { ForbiddenError, NotFoundError, TooManyRequestsError, UnauthorizedError } from '../../common/errors.js';
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  TooManyRequestsError,
+  UnauthorizedError,
+} from '../../common/errors.js';
 import { RateLimiter } from '../../common/rate-limiter.js';
 import { fake, guest, user } from '../../testing/fixtures.js';
 import { AuthLimits } from '../auth/auth-limits.js';
@@ -34,7 +40,7 @@ function service(users: Partial<Record<keyof UserRepository, unknown>> = {}) {
       return { ...stored, ...patch };
     },
     usernameTaken: async () => false,
-    updateAndEndSessions: async (...args: unknown[]) => void passwordChanges.push(args),
+    updateAndEndSessions: async (...args: unknown[]) => passwordChanges.push(args) > 0,
     ...users,
   });
   const submissions = fake<SubmissionRepository>({
@@ -84,9 +90,9 @@ describe('UserService.updateProfile', () => {
 });
 
 describe('UserService.changePassword', () => {
-  const withPassword = async () => {
+  const withPassword = async (users: Partial<Record<keyof UserRepository, unknown>> = {}) => {
     const account = { ...stored, passwordHash: await hashPassword('old-secret') };
-    return service({ findById: async () => account });
+    return { ...service({ findById: async () => account, ...users }), account };
   };
   const here = { token: 'token', address: '203.0.113.7' };
   const right = { oldPassword: 'old-secret', newPassword: 'new-secret' };
@@ -99,9 +105,15 @@ describe('UserService.changePassword', () => {
   });
 
   it('ends every session but the one changing the password', async () => {
-    const { service: users, passwordChanges } = await withPassword();
+    const { service: users, passwordChanges, account } = await withPassword();
     await users.changePassword(user, right, here);
-    expect(passwordChanges).toEqual([[user.id, { passwordHash: expect.any(String) }, sha256('token')]]);
+    const guard = { keepTokenHash: sha256('token'), ifPasswordHash: account.passwordHash };
+    expect(passwordChanges).toEqual([[user.id, { passwordHash: expect.any(String) }, guard]]);
+  });
+
+  it('says so when another change got there first', async () => {
+    const { service: users } = await withPassword({ updateAndEndSessions: async () => false });
+    await expect(users.changePassword(user, right, here)).rejects.toThrow(ConflictError);
   });
 
   it('stops listening after too many wrong passwords, even to the right one', async () => {

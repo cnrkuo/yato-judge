@@ -8,8 +8,24 @@ import type { UserRow } from '../user/user.repository.js';
 export class SessionRepository {
   constructor(@Inject(DB) private readonly db: Database) {}
 
-  async create(tokenHash: string, userId: number, expiresAt: Date): Promise<void> {
-    await this.db.insert(sessions).values({ tokenHash, userId, expiresAt });
+  /**
+   * Opens a session for `user`, unless their password is no longer the one
+   * `user.passwordHash` holds; returns whether it did. Checking a password
+   * takes a while, and a change meanwhile has already ended the sessions it
+   * could see. The row lock orders the two: a change either comes first and is
+   * seen here, or waits and then ends this session too.
+   */
+  async create(tokenHash: string, user: Pick<UserRow, 'id' | 'passwordHash'>, expiresAt: Date): Promise<boolean> {
+    return this.db.transaction(async (tx) => {
+      const [unchanged] = await tx
+        .select({ id: users.id })
+        .from(users)
+        .where(and(eq(users.id, user.id), eq(users.passwordHash, user.passwordHash)))
+        .for('share');
+      if (!unchanged) return false;
+      await tx.insert(sessions).values({ tokenHash, userId: user.id, expiresAt });
+      return true;
+    });
   }
 
   /** Returns the owner of a live session, or `undefined` when unknown or expired. */

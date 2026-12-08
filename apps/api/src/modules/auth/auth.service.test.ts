@@ -42,12 +42,17 @@ function service(
   limits = newLimits(),
   gate = openGate,
   sessionUser?: ReturnType<typeof stored>,
+  passwordChangedMeanwhile = false,
 ) {
   const sessions: string[] = [];
   const auth = new AuthService(
     fake<UserRepository>(users),
     fake<SessionRepository>({
-      create: async (hash: string) => void sessions.push(hash),
+      create: async (hash: string) => {
+        if (passwordChangedMeanwhile) return false;
+        sessions.push(hash);
+        return true;
+      },
       deleteExpired: async () => undefined,
       findUser: async () => sessionUser,
       delete: async () => undefined,
@@ -120,6 +125,12 @@ describe('AuthService.login', () => {
         HOME,
       ),
     ).rejects.toThrow(UnauthorizedError);
+  });
+
+  it('refuses a login whose password was changed while it was being checked', async () => {
+    const hash = await hashPassword('right');
+    const { auth } = service({ findByIdentifier: async () => stored(hash) }, newLimits(), openGate, undefined, true);
+    await expect(auth.login({ identifier: 'ann', password: 'right' }, HOME)).rejects.toThrow(UnauthorizedError);
   });
 
   it('refuses banned accounts', async () => {

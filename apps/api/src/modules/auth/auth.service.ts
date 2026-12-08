@@ -91,7 +91,9 @@ export class AuthService {
   private async openSession(user: UserRow) {
     const token = randomToken();
     const expiresAt = new Date(Date.now() + config.sessionTtlDays * MS_PER_DAY);
-    await this.sessions.create(sha256(token), user.id, expiresAt);
+    if (!(await this.sessions.create(sha256(token), user, expiresAt))) {
+      throw new UnauthorizedError('Your password has just been changed; log in with the new one');
+    }
     void this.sessions.deleteExpired().catch(() => undefined);
     return { token, user: toActor(user) };
   }
