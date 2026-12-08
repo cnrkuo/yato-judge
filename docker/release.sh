@@ -3,7 +3,11 @@
 #
 #   sh docker/release.sh version <git-ref>    the version to build (0.0.0 for a dry run)
 #   sh docker/release.sh is-latest <version>  reads `git ls-remote --tags --refs`
+#   sh docker/release.sh bundle <version> <dir>
+#       writes <dir>/yato-v<version>.tar.gz, what a server needs to run it
 set -eu
+root=$(cd "$(dirname "$0")/.." && pwd)
+registry=ghcr.io/cnrkuo/yato-judge
 
 die() { echo "release: $*" >&2; exit 1; }
 
@@ -25,8 +29,34 @@ is_latest() {
   [ "$highest" = "$1" ]
 }
 
+# compose.prod.yaml for a server: the published images of one version, and
+# nothing to build. A dropped block ends at the next line indented no deeper.
+release_compose() {
+  awk '
+    { indent = match($0, /[^ ]/) - 1 }
+    skip >= 0 && (indent < 0 || indent > skip) { next }
+    { skip = -1 }
+    /^ *build:$/ || /^secrets:$/ { skip = indent; next }
+    { print }
+  ' skip=-1 "$root/compose.prod.yaml" |
+    sed -e "s|\${YATO_IMAGES:-yato}|\${YATO_IMAGES:-$registry}|" -e "s|\${YATO_TAG:-latest}|\${YATO_TAG:-$1}|"
+}
+
+bundle() {
+  stage=$(mktemp -d)
+  trap 'rm -rf "$stage"' EXIT
+  mkdir -p "$stage/yato/docker" "$stage/yato/judge" "$2"
+  release_compose "$1" > "$stage/yato/compose.prod.yaml"
+  cp "$root/LICENSE" "$stage/yato/"
+  cp "$root/docker/prod.sh" "$stage/yato/docker/"
+  cp "$root/judge/seccomp.json" "$stage/yato/judge/"
+  tar -czf "$2/yato-v$1.tar.gz" --owner=0 --group=0 -C "$stage" yato
+  echo "$2/yato-v$1.tar.gz"
+}
+
 case "${1:-}" in
   version) version "${2:?usage: release.sh version <git-ref>}" ;;
   is-latest) is_latest "${2:?usage: release.sh is-latest <version>}" ;;
-  *) die "usage: release.sh version|is-latest <argument>" ;;
+  bundle) bundle "${2:?usage: release.sh bundle <version> <dir>}" "${3:?usage: release.sh bundle <version> <dir>}" ;;
+  *) die "usage: release.sh version|is-latest|bundle <argument…>" ;;
 esac

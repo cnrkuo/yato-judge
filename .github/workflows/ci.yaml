@@ -38,6 +38,7 @@ jobs:
       BUILD_CA_CERT: ""
     steps:
       - uses: actions/checkout@v7
+      - run: sh docker/release.test.sh
       - run: docker compose -f compose.yaml config --quiet
       - run: sh judge/scripts/check-container.sh static compose.yaml
       - name: Validate config

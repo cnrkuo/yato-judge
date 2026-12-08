@@ -1,32 +1,75 @@
 #!/bin/sh
 # Tests docker/release.sh and the guard in docker/prod.sh.
 #   sh docker/release.test.sh
+# Names read "subject: scenario, result". Every case but the bundle's runs
+# without Docker; the bundle's ask the real `docker compose` to read the result.
 set -eu
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 failed=0
+
+pass() { echo "ok   $1"; }
+fail() { echo "FAIL $1"; cat "$tmp/out"; failed=1; }
 ok() { # ok <name> <command…>: the command succeeds
   name=$1; shift
-  if "$@" > "$tmp/out" 2>&1; then echo "ok   $name"; else echo "FAIL $name"; cat "$tmp/out"; failed=1; fi
+  if "$@" > "$tmp/out" 2>&1; then pass "$name"; else fail "$name"; fi
 }
-no() { # no <name> <command…>: the command fails
-  name=$1; shift
-  if "$@" > "$tmp/out" 2>&1; then echo "FAIL $name"; failed=1; else echo "ok   $name"; fi
+exits() { # exits <name> <status> <command…>: exactly this status
+  name=$1 want=$2 got=0; shift 2
+  "$@" > "$tmp/out" 2>&1 || got=$?
+  if [ "$got" = "$want" ]; then pass "$name"; else fail "$name (status $got)"; fi
 }
+refused() { # refused <name> <message> <command…>: fails, and says why
+  name=$1 message=$2; shift 2
+  if ! "$@" > "$tmp/out" 2>&1 && grep -qF -- "$message" "$tmp/out"; then pass "$name"; else fail "$name"; fi
+}
+
+# ------------------------------------------------------------- version rules
 version_is() { [ "$(sh docker/release.sh version "$1")" = "$2" ]; }
-tags() { for t in "$@"; do printf '0000\trefs/tags/%s\n' "$t"; done; }
-latest() { v=$1; shift; tags "$@" | sh docker/release.sh is-latest "$v"; }
+latest() { # latest <version> <tag…>
+  v=$1; shift
+  for t in "$@"; do printf '0000\trefs/tags/%s\n' "$t"; done | sh docker/release.sh is-latest "$v"
+}
 
-ok "tag gives its version" version_is refs/tags/v1.2.3 1.2.3
-ok "branch is a dry run" version_is refs/heads/master 0.0.0
-ok "pull request is a dry run" version_is refs/pull/7/merge 0.0.0
-no "pre-release tag refused" sh docker/release.sh version refs/tags/v1.2.0-rc1
-no "short tag refused" sh docker/release.sh version refs/tags/v1.2
-no "v0.0.0 refused" sh docker/release.sh version refs/tags/v0.0.0
+ok "version: a vX.Y.Z tag, gives X.Y.Z" version_is refs/tags/v1.2.3 1.2.3
+ok "version: a branch, gives 0.0.0" version_is refs/heads/master 0.0.0
+ok "version: a pull request, gives 0.0.0" version_is refs/pull/7/merge 0.0.0
+refused "version: a pre-release tag, is refused" "not a vX.Y.Z tag" sh docker/release.sh version refs/tags/v1.2.0-rc1
+refused "version: a two-part tag, is refused" "not a vX.Y.Z tag" sh docker/release.sh version refs/tags/v1.2
+refused "version: tag v0.0.0, is refused" "unreleased build" sh docker/release.sh version refs/tags/v0.0.0
 
-ok "highest is latest" latest 1.10.0 v1.9.0 v1.10.0
-no "older patch is not latest" latest 1.1.1 v1.1.0 v1.1.1 v1.2.0
-ok "other tags ignored" latest 1.2.0 v1.2.0 v2.0.0-rc1 nightly
+exits "is-latest: 1.10.0 after 1.9.0, is latest" 0 latest 1.10.0 v1.9.0 v1.10.0
+exits "is-latest: a patch to an older line, is not latest" 1 latest 1.1.1 v1.1.0 v1.1.1 v1.2.0
+exits "is-latest: higher tags that are not releases, are ignored" 0 latest 1.2.0 v1.2.0 v2.0.0-rc1 nightly
+
+# ------------------------------------------------------------------- bundle
+printf '%s\n' POSTGRES_PASSWORD=t RABBITMQ_PASSWORD=t SESSION_SECRET=t \
+  PROXY_SECRET=yato_proxy_test_0123456789abcdef0123456789 \
+  JUDGE_TOKEN=yato_judge_test_0123456789abcdef0123456789 > "$tmp/env"
+mkdir "$tmp/x"
+sh docker/release.sh bundle 1.2.3 "$tmp/dist" > "$tmp/out" 2>&1 &&
+  tar -xzf "$tmp/dist/yato-v1.2.3.tar.gz" -C "$tmp/x" || fail "bundle: version 1.2.3, builds"
+
+config() { # config <compose file> <jq filter>: fails if Compose cannot read it
+  env -u YATO_IMAGES -u YATO_TAG docker compose -f "$1" --env-file "$tmp/env" config --format json > "$tmp/config" &&
+    jq -S "$2" "$tmp/config"
+}
+files() { [ "$(cd "$tmp/x" && find . -type f | LC_ALL=C sort | tr '\n' ' ')" = \
+  "./yato/LICENSE ./yato/compose.prod.yaml ./yato/docker/prod.sh ./yato/judge/seccomp.json " ]; }
+published() {
+  config "$tmp/x/yato/compose.prod.yaml" '[.services.api, .services.web, .services.judge] | map(.image) ==
+    ["ghcr.io/cnrkuo/yato-judge/api:1.2.3","ghcr.io/cnrkuo/yato-judge/web:1.2.3","ghcr.io/cnrkuo/yato-judge/judge:1.2.3"]' |
+    grep -qx true
+}
+otherwise_unchanged() {
+  config compose.prod.yaml 'del(.services[].image, .services[].build, .secrets)' > "$tmp/want" &&
+    config "$tmp/x/yato/compose.prod.yaml" 'del(.services[].image)' > "$tmp/got" &&
+    diff "$tmp/want" "$tmp/got"
+}
+
+ok "bundle: contents, are the four files a server needs" files
+ok "bundle: its compose file, names the published images of that version" published
+ok "bundle: its compose file, differs from the checkout's only in images and builds" otherwise_unchanged
 
 exit "$failed"

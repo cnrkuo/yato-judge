@@ -51,7 +51,7 @@ SITE_TIMEZONE=Asia/Taipei
 # JUDGE_TIMEOUT_SEC=600
 # Seconds a user must wait between two submissions (administrators are exempt; 0 = no limit).
 # SUBMIT_INTERVAL_SEC=60
-# Image tag of yato/api, yato/web and yato/judge.
+# Image tag of the api, web and judge images.
 # YATO_TAG=latest
 # Builds behind a TLS-intercepting proxy: export BUILD_CA_CERT="\$(cat proxy-ca.pem)"
 # before running docker/prod.sh.

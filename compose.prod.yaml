@@ -35,7 +35,7 @@ services:
       context: .
       dockerfile: apps/api/Dockerfile
       secrets: [ca]
-    image: yato/api:${YATO_TAG:-latest}
+    image: ${YATO_IMAGES:-yato}/api:${YATO_TAG:-latest}
     environment:
       DATABASE_URL: postgres://yato:${POSTGRES_PASSWORD}@postgres:5432/yato
       RABBITMQ_URL: amqp://yato:${RABBITMQ_PASSWORD}@rabbitmq:5672
@@ -61,7 +61,7 @@ services:
       args:
         YATO_VERSION: ${YATO_VERSION:-0.0.0}
         YATO_COMMIT: ${YATO_COMMIT:-}
-    image: yato/web:${YATO_TAG:-latest}
+    image: ${YATO_IMAGES:-yato}/web:${YATO_TAG:-latest}
     environment:
       API_URL: http://api:3001
       SESSION_SECRET: ${SESSION_SECRET:?run docker/prod.sh to create .env.production}
@@ -86,7 +86,7 @@ services:
       context: .
       dockerfile: judge/Dockerfile
       secrets: [ca]
-    image: yato/judge:${YATO_TAG:-latest}
+    image: ${YATO_IMAGES:-yato}/judge:${YATO_TAG:-latest}
     security_opt:
       - no-new-privileges:true
       - seccomp=./judge/seccomp.json
