@@ -299,3 +299,29 @@ func TestWorkingLanguages_KeepsThoseWhoseToolchainWorksInTheirOrder(t *testing.T
 		t.Errorf("got %v, want [cpp py3]", got)
 	}
 }
+
+func TestRealClockSleep_StopWhileWaiting_ReturnsAtOnce(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	time.AfterFunc(10*time.Millisecond, cancel)
+	started := time.Now()
+	RealClock{}.Sleep(ctx, time.Hour)
+	if waited := time.Since(started); waited > 5*time.Second {
+		t.Errorf("slept %v after the stop", waited)
+	}
+}
+
+func TestRealClockSleep_NothingLeftToWait_ReturnsAtOnce(t *testing.T) {
+	started := time.Now()
+	RealClock{}.Sleep(context.Background(), -time.Hour)
+	if waited := time.Since(started); waited > 500*time.Millisecond {
+		t.Errorf("slept %v", waited)
+	}
+}
+
+func TestRealClockSleep_WaitsTheTimeAsked(t *testing.T) {
+	started := time.Now()
+	RealClock{}.Sleep(context.Background(), 50*time.Millisecond)
+	if waited := time.Since(started); waited < 50*time.Millisecond {
+		t.Errorf("slept only %v", waited)
+	}
+}

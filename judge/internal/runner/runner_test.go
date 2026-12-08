@@ -178,6 +178,32 @@ func TestCheckToolchain_LanguageWithoutASample_IsAssumedToWork(t *testing.T) {
 	}
 }
 
+// shellLanguage is a language with no build step, as an operator may add
+// one: the source runs as it is.
+var shellLanguage = config.LanguageSpec{Source: "main.sh", Run: []string{"/bin/sh", "main.sh"}}
+
+func TestJudge_SandboxThatCannotStartTheCompiler_IsAJudgeError(t *testing.T) {
+	b := unitBench(t) // no nsjail to start
+	report := b.judge(b.task("c", "int main(void) { return 0; }", sums))
+	if report.Verdict == nil || *report.Verdict != judge.JudgeError || !strings.HasPrefix(report.CompileMessage, "Sandbox error: ") {
+		t.Errorf("report %+v", report)
+	}
+}
+
+func TestJudge_SandboxThatCannotStartTheProgram_IsAJudgeErrorOnEachTestcase(t *testing.T) {
+	b := unitBench(t) // no nsjail to start
+	b.config.Languages["sh"] = shellLanguage
+	report := b.judge(b.task("sh", "echo 3", sums))
+	if report.Verdict != nil || len(report.Results) != 2 {
+		t.Fatalf("report %+v", report)
+	}
+	for _, result := range report.Results {
+		if result.Verdict != judge.JudgeError || !strings.HasPrefix(result.Message, "Sandbox error: ") {
+			t.Errorf("result %+v", result)
+		}
+	}
+}
+
 // ------------------------------------------------- in jails
 
 func TestJudge_CorrectSolution_IsAcceptedOnEveryTestcase(t *testing.T) {
@@ -204,10 +230,16 @@ func TestJudge_TestdataNotInTheCache_IsDownloadedOnce(t *testing.T) {
 
 func TestJudge_TestdataThatCannotBeDownloaded_IsAnError(t *testing.T) {
 	b := jailBench(t)
-	task := b.task("py3", "print(3)", sums[:1])
-	task.Testcases[0].InputSHA256 = b.hash()
-	if _, err := b.runner().Judge(task, nil); err == nil {
-		t.Error("no error")
+	for _, kind := range []string{"input", "output"} {
+		task := b.task("py3", "print(3)", sums[:1])
+		if kind == "input" {
+			task.Testcases[0].InputSHA256 = b.hash()
+		} else {
+			task.Testcases[0].OutputSHA256 = b.hash()
+		}
+		if _, err := b.runner().Judge(task, nil); err == nil || !strings.Contains(err.Error(), "404") {
+			t.Errorf("%s: error = %v", kind, err)
+		}
 	}
 }
 
@@ -734,6 +766,86 @@ func TestJudge_CPP23_CompilesWithEachStandardLibrary(t *testing.T) {
 	for language, output := range want {
 		if got := verdicts(b.judge(b.task(language, cpp23Program, []io{{"", output}}))); !slices.Equal(got, []judge.Verdict{judge.Accepted}) {
 			t.Errorf("%s: verdicts %v", language, got)
+		}
+	}
+}
+
+func TestJudge_LanguageWithoutACompileStep_RunsItsSource(t *testing.T) {
+	b := jailBench(t)
+	b.config.Languages["sh"] = shellLanguage
+	report := b.judge(b.task("sh", "read a b\necho $((a + b))\n", sums))
+	if report.Verdict != nil || !slices.Equal(verdicts(report), []judge.Verdict{judge.Accepted, judge.Accepted}) {
+		t.Errorf("report %+v", report)
+	}
+}
+
+func TestJudge_CompilationPastTheTimeLimit_IsACompileErrorSayingSo(t *testing.T) {
+	b := jailBench(t)
+	b.config.CompileTimeMs = 300
+	b.config.Languages["slow"] = config.LanguageSpec{Source: "main.sh", Compile: []string{"/bin/sh", "-c", "while :; do :; done"}, Run: shellLanguage.Run}
+	report := b.judge(b.task("slow", "echo 3", sums))
+	if report.Verdict == nil || *report.Verdict != judge.CompileError || !strings.HasPrefix(report.CompileMessage, "Compilation timed out") {
+		t.Errorf("report %+v", report)
+	}
+}
+
+func TestJudge_CompilerFailingWithoutAMessage_IsACompileErrorSayingSo(t *testing.T) {
+	b := jailBench(t)
+	b.config.Languages["mute"] = config.LanguageSpec{Source: "main.sh", Compile: []string{"/bin/false"}, Run: shellLanguage.Run}
+	report := b.judge(b.task("mute", "echo 3", sums))
+	if report.Verdict == nil || *report.Verdict != judge.CompileError || report.CompileMessage != "Compilation failed" {
+		t.Errorf("report %+v", report)
+	}
+}
+
+func TestJudge_OutputPastTheConfiguredLimit_IsAnOutputLimit(t *testing.T) {
+	b := jailBench(t)
+	b.config.OutputLimitKb = 64 // rounded up to 1 MiB; the default is 64 MiB
+	// In C: Python ignores SIGXFSZ, so its writes past the limit fail instead.
+	report := b.judge(b.task("c", "#include <stdio.h>\nint main(void) { for (int i = 0; i < 2 << 20; ++i) putchar('x'); }\n", []io{{"", ""}}))
+	if got := verdicts(report); !slices.Equal(got, []judge.Verdict{judge.OutputLimitExceeded}) {
+		t.Errorf("verdicts %v (%+v)", got, report.Results)
+	}
+}
+
+func TestJudge_ForbiddenSystemCall_IsARestrictedFunction(t *testing.T) {
+	b := jailBench(t)
+	report := b.judge(b.task("py3", "import os\nos.unshare(os.CLONE_NEWUSER)", []io{{"", ""}}))
+	if result := report.Results[0]; result.Verdict != judge.RestrictedFunction || result.Message != "The program used a forbidden system call" {
+		t.Errorf("result %+v", result)
+	}
+}
+
+func TestJudge_CheckerPastItsMemoryLimit_IsAJudgeError(t *testing.T) {
+	b := jailBench(t)
+	if b.settings.MemoryCgroup == nil {
+		t.Skip("no memory cgroup (needs a writable cgroup v2 with the memory controller)")
+	}
+	b.config.CheckerMemoryKb = 65536
+	task := b.task("py3", "print(1)", []io{{"", "1\n"}})
+	// Touches every page, through volatile so the compiler keeps the allocation.
+	task.Checker = checkerSource(20, `#include <cstdlib>
+int main() {
+  const std::size_t size = std::size_t(300) << 20;
+  volatile char* memory = static_cast<char*>(std::malloc(size));
+  for (std::size_t i = 0; i < size; i += 4096) memory[i] = 1;
+  return 0;
+}
+`)
+	if result := b.judge(task).Results[0]; result.Verdict != judge.JudgeError || result.Message != "The checker ran out of memory" {
+		t.Errorf("result %+v", result)
+	}
+}
+
+func TestCheckToolchain_SampleThatFailsOrPrintsSomethingElse_SaysWhich(t *testing.T) {
+	b := jailBench(t)
+	for code, want := range map[string]string{
+		"raise SystemExit(1)": "the sample program did not run",
+		"print('no')":         "the sample program printed the wrong output",
+	} {
+		b.config.Languages["odd"] = config.LanguageSpec{Source: "main.py", Run: []string{"/usr/bin/python3", "-c", code}}
+		if err := b.runner().CheckToolchain("odd"); err == nil || err.Error() != want {
+			t.Errorf("%s: error = %v, want %q", code, err, want)
 		}
 	}
 }

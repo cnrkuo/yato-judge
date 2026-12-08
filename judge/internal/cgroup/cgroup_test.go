@@ -1,10 +1,12 @@
 package cgroup
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -65,5 +67,20 @@ func TestPrepare_WritableCgroupV2_CreatesTheJudgesCgroup(t *testing.T) {
 	controllers, _ := os.ReadFile(filepath.Join(cgroup.Path, "cgroup.subtree_control"))
 	if !strings.Contains(cgroup.Path, "/yato-judge/test-") || !strings.Contains(string(controllers), "memory") {
 		t.Errorf("path %s, subtree_control %q", cgroup.Path, controllers)
+	}
+}
+
+func TestCannotCreate_ReadOnlyCgroupFilesystem_SaysHowToMakeItWritable(t *testing.T) {
+	err := cannotCreate("/sys/fs/cgroup/yato-judge", &os.PathError{Op: "mkdir", Path: "/sys/fs/cgroup/yato-judge", Err: syscall.EROFS})
+	if err == nil || !strings.Contains(err.Error(), "read-only") || !strings.Contains(err.Error(), "CAP_SYS_ADMIN") {
+		t.Errorf("error = %v", err)
+	}
+}
+
+func TestCannotCreate_OtherFailure_NamesTheDirectoryAndTheCause(t *testing.T) {
+	cause := &os.PathError{Op: "mkdir", Path: "/sys/fs/cgroup/yato-judge", Err: syscall.EACCES}
+	err := cannotCreate("/sys/fs/cgroup/yato-judge", cause)
+	if err == nil || !strings.Contains(err.Error(), "cannot create /sys/fs/cgroup/yato-judge") || !errors.Is(err, syscall.EACCES) {
+		t.Errorf("error = %v", err)
 	}
 }

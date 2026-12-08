@@ -226,7 +226,8 @@ func TestReport_WithoutAVerdict_LeavesItOut(t *testing.T) {
 
 func TestReport_LongMessages_AreCutOnACharacterBoundary(t *testing.T) {
 	api := newFakeAPI(t, reply(`{}`))
-	long := strings.Repeat("é", 9000) // 18,000 bytes
+	// After one ASCII byte, both limits (16,000 and 1,000 bytes) fall inside an é.
+	long := "a" + strings.Repeat("é", 9000)
 	err := client(t, api.server.URL, 0).Report(context.Background(), judge.Report{
 		SubmissionID: 41, CompileMessage: long, Results: []judge.TestResult{{Message: long}},
 	})
@@ -235,7 +236,7 @@ func TestReport_LongMessages_AreCutOnACharacterBoundary(t *testing.T) {
 	}
 	compile := api.body["compileMessage"].(string)
 	message := api.body["results"].([]any)[0].(map[string]any)["message"].(string)
-	if compile != strings.Repeat("é", 8000)+"\n[truncated]" || message != strings.Repeat("é", 500)+"\n[truncated]" {
+	if compile != "a"+strings.Repeat("é", 7999)+"\n[truncated]" || message != "a"+strings.Repeat("é", 499)+"\n[truncated]" {
 		t.Errorf("compile message %d bytes, result message %d bytes", len(compile), len(message))
 	}
 }

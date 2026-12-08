@@ -14,8 +14,8 @@ set -eu
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 image="yato/judge:coverage"
 out="$root/coverage/judge"
-# Just below the coverage on 2026-12-07; raise it as tests are added.
-min_lines=82
+# Just below the coverage on 2026-12-08; raise it as tests are added.
+min_lines=88
 
 export BUILD_CA_CERT="${BUILD_CA_CERT:-}"
 docker build -q -f "$root/judge/Dockerfile" --target coverage \
