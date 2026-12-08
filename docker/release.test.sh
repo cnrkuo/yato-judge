@@ -72,4 +72,32 @@ ok "bundle: contents, are the four files a server needs" files
 ok "bundle: its compose file, names the published images of that version" published
 ok "bundle: its compose file, differs from the checkout's only in images and builds" otherwise_unchanged
 
+# ------------------------------------------------- stand-ins for the commands
+mkdir "$tmp/bin"
+cat > "$tmp/bin/docker" <<'STUB'
+#!/bin/sh
+echo "docker $*" >> "$CALLS"
+if [ "$1 $2" = "volume inspect" ]; then [ "$3" = "${VOLUME:-}" ]; fi
+STUB
+printf '#!/bin/sh\n' > "$tmp/bin/git"
+chmod +x "$tmp/bin/docker" "$tmp/bin/git"
+
+# ------------------------------------------------------------------- prod.sh
+prod() { # prod <env file> <existing volume>
+  : > "$tmp/calls"
+  env PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" ENV_FILE="$1" VOLUME="$2" sh docker/prod.sh
+}
+started() { grep -q ' up -d ' "$tmp/calls"; }
+no_side_effects() { ! prod "$tmp/absent" yato_postgres && [ ! -e "$tmp/absent" ] && ! started; }
+first_install() { prod "$tmp/first" "" && [ -s "$tmp/first" ] && started; }
+upgrade() { printf 'PROXY_SECRET=t\n' > "$tmp/kept" && prod "$tmp/kept" yato_postgres && started; }
+other_project() { COMPOSE_PROJECT_NAME=lab prod "$tmp/lab" lab_postgres; }
+
+refused "prod.sh: env file lost but data kept, is refused" \
+  "is missing, but the volume yato_postgres already exists" prod "$tmp/lost" yato_postgres
+ok "prod.sh: refusal, writes no env file and starts nothing" no_side_effects
+ok "prod.sh: first install, writes the env file and starts" first_install
+ok "prod.sh: upgrade with its env file, starts" upgrade
+refused "prod.sh: another project name, guards that project's volume" "volume lab_postgres" other_project
+
 exit "$failed"
