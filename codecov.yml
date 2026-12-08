@@ -30,5 +30,6 @@ ignore:
   - apps/api/src/modules/submission/submission.controller.ts
   - apps/api/src/modules/user/user.controller.ts
 
+  - apps/web/app/root.tsx
   - apps/web/app/routes.ts
   - apps/web/app/ui/code-editor.client.ts
