@@ -33,6 +33,17 @@ sudo sysctl --system
 
 You can install YATO manually, but we do not yet recommend it this early in development. We will publish a detailed guide soon.
 
+### From a release
+
+Once a version has been released, a server needs only Docker: no clone and no build. Download `yato-vX.Y.Z.tar.gz` from the [Releases page](https://github.com/cnrkuo/yato-judge/releases), then:
+
+```sh
+tar -xzf yato-vX.Y.Z.tar.gz
+sh yato/docker/prod.sh
+```
+
+To upgrade, back up the database first (migrations run at start-up), unpack the new bundle in the same place, and run `sh yato/docker/prod.sh` again. Your secrets stay in `yato/.env.production`; keep that file. The Ubuntu setting above and the reverse proxy below apply here too. In commands that name `compose.prod.yaml` or `.env.production`, run them inside `yato/`.
+
 ## Reverse Proxy
 
 You **must** serve the website through a TLS reverse proxy; we recommend [Caddy](https://caddyserver.com/). An example `/etc/caddy/Caddyfile` looks like this:
@@ -62,6 +73,16 @@ docker compose -f compose.prod.yaml --env-file .env.production restart api
 The judge daemon lives in `judge/`: a Go module with no dependencies outside the standard library, plus `judge/init/yato-init.c`, a small static C program that runs as PID 1 inside every jail. Its configuration is documented in `judge/config.example.json`.
 
 With Go installed, `pnpm test:judge` runs the unit tests and `pnpm lint:judge` runs `gofmt`, `go vet` and `staticcheck`. The tests that start real jails skip themselves without nsjail; `pnpm test:coverage:judge` runs every test inside the judge's Docker image instead, with the container's privileges, and writes a coverage report to `coverage/judge`. On an SELinux host, set `YATO_CHECK_DOCKER_OPTS="--security-opt label=disable"` first.
+
+## Releasing
+
+Push a version tag:
+
+```sh
+git tag vX.Y.Z && git push origin vX.Y.Z
+```
+
+The Release workflow runs CI, publishes the images that passed it to `ghcr.io/cnrkuo/yato-judge/{api,web,judge}`, and creates a GitHub release with the bundle. `latest` moves only for the highest version. After the first release, make the three packages public by hand in their settings: GitHub creates them private.
 
 ## Credits
 

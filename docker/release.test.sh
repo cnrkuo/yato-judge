@@ -77,10 +77,22 @@ mkdir "$tmp/bin"
 cat > "$tmp/bin/docker" <<'STUB'
 #!/bin/sh
 echo "docker $*" >> "$CALLS"
-if [ "$1 $2" = "volume inspect" ]; then [ "$3" = "${VOLUME:-}" ]; fi
+case "$1 $2" in
+  "volume inspect") [ "$3" = "${VOLUME:-}" ] ;;
+  "image inspect") echo "YATO_VERSION=${STAMP:-}" ;;
+esac
 STUB
-printf '#!/bin/sh\n' > "$tmp/bin/git"
-chmod +x "$tmp/bin/docker" "$tmp/bin/git"
+cat > "$tmp/bin/git" <<'STUB'
+#!/bin/sh
+[ -z "${GIT_FAILS:-}" ] || exit 128
+for t in ${TAGS:-}; do printf '0000\trefs/tags/%s\n' "$t"; done
+STUB
+cat > "$tmp/bin/gh" <<'STUB'
+#!/bin/sh
+echo "gh $*" >> "$CALLS"
+[ "$1 $2" != "release view" ] || [ -n "${EXISTS:-}" ]
+STUB
+chmod +x "$tmp/bin/docker" "$tmp/bin/git" "$tmp/bin/gh"
 
 # ------------------------------------------------------------------- prod.sh
 prod() { # prod <env file> <existing volume>
@@ -99,5 +111,36 @@ ok "prod.sh: refusal, writes no env file and starts nothing" no_side_effects
 ok "prod.sh: first install, writes the env file and starts" first_install
 ok "prod.sh: upgrade with its env file, starts" upgrade
 refused "prod.sh: another project name, guards that project's volume" "volume lab_postgres" other_project
+
+# ------------------------------------------------------------------- publish
+publish() { # publish <version> <version stamped in the web image> <tags on origin>
+  : > "$tmp/calls"
+  env PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" STAMP="$2" TAGS="$3" sh docker/release.sh publish "$1" "$tmp/b.tar.gz"
+}
+pushed() { sed -n 's|^docker push ghcr.io/cnrkuo/yato-judge/||p' "$tmp/calls" | tr '\n' ' '; }
+called() { grep -q -- "^$1" "$tmp/calls"; }
+
+newest_images() { publish 1.2.0 1.2.0 "v1.1.0 v1.2.0" &&
+  [ "$(pushed)" = "api:1.2.0 web:1.2.0 judge:1.2.0 api:latest web:latest judge:latest " ]; }
+older_images() { publish 1.1.1 1.1.1 "v1.1.1 v1.2.0" && [ "$(pushed)" = "api:1.1.1 web:1.1.1 judge:1.1.1 " ]; }
+newest_release() { publish 1.2.0 1.2.0 v1.2.0 && called "gh release create v1.2.0 $tmp/b.tar.gz .*--latest=true"; }
+older_release() { publish 1.1.1 1.1.1 "v1.1.1 v1.2.0" && called "gh release create v1.1.1 .*--latest=false"; }
+rerun() { EXISTS=yes publish 1.2.0 1.2.0 v1.2.0 &&
+  called "gh release upload v1.2.0 $tmp/b.tar.gz --clobber" && ! called "gh release create"; }
+nothing_pushed_saying() { # nothing_pushed_saying <message> <command…>
+  message=$1; shift
+  ! "$@" > "$tmp/said" 2>&1 && grep -qF -- "$message" "$tmp/said" && [ -z "$(pushed)" ]
+}
+no_tag_list() { GIT_FAILS=yes publish 1.1.1 1.1.1 ""; }
+
+ok "publish: the newest release, pushes its version and latest" newest_images
+ok "publish: a patch to an older line, pushes only its version" older_images
+ok "publish: the newest release, is marked latest on GitHub" newest_release
+ok "publish: a patch to an older line, is not marked latest" older_release
+ok "publish: a re-run after the release exists, replaces the bundle" rerun
+ok "publish: a web image of another version, pushes nothing" \
+  nothing_pushed_saying "was not built as version 1.2.0" publish 1.2.0 0.0.0 v1.2.0
+ok "publish: tags cannot be listed, pushes nothing" nothing_pushed_saying "cannot list the tags" no_tag_list
+refused "publish: the dry-run version, is refused" "dry run" publish 0.0.0 0.0.0 ""
 
 exit "$failed"
