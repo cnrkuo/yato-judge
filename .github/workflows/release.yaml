@@ -1,0 +1,100 @@
+# A vX.Y.Z tag publishes the images CI tested and a GitHub release. Pull
+# requests that touch the release, and manual runs, stop before publishing.
+name: Release
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/release.yaml
+      - .github/workflows/ci.yaml
+      - compose.prod.yaml
+      - docker/**
+      - judge/seccomp.json
+      - LICENSE
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/ci.yaml
+    with:
+      export-images: true
+
+  bundle:
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Version
+        run: |
+          version=$(sh docker/release.sh version "$GITHUB_REF")
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-images
+      - name: Load the tested images
+        shell: bash
+        run: zstd -dc images.tar.zst | docker load
+      - name: Bundle
+        run: sh docker/release.sh bundle "$VERSION" dist
+      - name: Start the bundle as a server would
+        run: |
+          # The names the bundle asks for, so that nothing is pulled or built.
+          for name in api web judge; do
+            docker tag "yato/$name:latest" "ghcr.io/cnrkuo/yato-judge/$name:$VERSION"
+          done
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          tar -xzf "dist/yato-v$VERSION.tar.gz" -C "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP/yato"
+          sh docker/prod.sh
+          sleep 15 # long enough for a crash loop to show
+          compose="docker compose -f compose.prod.yaml --env-file .env.production"
+          running=$($compose ps --status running --services | wc -l)
+          if [ "$running" -ne 5 ]; then
+            $compose ps -a
+            $compose logs --no-color
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-bundle
+          path: dist/
+
+  publish:
+    needs: bundle
+    if: github.event_name == 'push' && github.repository == 'cnrkuo/yato-judge'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-images
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-bundle
+          path: dist
+      - name: Load the tested images
+        shell: bash
+        run: zstd -dc images.tar.zst | docker load
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version=$(sh docker/release.sh version "$GITHUB_REF")
+          sh docker/release.sh publish "$version" "dist/yato-v$version.tar.gz"

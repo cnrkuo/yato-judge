@@ -1,12 +1,19 @@
 name: CI
 on:
+  # release.yaml runs all of this before it publishes.
+  workflow_call:
+    inputs:
+      export-images:
+        description: Keep the images the stack job tested, as the release-images artifact
+        type: boolean
+        default: false
   pull_request:
   push:
     branches:
       - master
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -38,6 +45,7 @@ jobs:
       BUILD_CA_CERT: ""
     steps:
       - uses: actions/checkout@v7
+      - run: sh docker/release.test.sh
       - run: docker compose -f compose.yaml config --quiet
       - run: sh judge/scripts/check-container.sh static compose.yaml
       - name: Validate config
@@ -99,3 +107,15 @@ jobs:
       - run: pnpm test:e2e
       - if: failure()
         run: docker compose -f compose.prod.yaml --env-file .env.production logs --no-color
+      - name: Save the tested images
+        if: inputs.export-images
+        shell: bash
+        run: docker save yato/api:latest yato/web:latest yato/judge:latest | zstd > images.tar.zst
+      - if: inputs.export-images
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-images
+          path: images.tar.zst
+          compression-level: 0
+          # A failed publish of a tag can be re-run for a week.
+          retention-days: ${{ github.event_name == 'push' && 7 || 1 }}
