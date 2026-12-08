@@ -53,11 +53,13 @@ type Limits struct {
 	// enforces it, killing the program once it (plus its /tmp and some
 	// headroom) needs more.
 	MemoryKb int64
-	// OutputKb is the most the program may write to its stdout or stderr file, rounded up to whole MiB.
+	// OutputKb is the most the program may write to its stdout or stderr file,
+	// rounded up to whole MiB. Any file may grow one MiB past it (RLIMIT_FSIZE),
+	// so that output past the limit shows; files in /tmp are bounded by TmpKb.
 	OutputKb int64
 	// MaxProcesses is the processes and threads the program may have at once (RLIMIT_NPROC).
 	MaxProcesses int
-	// TmpKb is the size of the private /tmp.
+	// TmpKb is the size of the private /tmp, which bounds the files the program writes there.
 	TmpKb int64
 }
 

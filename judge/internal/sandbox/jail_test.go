@@ -195,6 +195,15 @@ func TestRun_WritingExactlyTheOutputLimitThenFailing_IsThatFailure(t *testing.T)
 	}
 }
 
+func TestRun_FileInTmp_IsBoundedByTheSizeOfTmp(t *testing.T) {
+	j := newJail(t)
+	spec := j.shell("head -c 3145728 /dev/zero > /tmp/big 2> /dev/null; wc -c < /tmp/big")
+	spec.Limits.TmpKb, spec.Limits.OutputKb = 1024, 65536
+	if result := j.run(spec); result.Status != sandbox.Exited || strings.TrimSpace(j.out()) != "1048576" {
+		t.Errorf("result %+v, /tmp/big has %q bytes", result, j.out())
+	}
+}
+
 // useMemory touches mb MiB at once, under a 128 MiB limit.
 func (j *jail) useMemory(mb int) sandbox.Result {
 	spec := j.shell("exec python3 -c 'b = bytearray(" + strconv.Itoa(mb) + " * 1024 * 1024); print(len(b))'")
