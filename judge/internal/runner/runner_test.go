@@ -801,8 +801,8 @@ func TestJudge_CompilerFailingWithoutAMessage_IsACompileErrorSayingSo(t *testing
 func TestJudge_OutputPastTheConfiguredLimit_IsAnOutputLimit(t *testing.T) {
 	b := jailBench(t)
 	b.config.OutputLimitKb = 64 // rounded up to 1 MiB; the default is 64 MiB
-	// In C: Python ignores SIGXFSZ, so its writes past the limit fail instead.
-	report := b.judge(b.task("c", "#include <stdio.h>\nint main(void) { for (int i = 0; i < 2 << 20; ++i) putchar('x'); }\n", []io{{"", ""}}))
+	// Python ignores SIGXFSZ: its write past the limit fails, and it exits with an error.
+	report := b.judge(b.task("py3", "print('x' * (2 << 20))", []io{{"", ""}}))
 	if got := verdicts(report); !slices.Equal(got, []judge.Verdict{judge.OutputLimitExceeded}) {
 		t.Errorf("verdicts %v (%+v)", got, report.Results)
 	}

@@ -53,11 +53,13 @@ type Limits struct {
 	// enforces it, killing the program once it (plus its /tmp and some
 	// headroom) needs more.
 	MemoryKb int64
-	// OutputKb is the largest file (stdout included) the program may write, rounded up to whole MiB.
+	// OutputKb is the most the program may write to its stdout or stderr file,
+	// rounded up to whole MiB. Any file may grow one MiB past it (RLIMIT_FSIZE),
+	// so that output past the limit shows; files in /tmp are bounded by TmpKb.
 	OutputKb int64
 	// MaxProcesses is the processes and threads the program may have at once (RLIMIT_NPROC).
 	MaxProcesses int
-	// TmpKb is the size of the private /tmp.
+	// TmpKb is the size of the private /tmp, which bounds the files the program writes there.
 	TmpKb int64
 }
 
@@ -227,7 +229,27 @@ func solutionPolicy() string {
 
 // mib is kb in whole MiB, rounded up, at least 1.
 func mib(kb int64) string {
-	return strconv.FormatInt(max(1, (kb+1023)/1024), 10)
+	return strconv.FormatInt(wholeMiB(kb), 10)
+}
+
+// wholeMiB is kb rounded up to whole MiB, at least one.
+func wholeMiB(kb int64) int64 { return max(1, (kb+1023)/1024) }
+
+// pastOutput says whether the run wrote more than its output limit to the
+// file its stdout or stderr went to. RLIMIT_FSIZE is one MiB higher, so
+// that writing past the limit succeeds and shows; a program that writes
+// exactly the limit has not exceeded it.
+func pastOutput(spec RunSpec) bool {
+	limit := wholeMiB(spec.Limits.OutputKb) << 20
+	for _, path := range []string{spec.Stdout, spec.Stderr} {
+		if path == "" {
+			continue
+		}
+		if info, err := os.Stat(path); err == nil && info.Size() > limit {
+			return true
+		}
+	}
+	return false
 }
 
 // seconds is ms in whole seconds, rounded up, plus one: rlimits and nsjail's
@@ -292,7 +314,8 @@ func (s *Sandbox) args(spec RunSpec, euid, egid int) []string {
 		// other threads a stack the size of any finite limit, and 2 MiB otherwise.
 		"--rlimit_stack", "inf",
 		"--rlimit_cpu", seconds(limits.CPUMs),
-		"--rlimit_fsize", mib(limits.OutputKb),
+		// One MiB past the output limit, which is judged from the files' size (see pastOutput).
+		"--rlimit_fsize", strconv.FormatInt(wholeMiB(limits.OutputKb)+1, 10),
 		"--rlimit_nofile", "256",
 		"--rlimit_nproc", strconv.Itoa(limits.MaxProcesses),
 		"--rlimit_core", "0",
@@ -356,8 +379,12 @@ func parseReport(text string) (report, bool) {
 	return report{syscall.WaitStatus(numbers[0]), numbers[1]/1000 + numbers[2]/1000, numbers[3]}, true
 }
 
-// classify judges a run the init reported on: usage against the limits, then how it ended.
-func classify(r report, limits Limits, timedOut, memoryCgroup bool) Result {
+// classify judges a run the init reported on: usage against the limits, then
+// how it ended. pastOutput says it wrote more than its output limit, which
+// is an output limit however it ended, unless another limit or a forbidden
+// call ended it: SIGXFSZ alone misses Python, which ignores the signal, so
+// its write fails instead and it exits with an error.
+func classify(r report, limits Limits, timedOut, memoryCgroup, pastOutput bool) Result {
 	result := Result{CPUMs: r.cpuMs, MemoryKb: r.memoryKb}
 	if r.status.Exited() {
 		result.ExitCode = r.status.ExitStatus()
@@ -382,6 +409,8 @@ func classify(r report, limits Limits, timedOut, memoryCgroup bool) Result {
 		result.Status = TimeLimit
 	case result.Signal == syscall.SIGKILL && memoryCgroup:
 		result.Status = MemoryLimit
+	case pastOutput:
+		result.Status = OutputLimit
 	case r.status.Signaled():
 		result.Status = Signaled
 	default:
@@ -552,7 +581,7 @@ func (s *Sandbox) Run(spec RunSpec) Result {
 	_ = logRead.SetReadDeadline(deadline)
 	var result Result
 	if r, ok := parseReport(<-statusText); ok {
-		result = classify(r, spec.Limits, timedOut, s.settings.MemoryCgroup != nil)
+		result = classify(r, spec.Limits, timedOut, s.settings.MemoryCgroup != nil, pastOutput(spec))
 	} else {
 		killed := command.ProcessState.ExitCode() == killedStatus
 		result = classifyUnreported(killed, timedOut, <-logText, spec.Limits, s.settings.MemoryCgroup != nil)
