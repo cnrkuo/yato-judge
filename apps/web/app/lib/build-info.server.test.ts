@@ -27,6 +27,13 @@ describe('buildInfo', () => {
     expect(buildInfo({}, repo)).toEqual({ version: '2.0.1', commit: '471f446' });
   });
 
+  it('reads the real repository by default', () => {
+    // Tests run from a git checkout, here and in CI.
+    const { version, commit } = buildInfo({});
+    expect(version).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(commit).toMatch(/^[0-9a-f]{7,}$/);
+  });
+
   it('shows 0.0.0 and no commit without either', () => {
     expect(buildInfo({ YATO_VERSION: '', YATO_COMMIT: '' }, git({}))).toEqual({ version: '0.0.0', commit: null });
   });
