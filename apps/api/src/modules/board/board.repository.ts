@@ -5,6 +5,7 @@ import type { Actor } from '../../common/actor.js';
 import { offsetOf, type PageInput } from '../../common/pagination.js';
 import { type Database, DB } from '../../database/database.module.js';
 import { boardProblems, boards, boardUsers, problems, submissions, users } from '../../database/schema.js';
+import { unfrozenFor } from '../contest/freeze.js';
 import { visibleTo } from '../problem/problem.repository.js';
 
 export type BoardRow = typeof boards.$inferSelect;
@@ -114,7 +115,7 @@ export class BoardRepository {
    * Each member's standing on each problem inside the board's time window:
    * their best score and best (numerically smallest) finished verdict.
    */
-  async results(userIds: number[], problemIds: number[], from: Date, to: Date) {
+  async results(viewer: Actor, userIds: number[], problemIds: number[], from: Date, to: Date) {
     if (userIds.length === 0 || problemIds.length === 0) return [];
     return this.db
       .select({
@@ -131,6 +132,7 @@ export class BoardRepository {
           gte(submissions.createdAt, from),
           lt(submissions.createdAt, to),
           notInArray(submissions.verdict, [Verdict.Q, Verdict.JUDGING]),
+          unfrozenFor(viewer),
         ),
       )
       .groupBy(submissions.userId, submissions.problemId);

@@ -82,8 +82,8 @@ export class ProblemService {
     });
     const ids = rows.map((row) => row.id);
     const [counters, best] = await Promise.all([
-      this.submissions.countersFor(ids),
-      this.submissions.bestVerdicts(actor.id, ids),
+      this.submissions.countersFor(actor, ids),
+      this.submissions.bestVerdicts(actor, actor.id, ids),
     ]);
     const items = rows.map((row) => ({
       id: row.id,
@@ -162,8 +162,8 @@ export class ProblemService {
   async stats(actor: Actor, id: number) {
     await this.access(actor, id);
     const [verdicts, fastest] = await Promise.all([
-      this.submissions.verdictHistogram(id),
-      this.submissions.fastestAccepted(id, 20),
+      this.submissions.verdictHistogram(actor, id),
+      this.submissions.fastestAccepted(actor, id, 20),
     ]);
     return {
       verdicts: verdicts.map((row) => ({ verdict: row.verdict as Verdict, count: row.count })),

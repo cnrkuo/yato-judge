@@ -303,6 +303,7 @@ export class ContestService {
       .filter((p) => p.state !== TeamState.HIDDEN || canManage || p.userId === actor.id)
       .map((p) => ({ id: p.userId, username: p.username, state: p.state, host: hostNumber(p.allowedNetworks) }));
     const submissions = await this.submissions.forScoreboard(
+      actor,
       problems.filter((p) => !p.hidden).map((p) => p.problemId),
       users.map((u) => u.id),
       contest.startAt,

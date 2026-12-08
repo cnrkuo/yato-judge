@@ -56,6 +56,7 @@ export class BoardService {
     const { board, owner } = found;
     const [members, problems] = await Promise.all([this.boards.listUsers(id), this.boards.listProblems(id, actor)]);
     const results = await this.boards.results(
+      actor,
       members.map((u) => u.id),
       problems.map((p) => p.problemId),
       board.startAt,

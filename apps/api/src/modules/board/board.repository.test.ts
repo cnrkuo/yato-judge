@@ -122,7 +122,7 @@ describe('BoardRepository.results', () => {
     ] as const) {
       await insertSubmission(db(), { problemId: problem.id, userId: owner.id, verdict, score, createdAt });
     }
-    expect(await repository().results([owner.id], [problem.id], start, end)).toEqual([
+    expect(await repository().results(guest, [owner.id], [problem.id], start, end)).toEqual([
       { userId: owner.id, problemId: problem.id, score: 60, verdict: Verdict.WA },
     ]);
   });

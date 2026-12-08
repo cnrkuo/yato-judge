@@ -13,12 +13,12 @@ export class UserService {
     private readonly submissions: SubmissionRepository,
   ) {}
 
-  async getProfile(username: string) {
+  async getProfile(viewer: Actor, username: string) {
     const user = await this.users.findByUsername(username);
     if (!user) throw new NotFoundError('User');
     const [totals, best] = await Promise.all([
-      this.submissions.totalsOfUser(user.id),
-      this.submissions.bestVerdicts(user.id),
+      this.submissions.totalsOfUser(viewer, user.id),
+      this.submissions.bestVerdicts(viewer, user.id),
     ]);
     const byId = (a: number, b: number) => a - b;
     const solved = [...best].filter(([, verdict]) => verdict === Verdict.AC).map(([problemId]) => problemId);

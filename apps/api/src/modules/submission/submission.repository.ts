@@ -5,6 +5,7 @@ import { type Actor, GUEST } from '../../common/actor.js';
 import { offsetOf, type PageInput } from '../../common/pagination.js';
 import { type Database, DB } from '../../database/database.module.js';
 import { problems, type StoredTestResult, submissions, users } from '../../database/schema.js';
+import { unfrozenFor } from '../contest/freeze.js';
 import type { ScoreboardSubmission } from '../contest/scoreboard.js';
 import { visibleTo } from '../problem/problem.repository.js';
 
@@ -124,7 +125,8 @@ export class SubmissionRepository {
 
   /**
    * Lists submissions the actor may see: their own, plus those of problems
-   * whose statement is directly visible to them.
+   * whose statement is directly visible to them, less what a scoreboard
+   * freeze holds back.
    */
   async list(actor: Actor, filter: SubmissionFilter, page: PageInput) {
     const where = and(
@@ -133,6 +135,7 @@ export class SubmissionRepository {
       filter.verdict !== undefined ? eq(submissions.verdict, filter.verdict) : undefined,
       filter.within ? this.madeWithin(filter.within) : undefined,
       or(eq(submissions.userId, actor.id), this.problemVisibleTo(actor)),
+      unfrozenFor(actor),
     );
     const [rows, [total]] = await Promise.all([
       this.selectSummaries().where(where).orderBy(desc(submissions.id)).limit(page.pageSize).offset(offsetOf(page)),
@@ -176,6 +179,15 @@ export class SubmissionRepository {
   async findSummary(id: number) {
     const [row] = await this.selectSummaries().where(eq(submissions.id, id));
     return row;
+  }
+
+  /** Whether a scoreboard freeze keeps this submission's outcome from the actor (`unfrozenFor`). */
+  async heldByFreeze(actor: Actor, id: number): Promise<boolean> {
+    const [row] = await this.db
+      .select({ id: submissions.id })
+      .from(submissions)
+      .where(and(eq(submissions.id, id), unfrozenFor(actor)));
+    return row === undefined;
   }
 
   // -------------------------------------------------------------- judge queue
@@ -284,8 +296,11 @@ export class SubmissionRepository {
 
   // --------------------------------------------------------------- statistics
 
+  // The viewer comes first in each: they count only what a scoreboard freeze lets that viewer know.
+
   /** Per-problem totals for a page of the problem list. */
   async countersFor(
+    viewer: Actor,
     problemIds: number[],
   ): Promise<Map<number, { submissions: number; accepted: number; acceptedUsers: number }>> {
     const result = new Map<number, { submissions: number; accepted: number; acceptedUsers: number }>();
@@ -301,14 +316,14 @@ export class SubmissionRepository {
           ),
       })
       .from(submissions)
-      .where(inArray(submissions.problemId, problemIds))
+      .where(and(inArray(submissions.problemId, problemIds), unfrozenFor(viewer)))
       .groupBy(submissions.problemId);
     for (const row of rows) result.set(row.problemId, row);
     return result;
   }
 
   /** The user's best finished verdict per problem (AC wins; otherwise any attempt). */
-  async bestVerdicts(userId: number, problemIds?: number[]): Promise<Map<number, number>> {
+  async bestVerdicts(viewer: Actor, userId: number, problemIds?: number[]): Promise<Map<number, number>> {
     const result = new Map<number, number>();
     if (userId === GUEST.id || problemIds?.length === 0) return result;
     const rows = await this.db
@@ -319,6 +334,7 @@ export class SubmissionRepository {
           eq(submissions.userId, userId),
           notInArray(submissions.verdict, [Verdict.Q, Verdict.JUDGING]),
           problemIds ? inArray(submissions.problemId, problemIds) : undefined,
+          unfrozenFor(viewer),
         ),
       )
       .groupBy(submissions.problemId);
@@ -326,29 +342,29 @@ export class SubmissionRepository {
     return result;
   }
 
-  async totalsOfUser(userId: number): Promise<{ submissions: number; accepted: number }> {
+  async totalsOfUser(viewer: Actor, userId: number): Promise<{ submissions: number; accepted: number }> {
     const [row] = await this.db
       .select({
         submissions: count(),
         accepted: sql<number>`count(*) filter (where ${submissions.verdict} = ${Verdict.AC})`.mapWith(Number),
       })
       .from(submissions)
-      .where(eq(submissions.userId, userId));
+      .where(and(eq(submissions.userId, userId), unfrozenFor(viewer)));
     return row ?? { submissions: 0, accepted: 0 };
   }
 
-  verdictHistogram(problemId: number) {
+  verdictHistogram(viewer: Actor, problemId: number) {
     return this.db
       .select({ verdict: submissions.verdict, count: count() })
       .from(submissions)
-      .where(eq(submissions.problemId, problemId))
+      .where(and(eq(submissions.problemId, problemId), unfrozenFor(viewer)))
       .groupBy(submissions.verdict)
       .orderBy(submissions.verdict);
   }
 
-  fastestAccepted(problemId: number, limit: number) {
+  fastestAccepted(viewer: Actor, problemId: number, limit: number) {
     return this.selectSummaries()
-      .where(and(eq(submissions.problemId, problemId), eq(submissions.verdict, Verdict.AC)))
+      .where(and(eq(submissions.problemId, problemId), eq(submissions.verdict, Verdict.AC), unfrozenFor(viewer)))
       .orderBy(asc(submissions.timeMs), asc(submissions.memoryKb), asc(submissions.id))
       .limit(limit);
   }
@@ -358,6 +374,7 @@ export class SubmissionRepository {
    * first: in one of `languages`, or in any when it is empty.
    */
   async forScoreboard(
+    viewer: Actor,
     problemIds: number[],
     userIds: number[],
     from: Date,
@@ -385,6 +402,8 @@ export class SubmissionRepository {
           gte(submissions.createdAt, from),
           lt(submissions.createdAt, to),
           inLanguages(languages),
+          // Another contest's freeze may cover some of them.
+          unfrozenFor(viewer),
         ),
       )
       .orderBy(asc(submissions.id));

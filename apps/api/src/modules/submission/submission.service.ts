@@ -159,6 +159,9 @@ export class SubmissionService {
       await this.problemService.access(actor, row.problemId).catch((error: unknown) => {
         throw error instanceof ForbiddenError ? new ForbiddenError('You may not view this submission') : error;
       });
+      if (await this.submissions.heldByFreeze(actor, id)) {
+        throw new ForbiddenError('This submission is hidden by a scoreboard freeze');
+      }
     }
     const canReadCode = own || admin || found.problem.codeviewAccess === AccessLevel.OPEN;
 

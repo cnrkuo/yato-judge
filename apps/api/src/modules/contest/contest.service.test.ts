@@ -314,11 +314,11 @@ describe('ContestService.scoreboard', () => {
     const frozen = boardOf(contest);
     expect((await frozen.service.scoreboard(user, 1)).frozen).toBe(true);
     // Only submissions before the freeze count.
-    expect(frozen.calls.forScoreboard[0]?.[3]).toEqual(contest.startAt);
+    expect(frozen.calls.forScoreboard[0]?.[4]).toEqual(contest.startAt);
 
     const managed = boardOf(contest);
     expect((await managed.service.scoreboard(admin, 1)).frozen).toBe(false);
-    expect(managed.calls.forScoreboard[0]?.[3]).toEqual(contest.endAt);
+    expect(managed.calls.forScoreboard[0]?.[4]).toEqual(contest.endAt);
   });
 
   it("links each column to the viewer's own variant, and lists every variant", async () => {
@@ -351,10 +351,10 @@ describe('ContestService.scoreboard', () => {
   it("counts only submissions in the contest's allowed languages", async () => {
     const restricted = boardOf(contestRow({ languages: [Language.C, Language.CPP] }));
     await restricted.service.scoreboard(user, 1);
-    expect(restricted.calls.forScoreboard[0]?.[4]).toEqual([Language.C, Language.CPP]);
+    expect(restricted.calls.forScoreboard[0]?.[5]).toEqual([Language.C, Language.CPP]);
     const open = boardOf();
     await open.service.scoreboard(user, 1);
-    expect(open.calls.forScoreboard[0]?.[4]).toEqual([]);
+    expect(open.calls.forScoreboard[0]?.[5]).toEqual([]);
   });
 });
 

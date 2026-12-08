@@ -46,17 +46,17 @@ function service(users: Partial<Record<keyof UserRepository, unknown>> = {}) {
 
 describe('UserService.getProfile', () => {
   it('shows the self-introduction as written and the solved and tried problems in order', async () => {
-    const profile = await service().service.getProfile(stored.username.toUpperCase());
+    const profile = await service().service.getProfile(guest, stored.username.toUpperCase());
     expect(profile.introduction).toBe(stored.introduction);
     expect(profile.stats).toEqual({ submissions: 3, accepted: 1, solvedProblemIds: [3, 7], triedProblemIds: [2] });
   });
 
   it('is found by username, not by id', async () => {
-    await expect(service().service.getProfile(String(stored.id))).rejects.toThrow(NotFoundError);
+    await expect(service().service.getProfile(guest, String(stored.id))).rejects.toThrow(NotFoundError);
   });
 
   it("falls back to the e-mail's Gravatar without an avatar", async () => {
-    const { avatarUrl } = await service().service.getProfile(stored.username);
+    const { avatarUrl } = await service().service.getProfile(guest, stored.username);
     // md5 of the trimmed, lower-cased address
     expect(avatarUrl).toMatch(/^https:\/\/www\.gravatar\.com\/avatar\/[0-9a-f]{32}\?d=identicon&s=200$/);
   });
