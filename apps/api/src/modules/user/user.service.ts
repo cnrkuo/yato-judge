@@ -3,6 +3,7 @@ import { type UserLevel, Verdict } from '@yato/contract';
 import { type Actor, requireLogin, toActor } from '../../common/actor.js';
 import { hashPassword, md5, sha256, verifyPassword } from '../../common/crypto.js';
 import { ForbiddenError, NotFoundError } from '../../common/errors.js';
+import { AuthLimits } from '../auth/auth-limits.js';
 import { SessionRepository } from '../auth/session.repository.js';
 import { SubmissionRepository } from '../submission/submission.repository.js';
 import { type UserPatch, UserRepository } from './user.repository.js';
@@ -13,6 +14,7 @@ export class UserService {
     private readonly users: UserRepository,
     private readonly submissions: SubmissionRepository,
     private readonly sessions: SessionRepository,
+    private readonly limits: AuthLimits,
   ) {}
 
   async getProfile(viewer: Actor, username: string) {
@@ -53,15 +55,22 @@ export class UserService {
 
   /**
    * Changes the password and ends every other session, such as a stolen one;
-   * the one with `token`, making the change, stays.
+   * the one with `from.token`, making the change, stays. Wrong guesses at the
+   * old password are limited by account and by `from.address`.
    */
-  async changePassword(actor: Actor, oldPassword: string, newPassword: string, token: string): Promise<void> {
+  async changePassword(
+    actor: Actor,
+    { oldPassword, newPassword }: { oldPassword: string; newPassword: string },
+    from: { token: string; address: string },
+  ): Promise<void> {
     requireLogin(actor);
     const user = await this.users.findById(actor.id);
     if (!user) throw new NotFoundError('User');
+    this.limits.admitPasswordChange(from.address, actor.id);
     if (!(await verifyPassword(oldPassword, user.passwordHash)))
       throw new ForbiddenError('The current password is wrong');
+    this.limits.passwordChangeSucceeded(from.address, actor.id);
     await this.users.update(actor.id, { passwordHash: await hashPassword(newPassword) });
-    await this.sessions.deleteByUser(actor.id, sha256(token));
+    await this.sessions.deleteByUser(actor.id, sha256(from.token));
   }
 }

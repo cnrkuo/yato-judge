@@ -243,3 +243,32 @@ describe('AuthLimits registrations', () => {
     expect(() => limits.admitRegistration(HOME)).not.toThrow();
   });
 });
+
+describe('AuthLimits password changes', () => {
+  /** `count` tries at account 7's current password that fail. */
+  const guess = (count: number, address: string) => {
+    for (let i = 0; i < count; i++) limits.admitPasswordChange(address, 7);
+  };
+
+  it('refuses the 11th wrong password from one address, leaving the account open from others', () => {
+    guess(10, HOME);
+    expect(() => limits.admitPasswordChange(HOME, 7)).toThrow(TooManyRequestsError);
+    expect(() => limits.admitPasswordChange(AWAY, 7)).not.toThrow();
+  });
+
+  it('refuses the account after 100 wrong passwords spread over addresses', () => {
+    for (let host = 1; host <= 10; host++) guess(10, `192.0.2.${host}`);
+    expect(() => limits.admitPasswordChange(HOME, 7)).toThrow(TooManyRequestsError);
+  });
+
+  it('starts over after the right password', () => {
+    guess(10, HOME);
+    limits.passwordChangeSucceeded(HOME, 7);
+    expect(() => guess(10, HOME)).not.toThrow();
+  });
+
+  it('does not count against logging in', () => {
+    guess(10, HOME);
+    expect(() => limits.admitAccount(HOME, 7)).not.toThrow();
+  });
+});

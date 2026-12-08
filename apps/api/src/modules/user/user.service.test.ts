@@ -1,8 +1,11 @@
+import { Logger } from '@nestjs/common';
 import { Verdict } from '@yato/contract';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { hashPassword, sha256 } from '../../common/crypto.js';
-import { ForbiddenError, NotFoundError, UnauthorizedError } from '../../common/errors.js';
+import { ForbiddenError, NotFoundError, TooManyRequestsError, UnauthorizedError } from '../../common/errors.js';
+import { RateLimiter } from '../../common/rate-limiter.js';
 import { fake, guest, user } from '../../testing/fixtures.js';
+import { AuthLimits } from '../auth/auth-limits.js';
 import type { SessionRepository } from '../auth/session.repository.js';
 import type { SubmissionRepository } from '../submission/submission.repository.js';
 import type { UserPatch, UserRepository } from './user.repository.js';
@@ -46,7 +49,8 @@ function service(users: Partial<Record<keyof UserRepository, unknown>> = {}) {
   const sessions = fake<SessionRepository>({
     deleteByUser: async (...args: unknown[]) => void endedSessions.push(args),
   });
-  return { service: new UserService(users_, submissions, sessions), patches, endedSessions };
+  const limits = new AuthLimits(new RateLimiter(), new RateLimiter());
+  return { service: new UserService(users_, submissions, sessions, limits), patches, endedSessions };
 }
 
 describe('UserService.getProfile', () => {
@@ -87,16 +91,27 @@ describe('UserService.changePassword', () => {
     const account = { ...stored, passwordHash: await hashPassword('old-secret') };
     return service({ findById: async () => account });
   };
+  const here = { token: 'token', address: '203.0.113.7' };
+  const right = { oldPassword: 'old-secret', newPassword: 'new-secret' };
+  const wrong = { oldPassword: 'wrong', newPassword: 'new-secret' };
 
   it('needs the old password, and ends no session without it', async () => {
     const { service: users, patches, endedSessions } = await withPassword();
-    await expect(users.changePassword(user, 'wrong', 'new-secret', 'token')).rejects.toThrow(ForbiddenError);
+    await expect(users.changePassword(user, wrong, here)).rejects.toThrow(ForbiddenError);
     expect([patches, endedSessions]).toEqual([[], []]);
   });
 
   it('ends every session but the one changing the password', async () => {
     const { service: users, endedSessions } = await withPassword();
-    await users.changePassword(user, 'old-secret', 'new-secret', 'token');
+    await users.changePassword(user, right, here);
     expect(endedSessions).toEqual([[user.id, sha256('token')]]);
+  });
+
+  it('stops listening after too many wrong passwords, even to the right one', async () => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const { service: users, patches } = await withPassword();
+    for (let i = 0; i < 10; i++) await expect(users.changePassword(user, wrong, here)).rejects.toThrow(ForbiddenError);
+    await expect(users.changePassword(user, right, here)).rejects.toThrow(TooManyRequestsError);
+    expect(patches).toEqual([]);
   });
 });

@@ -21,9 +21,9 @@ const LOGINS_PER_ADDRESS: RateRule = { limit: 300, windowMs: 10 * MINUTE };
 const REGISTRATIONS_PER_ADDRESS: RateRule = { limit: 100, windowMs: 60 * MINUTE };
 
 /**
- * The `RateLimiter` that counts failed logins by account id. Only logins to
- * existing accounts reach it, so names made up by anyone cannot push those
- * counts out of it.
+ * The `RateLimiter` that counts by account id: failed logins, and wrong
+ * passwords from those logged in. Only existing accounts reach it, so names
+ * made up by anyone cannot push those counts out of it.
  */
 export const ACCOUNT_LIMITER = Symbol('ACCOUNT_LIMITER');
 
@@ -161,6 +161,37 @@ export class AuthLimits {
   }
 
   /**
+   * Counts a try at the current password before it is changed, provisionally
+   * as a wrong one; throws when a limit is reached. The limits are those of
+   * logins but counted apart. The one per address matters most: whoever holds
+   * a stolen session must not keep the owner from changing the password.
+   */
+  admitPasswordChange(address: string, accountId: number): void {
+    const change = passwordKeys(address, accountId);
+    this.admit(
+      this.accounts,
+      [
+        {
+          name: 'wrong passwords per address and account',
+          key: change.failuresHere,
+          rule: FAILED_LOGINS_PER_ADDRESS_AND_ACCOUNT,
+        },
+        { name: 'wrong passwords per account', key: change.failures, rule: FAILED_LOGINS_PER_ACCOUNT },
+        { name: 'password changes per address', key: change.tries, rule: LOGINS_PER_ADDRESS },
+      ],
+      `a password change of account #${accountId} from ${change.client}`,
+      attemptRefused,
+    );
+  }
+
+  /** The current password was right: clears and takes back what `admitPasswordChange` counted as wrong. */
+  passwordChangeSucceeded(address: string, accountId: number): void {
+    const change = passwordKeys(address, accountId);
+    this.accounts.reset(change.failuresHere);
+    this.accounts.forgive(change.failures);
+  }
+
+  /**
    * Counts the attempt on every counter, unless some of them were already at
    * their limit: then it is refused and counted only on those. The message
    * names the longest wait among them: only then could the attempt go through.
@@ -211,8 +242,23 @@ function accountKeys(address: string, accountId: number) {
   };
 }
 
+/** The keys a try at the current password is counted under, in `ACCOUNT_LIMITER`. */
+function passwordKeys(address: string, accountId: number) {
+  const client = addressKey(address);
+  return {
+    client,
+    failuresHere: JSON.stringify(['wrong passwords', client, accountId]),
+    failures: JSON.stringify(['wrong passwords', accountId]),
+    tries: JSON.stringify(['password changes', client]),
+  };
+}
+
 function registrationsKey(client: string): string {
   return JSON.stringify(['registrations', client]);
+}
+
+function attemptRefused(wait: string): string {
+  return `Too many attempts; try again in ${wait}.`;
 }
 
 function loginRefused(wait: string): string {
