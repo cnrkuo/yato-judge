@@ -272,3 +272,30 @@ describe('AuthLimits password changes', () => {
     expect(() => limits.admitAccount(HOME, 7)).not.toThrow();
   });
 });
+
+describe('AuthLimits contest passwords', () => {
+  /** `count` wrong guesses by `accountId` at the password of `contestId`. */
+  const guess = (count: number, accountId: number, contestId = 1, address = HOME) => {
+    for (let i = 0; i < count; i++) limits.admitContestPassword(address, accountId, contestId);
+  };
+
+  it('refuses an account the 11th wrong password of a contest, from any address, but not of another contest', () => {
+    guess(10, 7);
+    expect(() => limits.admitContestPassword(AWAY, 7, 1)).toThrow(TooManyRequestsError);
+    expect(() => limits.admitContestPassword(HOME, 7, 2)).not.toThrow();
+  });
+
+  it('refuses an address after 100 wrong passwords of a contest spread over accounts', () => {
+    for (let accountId = 1; accountId <= 10; accountId++) guess(10, accountId);
+    expect(() => limits.admitContestPassword(HOME, 11, 1)).toThrow(TooManyRequestsError);
+    expect(() => limits.admitContestPassword(AWAY, 11, 1)).not.toThrow();
+  });
+
+  it('does not count right passwords against a classroom sharing one address', () => {
+    for (let accountId = 1; accountId <= 200; accountId++) {
+      limits.admitContestPassword(HOME, accountId, 1);
+      limits.contestPasswordSucceeded(HOME, accountId, 1);
+    }
+    expect(() => limits.admitContestPassword(HOME, 201, 1)).not.toThrow();
+  });
+});

@@ -1,14 +1,18 @@
+import { Logger } from '@nestjs/common';
 import { AccessLevel, ContestProblemState, ContestStyle, Language, RegisterType, TeamState } from '@yato/contract';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   BadRequestError,
   ConflictError,
   ForbiddenError,
   NotFoundError,
+  TooManyRequestsError,
   UnauthorizedError,
 } from '../../common/errors.js';
+import { RateLimiter } from '../../common/rate-limiter.js';
 import { config } from '../../config.js';
 import { admin, fake, guest, minutesFrom, root, user } from '../../testing/fixtures.js';
+import { AuthLimits } from '../auth/auth-limits.js';
 import type { ProblemRepository } from '../problem/problem.repository.js';
 import type { SubmissionRepository } from '../submission/submission.repository.js';
 import type { UserRepository } from '../user/user.repository.js';
@@ -16,6 +20,7 @@ import type { ContestRepository } from './contest.repository.js';
 import { ContestService } from './contest.service.js';
 
 const now = new Date();
+const HOME = '203.0.113.7';
 const contestRow = (overrides: Record<string, unknown> = {}) => ({
   id: 1,
   title: 'Weekly',
@@ -57,7 +62,13 @@ function service(contest = contestRow(), repo: Partial<Record<keyof ContestRepos
   });
   const problems = fake<ProblemRepository>({ missingIds: async (ids: number[]) => ids.filter((id) => id > 100) });
   return {
-    service: new ContestService(contests, problems, submissions, fake<UserRepository>(extra)),
+    service: new ContestService(
+      contests,
+      problems,
+      submissions,
+      fake<UserRepository>(extra),
+      new AuthLimits(new RateLimiter(), new RateLimiter()),
+    ),
     calls,
   };
 }
@@ -65,30 +76,40 @@ function service(contest = contestRow(), repo: Partial<Record<keyof ContestRepos
 describe('ContestService.register', () => {
   it('accepts open registration immediately', async () => {
     const { service: contests, calls } = service();
-    await expect(contests.register(user, 1)).resolves.toEqual({ state: TeamState.ACCEPTED });
+    await expect(contests.register(user, 1, undefined, HOME)).resolves.toEqual({ state: TeamState.ACCEPTED });
     expect(calls.setParticipant).toEqual([[1, user.id, TeamState.ACCEPTED]]);
   });
 
   it('leaves approval-based registration pending', async () => {
     const { service: contests } = service(contestRow({ registerType: RegisterType.PERMIT_REQUIRED }));
-    await expect(contests.register(user, 1)).resolves.toEqual({ state: TeamState.PENDING });
+    await expect(contests.register(user, 1, undefined, HOME)).resolves.toEqual({ state: TeamState.PENDING });
   });
 
   it('checks the contest password', async () => {
     const { service: contests } = service(contestRow({ registerType: RegisterType.PASSWORD }));
-    await expect(contests.register(user, 1, 'guess')).rejects.toThrow(ForbiddenError);
-    await expect(contests.register(user, 1, 'swordfish')).resolves.toEqual({ state: TeamState.ACCEPTED });
+    await expect(contests.register(user, 1, 'guess', HOME)).rejects.toThrow(ForbiddenError);
+    await expect(contests.register(user, 1, 'swordfish', HOME)).resolves.toEqual({ state: TeamState.ACCEPTED });
+  });
+
+  it('stops listening after too many wrong contest passwords, even to the right one', async () => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const { service: contests, calls } = service(contestRow({ registerType: RegisterType.PASSWORD }));
+    for (let i = 0; i < 10; i++) {
+      await expect(contests.register(user, 1, 'guess', HOME)).rejects.toThrow(ForbiddenError);
+    }
+    await expect(contests.register(user, 1, 'swordfish', HOME)).rejects.toThrow(TooManyRequestsError);
+    expect(calls.setParticipant).toEqual([]);
   });
 
   it('refuses closed and finished contests, repeat registrations and guests', async () => {
-    await expect(service(contestRow({ registerType: RegisterType.CLOSED })).service.register(user, 1)).rejects.toThrow(
-      ForbiddenError,
-    );
+    await expect(
+      service(contestRow({ registerType: RegisterType.CLOSED })).service.register(user, 1, undefined, HOME),
+    ).rejects.toThrow(ForbiddenError);
     const ended = contestRow({ startAt: minutesFrom(now, -120), endAt: minutesFrom(now, -60) });
-    await expect(service(ended).service.register(user, 1)).rejects.toThrow(ForbiddenError);
+    await expect(service(ended).service.register(user, 1, undefined, HOME)).rejects.toThrow(ForbiddenError);
     const again = service(contestRow(), { stateOf: async () => TeamState.PENDING }).service;
-    await expect(again.register(user, 1)).rejects.toThrow(ConflictError);
-    await expect(service().service.register(guest, 1)).rejects.toThrow(UnauthorizedError);
+    await expect(again.register(user, 1, undefined, HOME)).rejects.toThrow(ConflictError);
+    await expect(service().service.register(guest, 1, undefined, HOME)).rejects.toThrow(UnauthorizedError);
   });
 });
 
