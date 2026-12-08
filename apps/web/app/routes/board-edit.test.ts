@@ -57,3 +57,20 @@ describe('scoreboard editor action', () => {
     ]);
   });
 });
+
+describe('scoreboard editor action, saving', () => {
+  it('updates this scoreboard and confirms', async () => {
+    api.board.update.mockResolvedValue({ ok: true });
+    const result = await action({
+      request: new Request('http://judge.test/scoreboards/2/edit', {
+        method: 'POST',
+        body: new URLSearchParams({ title: 'Training', startAt: '2026-12-01T00:00', endAt: '2026-12-31T00:00' }),
+      }),
+      params: { id: '2' },
+    } as unknown as Parameters<typeof action>[0]);
+    expect([api.board.update.mock.calls[0]?.[0], result]).toEqual([
+      expect.objectContaining({ id: 2, title: 'Training' }),
+      { ok: true, data: { ok: true }, message: 'Scoreboard saved.' },
+    ]);
+  });
+});

@@ -58,3 +58,15 @@ describe('contest editor action', () => {
     ]);
   });
 });
+
+describe('contest editor action, saving the settings', () => {
+  const settings = { title: 'Weekly', startAt: '2026-12-01T09:00', endAt: '2026-12-01T12:00', languages: 'cpp' };
+
+  it('updates this contest and confirms in the settings card', async () => {
+    const result = await post(settings);
+    expect([api.contest.update.mock.calls[0]?.[0], result]).toEqual([
+      expect.objectContaining({ id: 9, title: 'Weekly' }),
+      { intent: 'settings', ok: true, data: { ok: true }, message: 'Contest saved.' },
+    ]);
+  });
+});

@@ -1,0 +1,18 @@
+// @vitest-environment jsdom
+import { screen } from '@testing-library/react';
+import type { ComponentProps } from 'react';
+import { describe, expect, it } from 'vitest';
+import { renderPage } from '~/testing/render';
+import AdminUser from './admin-user';
+
+describe('admin user page', () => {
+  it('lists the allowed addresses as the form reads them back', async () => {
+    const props = {
+      loaderData: { username: 'alice', nickname: null, allowedNetworks: ['192.168.222.27/32', '10.0.0.0/8'] },
+    } as unknown as ComponentProps<typeof AdminUser>;
+    await renderPage(() => <AdminUser {...props} />);
+    expect((screen.getByRole('textbox', { name: /^Allowed IP addresses/ }) as HTMLInputElement).value).toBe(
+      '192.168.222.27/32 10.0.0.0/8',
+    );
+  });
+});

@@ -2,7 +2,8 @@ import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withClientAddress } from '~/lib/client-address.server';
-import { action } from './rpc';
+import { startSession } from '~/lib/session.server';
+import { action, loader } from './rpc';
 
 /** Stands in for the API: answers every call with `{}` and records its path and headers. */
 let api: Server;
@@ -61,5 +62,43 @@ describe('the /rpc gateway', () => {
     delete process.env.PROXY_SECRET;
     await withClientAddress('203.0.113.7', () => call('problem/listAttachments', { 'X-Proxy-Secret': 'forged' }));
     expect(received.at(-1)?.['x-proxy-secret']).toBeUndefined();
+  });
+});
+
+describe('the /rpc gateway, what it refuses', () => {
+  it.each(['auth/login', 'judge/poll', 'problem/list/../../auth/login', 'problem'])(
+    'does not relay %s',
+    async (procedure) => {
+      const before = relayed.length;
+      const response = await call(procedure);
+      expect([response.status, relayed.length]).toEqual([404, before]);
+    },
+  );
+
+  it("does not relay a call from another site's page", async () => {
+    const before = relayed.length;
+    const response = await call('problem/list', { Origin: 'https://evil.example', Host: 'judge.test' });
+    expect([response.status, relayed.length]).toEqual([403, before]);
+  });
+
+  it('answers anything but a POST with 405', () => {
+    expect(loader().status).toBe(405);
+  });
+});
+
+describe('the /rpc gateway, the session', () => {
+  it("relays a call from the site's own page", async () => {
+    const response = await call('problem/list', { Origin: 'http://judge.test', Host: 'judge.test' });
+    expect(response.status).toBe(200);
+  });
+
+  it('turns the session cookie into the bearer token', async () => {
+    await call('problem/list', { Cookie: await startSession('tok-1'), Authorization: 'Bearer forged' });
+    expect(received.at(-1)?.authorization).toBe('Bearer tok-1');
+  });
+
+  it('never passes on credentials the browser sent itself', async () => {
+    await call('problem/list', { Authorization: 'Bearer forged' });
+    expect(received.at(-1)?.authorization).toBeUndefined();
   });
 });

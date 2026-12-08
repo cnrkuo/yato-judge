@@ -1,3 +1,4 @@
+import { ORPCError } from '@orpc/client';
 import { UserLevel } from '@yato/contract';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { action, loader } from './problems';
@@ -55,5 +56,18 @@ describe('problem list action', () => {
       { title: 'Sum' },
       '/problems/8/edit',
     ]);
+  });
+});
+
+describe('problem list action, refused', () => {
+  it('says why on the list', async () => {
+    api.problem.create.mockRejectedValue(new ORPCError('FORBIDDEN', { message: 'Administrators only' }));
+    const result = await action({
+      request: new Request('http://judge.test/problems', {
+        method: 'POST',
+        body: new URLSearchParams({ title: 'Sum' }),
+      }),
+    } as unknown as Parameters<typeof action>[0]);
+    expect(result).toEqual({ ok: false, error: 'Administrators only' });
   });
 });

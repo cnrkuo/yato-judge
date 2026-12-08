@@ -1,3 +1,4 @@
+import { ORPCError } from '@orpc/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { action, loader } from './settings';
 
@@ -28,6 +29,17 @@ describe('settings loader', () => {
   });
 });
 
+describe('settings loader, logged in', () => {
+  it("loads the viewer's own profile", async () => {
+    api.auth.me.mockResolvedValue({ username: 'alice' });
+    api.user.get.mockResolvedValue({ username: 'alice', nickname: 'Ali' });
+    const { profile } = await loader({ request: new Request('http://judge.test/settings') } as Parameters<
+      typeof loader
+    >[0]);
+    expect([api.user.get.mock.calls[0]?.[0], profile.nickname]).toEqual([{ username: 'alice' }, 'Ali']);
+  });
+});
+
 describe('settings action', () => {
   it('refuses new passwords that do not match, without asking the API', async () => {
     const result = await save({ intent: 'password', oldPassword: 'old', newPassword: 'one', repeat: 'two' });
@@ -40,6 +52,12 @@ describe('settings action', () => {
   it('changes the password when the new one is repeated', async () => {
     await save({ intent: 'password', oldPassword: 'old', newPassword: 'new', repeat: 'new' });
     expect(api.user.changePassword.mock.calls[0]?.[0]).toEqual({ oldPassword: 'old', newPassword: 'new' });
+  });
+
+  it('says why the password could not be changed', async () => {
+    api.user.changePassword.mockRejectedValue(new ORPCError('FORBIDDEN', { message: 'Wrong current password' }));
+    const result = await save({ intent: 'password', oldPassword: 'guess', newPassword: 'new', repeat: 'new' });
+    expect(result).toMatchObject({ intent: 'password', ok: false, error: 'Wrong current password' });
   });
 
   it('saves the profile with blank fields cleared and the rest trimmed', async () => {

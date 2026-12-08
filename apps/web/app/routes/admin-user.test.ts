@@ -1,7 +1,8 @@
+import { ORPCError } from '@orpc/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { action } from './admin-user';
+import { action, loader } from './admin-user';
 
-const api = vi.hoisted(() => ({ admin: { updateUser: vi.fn() }, user: { get: vi.fn() } }));
+const api = vi.hoisted(() => ({ admin: { updateUser: vi.fn(), getUser: vi.fn() }, user: { get: vi.fn() } }));
 vi.mock('~/lib/orpc', () => ({ api }));
 
 const save = (fields: Record<string, string>) =>
@@ -19,6 +20,18 @@ const sent = () => api.admin.updateUser.mock.calls[0]?.[0];
 beforeEach(() => {
   api.user.get.mockReset().mockResolvedValue({ id: 7, username: 'alice' });
   api.admin.updateUser.mockReset().mockResolvedValue({ ok: true });
+  api.admin.getUser.mockReset();
+});
+
+describe('admin user loader', () => {
+  it('adds the allowed networks to the public profile', async () => {
+    api.admin.getUser.mockResolvedValue({ email: 'alice@example.com', allowedNetworks: ['10.0.0.0/8'] });
+    const data = await loader({
+      request: new Request('http://judge.test/admin/users/alice'),
+      params: { username: 'alice' },
+    } as unknown as Parameters<typeof loader>[0]);
+    expect(data).toEqual({ id: 7, username: 'alice', allowedNetworks: ['10.0.0.0/8'] });
+  });
 });
 
 describe('admin user action', () => {
@@ -53,8 +66,18 @@ describe('admin user action', () => {
     ]);
   });
 
+  it('keeps the password when the field is blank', async () => {
+    await save({ newPassword: '' });
+    expect(sent()).not.toHaveProperty('newPassword');
+  });
+
   it('clears a blank nickname', async () => {
     await save({ nickname: '   ' });
     expect(sent().nickname).toBeNull();
+  });
+
+  it('stays on the page and says why a rename was refused', async () => {
+    api.admin.updateUser.mockRejectedValue(new ORPCError('CONFLICT', { message: 'This username is already taken' }));
+    expect(await save({ username: 'bob' })).toMatchObject({ ok: false, error: 'This username is already taken' });
   });
 });

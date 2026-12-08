@@ -38,3 +38,13 @@ describe('submission list loader', () => {
     });
   });
 });
+
+describe('submission list loader, in a contest', () => {
+  it("lists the contest's submissions and gets its bar", async () => {
+    api.contest.get.mockResolvedValue({ title: 'Weekly', canEnter: true, canManage: true, problems: [] });
+    const { contest } = await loader({
+      request: new Request('http://judge.test/submissions?contest=9'),
+    } as unknown as Parameters<typeof loader>[0]);
+    expect([api.submission.list.mock.calls[0]?.[0].contestId, contest?.title]).toEqual([9, 'Weekly']);
+  });
+});

@@ -1,3 +1,4 @@
+import { ORPCError } from '@orpc/client';
 import { ContestPhase } from '@yato/contract';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { action, loader } from './problem';
@@ -74,5 +75,12 @@ describe('problem action', () => {
     api.submission.create.mockResolvedValue({ id: 41 });
     await submitCode('http://judge.test/problems/3');
     expect(api.submission.create.mock.calls[0]?.[0]).toEqual({ problemId: 3, language: 'py3', code: 'print(3)' });
+  });
+});
+
+describe('problem action, refused', () => {
+  it('says why instead of leaving the page', async () => {
+    api.submission.create.mockRejectedValue(new ORPCError('TOO_MANY_REQUESTS', { message: 'Wait 10 seconds' }));
+    expect(await submitCode('http://judge.test/problems/3')).toEqual({ ok: false, error: 'Wait 10 seconds' });
   });
 });

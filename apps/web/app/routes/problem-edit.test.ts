@@ -174,3 +174,23 @@ describe('problem editor action: anything else', () => {
     });
   });
 });
+
+describe('problem editor action: confirmations', () => {
+  it('confirms that the testcases were removed', async () => {
+    api.problem.clearTestdata.mockResolvedValue({ ok: true });
+    expect(await post({ intent: 'clear-testdata' })).toEqual({
+      section: 'testdata',
+      ok: true,
+      message: 'All testcases removed.',
+    });
+  });
+
+  it('names the attachment it uploaded', async () => {
+    api.problem.uploadAttachment.mockResolvedValue({ name: 'figure.png' });
+    expect(await post({ intent: 'attach', file: new File(['png'], 'figure.png') })).toEqual({
+      section: 'attachments',
+      ok: true,
+      message: 'Uploaded figure.png.',
+    });
+  });
+});

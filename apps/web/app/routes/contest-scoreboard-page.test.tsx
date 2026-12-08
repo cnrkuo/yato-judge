@@ -163,6 +163,19 @@ describe('contest scoreboard page', () => {
     expect(screen.getByText('unofficial')).toBeTruthy();
   });
 
+  it('marks only the hidden test accounts', async () => {
+    await board([row(1, [cell()]), row(2, [cell()], { state: TeamState.HIDDEN })]);
+    expect(screen.getByText('hidden').closest('tr')?.textContent).toContain('user2');
+  });
+
+  it.each([
+    ['IOI', ContestStyle.IOI, true],
+    ['ICPC', ContestStyle.ICPC, false],
+  ])('shows the Time column of an %s board by default: %s', async (_, style, shown) => {
+    await board([row(1, [cell()])], { style });
+    expect(screen.queryByRole('columnheader', { name: /^Time/ }) !== null).toBe(shown);
+  });
+
   it('says when the board is frozen', async () => {
     await board([row(1, [cell()])], { frozen: true });
     expect(screen.getByText(/The scoreboard is frozen/)).toBeTruthy();

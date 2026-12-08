@@ -194,6 +194,37 @@ describe('submission page, once judged', () => {
     expect(await screen.findByText('Only the author and administrators can see this source code.')).toBeTruthy();
   });
 
+  it.each([
+    [true, '/problems/3/testcases/100'],
+    [false, null],
+  ])('links testcase numbers to their data for viewers who may inspect it: %s', async (canInspectTestdata, href) => {
+    api.submission.get.mockResolvedValue(submission({ verdict: Verdict.AC, results: [result(0)], canInspectTestdata }));
+    await open();
+    await screen.findByRole('tab', { name: /Testcases/ });
+    expect(screen.queryByRole('link', { name: 'Testcase 1' })?.getAttribute('href') ?? null).toBe(href);
+  });
+
+  it('shows the submission waiting again after a rejudge', async () => {
+    api.submission.get
+      .mockResolvedValueOnce(submission({ verdict: Verdict.AC, canRejudge: true }))
+      .mockResolvedValue(submission({ verdict: Verdict.Q, canRejudge: true }));
+    api.submission.watch.mockResolvedValue(stream().events);
+    api.submission.rejudge.mockResolvedValue({ ok: true });
+    await open();
+    await userEvent.click(await screen.findByRole('button', { name: 'Rejudge' }));
+    expect(await screen.findByText(/Waiting for a judge…/)).toBeTruthy();
+  });
+
+  it.each([true, false])('offers to rejudge and review only to those who may (may: %s)', async (canRejudge) => {
+    api.submission.get.mockResolvedValue(submission({ verdict: Verdict.AC, canRejudge }));
+    await open();
+    await screen.findByRole('tab', { name: 'Source code' });
+    expect(['Rejudge', 'Save review'].map((name) => screen.queryByRole('button', { name }) !== null)).toEqual([
+      canRejudge,
+      canRejudge,
+    ]);
+  });
+
   it('shows why a rejudge was refused', async () => {
     api.submission.get.mockResolvedValue(submission({ verdict: Verdict.AC, canRejudge: true }));
     api.submission.rejudge.mockRejectedValue(new ORPCError('SERVICE_UNAVAILABLE', { message: 'The queue is down' }));

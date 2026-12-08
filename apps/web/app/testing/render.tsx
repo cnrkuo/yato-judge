@@ -51,3 +51,13 @@ export async function renderPage(
   await screen.findByTestId('page');
   return rendered;
 }
+
+/** An `action` for `renderPage` that records the fields of each form posted to it. */
+export function formRecorder() {
+  const posted: Record<string, FormDataEntryValue>[] = [];
+  const action = async ({ request }: { request: Request }) => {
+    posted.push(Object.fromEntries(await request.formData()));
+    return null;
+  };
+  return { posted, action };
+}
