@@ -44,8 +44,9 @@ func TestArgs_Rlimits_AreDerivedFromTheLimits(t *testing.T) {
 	got := []string{value(t, args, "--rlimit_cpu"), value(t, args, "--time_limit"), value(t, args, "--rlimit_fsize"),
 		value(t, args, "--rlimit_nproc")}
 	// CPU and wall clock: whole seconds, one more than the limit (backstops);
-	// output: whole MiB, rounded up.
-	if want := []string{"3", "5", "2", "64"}; !slices.Equal(got, want) {
+	// output: whole MiB, rounded up, and one more, so that output past the
+	// limit is written and seen.
+	if want := []string{"3", "5", "3", "64"}; !slices.Equal(got, want) {
 		t.Errorf("cpu, time, fsize, nproc = %v, want %v", got, want)
 	}
 }
@@ -167,7 +168,7 @@ func TestClassify_Report_IsJudgedAgainstTheLimitsInOrder(t *testing.T) {
 		timedOut     bool
 		memoryCgroup bool
 		want         Status
-		outputFull   bool
+		pastOutput   bool
 	}{
 		{"clean exit", report{exited(0), 100, 1000}, false, false, Exited, false},
 		{"wall clock", report{exited(0), 100, 1000}, true, false, TimeLimit, false},
@@ -183,14 +184,19 @@ func TestClassify_Report_IsJudgedAgainstTheLimitsInOrder(t *testing.T) {
 		{"SIGKILL without a cgroup", report{signaled(syscall.SIGKILL), 499, 1000}, false, false, Signaled, false},
 		{"crash", report{signaled(syscall.SIGSEGV), 100, 1000}, false, true, Signaled, false},
 		{"failure", report{exited(3), 100, 1000}, false, false, Exited, false},
-		// Python ignores SIGXFSZ: its write fails, and it exits with an error.
-		{"failure with the output full", report{exited(1), 100, 1000}, false, false, OutputLimit, true},
-		{"crash with the output full", report{signaled(syscall.SIGABRT), 100, 1000}, false, false, OutputLimit, true},
-		{"clean exit with the output full", report{exited(0), 100, 1000}, false, false, Exited, true},
-		{"memory before a full output", report{exited(1), 100, 262145}, false, false, MemoryLimit, true},
+		// Output past the limit, however the program ended (Python ignores
+		// SIGXFSZ: its write fails, and it exits with an error)...
+		{"failure past the output limit", report{exited(1), 100, 1000}, false, false, OutputLimit, true},
+		{"crash past the output limit", report{signaled(syscall.SIGABRT), 100, 1000}, false, false, OutputLimit, true},
+		{"clean exit past the output limit", report{exited(0), 100, 1000}, false, false, OutputLimit, true},
+		// ...unless another limit or a forbidden call ended it.
+		{"memory before output past the limit", report{exited(1), 100, 262145}, false, false, MemoryLimit, true},
+		{"SIGSYS before output past the limit", report{signaled(syscall.SIGSYS), 100, 1000}, false, false, Restricted, true},
+		{"SIGKILL near the CPU limit before output past the limit", report{signaled(syscall.SIGKILL), 500, 1000}, false, true, TimeLimit, true},
+		{"SIGKILL with a cgroup before output past the limit", report{signaled(syscall.SIGKILL), 499, 1000}, false, true, MemoryLimit, true},
 	}
 	for _, c := range cases {
-		if got := classify(c.report, limits, c.timedOut, c.memoryCgroup, c.outputFull).Status; got != c.want {
+		if got := classify(c.report, limits, c.timedOut, c.memoryCgroup, c.pastOutput).Status; got != c.want {
 			t.Errorf("%s: status %d, want %d", c.name, got, c.want)
 		}
 	}

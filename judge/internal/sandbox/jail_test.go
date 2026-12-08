@@ -166,7 +166,8 @@ func TestRun_WritingPastTheOutputLimit_IsAnOutputLimit(t *testing.T) {
 	j := newJail(t)
 	result := j.runShell("exec yes")
 	info, err := os.Stat(filepath.Join(j.dir, "out"))
-	if result.Status != sandbox.OutputLimit || err != nil || info.Size() > 1024*1024 {
+	// Stopped at the limit (1 MiB) and the one MiB written past it to show it.
+	if result.Status != sandbox.OutputLimit || err != nil || info.Size() > 2*1024*1024 {
 		t.Errorf("result %+v, output %v bytes (%v)", result, info.Size(), err)
 	}
 }
@@ -175,6 +176,21 @@ func TestRun_PythonWritingPastTheOutputLimit_IsAnOutputLimit(t *testing.T) {
 	// Python ignores SIGXFSZ, so the write fails and it exits with an error.
 	j := newJail(t)
 	if result := j.run(j.python("print('x' * (2 << 20))")); result.Status != sandbox.OutputLimit {
+		t.Errorf("result %+v", result)
+	}
+}
+
+func TestRun_WritingPastTheOutputLimitThenExitingCleanly_IsAnOutputLimit(t *testing.T) {
+	j := newJail(t)
+	if result := j.run(j.python("import sys\nsys.stdout.write('x' * (3 << 19))")); result.Status != sandbox.OutputLimit {
+		t.Errorf("result %+v", result)
+	}
+}
+
+func TestRun_WritingExactlyTheOutputLimitThenFailing_IsThatFailure(t *testing.T) {
+	j := newJail(t)
+	result := j.run(j.python("import sys\nsys.stdout.write('x' * (1 << 20))\nsys.stdout.flush()\nsys.exit(3)"))
+	if result.Status != sandbox.Exited || result.ExitCode != 3 {
 		t.Errorf("result %+v", result)
 	}
 }
