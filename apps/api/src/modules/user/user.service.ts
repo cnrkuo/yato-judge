@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { type UserLevel, Verdict } from '@yato/contract';
 import { type Actor, requireLogin, toActor } from '../../common/actor.js';
-import { hashPassword, md5, verifyPassword } from '../../common/crypto.js';
+import { hashPassword, md5, sha256, verifyPassword } from '../../common/crypto.js';
 import { ForbiddenError, NotFoundError } from '../../common/errors.js';
+import { SessionRepository } from '../auth/session.repository.js';
 import { SubmissionRepository } from '../submission/submission.repository.js';
 import { type UserPatch, UserRepository } from './user.repository.js';
 
@@ -11,6 +12,7 @@ export class UserService {
   constructor(
     private readonly users: UserRepository,
     private readonly submissions: SubmissionRepository,
+    private readonly sessions: SessionRepository,
   ) {}
 
   async getProfile(viewer: Actor, username: string) {
@@ -49,12 +51,17 @@ export class UserService {
     return toActor(user);
   }
 
-  async changePassword(actor: Actor, oldPassword: string, newPassword: string): Promise<void> {
+  /**
+   * Changes the password and ends every other session, such as a stolen one;
+   * the one with `token`, making the change, stays.
+   */
+  async changePassword(actor: Actor, oldPassword: string, newPassword: string, token: string): Promise<void> {
     requireLogin(actor);
     const user = await this.users.findById(actor.id);
     if (!user) throw new NotFoundError('User');
     if (!(await verifyPassword(oldPassword, user.passwordHash)))
       throw new ForbiddenError('The current password is wrong');
     await this.users.update(actor.id, { passwordHash: await hashPassword(newPassword) });
+    await this.sessions.deleteByUser(actor.id, sha256(token));
   }
 }

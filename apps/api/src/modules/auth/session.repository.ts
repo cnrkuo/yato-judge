@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, gt, lt } from 'drizzle-orm';
+import { and, eq, gt, lt, ne } from 'drizzle-orm';
 import { type Database, DB } from '../../database/database.module.js';
 import { sessions, users } from '../../database/schema.js';
 import type { UserRow } from '../user/user.repository.js';
@@ -26,8 +26,11 @@ export class SessionRepository {
     await this.db.delete(sessions).where(eq(sessions.tokenHash, tokenHash));
   }
 
-  async deleteByUser(userId: number): Promise<void> {
-    await this.db.delete(sessions).where(eq(sessions.userId, userId));
+  /** Ends the user's sessions; all but the one with `keepTokenHash`, when given. */
+  async deleteByUser(userId: number, keepTokenHash?: string): Promise<void> {
+    await this.db
+      .delete(sessions)
+      .where(and(eq(sessions.userId, userId), keepTokenHash ? ne(sessions.tokenHash, keepTokenHash) : undefined));
   }
 
   async deleteExpired(): Promise<void> {

@@ -25,7 +25,7 @@ export async function action({ request }: Route.ActionArgs) {
         o,
       ),
     );
-    return { intent: 'password', ...result, message: 'Password changed.' };
+    return { intent: 'password', ...result, message: 'Password changed. Your other sessions have been signed out.' };
   }
 
   const result = await submit(request, (o) =>

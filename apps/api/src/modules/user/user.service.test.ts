@@ -1,8 +1,9 @@
 import { Verdict } from '@yato/contract';
 import { describe, expect, it } from 'vitest';
-import { hashPassword } from '../../common/crypto.js';
+import { hashPassword, sha256 } from '../../common/crypto.js';
 import { ForbiddenError, NotFoundError, UnauthorizedError } from '../../common/errors.js';
 import { fake, guest, user } from '../../testing/fixtures.js';
+import type { SessionRepository } from '../auth/session.repository.js';
 import type { SubmissionRepository } from '../submission/submission.repository.js';
 import type { UserPatch, UserRepository } from './user.repository.js';
 import { UserService } from './user.service.js';
@@ -21,6 +22,7 @@ const stored = {
 
 function service(users: Partial<Record<keyof UserRepository, unknown>> = {}) {
   const patches: UserPatch[] = [];
+  const endedSessions: unknown[][] = [];
   const users_ = fake<UserRepository>({
     findById: async () => stored,
     findByUsername: async (username: string) =>
@@ -41,7 +43,10 @@ function service(users: Partial<Record<keyof UserRepository, unknown>> = {}) {
         [3, Verdict.AC],
       ]),
   });
-  return { service: new UserService(users_, submissions), patches };
+  const sessions = fake<SessionRepository>({
+    deleteByUser: async (...args: unknown[]) => void endedSessions.push(args),
+  });
+  return { service: new UserService(users_, submissions, sessions), patches, endedSessions };
 }
 
 describe('UserService.getProfile', () => {
@@ -78,11 +83,20 @@ describe('UserService.updateProfile', () => {
 });
 
 describe('UserService.changePassword', () => {
-  it('needs the old password', async () => {
-    const withPassword = { ...stored, passwordHash: await hashPassword('old-secret') };
-    const { service: users, patches } = service({ findById: async () => withPassword });
-    await expect(users.changePassword(user, 'wrong', 'new-secret')).rejects.toThrow(ForbiddenError);
-    await users.changePassword(user, 'old-secret', 'new-secret');
-    expect(patches[0]).toHaveProperty('passwordHash');
+  const withPassword = async () => {
+    const account = { ...stored, passwordHash: await hashPassword('old-secret') };
+    return service({ findById: async () => account });
+  };
+
+  it('needs the old password, and ends no session without it', async () => {
+    const { service: users, patches, endedSessions } = await withPassword();
+    await expect(users.changePassword(user, 'wrong', 'new-secret', 'token')).rejects.toThrow(ForbiddenError);
+    expect([patches, endedSessions]).toEqual([[], []]);
+  });
+
+  it('ends every session but the one changing the password', async () => {
+    const { service: users, endedSessions } = await withPassword();
+    await users.changePassword(user, 'old-secret', 'new-secret', 'token');
+    expect(endedSessions).toEqual([[user.id, sha256('token')]]);
   });
 });
