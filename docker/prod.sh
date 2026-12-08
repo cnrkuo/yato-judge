@@ -63,6 +63,16 @@ elif ! grep -q '^PROXY_SECRET=' "$env_file"; then
   echo "Added PROXY_SECRET to $env_file."
 fi
 
+# The footer shows the version and commit: a commit tagged vX.Y.Z is that
+# release, anything else (master) is 0.0.0.
+tag=$(git describe --tags --exact-match 2>/dev/null || true)
+case "$tag" in
+  v[0-9]*.[0-9]*.[0-9]*) YATO_VERSION=${tag#v} ;;
+  *) YATO_VERSION=0.0.0 ;;
+esac
+YATO_COMMIT=$(git rev-parse --short HEAD 2>/dev/null || true)
+export YATO_VERSION YATO_COMMIT
+
 build=--build
 for arg in "$@"; do [ "$arg" = --no-build ] && build=; done
 docker compose -f compose.prod.yaml --env-file "$env_file" up -d $build --wait "$@"
