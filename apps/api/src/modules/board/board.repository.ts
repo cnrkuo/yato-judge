@@ -1,9 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Verdict } from '@yato/contract';
 import { and, asc, count, desc, eq, gte, inArray, lt, notInArray, sql } from 'drizzle-orm';
+import type { Actor } from '../../common/actor.js';
 import { offsetOf, type PageInput } from '../../common/pagination.js';
 import { type Database, DB } from '../../database/database.module.js';
 import { boardProblems, boards, boardUsers, problems, submissions, users } from '../../database/schema.js';
+import { visibleTo } from '../problem/problem.repository.js';
 
 export type BoardRow = typeof boards.$inferSelect;
 export type NewBoard = Omit<BoardRow, 'id' | 'createdAt'>;
@@ -90,11 +92,20 @@ export class BoardRepository {
       .orderBy(asc(users.id));
   }
 
-  listProblems(boardId: number) {
+  /**
+   * A board's problems, in order. Boards are public, so the title of a problem
+   * the actor may not see is withheld (null); the note is the board's own.
+   */
+  listProblems(boardId: number, actor: Actor) {
     return this.db
-      .select({ problemId: boardProblems.problemId, note: boardProblems.note, title: problems.title })
+      .select({
+        problemId: boardProblems.problemId,
+        note: boardProblems.note,
+        title: sql<string | null>`case when ${visibleTo(actor)} then ${problems.title} end`,
+      })
       .from(boardProblems)
       .innerJoin(problems, eq(problems.id, boardProblems.problemId))
+      .innerJoin(users, eq(users.id, problems.ownerId))
       .where(eq(boardProblems.boardId, boardId))
       .orderBy(asc(boardProblems.ordinal));
   }
