@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime/debug"
 	"sort"
 	"strings"
 	"syscall"
@@ -22,6 +23,7 @@ import (
 	"github.com/cnrkuo/yato-judge/judge/internal/cgroup"
 	"github.com/cnrkuo/yato-judge/judge/internal/config"
 	"github.com/cnrkuo/yato-judge/judge/internal/judge"
+	"github.com/cnrkuo/yato-judge/judge/internal/logfile"
 	"github.com/cnrkuo/yato-judge/judge/internal/runner"
 	"github.com/cnrkuo/yato-judge/judge/internal/sandbox"
 	"github.com/cnrkuo/yato-judge/judge/internal/worker"
@@ -140,6 +142,30 @@ func configureSandbox(cfg config.Config, instance string) (*sandbox.Sandbox, *cg
 	return box, nil, nil
 }
 
+// attachLog also writes the log, and any crash, to a file in dir until the
+// returned detach is called. An empty dir writes no file.
+func attachLog(dir string, maxBytes int64) (detach func()) {
+	if dir == "" {
+		return func() {}
+	}
+	stderr := judge.LogOutput
+	file := &logfile.Writer{
+		Dir:      dir,
+		MaxBytes: maxBytes,
+		// Straight to stderr: judge.Log would write to this file again.
+		Warn: func(err error) {
+			io.WriteString(stderr, judge.Line("WARN", "cannot write the log file: %v", err))
+		},
+		Opened: func(f *os.File) { debug.SetCrashOutput(f, debug.CrashOptions{}) },
+	}
+	judge.LogOutput = io.MultiWriter(stderr, file)
+	return func() {
+		judge.LogOutput = stderr
+		debug.SetCrashOutput(nil, debug.CrashOptions{})
+		file.Close()
+	}
+}
+
 func run(args []string, getenv func(string) string) int {
 	parsed, status, ok := parseArgs(args, os.Stderr)
 	if !ok {
@@ -150,6 +176,8 @@ func run(args []string, getenv func(string) string) int {
 		judge.Log("FATAL", "%v", err)
 		return 1
 	}
+	// Deferred first, so detached after everything else has had its say.
+	defer attachLog(cfg.LogDir, logfile.MaxBytes)()
 	if err := prepareDirs(cfg.WorkDir, cfg.CacheDir); err != nil {
 		judge.Log("FATAL", "%v", err)
 		return 1

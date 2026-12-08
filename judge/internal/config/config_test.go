@@ -131,3 +131,24 @@ func TestLoad_BrokenConfiguration_IsRefusedWithAReason(t *testing.T) {
 func TestLoad_TheExampleFile_IsValid(t *testing.T) {
 	load(t, filepath.Join("..", "..", "config.example.json"), noEnv)
 }
+
+func TestLoad_WithoutALogDir_LogsUnderTheStateDirectory(t *testing.T) {
+	config := load(t, "", env(map[string]string{"YATO_JUDGE_TOKEN": "t"}))
+	if config.LogDir != "/var/lib/yato-judge/logs" {
+		t.Errorf("log_dir = %q", config.LogDir)
+	}
+}
+
+func TestLoad_EmptyLogDir_StaysEmpty(t *testing.T) {
+	config := load(t, file(t, `{"token": "t", "log_dir": ""}`), noEnv)
+	if config.LogDir != "" {
+		t.Errorf("log_dir = %q, want none", config.LogDir)
+	}
+}
+
+func TestLoad_RelativeLogDir_IsMadeAbsolute(t *testing.T) {
+	config := load(t, file(t, `{"token": "t", "log_dir": "logs"}`), noEnv)
+	if !filepath.IsAbs(config.LogDir) || filepath.Base(config.LogDir) != "logs" {
+		t.Errorf("log_dir = %q", config.LogDir)
+	}
+}

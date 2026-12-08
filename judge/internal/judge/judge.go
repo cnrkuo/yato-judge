@@ -85,8 +85,13 @@ func Failed(submissionID int, verdict Verdict, message string) Report {
 // LogOutput is where Log writes; tests may silence it.
 var LogOutput io.Writer = os.Stderr
 
-// Log writes a timestamped line, in UTC (2026-11-14T11:09:32Z [INFO] …) so
-// logs read the same on every host. The daemon runs under a supervisor.
+// Line is a log line with a timestamp, in UTC (2026-11-14T11:09:32Z [INFO] …)
+// so logs read the same on every host.
+func Line(level, format string, args ...any) string {
+	return fmt.Sprintf("%s [%s] %s\n", time.Now().UTC().Format(time.RFC3339), level, fmt.Sprintf(format, args...))
+}
+
+// Log writes one Line to LogOutput, in a single Write.
 func Log(level, format string, args ...any) {
-	fmt.Fprintf(LogOutput, "%s [%s] %s\n", time.Now().UTC().Format(time.RFC3339), level, fmt.Sprintf(format, args...))
+	io.WriteString(LogOutput, Line(level, format, args...))
 }

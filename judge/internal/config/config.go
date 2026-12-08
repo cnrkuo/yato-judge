@@ -31,6 +31,8 @@ type Config struct {
 	WorkDir string `json:"work_dir"`
 	// CacheDir is the content-addressed testdata cache.
 	CacheDir string `json:"cache_dir"`
+	// LogDir holds the log file, besides stderr; empty writes none.
+	LogDir string `json:"log_dir"`
 	// FetchWaitSec is how long the API may hold a fetch open while no
 	// submission is waiting (long polling); 0 asks without waiting.
 	FetchWaitSec int `json:"fetch_wait_sec"`
@@ -81,6 +83,7 @@ func defaults() Config {
 		APIURL:          "http://127.0.0.1:3001",
 		WorkDir:         "/var/lib/yato-judge/work",
 		CacheDir:        "/var/lib/yato-judge/cache",
+		LogDir:          "/var/lib/yato-judge/logs",
 		FetchWaitSec:    25,
 		PollIntervalMs:  1000,
 		RunUID:          65534,
@@ -148,6 +151,12 @@ func Load(path string, getenv func(string) string) (Config, error) {
 	}
 	if config.CacheDir, err = filepath.Abs(config.CacheDir); err != nil {
 		return Config{}, err
+	}
+	// Not Abs of "": that is the current directory.
+	if config.LogDir != "" {
+		if config.LogDir, err = filepath.Abs(config.LogDir); err != nil {
+			return Config{}, err
+		}
 	}
 	return config, nil
 }
