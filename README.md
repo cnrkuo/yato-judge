@@ -8,9 +8,9 @@
 
 A live demo site runs at <https://yato.cnrkuo.cc> on a 4C4G VPS in Los Angeles (Ubuntu 24.04). Quick preview:
 
-![Homepage](./docs/photos/home.png)
-![Problem page](./docs/photos/problem.png)
-![Submission page](./docs/photos/submission.png)
+![Home page](https://upload.cc/i1/2026/12/08/92TaLj.png)
+![Problem page](https://upload.cc/i1/2026/12/08/HKnqv8.png)
+![Submission page](https://upload.cc/i1/2026/12/08/ijeUFH.png)
 
 ## Deployment
 
