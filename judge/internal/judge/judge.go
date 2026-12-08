@@ -26,6 +26,35 @@ const (
 	JudgeError          Verdict = 80
 )
 
+// String is the verdict as the website names it (VERDICT_LABEL in
+// packages/contract/src/enums.ts).
+func (v Verdict) String() string {
+	switch v {
+	case Accepted:
+		return "Accepted"
+	case PresentationError:
+		return "Presentation Error"
+	case WrongAnswer:
+		return "Wrong Answer"
+	case OutputLimitExceeded:
+		return "Output Limit Exceeded"
+	case RuntimeError:
+		return "Runtime Error"
+	case TimeLimitExceeded:
+		return "Time Limit Exceeded"
+	case MemoryLimitExceeded:
+		return "Memory Limit Exceeded"
+	case RestrictedFunction:
+		return "Restricted Function"
+	case CompileError:
+		return "Compile Error"
+	case JudgeError:
+		return "Judge Error"
+	default:
+		return fmt.Sprintf("Verdict %d", int(v))
+	}
+}
+
 // Testcase is one testcase of a task. Its files are named by their content hash.
 type Testcase struct {
 	ID           int    `json:"id"`

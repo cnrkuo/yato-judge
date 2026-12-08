@@ -5,6 +5,7 @@ package worker
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -99,16 +100,65 @@ func step(ctx context.Context, api API, runner Runner, options Options, clock Cl
 	judge.Log("INFO", "submission %d (%s, %d testcases)", task.SubmissionID, task.Language, len(task.Testcases))
 	// The submission is finished and reported even when a stop comes meanwhile.
 	calls := context.WithoutCancel(ctx)
+	received := clock.Now()
 	report := judgeTask(calls, api, runner, *task)
+	// Before reporting, so that a report that fails still leaves the verdict.
+	logOutcome(report, clock.Now().Sub(received))
 	reportCtx, cancel := context.WithTimeout(calls, callTimeout)
 	defer cancel()
 	if err := api.Report(reportCtx, report); err != nil {
-		return err
+		return fmt.Errorf("submission %d: report not sent: %w", task.SubmissionID, err)
 	}
 	if options.Once {
 		return errDone
 	}
 	return nil
+}
+
+// reasonLimit is the most bytes of a Judge Error's reason that are logged.
+const reasonLimit = 300
+
+// logOutcome says how a submission ended. Only a Judge Error comes with its
+// reason: other messages (compiler output, a checker's) can quote the submission.
+func logOutcome(report judge.Report, took time.Duration) {
+	verdict, reason := outcome(report)
+	if verdict != judge.JudgeError {
+		judge.Log("INFO", "submission %d: %s in %.1fs", report.SubmissionID, verdict, took.Seconds())
+		return
+	}
+	reason = oneLine(reason)
+	if reason != "" {
+		reason = ": " + reason
+	}
+	judge.Log("ERROR", "submission %d: %s in %.1fs%s", report.SubmissionID, verdict, took.Seconds(), reason)
+}
+
+// outcome is the verdict the API will give report (overallVerdict: the
+// highest code of any testcase) and the message that explains it.
+func outcome(report judge.Report) (judge.Verdict, string) {
+	if report.Verdict != nil {
+		return *report.Verdict, report.CompileMessage
+	}
+	if len(report.Results) == 0 {
+		return judge.JudgeError, "no testcases"
+	}
+	verdict, message := judge.Accepted, ""
+	for _, result := range report.Results {
+		if result.Verdict > verdict {
+			verdict, message = result.Verdict, result.Message
+		}
+	}
+	return verdict, message
+}
+
+// oneLine joins text into one line of at most reasonLimit bytes and an ellipsis.
+func oneLine(text string) string {
+	line := strings.Join(strings.Fields(text), " ")
+	if len(line) <= reasonLimit {
+		return line
+	}
+	// Drop the rune the cut may have split.
+	return strings.ToValidUTF8(line[:reasonLimit], "") + "…"
 }
 
 // judgeTask judges task, announcing each testcase; it never fails.

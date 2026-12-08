@@ -5,7 +5,9 @@ import (
 	"errors"
 	"io"
 	"os"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -323,5 +325,146 @@ func TestRealClockSleep_WaitsTheTimeAsked(t *testing.T) {
 	RealClock{}.Sleep(context.Background(), 50*time.Millisecond)
 	if waited := time.Since(started); waited < 50*time.Millisecond {
 		t.Errorf("slept only %v", waited)
+	}
+}
+
+// logged runs the loop and returns what it logged.
+func (b *bench) logged() string {
+	var log strings.Builder
+	judge.LogOutput = &log
+	defer func() { judge.LogOutput = io.Discard }()
+	b.run()
+	return log.String()
+}
+
+// judges makes the runner answer every task with report, under its submission.
+func (b *bench) judges(report judge.Report) {
+	b.runner.judge = func(task judge.Task, _ func(judge.Testcase, judge.TestResult)) (judge.Report, error) {
+		report.SubmissionID = task.SubmissionID
+		return report, nil
+	}
+}
+
+func results(verdicts ...judge.Verdict) judge.Report {
+	var report judge.Report
+	for _, verdict := range verdicts {
+		report.Results = append(report.Results, judge.TestResult{Verdict: verdict})
+	}
+	return report
+}
+
+// ending is what a submission's finished line says, apart from the time.
+type ending struct{ level, verdict, reason string }
+
+var finishedLine = regexp.MustCompile(`\[(\w+)\] submission (\d+): (.+) in [\d.]+s(?:: (.*))?\n`)
+
+func endingOf(t *testing.T, log string, submission int) ending {
+	t.Helper()
+	for _, match := range finishedLine.FindAllStringSubmatch(log, -1) {
+		if match[2] == strconv.Itoa(submission) {
+			return ending{match[1], match[3], match[4]}
+		}
+	}
+	t.Fatalf("submission %d has no finished line:\n%s", submission, log)
+	return ending{}
+}
+
+func TestWork_JudgedSubmission_IsLoggedWithItsVerdictAndTime(t *testing.T) {
+	b := newBench(t, hands(task(41, 1)))
+	b.runner.judge = func(judge.Task, func(judge.Testcase, judge.TestResult)) (judge.Report, error) {
+		b.clock.now = b.clock.now.Add(4800 * time.Millisecond)
+		report := results(judge.Accepted)
+		report.SubmissionID = 41
+		return report, nil
+	}
+	if log := b.logged(); !strings.Contains(log, "[INFO] submission 41: Accepted in 4.8s\n") {
+		t.Errorf("log:\n%s", log)
+	}
+}
+
+func TestWork_MixedResults_AreLoggedAsTheHighestVerdict(t *testing.T) {
+	b := newBench(t, hands(task(41, 3)))
+	b.judges(results(judge.WrongAnswer, judge.TimeLimitExceeded, judge.Accepted))
+	if got := endingOf(t, b.logged(), 41).verdict; got != "Time Limit Exceeded" {
+		t.Errorf("verdict %q", got)
+	}
+}
+
+func TestWork_RunnerError_IsLoggedAsAJudgeErrorWithTheReason(t *testing.T) {
+	b := newBench(t, hands(task(41, 1)))
+	b.runner.judge = func(judge.Task, func(judge.Testcase, judge.TestResult)) (judge.Report, error) {
+		return judge.Report{}, errors.New("testdata download failed")
+	}
+	want := ending{"ERROR", "Judge Error", "testdata download failed"}
+	if got := endingOf(t, b.logged(), 41); got != want {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+}
+
+func TestWork_TestcaseJudgeError_IsLoggedWithThatTestcasesReason(t *testing.T) {
+	b := newBench(t, hands(task(41, 2)))
+	report := results(judge.Accepted, judge.JudgeError)
+	report.Results[1].Message = "Sandbox error: a\nb"
+	b.judges(report)
+	if got := endingOf(t, b.logged(), 41).reason; got != "Sandbox error: a b" {
+		t.Errorf("reason %q", got)
+	}
+}
+
+func TestWork_JudgeErrorWithoutAReason_EndsAtTheTime(t *testing.T) {
+	b := newBench(t, hands(task(41, 1)))
+	b.judges(results(judge.JudgeError))
+	if log := b.logged(); !strings.Contains(log, "Judge Error in 0.0s\n") {
+		t.Errorf("log:\n%s", log)
+	}
+}
+
+func TestWork_LongJudgeErrorReason_IsCutBetweenCharacters(t *testing.T) {
+	b := newBench(t, hands(task(41, 1)))
+	// After one byte, two-byte characters straddle any even limit.
+	b.judges(judge.Failed(41, judge.JudgeError, "x"+strings.Repeat("é", 1000)))
+	want := "x" + strings.Repeat("é", 149) + "…"
+	if got := endingOf(t, b.logged(), 41).reason; got != want {
+		t.Errorf("reason of %d bytes: %q", len(got), got)
+	}
+}
+
+func TestWork_OtherVerdicts_LogNoMessage(t *testing.T) {
+	for name, report := range map[string]judge.Report{
+		"compiler output": judge.Failed(41, judge.CompileError, "secret"),
+		"checker message": {Results: []judge.TestResult{{Verdict: judge.WrongAnswer, Message: "secret"}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			b := newBench(t, hands(task(41, 1)))
+			b.judges(report)
+			if got := endingOf(t, b.logged(), 41).reason; got != "" {
+				t.Errorf("reason %q", got)
+			}
+		})
+	}
+}
+
+func TestWork_ReportWithoutResults_IsLoggedAsAJudgeError(t *testing.T) {
+	b := newBench(t, hands(task(41, 0)))
+	b.judges(judge.Report{})
+	want := ending{"ERROR", "Judge Error", "no testcases"}
+	if got := endingOf(t, b.logged(), 41); got != want {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+}
+
+func TestWork_FailedReport_IsLoggedWithItsSubmission(t *testing.T) {
+	b := newBench(t, hands(task(41, 1)))
+	b.api.reportErrors = []error{errors.New("502 Bad Gateway")}
+	if log := b.logged(); !strings.Contains(log, "submission 41: report not sent: 502 Bad Gateway") {
+		t.Errorf("log:\n%s", log)
+	}
+}
+
+func TestWork_FailedReport_StillLeavesTheVerdictInTheLog(t *testing.T) {
+	b := newBench(t, hands(task(41, 1)))
+	b.api.reportErrors = []error{errors.New("502 Bad Gateway")}
+	if got := endingOf(t, b.logged(), 41).verdict; got != "Accepted" {
+		t.Errorf("verdict %q", got)
 	}
 }
