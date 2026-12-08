@@ -42,10 +42,11 @@ SITE_TIMEZONE=Asia/Taipei
 # held to 2 MiB.
 # MAX_UPLOAD_MB=256
 # Whose X-Forwarded-For and X-Forwarded-Proto the Web app believes: addresses,
-# networks, or "gateway" (the default) for a reverse proxy on this host. Set
-# it to the proxy's address when the proxy runs elsewhere, as on another
-# machine or in a container. Rootless Docker and Docker Desktop can make every
-# visitor look like the gateway: do not publish the Web app (WEB_BIND) there.
+# networks, or "gateway" for the Docker host. Unset, a reverse proxy on this
+# host is believed as long as WEB_BIND is loopback. Set it when WEB_BIND is
+# wider or the proxy runs elsewhere, as on another machine or in a container.
+# Rootless Docker and Docker Desktop can make every visitor look like the
+# gateway: do not use "gateway" there with a wider WEB_BIND.
 # TRUSTED_PROXIES=192.0.2.10
 # JUDGE_TIMEOUT_SEC=600
 # Seconds a user must wait between two submissions (administrators are exempt; 0 = no limit).

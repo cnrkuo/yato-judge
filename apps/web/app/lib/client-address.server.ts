@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { isIP } from 'node:net';
 import { type Network, networkContains, parseNetwork } from '@yato/contract';
 
-/** Where a reverse proxy on this host calls from; trusted when `TRUSTED_PROXIES` is unset. */
+/** Where a reverse proxy on this host calls from. */
 const LOOPBACK = '127.0.0.0/8 ::1';
 
 /** The IPv4 default gateways of this machine, from Linux's route table; none where there is none to read. */
@@ -28,13 +28,31 @@ function defaultGateways(): string[] {
   });
 }
 
+/**
+ * What is trusted when `TRUSTED_PROXIES` is unset: loopback, and in a
+ * container whose port is published on the host's loopback only
+ * (`PUBLISHED_ADDRESS`, set by compose.prod.yaml) also the gateway, where the
+ * host's reverse proxy calls from. Published any wider the gateway proves
+ * nothing: some runtimes make every direct visitor come from it.
+ */
+function defaultProxies(): string {
+  const published = process.env.PUBLISHED_ADDRESS?.replace(/^\[(.*)\]$/, '$1');
+  const hostOnly = !!published && LOOPBACK.split(' ').some((entry) => contains(entry, published));
+  return hostOnly ? `${LOOPBACK} gateway` : LOOPBACK;
+}
+
+function contains(entry: string, address: string): boolean {
+  const network = parseNetwork(entry);
+  return network !== null && networkContains(network, address);
+}
+
 let configured: { text: string; networks: Network[] } | undefined;
 /**
  * `TRUSTED_PROXIES`: comma- or space-separated addresses or networks, or
- * `gateway` for this machine's default gateway; loopback when unset.
+ * `gateway` for this machine's default gateway; `defaultProxies` when unset.
  */
 function trustedProxies(): Network[] {
-  const text = process.env.TRUSTED_PROXIES?.trim() || LOOPBACK;
+  const text = process.env.TRUSTED_PROXIES?.trim() || defaultProxies();
   if (configured?.text !== text) {
     const entries = text.split(/[\s,]+/).flatMap((entry) => (entry === 'gateway' ? defaultGateways() : entry));
     configured = { text, networks: entries.flatMap((entry) => parseNetwork(entry) ?? []) };
@@ -44,7 +62,7 @@ function trustedProxies(): Network[] {
 
 /**
  * Whether `address` is a proxy of ours, whose forwarding headers we believe:
- * one of `TRUSTED_PROXIES`, or loopback when that is unset. A private
+ * one of `TRUSTED_PROXIES`, or of `defaultProxies` when that is unset. A private
  * address alone proves nothing: lab machines have one too, and believing
  * them would let one claim another's address.
  */

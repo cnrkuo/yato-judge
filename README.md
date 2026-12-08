@@ -49,7 +49,7 @@ yato.example.net {
 }
 ```
 
-For the IP restriction and login rate-limit features to work, the proxy must add the visitor's address to the `X-Forwarded-For` header, as Caddy does out of the box. YATO trusts that header, and `X-Forwarded-Proto`, only from the proxies named in `TRUSTED_PROXIES`. With Docker Compose the default, `gateway`, covers a proxy on the Docker host. **If your proxy runs anywhere else**, such as on another machine or in a container, set `TRUSTED_PROXIES` to its address or network in `.env.production`; otherwise every visitor appears to come from the proxy and forms are refused. Without Compose, only a proxy on loopback is trusted by default.
+For the IP restriction and login rate-limit features to work, the proxy must add the visitor's address to the `X-Forwarded-For` header, as Caddy does out of the box. YATO trusts that header, and `X-Forwarded-Proto`, only from the proxies named in `TRUSTED_PROXIES`. With Docker Compose, a proxy on the Docker host is trusted by default while `WEB_BIND` is loopback (`127.0.0.1`, the default). **Otherwise set `TRUSTED_PROXIES` in `.env.production`**: to the proxy's address or network if it runs elsewhere, such as on another machine or in a container, or to `gateway` if it runs on the Docker host but `WEB_BIND` is wider. Without it every visitor appears to come from the proxy and forms are refused. Without Compose, only a proxy on loopback is trusted by default.
 
 A refused attempt gets HTTP 429 (Too Many Requests) with a message that says how many minutes to wait. The API keeps the counts in memory, so restarting it clears them all — for instance, to let a locked-out administrator back in:
 

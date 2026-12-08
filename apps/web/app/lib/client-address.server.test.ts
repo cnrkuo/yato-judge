@@ -78,6 +78,36 @@ describe('clientAddress with TRUSTED_PROXIES=gateway', () => {
   });
 });
 
+describe('clientAddress behind a published port, TRUSTED_PROXIES unset', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  /** What a request from the container's gateway, claiming to be forwarded, is taken for. */
+  const fromGateway = (publishedAddress: string) => {
+    vi.stubEnv('PUBLISHED_ADDRESS', publishedAddress);
+    files.readFileSync.mockReturnValue(ROUTES);
+    return clientAddress('172.18.0.1', '203.0.113.7');
+  };
+
+  it.each(['127.0.0.1', '::1', '[::1]'])(
+    'believes the gateway when published on %s, which only the host reaches',
+    (on) => {
+      expect(fromGateway(on)).toBe('203.0.113.7');
+    },
+  );
+
+  // Rootless Docker and Docker Desktop can make direct visitors look like the gateway.
+  it.each(['0.0.0.0', '192.168.222.1', '::'])('believes no gateway when published on %s', (on) => {
+    expect(fromGateway(on)).toBe('172.18.0.1');
+  });
+
+  it('lets TRUSTED_PROXIES decide when it is set', () => {
+    vi.stubEnv('TRUSTED_PROXIES', 'gateway');
+    expect(fromGateway('0.0.0.0')).toBe('203.0.113.7');
+  });
+});
+
 describe('withClientAddress', () => {
   it('keeps the address current across awaits', async () => {
     await withClientAddress('203.0.113.7', async () => {
