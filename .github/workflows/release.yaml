@@ -11,6 +11,8 @@ on:
       - .github/workflows/ci.yaml
       - compose.prod.yaml
       - docker/**
+      - judge/seccomp.json
+      - LICENSE
 
 permissions:
   contents: read

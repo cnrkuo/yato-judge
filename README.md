@@ -35,7 +35,7 @@ You can install YATO manually, but we do not yet recommend it this early in deve
 
 ### From a release
 
-Once a version has been released, a server needs only Docker: no clone and no build. Download `yato-vX.Y.Z.tar.gz` from the [Releases page](https://github.com/cnrkuo/yato-judge/releases), then:
+Once a version has been released, an x86_64 server needs only Docker: no clone and no build. The published images are `linux/amd64` only. Download `yato-vX.Y.Z.tar.gz` from the [Releases page](https://github.com/cnrkuo/yato-judge/releases), then:
 
 ```sh
 tar -xzf yato-vX.Y.Z.tar.gz
