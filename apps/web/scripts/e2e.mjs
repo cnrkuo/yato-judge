@@ -129,6 +129,9 @@ async function judge(page, problemId, { language, code }) {
   await page.selectOption('[name=language]', language);
   await page.click('button:has-text("Submit")');
   await page.waitForURL(/\/submissions\/\d+/);
+  // The address changes a moment before the page does, and the editor left
+  // behind has empty live regions that would pass for a finished verdict.
+  await page.locator('h1', { hasText: 'Submission #' }).waitFor();
   await page.waitForFunction(
     () => !/Waiting|In Queue|Judging/.test(document.querySelector('[aria-live]')?.textContent ?? 'Waiting'),
     null,
