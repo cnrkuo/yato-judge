@@ -68,12 +68,6 @@ A refused attempt gets HTTP 429 (Too Many Requests) with a message that says how
 docker compose -f compose.prod.yaml --env-file .env.production restart api
 ```
 
-## Judge
-
-The judge daemon lives in `judge/`: a Go module with no dependencies outside the standard library, plus `judge/init/yato-init.c`, a small static C program that runs as PID 1 inside every jail. Its configuration is documented in `judge/config.example.json`.
-
-With Go installed, `pnpm test:judge` runs the unit tests and `pnpm lint:judge` runs `gofmt`, `go vet` and `staticcheck`. The tests that start real jails skip themselves without nsjail; `pnpm test:coverage:judge` runs every test inside the judge's Docker image instead, with the container's privileges, and writes a coverage report to `coverage/judge`. On an SELinux host, set `YATO_CHECK_DOCKER_OPTS="--security-opt label=disable"` first.
-
 ## Releasing
 
 Push a version tag:
