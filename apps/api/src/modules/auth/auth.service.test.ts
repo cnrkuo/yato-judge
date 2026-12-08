@@ -16,9 +16,6 @@ const HOME = '203.0.113.7';
 
 const newLimits = () => new AuthLimits(new RateLimiter(), new RateLimiter());
 
-/** PHP `password_hash('secret', PASSWORD_BCRYPT)`. */
-const LEGACY_SECRET = '$2y$10$92n.WHfZxBLEGhGmEcsOGOK4cUsxFRu4gGfFKrxhYd6o8NuoGySHu';
-
 const stored = (passwordHash: string, level: number = UserLevel.USER) => ({
   id: 7,
   email: 'ann@example.com',
@@ -47,9 +44,8 @@ function service(
   sessionUser?: ReturnType<typeof stored>,
 ) {
   const sessions: string[] = [];
-  const updates: unknown[][] = [];
   const auth = new AuthService(
-    fake<UserRepository>({ update: async (...args: unknown[]) => void updates.push(args), ...users }),
+    fake<UserRepository>(users),
     fake<SessionRepository>({
       create: async (hash: string) => void sessions.push(hash),
       deleteExpired: async () => undefined,
@@ -59,7 +55,7 @@ function service(
     limits,
     gate,
   );
-  return { auth, sessions, updates };
+  return { auth, sessions };
 }
 
 describe('AuthService.register', () => {
@@ -132,13 +128,6 @@ describe('AuthService.login', () => {
     await expect(banned.login({ identifier: 'ann', password: 'right' }, HOME)).rejects.toThrow(ForbiddenError);
   });
 
-  it('accepts a password hash from the PHP system and upgrades it', async () => {
-    const { auth, updates } = service({ findByIdentifier: async () => stored(LEGACY_SECRET) });
-    await expect(auth.login({ identifier: 'ann', password: 'secret' }, HOME)).resolves.toHaveProperty('token');
-    expect(updates).toHaveLength(1);
-    expect(String((updates[0]?.[1] as { passwordHash: string }).passwordHash)).toMatch(/^scrypt\$/);
-  });
-
   it('refuses a login over the limit before looking the account up', async () => {
     const limits = newLimits();
     for (let i = 0; i < 10; i++) limits.admitLogin(HOME, 'ann');
@@ -181,15 +170,24 @@ describe('AuthService.login', () => {
   });
 
   it('does not count logins that fail for a server error once the account is found', async () => {
-    // bcrypt allows 4 to 31 rounds, so checking a password against this fails.
-    let passwordHash = '$2y$99$92n.WHfZxBLEGhGmEcsOGOK4cUsxFRu4gGfFKrxhYd6o8NuoGySHu';
-    const { auth } = service({ findByIdentifier: async () => stored(passwordHash) });
+    const hash = await hashPassword('right');
+    let down = true;
+    // The account is found, but its hash cannot be read to check the password.
+    const { auth } = service({
+      findByIdentifier: async () => ({
+        ...stored(hash),
+        get passwordHash() {
+          if (down) throw new Error('connection lost');
+          return hash;
+        },
+      }),
+    });
     for (let i = 1; i <= 10; i++) {
       // Under both names, so that only the counts by the account's id could reach 10.
       const login = auth.login({ identifier: i % 2 ? 'ann' : 'ann@example.com', password: 'right' }, HOME);
-      await expect(login).rejects.toThrow('Illegal number of rounds');
+      await expect(login).rejects.toThrow('connection lost');
     }
-    passwordHash = await hashPassword('right');
+    down = false;
     await expect(auth.login({ identifier: 'ann', password: 'right' }, HOME)).resolves.toHaveProperty('token');
   });
 

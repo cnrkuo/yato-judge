@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { UserLevel } from '@yato/contract';
 import { type Actor, GUEST, toActor } from '../../common/actor.js';
-import { hashPassword, isLegacyHash, randomToken, sha256, verifyPassword } from '../../common/crypto.js';
+import { hashPassword, randomToken, sha256, verifyPassword } from '../../common/crypto.js';
 import { isUniqueViolation } from '../../common/database-errors.js';
 import { ConflictError, ForbiddenError, TooManyRequestsError, UnauthorizedError } from '../../common/errors.js';
 import { config } from '../../config.js';
@@ -67,10 +67,6 @@ export class AuthService {
     // The password was right; the IP restriction may still keep the account on its own machine.
     if (!(await this.gate.check(user, address))) {
       throw new ForbiddenError('This account can only be used from its assigned computer.');
-    }
-    // Accounts from the PHP system upgrade to the current scheme on first login.
-    if (isLegacyHash(user.passwordHash)) {
-      await this.users.update(user.id, { passwordHash: await hashPassword(input.password) });
     }
     return this.openSession(user);
   }
