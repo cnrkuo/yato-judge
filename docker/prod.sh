@@ -41,10 +41,12 @@ SITE_TIMEZONE=Asia/Taipei
 # Largest testdata archive or attachment upload; every other request body is
 # held to 2 MiB.
 # MAX_UPLOAD_MB=256
-# Addresses or networks of the reverse proxy in front of the Web app, whose
-# X-Forwarded-For is believed; unset believes any private address. Set it
-# for lab exams, so lab machines cannot claim each other's addresses.
-# TRUSTED_PROXIES=172.18.0.1
+# Whose X-Forwarded-For and X-Forwarded-Proto the Web app believes: addresses,
+# networks, or "gateway" (the default) for a reverse proxy on this host. Set
+# it to the proxy's address when the proxy runs elsewhere, as on another
+# machine or in a container. Rootless Docker and Docker Desktop can make every
+# visitor look like the gateway: do not publish the Web app (WEB_BIND) there.
+# TRUSTED_PROXIES=192.0.2.10
 # JUDGE_TIMEOUT_SEC=600
 # Seconds a user must wait between two submissions (administrators are exempt; 0 = no limit).
 # SUBMIT_INTERVAL_SEC=60
