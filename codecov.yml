@@ -1,0 +1,34 @@
+# https://docs.codecov.com/docs/ignoring-paths
+
+ignore:
+  - apps/api/src/main.ts
+  - apps/web/app/server.ts
+
+  - apps/api/src/config.ts
+  - apps/web/app/lib/site.server.ts
+
+  - apps/api/src/app.module.ts
+  - apps/api/src/database/database.module.ts
+  - apps/api/src/database/persistence.module.ts
+  - apps/api/src/messaging/messaging.module.ts
+  - apps/api/src/storage/storage.module.ts
+  - apps/api/src/modules/admin/admin.module.ts
+  - apps/api/src/modules/auth/auth.module.ts
+  - apps/api/src/modules/board/board.module.ts
+  - apps/api/src/modules/contest/contest.module.ts
+  - apps/api/src/modules/judge/judge.module.ts
+  - apps/api/src/modules/problem/problem.module.ts
+  - apps/api/src/modules/submission/submission.module.ts
+  - apps/api/src/modules/user/user.module.ts
+
+  - apps/api/src/modules/admin/admin.controller.ts
+  - apps/api/src/modules/auth/auth.controller.ts
+  - apps/api/src/modules/board/board.controller.ts
+  - apps/api/src/modules/contest/contest.controller.ts
+  - apps/api/src/modules/judge/judge.controller.ts
+  - apps/api/src/modules/problem/problem.controller.ts
+  - apps/api/src/modules/submission/submission.controller.ts
+  - apps/api/src/modules/user/user.controller.ts
+
+  - apps/web/app/routes.ts
+  - apps/web/app/ui/code-editor.client.ts
