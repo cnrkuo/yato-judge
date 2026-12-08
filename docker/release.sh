@@ -71,6 +71,8 @@ publish() {
 
   if gh release view "v$1" > /dev/null 2>&1; then
     gh release upload "v$1" "$2" --clobber
+    # A job killed while creating the release leaves it as a draft.
+    gh release edit "v$1" --draft=false --latest="$newest"
   else
     gh release create "v$1" "$2" --verify-tag --generate-notes --latest="$newest" --notes \
       "Install or upgrade: unpack the bundle where the previous one was, then run sh yato/docker/prod.sh. Back up the database first."

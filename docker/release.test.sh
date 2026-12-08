@@ -78,7 +78,7 @@ cat > "$tmp/bin/docker" <<'STUB'
 #!/bin/sh
 echo "docker $*" >> "$CALLS"
 case "$1 $2" in
-  "volume inspect") [ "$3" = "${VOLUME:-}" ] ;;
+  "volume ls") [ -z "${DOCKER_FAILS:-}" ] && echo "${VOLUME:-}" ;;
   "image inspect") echo "YATO_VERSION=${STAMP:-}" ;;
 esac
 STUB
@@ -104,7 +104,12 @@ no_side_effects() { ! prod "$tmp/absent" yato_postgres && [ ! -e "$tmp/absent" ]
 first_install() { prod "$tmp/first" "" && [ -s "$tmp/first" ] && started; }
 upgrade() { printf 'PROXY_SECRET=t\n' > "$tmp/kept" && prod "$tmp/kept" yato_postgres && started; }
 other_project() { COMPOSE_PROJECT_NAME=lab prod "$tmp/lab" lab_postgres; }
+unreachable_docker() {
+  ! DOCKER_FAILS=yes prod "$tmp/unasked" "" > "$tmp/said" 2>&1 &&
+    grep -qF "Cannot ask Docker" "$tmp/said" && [ ! -e "$tmp/unasked" ] && ! started
+}
 
+ok "prod.sh: Docker cannot be asked, writes no env file and starts nothing" unreachable_docker
 refused "prod.sh: env file lost but data kept, is refused" \
   "is missing, but the volume yato_postgres already exists" prod "$tmp/lost" yato_postgres
 ok "prod.sh: refusal, writes no env file and starts nothing" no_side_effects
@@ -127,6 +132,7 @@ newest_release() { publish 1.2.0 1.2.0 v1.2.0 && called "gh release create v1.2.
 older_release() { publish 1.1.1 1.1.1 "v1.1.1 v1.2.0" && called "gh release create v1.1.1 .*--latest=false"; }
 rerun() { EXISTS=yes publish 1.2.0 1.2.0 v1.2.0 &&
   called "gh release upload v1.2.0 $tmp/b.tar.gz --clobber" && ! called "gh release create"; }
+left_as_draft() { EXISTS=yes publish 1.2.0 1.2.0 v1.2.0 && called "gh release edit v1.2.0 --draft=false --latest=true"; }
 nothing_pushed_saying() { # nothing_pushed_saying <message> <command…>
   message=$1; shift
   ! "$@" > "$tmp/said" 2>&1 && grep -qF -- "$message" "$tmp/said" && [ -z "$(pushed)" ]
@@ -138,6 +144,7 @@ ok "publish: a patch to an older line, pushes only its version" older_images
 ok "publish: the newest release, is marked latest on GitHub" newest_release
 ok "publish: a patch to an older line, is not marked latest" older_release
 ok "publish: a re-run after the release exists, replaces the bundle" rerun
+ok "publish: a re-run over a draft left behind, publishes it" left_as_draft
 ok "publish: a web image of another version, pushes nothing" \
   nothing_pushed_saying "was not built as version 1.2.0" publish 1.2.0 0.0.0 v1.2.0
 ok "publish: tags cannot be listed, pushes nothing" nothing_pushed_saying "cannot list the tags" no_tag_list

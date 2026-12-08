@@ -117,4 +117,5 @@ jobs:
           name: release-images
           path: images.tar.zst
           compression-level: 0
-          retention-days: 1
+          # A failed publish of a tag can be re-run for a week.
+          retention-days: ${{ github.event_name == 'push' && 7 || 1 }}

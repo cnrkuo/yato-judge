@@ -15,7 +15,12 @@ secret() { od -An -tx1 -N32 /dev/urandom | tr -d ' \n'; }
 if [ ! -f "$env_file" ]; then
   # New passwords cannot open a database initialised with the old ones.
   volume="${COMPOSE_PROJECT_NAME:-yato}_postgres"
-  if docker volume inspect "$volume" > /dev/null 2>&1; then
+  # Not `volume inspect`: it fails the same way when Docker cannot be asked.
+  volumes=$(docker volume ls --format '{{.Name}}') || {
+    echo "Cannot ask Docker which volumes exist. Run this as a user who can use Docker." >&2
+    exit 1
+  }
+  if printf '%s\n' "$volumes" | grep -qxF "$volume"; then
     echo "$env_file is missing, but the volume $volume already exists and only accepts that file's passwords." >&2
     echo "Copy the old file here or point ENV_FILE at it. To start over instead, remove the old volumes." >&2
     exit 1
