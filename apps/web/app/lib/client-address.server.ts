@@ -15,8 +15,9 @@ function defaultGateways(): string[] {
     return [];
   }
   return table.split('\n').flatMap((line) => {
-    const [, destination, gateway = ''] = line.split(/\s+/);
-    if (destination !== '00000000' || gateway === '00000000') return [];
+    const [, destination, gateway = '', , , , , mask] = line.split(/\s+/);
+    // Only 0.0.0.0/0 is the default: a VPN's 0.0.0.0/1 has the same destination.
+    if (destination !== '00000000' || mask !== '00000000' || gateway === '00000000') return [];
     // Written as hexadecimal in the machine's byte order: little-endian on x86-64.
     const bytes = gateway.match(/../g) ?? [];
     return [

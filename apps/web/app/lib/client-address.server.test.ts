@@ -68,6 +68,14 @@ describe('clientAddress with TRUSTED_PROXIES=gateway', () => {
     ]);
   });
 
+  it('takes only a route with a zero mask for the default one', () => {
+    // A spelling of its own, so the route table is read again.
+    vi.stubEnv('TRUSTED_PROXIES', 'gateway gateway');
+    // A VPN's 0.0.0.0/1 through 10.8.0.1 starts at the same address.
+    files.readFileSync.mockReturnValue(`${ROUTES}\ntun0\t00000000\t0100080A\t0003\t0\t0\t0\t00000080\t0\t0\t0`);
+    expect(clientAddress('10.8.0.1', '203.0.113.7')).toBe('10.8.0.1');
+  });
+
   it('trusts nothing where there is no route table to read', () => {
     // A different spelling from the test above, so the setting is read again.
     vi.stubEnv('TRUSTED_PROXIES', 'gateway,gateway');
