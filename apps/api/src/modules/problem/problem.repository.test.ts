@@ -53,6 +53,14 @@ describe('ProblemRepository.listVisible', () => {
     expect(await visibleTitles(toActor(root))).toEqual(['Hidden']);
   });
 
+  it("keeps a demoted owner's hidden problems from ordinary users, not from administrators", async () => {
+    const owner = await insertUser(db(), { level: UserLevel.BANNED });
+    const user = await insertUser(db());
+    const admin = await insertUser(db(), { level: UserLevel.ADMIN });
+    await insertProblem(db(), owner.id, { title: 'Hidden', contentAccess: AccessLevel.HIDDEN });
+    expect([await visibleTitles(toActor(user)), await visibleTitles(toActor(admin))]).toEqual([[], ['Hidden']]);
+  });
+
   it('searches titles literally, without regard to case', async () => {
     const owner = await insertUser(db());
     await insertProblem(db(), owner.id, { title: '100% Sum' });
