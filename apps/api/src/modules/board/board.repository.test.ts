@@ -1,7 +1,8 @@
-import { Verdict } from '@yato/contract';
+import { AccessLevel, UserLevel, Verdict } from '@yato/contract';
 import { describe, expect, it } from 'vitest';
+import { toActor } from '../../common/actor.js';
 import { insertProblem, insertSubmission, insertUser, useTestDatabase } from '../../testing/database.js';
-import { minutesFrom } from '../../testing/fixtures.js';
+import { guest, minutesFrom } from '../../testing/fixtures.js';
 import { BoardRepository, type NewBoard } from './board.repository.js';
 
 const db = useTestDatabase();
@@ -48,7 +49,7 @@ describe('BoardRepository.create', () => {
         { problemId: first.id, note: '' },
       ],
     });
-    expect((await repository().listProblems(id)).map(({ problemId, note }) => ({ problemId, note }))).toEqual([
+    expect((await repository().listProblems(id, guest)).map(({ problemId, note }) => ({ problemId, note }))).toEqual([
       { problemId: second.id, note: 'warm-up' },
       { problemId: first.id, note: '' },
     ]);
@@ -67,7 +68,7 @@ describe('BoardRepository.update', () => {
     await repository().update(id, {}, { userIds: [bob.id] });
     expect({
       users: (await repository().listUsers(id)).map((u) => u.id),
-      problems: (await repository().listProblems(id)).map((p) => p.problemId),
+      problems: (await repository().listProblems(id, guest)).map((p) => p.problemId),
     }).toEqual({ users: [bob.id], problems: [problem.id] });
   });
 });
@@ -79,6 +80,32 @@ describe('BoardRepository.addUser', () => {
     await repository().addUser(id, owner.id);
     await repository().addUser(id, owner.id);
     expect(await repository().listUsers(id)).toHaveLength(1);
+  });
+});
+
+describe('BoardRepository.listProblems', () => {
+  it("withholds the title of a problem the viewer may not see, keeping the author's note", async () => {
+    const owner = await insertUser(db(), { level: UserLevel.ADMIN });
+    const open = await insertProblem(db(), owner.id, { title: 'Sum' });
+    const hidden = await insertProblem(db(), owner.id, { title: 'Exam', contentAccess: AccessLevel.HIDDEN });
+    const id = await repository().create(board(owner.id), {
+      problems: [
+        { problemId: open.id, note: '' },
+        { problemId: hidden.id, note: 'week 2' },
+      ],
+    });
+    const seenBy = async (actor: typeof guest) =>
+      (await repository().listProblems(id, actor)).map(({ title, note }) => [title, note]);
+    expect([await seenBy(guest), await seenBy(toActor(owner))]).toEqual([
+      [
+        ['Sum', ''],
+        [null, 'week 2'],
+      ],
+      [
+        ['Sum', ''],
+        ['Exam', 'week 2'],
+      ],
+    ]);
   });
 });
 
@@ -95,7 +122,7 @@ describe('BoardRepository.results', () => {
     ] as const) {
       await insertSubmission(db(), { problemId: problem.id, userId: owner.id, verdict, score, createdAt });
     }
-    expect(await repository().results([owner.id], [problem.id], start, end)).toEqual([
+    expect(await repository().results(guest, [owner.id], [problem.id], start, end)).toEqual([
       { userId: owner.id, problemId: problem.id, score: 60, verdict: Verdict.WA },
     ]);
   });

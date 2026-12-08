@@ -16,6 +16,7 @@ import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '.
 import { type PageInput, pageOf } from '../../common/pagination.js';
 import { resolveWindow, type TimeWindow } from '../../common/time-window.js';
 import { config } from '../../config.js';
+import { AuthLimits } from '../auth/auth-limits.js';
 import { ProblemRepository } from '../problem/problem.repository.js';
 import { SubmissionRepository } from '../submission/submission.repository.js';
 import { UserRepository } from '../user/user.repository.js';
@@ -62,6 +63,7 @@ export class ContestService {
     private readonly problems: ProblemRepository,
     private readonly submissions: SubmissionRepository,
     private readonly users: UserRepository,
+    private readonly limits: AuthLimits,
   ) {}
 
   private async load(id: number) {
@@ -220,7 +222,12 @@ export class ContestService {
     if (missing !== undefined) throw new BadRequestError(`Problem ${missing} does not exist`);
   }
 
-  async register(actor: Actor, id: number, password?: string): Promise<{ state: TeamState }> {
+  async register(
+    actor: Actor,
+    id: number,
+    password: string | undefined,
+    address: string,
+  ): Promise<{ state: TeamState }> {
     requireUser(actor);
     const { contest } = await this.load(id);
     if ((await this.contests.stateOf(id, actor.id)) !== undefined) {
@@ -237,7 +244,9 @@ export class ContestService {
         state = TeamState.PENDING;
         break;
       case RegisterType.PASSWORD:
+        this.limits.admitContestPassword(address, actor.id, id);
         if (password !== contest.registerPassword) throw new ForbiddenError('Wrong contest password');
+        this.limits.contestPasswordSucceeded(address, actor.id, id);
         state = TeamState.ACCEPTED;
         break;
       default:
@@ -303,6 +312,7 @@ export class ContestService {
       .filter((p) => p.state !== TeamState.HIDDEN || canManage || p.userId === actor.id)
       .map((p) => ({ id: p.userId, username: p.username, state: p.state, host: hostNumber(p.allowedNetworks) }));
     const submissions = await this.submissions.forScoreboard(
+      actor,
       problems.filter((p) => !p.hidden).map((p) => p.problemId),
       users.map((u) => u.id),
       contest.startAt,

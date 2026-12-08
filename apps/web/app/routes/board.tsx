@@ -83,12 +83,13 @@ export default function Board({ loaderData }: Route.ComponentProps) {
         sortValue: (r) => r.accepted,
         cell: (r) => `${total ? Math.round((100 * r.accepted) / total) : 0}%`,
       },
-      ...board.problems.map(
-        (problem, index): Column<Row> => ({
+      ...board.problems.map((problem, index): Column<Row> => {
+        const title = problem.title ?? 'Hidden problem';
+        return {
           id: `p${problem.problemId}`,
           header: `${problem.problemId}${problem.note ? ` ${problem.note}` : ''}`,
           headerNode: (
-            <Tip label={problem.note ? `${problem.title} — ${problem.note}` : problem.title}>
+            <Tip label={problem.note ? `${title} — ${problem.note}` : title}>
               <Link to={`/problems/${problem.problemId}`}>{problem.problemId}</Link>
             </Tip>
           ),
@@ -108,8 +109,8 @@ export default function Board({ loaderData }: Route.ComponentProps) {
               </Tip>
             );
           },
-        }),
-      ),
+        };
+      }),
     ];
   }, [board]);
 

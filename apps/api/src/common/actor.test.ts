@@ -26,6 +26,17 @@ describe('satisfies', () => {
     expect(satisfies(root, ownedByAdmin, AccessLevel.HIDDEN)).toBe(true);
   });
 
+  it.each([UserLevel.BANNED, UserLevel.UNVERIFIED])(
+    'an owner demoted to level %s is not outranked by ordinary users',
+    (level) => {
+      expect(satisfies(user, { id: admin.id, level }, AccessLevel.HIDDEN)).toBe(false);
+    },
+  );
+
+  it('administrators still outrank a demoted owner', () => {
+    expect(satisfies(otherAdmin, { id: admin.id, level: UserLevel.BANNED }, AccessLevel.HIDDEN)).toBe(true);
+  });
+
   it('a guest never matches as owner', () => {
     expect(satisfies(GUEST, { id: 0, level: UserLevel.ROOT }, AccessLevel.HIDDEN)).toBe(false);
   });

@@ -16,9 +16,6 @@ const HOME = '203.0.113.7';
 
 const newLimits = () => new AuthLimits(new RateLimiter(), new RateLimiter());
 
-/** PHP `password_hash('secret', PASSWORD_BCRYPT)`. */
-const LEGACY_SECRET = '$2y$10$92n.WHfZxBLEGhGmEcsOGOK4cUsxFRu4gGfFKrxhYd6o8NuoGySHu';
-
 const stored = (passwordHash: string, level: number = UserLevel.USER) => ({
   id: 7,
   email: 'ann@example.com',
@@ -45,13 +42,17 @@ function service(
   limits = newLimits(),
   gate = openGate,
   sessionUser?: ReturnType<typeof stored>,
+  passwordChangedMeanwhile = false,
 ) {
   const sessions: string[] = [];
-  const updates: unknown[][] = [];
   const auth = new AuthService(
-    fake<UserRepository>({ update: async (...args: unknown[]) => void updates.push(args), ...users }),
+    fake<UserRepository>(users),
     fake<SessionRepository>({
-      create: async (hash: string) => void sessions.push(hash),
+      create: async (hash: string) => {
+        if (passwordChangedMeanwhile) return false;
+        sessions.push(hash);
+        return true;
+      },
       deleteExpired: async () => undefined,
       findUser: async () => sessionUser,
       delete: async () => undefined,
@@ -59,27 +60,18 @@ function service(
     limits,
     gate,
   );
-  return { auth, sessions, updates };
+  return { auth, sessions };
 }
 
 describe('AuthService.register', () => {
   const input = { email: 'ann@example.com', username: 'ann', password: 'hunter22' };
-  const creating = (count: number) => ({
+  const creating = () => ({
     registrationClash: async () => null,
-    count: async () => count,
-    create: async (data: { level: number; passwordHash: string }) => ({
-      ...stored(data.passwordHash),
-      level: data.level,
-    }),
-  });
-
-  it('makes the very first account the site owner, later ones users', async () => {
-    expect((await service(creating(0)).auth.register(input, HOME)).user.level).toBe(UserLevel.ROOT);
-    expect((await service(creating(5)).auth.register(input, HOME)).user.level).toBe(UserLevel.USER);
+    register: async (data: { passwordHash: string }) => stored(data.passwordHash),
   });
 
   it('opens a session and stores only the hash of its token', async () => {
-    const { auth, sessions } = service(creating(1));
+    const { auth, sessions } = service(creating());
     const { token } = await auth.register(input, HOME);
     expect(sessions).toEqual([sha256(token)]);
   });
@@ -92,7 +84,7 @@ describe('AuthService.register', () => {
   it('refuses a registration over the limit before anything is stored', async () => {
     const limits = newLimits();
     for (let i = 0; i < 100; i++) limits.admitRegistration(HOME);
-    // Without registrationClash or create: calling either would fail.
+    // Without registrationClash or register: calling either would fail.
     const { auth } = service({}, limits);
     await expect(auth.register(input, HOME)).rejects.toThrow(TooManyRequestsError);
   });
@@ -101,7 +93,7 @@ describe('AuthService.register', () => {
     const limits = newLimits();
     const taken = service({ registrationClash: async () => 'email' }, limits).auth;
     for (let i = 0; i < 100; i++) await expect(taken.register(input, HOME)).rejects.toThrow(ConflictError);
-    await expect(service(creating(1), limits).auth.register(input, HOME)).resolves.toHaveProperty('token');
+    await expect(service(creating(), limits).auth.register(input, HOME)).resolves.toHaveProperty('token');
   });
 });
 
@@ -109,8 +101,7 @@ describe('AuthService.register at the same moment as another', () => {
   it('answers a duplicate the database refuses as already registered, not as a server error', async () => {
     const { auth } = service({
       registrationClash: async () => null,
-      count: async () => 1,
-      create: async () => {
+      register: async () => {
         throw Object.assign(new Error('Failed query'), {
           cause: Object.assign(new Error('duplicate key'), { code: '23505' }),
         });
@@ -136,17 +127,16 @@ describe('AuthService.login', () => {
     ).rejects.toThrow(UnauthorizedError);
   });
 
+  it('refuses a login whose password was changed while it was being checked', async () => {
+    const hash = await hashPassword('right');
+    const { auth } = service({ findByIdentifier: async () => stored(hash) }, newLimits(), openGate, undefined, true);
+    await expect(auth.login({ identifier: 'ann', password: 'right' }, HOME)).rejects.toThrow(UnauthorizedError);
+  });
+
   it('refuses banned accounts', async () => {
     const hash = await hashPassword('right');
     const banned = service({ findByIdentifier: async () => stored(hash, UserLevel.BANNED) }).auth;
     await expect(banned.login({ identifier: 'ann', password: 'right' }, HOME)).rejects.toThrow(ForbiddenError);
-  });
-
-  it('accepts a password hash from the PHP system and upgrades it', async () => {
-    const { auth, updates } = service({ findByIdentifier: async () => stored(LEGACY_SECRET) });
-    await expect(auth.login({ identifier: 'ann', password: 'secret' }, HOME)).resolves.toHaveProperty('token');
-    expect(updates).toHaveLength(1);
-    expect(String((updates[0]?.[1] as { passwordHash: string }).passwordHash)).toMatch(/^scrypt\$/);
   });
 
   it('refuses a login over the limit before looking the account up', async () => {
@@ -191,15 +181,24 @@ describe('AuthService.login', () => {
   });
 
   it('does not count logins that fail for a server error once the account is found', async () => {
-    // bcrypt allows 4 to 31 rounds, so checking a password against this fails.
-    let passwordHash = '$2y$99$92n.WHfZxBLEGhGmEcsOGOK4cUsxFRu4gGfFKrxhYd6o8NuoGySHu';
-    const { auth } = service({ findByIdentifier: async () => stored(passwordHash) });
+    const hash = await hashPassword('right');
+    let down = true;
+    // The account is found, but its hash cannot be read to check the password.
+    const { auth } = service({
+      findByIdentifier: async () => ({
+        ...stored(hash),
+        get passwordHash() {
+          if (down) throw new Error('connection lost');
+          return hash;
+        },
+      }),
+    });
     for (let i = 1; i <= 10; i++) {
       // Under both names, so that only the counts by the account's id could reach 10.
       const login = auth.login({ identifier: i % 2 ? 'ann' : 'ann@example.com', password: 'right' }, HOME);
-      await expect(login).rejects.toThrow('Illegal number of rounds');
+      await expect(login).rejects.toThrow('connection lost');
     }
-    passwordHash = await hashPassword('right');
+    down = false;
     await expect(auth.login({ identifier: 'ann', password: 'right' }, HOME)).resolves.toHaveProperty('token');
   });
 

@@ -22,9 +22,16 @@ export const isAdmin = (actor: Actor) => actor.level >= UserLevel.ADMIN;
  * Object-level access rule from the legacy system
  * (`User::testStisfyPermission`): the actor may access an object when they
  * own it, outrank its owner, or exceed the object's required level.
+ *
+ * An owner counts as at least an ordinary user: banning or unverifying an
+ * author must not open their hidden objects to everyone above that level.
  */
 export function satisfies(actor: Actor, owner: { id: number; level: number }, requiredLevel: number): boolean {
-  return (isLoggedIn(actor) && actor.id === owner.id) || actor.level > owner.level || actor.level > requiredLevel;
+  return (
+    (isLoggedIn(actor) && actor.id === owner.id) ||
+    actor.level > Math.max(owner.level, UserLevel.USER) ||
+    actor.level > requiredLevel
+  );
 }
 
 export function requireLogin(actor: Actor): void {

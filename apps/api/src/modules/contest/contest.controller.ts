@@ -2,7 +2,7 @@ import { Controller } from '@nestjs/common';
 import { Implement, implement } from '@orpc/nest';
 import { contract } from '@yato/contract';
 import type { Actor } from '../../common/actor.js';
-import { CurrentActor } from '../../common/auth.guard.js';
+import { ClientAddress, CurrentActor } from '../../common/auth.guard.js';
 import { OK } from '../../common/orpc.js';
 import { ContestService } from './contest.service.js';
 
@@ -13,7 +13,7 @@ export class ContestController {
   constructor(private readonly contests: ContestService) {}
 
   @Implement(contract.contest)
-  routes(@CurrentActor() actor: Actor) {
+  routes(@CurrentActor() actor: Actor, @ClientAddress() address: string) {
     return {
       list: os.list.handler(({ input }) => this.contests.list(input)),
       get: os.get.handler(({ input }) => this.contests.get(actor, input.id)),
@@ -23,7 +23,7 @@ export class ContestController {
         await this.contests.update(actor, id, patch);
         return OK;
       }),
-      register: os.register.handler(({ input }) => this.contests.register(actor, input.id, input.password)),
+      register: os.register.handler(({ input }) => this.contests.register(actor, input.id, input.password, address)),
       participants: os.participants.handler(({ input }) => this.contests.participants(actor, input.id)),
       setParticipant: os.setParticipant.handler(async ({ input }) => {
         await this.contests.setParticipant(actor, input.id, input.userId, input.state, input.note);

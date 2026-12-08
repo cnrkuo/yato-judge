@@ -130,13 +130,15 @@ export class AdminService {
         throw new ConflictError('This username is already taken');
       }
     }
-    await this.users.update(target.id, {
+    const patch = {
       ...(input.username === undefined ? {} : { username: input.username }),
       ...(input.nickname === undefined ? {} : { nickname: input.nickname }),
       ...(input.newPassword === undefined ? {} : { passwordHash: await hashPassword(input.newPassword) }),
       ...(input.allowedNetworks === undefined ? {} : { allowedNetworks: normalizeNetworks(input.allowedNetworks) }),
-    });
-    if (input.newPassword !== undefined) await this.sessions.deleteByUser(target.id);
+    };
+    // A new password ends every session of the account.
+    if (input.newPassword === undefined) await this.users.update(target.id, patch);
+    else await this.users.updateAndEndSessions(target.id, patch);
   }
 
   async listJudges(actor: Actor) {

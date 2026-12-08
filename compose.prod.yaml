@@ -67,6 +67,9 @@ services:
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-256}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      # Unset, TRUSTED_PROXIES also covers a reverse proxy on the Docker host,
+      # but only while the port below is published on loopback.
+      PUBLISHED_ADDRESS: ${WEB_BIND:-127.0.0.1}
     ports: ["${WEB_BIND:-127.0.0.1}:${WEB_PORT:-3000}:3000"]
     depends_on:
       api: { condition: service_healthy }

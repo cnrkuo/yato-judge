@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { UserLevel } from '@yato/contract';
 import { type Actor, GUEST, toActor } from '../../common/actor.js';
-import { hashPassword, isLegacyHash, randomToken, sha256, verifyPassword } from '../../common/crypto.js';
+import { hashPassword, randomToken, sha256, verifyPassword } from '../../common/crypto.js';
 import { isUniqueViolation } from '../../common/database-errors.js';
 import { ConflictError, ForbiddenError, TooManyRequestsError, UnauthorizedError } from '../../common/errors.js';
 import { config } from '../../config.js';
@@ -28,13 +28,10 @@ export class AuthService {
       const taken = await this.users.registrationClash(input.email, input.username);
       if (taken) throw new ConflictError(`This ${taken} is already registered`);
 
-      // The very first account becomes the site owner.
-      const level = (await this.users.count()) === 0 ? UserLevel.ROOT : UserLevel.USER;
-      user = await this.users.create({
+      user = await this.users.register({
         email: input.email,
         username: input.username,
         passwordHash: await hashPassword(input.password),
-        level,
       });
     } catch (error) {
       // No account was made, so the registration does not count.
@@ -71,10 +68,6 @@ export class AuthService {
     if (!(await this.gate.check(user, address))) {
       throw new ForbiddenError('This account can only be used from its assigned computer.');
     }
-    // Accounts from the PHP system upgrade to the current scheme on first login.
-    if (isLegacyHash(user.passwordHash)) {
-      await this.users.update(user.id, { passwordHash: await hashPassword(input.password) });
-    }
     return this.openSession(user);
   }
 
@@ -98,7 +91,9 @@ export class AuthService {
   private async openSession(user: UserRow) {
     const token = randomToken();
     const expiresAt = new Date(Date.now() + config.sessionTtlDays * MS_PER_DAY);
-    await this.sessions.create(sha256(token), user.id, expiresAt);
+    if (!(await this.sessions.create(sha256(token), user, expiresAt))) {
+      throw new UnauthorizedError('Your password has just been changed; log in with the new one');
+    }
     void this.sessions.deleteExpired().catch(() => undefined);
     return { token, user: toActor(user) };
   }

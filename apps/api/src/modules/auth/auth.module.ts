@@ -16,6 +16,6 @@ import { IpGate } from './ip-gate.js';
     { provide: RateLimiter, useFactory: () => new RateLimiter() },
     { provide: ACCOUNT_LIMITER, useFactory: () => new RateLimiter() },
   ],
-  exports: [AuthService, IpGate],
+  exports: [AuthService, AuthLimits, IpGate],
 })
 export class AuthModule {}

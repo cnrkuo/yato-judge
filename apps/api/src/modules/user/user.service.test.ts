@@ -1,8 +1,17 @@
+import { Logger } from '@nestjs/common';
 import { Verdict } from '@yato/contract';
-import { describe, expect, it } from 'vitest';
-import { hashPassword } from '../../common/crypto.js';
-import { ForbiddenError, NotFoundError, UnauthorizedError } from '../../common/errors.js';
+import { describe, expect, it, vi } from 'vitest';
+import { hashPassword, sha256 } from '../../common/crypto.js';
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  TooManyRequestsError,
+  UnauthorizedError,
+} from '../../common/errors.js';
+import { RateLimiter } from '../../common/rate-limiter.js';
 import { fake, guest, user } from '../../testing/fixtures.js';
+import { AuthLimits } from '../auth/auth-limits.js';
 import type { SubmissionRepository } from '../submission/submission.repository.js';
 import type { UserPatch, UserRepository } from './user.repository.js';
 import { UserService } from './user.service.js';
@@ -21,6 +30,7 @@ const stored = {
 
 function service(users: Partial<Record<keyof UserRepository, unknown>> = {}) {
   const patches: UserPatch[] = [];
+  const passwordChanges: unknown[][] = [];
   const users_ = fake<UserRepository>({
     findById: async () => stored,
     findByUsername: async (username: string) =>
@@ -30,6 +40,7 @@ function service(users: Partial<Record<keyof UserRepository, unknown>> = {}) {
       return { ...stored, ...patch };
     },
     usernameTaken: async () => false,
+    updateAndEndSessions: async (...args: unknown[]) => passwordChanges.push(args) > 0,
     ...users,
   });
   const submissions = fake<SubmissionRepository>({
@@ -41,22 +52,23 @@ function service(users: Partial<Record<keyof UserRepository, unknown>> = {}) {
         [3, Verdict.AC],
       ]),
   });
-  return { service: new UserService(users_, submissions), patches };
+  const limits = new AuthLimits(new RateLimiter(), new RateLimiter());
+  return { service: new UserService(users_, submissions, limits), patches, passwordChanges };
 }
 
 describe('UserService.getProfile', () => {
   it('shows the self-introduction as written and the solved and tried problems in order', async () => {
-    const profile = await service().service.getProfile(stored.username.toUpperCase());
+    const profile = await service().service.getProfile(guest, stored.username.toUpperCase());
     expect(profile.introduction).toBe(stored.introduction);
     expect(profile.stats).toEqual({ submissions: 3, accepted: 1, solvedProblemIds: [3, 7], triedProblemIds: [2] });
   });
 
   it('is found by username, not by id', async () => {
-    await expect(service().service.getProfile(String(stored.id))).rejects.toThrow(NotFoundError);
+    await expect(service().service.getProfile(guest, String(stored.id))).rejects.toThrow(NotFoundError);
   });
 
   it("falls back to the e-mail's Gravatar without an avatar", async () => {
-    const { avatarUrl } = await service().service.getProfile(stored.username);
+    const { avatarUrl } = await service().service.getProfile(guest, stored.username);
     // md5 of the trimmed, lower-cased address
     expect(avatarUrl).toMatch(/^https:\/\/www\.gravatar\.com\/avatar\/[0-9a-f]{32}\?d=identicon&s=200$/);
   });
@@ -78,11 +90,37 @@ describe('UserService.updateProfile', () => {
 });
 
 describe('UserService.changePassword', () => {
-  it('needs the old password', async () => {
-    const withPassword = { ...stored, passwordHash: await hashPassword('old-secret') };
-    const { service: users, patches } = service({ findById: async () => withPassword });
-    await expect(users.changePassword(user, 'wrong', 'new-secret')).rejects.toThrow(ForbiddenError);
-    await users.changePassword(user, 'old-secret', 'new-secret');
-    expect(patches[0]).toHaveProperty('passwordHash');
+  const withPassword = async (users: Partial<Record<keyof UserRepository, unknown>> = {}) => {
+    const account = { ...stored, passwordHash: await hashPassword('old-secret') };
+    return { ...service({ findById: async () => account, ...users }), account };
+  };
+  const here = { token: 'token', address: '203.0.113.7' };
+  const right = { oldPassword: 'old-secret', newPassword: 'new-secret' };
+  const wrong = { oldPassword: 'wrong', newPassword: 'new-secret' };
+
+  it('needs the old password, and ends no session without it', async () => {
+    const { service: users, passwordChanges } = await withPassword();
+    await expect(users.changePassword(user, wrong, here)).rejects.toThrow(ForbiddenError);
+    expect(passwordChanges).toEqual([]);
+  });
+
+  it('ends every session but the one changing the password', async () => {
+    const { service: users, passwordChanges, account } = await withPassword();
+    await users.changePassword(user, right, here);
+    const guard = { keepTokenHash: sha256('token'), ifPasswordHash: account.passwordHash };
+    expect(passwordChanges).toEqual([[user.id, { passwordHash: expect.any(String) }, guard]]);
+  });
+
+  it('says so when another change got there first', async () => {
+    const { service: users } = await withPassword({ updateAndEndSessions: async () => false });
+    await expect(users.changePassword(user, right, here)).rejects.toThrow(ConflictError);
+  });
+
+  it('stops listening after too many wrong passwords, even to the right one', async () => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const { service: users, passwordChanges } = await withPassword();
+    for (let i = 0; i < 10; i++) await expect(users.changePassword(user, wrong, here)).rejects.toThrow(ForbiddenError);
+    await expect(users.changePassword(user, right, here)).rejects.toThrow(TooManyRequestsError);
+    expect(passwordChanges).toEqual([]);
   });
 });

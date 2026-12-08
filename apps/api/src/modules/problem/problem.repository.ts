@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { UserLevel } from '@yato/contract';
 import { and, asc, count, desc, eq, gt, ilike, inArray, notInArray, or, type SQL, sql } from 'drizzle-orm';
 import type { Actor } from '../../common/actor.js';
 import { likePattern } from '../../common/like.js';
@@ -24,7 +25,7 @@ export interface ProblemWithOwner {
 export function visibleTo(actor: Actor): SQL {
   return or(
     eq(problems.ownerId, actor.id),
-    gt(sql`${actor.level}`, users.level),
+    gt(sql`${actor.level}`, sql`greatest(${users.level}, ${UserLevel.USER})`),
     gt(sql`${actor.level}`, problems.contentAccess),
   )!;
 }

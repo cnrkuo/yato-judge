@@ -284,7 +284,7 @@ describe('SubmissionRepository statistics', () => {
     ] as const) {
       await insertSubmission(db(), { problemId: problem.id, userId, verdict });
     }
-    expect((await repository().countersFor([problem.id])).get(problem.id)).toEqual({
+    expect((await repository().countersFor(guest, [problem.id])).get(problem.id)).toEqual({
       problemId: problem.id,
       submissions: 4,
       accepted: 3,
@@ -301,7 +301,7 @@ describe('SubmissionRepository statistics', () => {
     await insertSubmission(db(), { problemId: unsolved.id, userId: author.id, verdict: Verdict.TLE });
     await insertSubmission(db(), { problemId: pending.id, userId: author.id, verdict: Verdict.Q });
 
-    expect(await repository().bestVerdicts(author.id)).toEqual(
+    expect(await repository().bestVerdicts(guest, author.id)).toEqual(
       new Map([
         [problem.id, Verdict.AC],
         [unsolved.id, Verdict.TLE],
@@ -313,7 +313,7 @@ describe('SubmissionRepository statistics', () => {
     const { author, problem } = await authorWithProblem();
     await insertSubmission(db(), { problemId: problem.id, userId: author.id, verdict: Verdict.AC });
     await insertSubmission(db(), { problemId: problem.id, userId: author.id, verdict: Verdict.RE });
-    expect(await repository().totalsOfUser(author.id)).toEqual({ submissions: 2, accepted: 1 });
+    expect(await repository().totalsOfUser(guest, author.id)).toEqual({ submissions: 2, accepted: 1 });
   });
 
   it("counts a problem's submissions by verdict, in verdict order", async () => {
@@ -321,7 +321,7 @@ describe('SubmissionRepository statistics', () => {
     for (const verdict of [Verdict.WA, Verdict.AC, Verdict.WA]) {
       await insertSubmission(db(), { problemId: problem.id, userId: author.id, verdict });
     }
-    expect(await repository().verdictHistogram(problem.id)).toEqual([
+    expect(await repository().verdictHistogram(guest, problem.id)).toEqual([
       { verdict: Verdict.AC, count: 1 },
       { verdict: Verdict.WA, count: 2 },
     ]);
@@ -337,7 +337,7 @@ describe('SubmissionRepository statistics', () => {
     const tie = await accepted(1, 100);
     await insertSubmission(db(), { problemId: problem.id, userId: author.id, verdict: Verdict.WA, timeMs: 0 });
 
-    const ranked = await repository().fastestAccepted(problem.id, 10);
+    const ranked = await repository().fastestAccepted(guest, problem.id, 10);
     expect(ranked.map((row) => row.id)).toEqual([lean.id, tie.id, heavy.id, slow.id]);
   });
 });
@@ -352,14 +352,16 @@ describe('SubmissionRepository.forScoreboard', () => {
     await insertSubmission(db(), { problemId: problem.id, userId: author.id, createdAt: end });
     await insertSubmission(db(), { problemId: problem.id, userId: outsider.id, createdAt: noon });
 
-    const rows = await repository().forScoreboard([problem.id], [author.id], noon, end, []);
+    const rows = await repository().forScoreboard(guest, [problem.id], [author.id], noon, end, []);
     expect(rows.map((row) => row.id)).toEqual([first.id, second.id]);
   });
 
   it('leaves out languages the contest does not allow', async () => {
     const { author, problem } = await authorWithProblem();
     await insertSubmission(db(), { problemId: problem.id, userId: author.id, createdAt: noon, language: 'py3' });
-    const rows = await repository().forScoreboard([problem.id], [author.id], noon, minutesFrom(noon, 60), ['cpp']);
+    const rows = await repository().forScoreboard(guest, [problem.id], [author.id], noon, minutesFrom(noon, 60), [
+      'cpp',
+    ]);
     expect(rows).toEqual([]);
   });
 });

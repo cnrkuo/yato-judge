@@ -59,6 +59,7 @@ function service(
 ) {
   const published: [string, unknown][] = [];
   const filters: SubmissionFilter[] = [];
+  const freeze = { held: false };
   // The submission slot, as the users table would keep it (one user here).
   const slot = {
     last: undefined as Date | undefined,
@@ -94,6 +95,7 @@ function service(
       },
       findSummary: async () => summary,
       findById: async () => row,
+      heldByFreeze: async () => freeze.held,
       reserveId: async () => 77,
       requeue: async () => [5, 6],
       list: async (_actor: unknown, filter: SubmissionFilter) => {
@@ -126,7 +128,7 @@ function service(
       push: async (submissionId: number) => void published.push([Queue.JUDGE, { submissionId }]),
     }),
   );
-  return { submissions, published, filters, slot, contest };
+  return { submissions, published, filters, slot, contest, freeze };
 }
 const publicCode = { contentAccess: AccessLevel.OPEN, codeviewAccess: AccessLevel.OPEN };
 const privateCode = { contentAccess: AccessLevel.OPEN, codeviewAccess: AccessLevel.HIDDEN };
@@ -372,6 +374,14 @@ describe('SubmissionService.get', () => {
     expect(await service(publicCode).submissions.get(user, 5)).toMatchObject({ canInspectTestdata: false });
   });
 
+  it('refuses others a submission the scoreboard freeze holds back, but not its author or administrators', async () => {
+    const { submissions, freeze } = service(publicCode);
+    freeze.held = true;
+    await expect(submissions.get(stranger, 5)).rejects.toThrow(/scoreboard freeze/);
+    await expect(submissions.get(user, 5)).resolves.toMatchObject({ verdict: summary.verdict });
+    await expect(submissions.get(admin, 5)).resolves.toMatchObject({ verdict: summary.verdict });
+  });
+
   it("shows contest participants each other's results (the scoreboard links them), but not the code", async () => {
     const contestOnly = { contentAccess: AccessLevel.HIDDEN, codeviewAccess: AccessLevel.HIDDEN };
     const seen = await service(contestOnly, true, true).submissions.get(stranger, 5);
@@ -447,6 +457,7 @@ describe('SubmissionService.watch', () => {
       fake<SubmissionRepository>({
         findSummary: async () => ({ ...summary, verdict: state.verdict }),
         findById: async () => ({ ...state }),
+        heldByFreeze: async () => false,
       }),
       fake<ProblemRepository>({ findById: async () => ({ problem: publicCode, owner }) }),
       fake<ProblemService>({

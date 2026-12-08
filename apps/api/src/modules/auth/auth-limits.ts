@@ -17,13 +17,21 @@ const FAILED_LOGINS_PER_ACCOUNT: RateRule = { limit: 100, windowMs: 60 * MINUTE 
  * address can cause, yet admits a classroom behind a single address.
  */
 const LOGINS_PER_ADDRESS: RateRule = { limit: 300, windowMs: 10 * MINUTE };
+/** Wrong passwords of one contest by one account. */
+const WRONG_CONTEST_PASSWORDS_PER_ACCOUNT: RateRule = { limit: 10, windowMs: 15 * MINUTE };
+/**
+ * Wrong passwords of one contest from one address, whatever the account:
+ * throwaway accounts add no tries, yet a classroom's typos fit.
+ */
+const WRONG_CONTEST_PASSWORDS_PER_ADDRESS: RateRule = { limit: 100, windowMs: 60 * MINUTE };
 /** Accounts registered from one address. */
 const REGISTRATIONS_PER_ADDRESS: RateRule = { limit: 100, windowMs: 60 * MINUTE };
 
 /**
- * The `RateLimiter` that counts failed logins by account id. Only logins to
- * existing accounts reach it, so names made up by anyone cannot push those
- * counts out of it.
+ * The `RateLimiter` that counts by account id: failed logins, and wrong
+ * passwords (their own or a contest's) from those logged in. Only existing
+ * accounts reach it, so names made up by anyone cannot push those counts out
+ * of it.
  */
 export const ACCOUNT_LIMITER = Symbol('ACCOUNT_LIMITER');
 
@@ -161,6 +169,69 @@ export class AuthLimits {
   }
 
   /**
+   * Counts a try at the current password before it is changed, provisionally
+   * as a wrong one; throws when a limit is reached. The limits are those of
+   * logins but counted apart. The one per address matters most: whoever holds
+   * a stolen session must not keep the owner from changing the password.
+   */
+  admitPasswordChange(address: string, accountId: number): void {
+    const change = passwordKeys(address, accountId);
+    this.admit(
+      this.accounts,
+      [
+        {
+          name: 'wrong passwords per address and account',
+          key: change.failuresHere,
+          rule: FAILED_LOGINS_PER_ADDRESS_AND_ACCOUNT,
+        },
+        { name: 'wrong passwords per account', key: change.failures, rule: FAILED_LOGINS_PER_ACCOUNT },
+        { name: 'password changes per address', key: change.tries, rule: LOGINS_PER_ADDRESS },
+      ],
+      `a password change of account #${accountId} from ${change.client}`,
+      attemptRefused,
+    );
+  }
+
+  /** The current password was right: clears and takes back what `admitPasswordChange` counted as wrong. */
+  passwordChangeSucceeded(address: string, accountId: number): void {
+    const change = passwordKeys(address, accountId);
+    this.accounts.reset(change.failuresHere);
+    this.accounts.forgive(change.failures);
+  }
+
+  /**
+   * Counts a try at a contest's registration password, provisionally as a
+   * wrong one; throws when a limit is reached.
+   */
+  admitContestPassword(address: string, accountId: number, contestId: number): void {
+    const guess = contestKeys(address, accountId, contestId);
+    this.admit(
+      this.accounts,
+      [
+        {
+          name: 'wrong contest passwords per account',
+          key: guess.byAccount,
+          rule: WRONG_CONTEST_PASSWORDS_PER_ACCOUNT,
+        },
+        {
+          name: 'wrong contest passwords per address',
+          key: guess.byAddress,
+          rule: WRONG_CONTEST_PASSWORDS_PER_ADDRESS,
+        },
+      ],
+      `a registration for contest #${contestId} by account #${accountId} from ${guess.client}`,
+      attemptRefused,
+    );
+  }
+
+  /** The contest password was right: takes back what `admitContestPassword` counted as wrong. */
+  contestPasswordSucceeded(address: string, accountId: number, contestId: number): void {
+    const guess = contestKeys(address, accountId, contestId);
+    this.accounts.reset(guess.byAccount);
+    this.accounts.forgive(guess.byAddress);
+  }
+
+  /**
    * Counts the attempt on every counter, unless some of them were already at
    * their limit: then it is refused and counted only on those. The message
    * names the longest wait among them: only then could the attempt go through.
@@ -211,8 +282,33 @@ function accountKeys(address: string, accountId: number) {
   };
 }
 
+/** The keys a try at the current password is counted under, in `ACCOUNT_LIMITER`. */
+function passwordKeys(address: string, accountId: number) {
+  const client = addressKey(address);
+  return {
+    client,
+    failuresHere: JSON.stringify(['wrong passwords', client, accountId]),
+    failures: JSON.stringify(['wrong passwords', accountId]),
+    tries: JSON.stringify(['password changes', client]),
+  };
+}
+
+/** The keys a try at a contest password is counted under, in `ACCOUNT_LIMITER`. */
+function contestKeys(address: string, accountId: number, contestId: number) {
+  const client = addressKey(address);
+  return {
+    client,
+    byAccount: JSON.stringify(['contest password', contestId, accountId]),
+    byAddress: JSON.stringify(['contest password', contestId, client]),
+  };
+}
+
 function registrationsKey(client: string): string {
   return JSON.stringify(['registrations', client]);
+}
+
+function attemptRefused(wait: string): string {
+  return `Too many attempts; try again in ${wait}.`;
 }
 
 function loginRefused(wait: string): string {

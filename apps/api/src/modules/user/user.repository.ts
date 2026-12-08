@@ -1,9 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { UserLevel } from '@yato/contract';
 import { and, count, eq, ilike, inArray, ne, or, sql } from 'drizzle-orm';
 import { likePattern } from '../../common/like.js';
 import { offsetOf, type PageInput } from '../../common/pagination.js';
 import { type Database, DB } from '../../database/database.module.js';
-import { users } from '../../database/schema.js';
+import { sessions, users } from '../../database/schema.js';
 
 export type UserRow = typeof users.$inferSelect;
 export type NewUser = Pick<UserRow, 'email' | 'username' | 'passwordHash' | 'level'> &
@@ -71,19 +72,55 @@ export class UserRepository {
     return row !== undefined;
   }
 
-  async count(): Promise<number> {
-    const [row] = await this.db.select({ n: count() }).from(users);
-    return row?.n ?? 0;
-  }
-
-  async create(data: NewUser): Promise<UserRow> {
-    const [row] = await this.db.insert(users).values(data).returning();
-    return row!;
+  /**
+   * Creates a self-registered account; the very first one becomes the site
+   * owner. Registrations take a lock for this, so of several that arrive at an
+   * empty table only one finds it empty.
+   */
+  async register(data: Omit<NewUser, 'level'>): Promise<UserRow> {
+    return this.db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext('users.register'))`);
+      const [anyone] = await tx.select({ id: users.id }).from(users).limit(1);
+      const level = anyone ? UserLevel.USER : UserLevel.ROOT;
+      const [row] = await tx
+        .insert(users)
+        .values({ ...data, level })
+        .returning();
+      return row!;
+    });
   }
 
   async update(id: number, patch: UserPatch): Promise<UserRow | undefined> {
     const [row] = await this.db.update(users).set(patch).where(eq(users.id, id)).returning();
     return row;
+  }
+
+  /**
+   * Saves a change that must shut other sessions out, such as a new password,
+   * and ends the user's sessions, all but the one with `keepTokenHash`. In one
+   * transaction: the change never stands with the old sessions still open.
+   *
+   * With `ifPasswordHash`, does neither unless that is still the stored hash,
+   * so of two changes made from the same password only one goes through.
+   * Returns whether the change was saved.
+   */
+  async updateAndEndSessions(
+    id: number,
+    patch: UserPatch,
+    { keepTokenHash, ifPasswordHash }: { keepTokenHash?: string; ifPasswordHash?: string } = {},
+  ): Promise<boolean> {
+    return this.db.transaction(async (tx) => {
+      const [saved] = await tx
+        .update(users)
+        .set(patch)
+        .where(and(eq(users.id, id), ifPasswordHash ? eq(users.passwordHash, ifPasswordHash) : undefined))
+        .returning({ id: users.id });
+      if (!saved) return false;
+      await tx
+        .delete(sessions)
+        .where(and(eq(sessions.userId, id), keepTokenHash ? ne(sessions.tokenHash, keepTokenHash) : undefined));
+      return true;
+    });
   }
 
   /** Creates every account in one transaction: all of them, or none. */

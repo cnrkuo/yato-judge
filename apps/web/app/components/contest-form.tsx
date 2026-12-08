@@ -120,7 +120,7 @@ export function ContestForm({
             </Field>
             <Field
               label="Scoreboard freeze (minutes before the end)"
-              hint="0 leaves the board open until the contest ends. A frozen board stays frozen afterwards; set this to 0 to publish the final standings.">
+              hint="0 leaves the board open until the contest ends. A frozen board stays frozen afterwards, and others cannot see results from the frozen period anywhere; set this to 0 to publish the final standings.">
               <input type="number" name="freezeMin" min={0} defaultValue={Math.round(values.freezeSec / 60)} />
             </Field>
             <Field

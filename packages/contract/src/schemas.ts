@@ -672,7 +672,8 @@ export const BoardSchema = BoardHeaderSchema.merge({
   canManage: 'boolean',
   /** Whether the viewer may add themselves to the board. */
   canJoin: 'boolean',
-  problems: type({ problemId: 'number.integer', title: 'string', note: 'string' }).array(),
+  /** `title` is null for a problem the viewer may not see: boards are public. */
+  problems: type({ problemId: 'number.integer', title: 'string | null', note: 'string' }).array(),
   /** Sorted by total score, best first. */
   rows: type({
     user: UserRefSchema,
