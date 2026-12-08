@@ -17,7 +17,7 @@ export interface BuildInfo {
 export const versionOfTag = (tag: string | null): string => /^v(\d+\.\d+\.\d+)$/.exec(tag ?? '')?.[1] ?? '0.0.0';
 
 /** Output of `git <args>`, or null when git or the repository is not there. */
-function runGit(args: string): string | null {
+export function runGit(args: string): string | null {
   try {
     return (
       execFileSync('git', args.split(' '), { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || null

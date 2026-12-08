@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildInfo, versionOfTag } from './build-info.server';
+import { buildInfo, runGit, versionOfTag } from './build-info.server';
 
 describe('versionOfTag', () => {
   it('reads a release tag', () => {
@@ -36,5 +36,12 @@ describe('buildInfo', () => {
 
   it('shows 0.0.0 and no commit without either', () => {
     expect(buildInfo({ YATO_VERSION: '', YATO_COMMIT: '' }, git({}))).toEqual({ version: '0.0.0', commit: null });
+  });
+});
+
+describe('runGit', () => {
+  it('is null when git prints nothing or fails', () => {
+    expect(runGit('tag --list no-such-tag-anywhere')).toBeNull();
+    expect(runGit('no-such-command')).toBeNull();
   });
 });
