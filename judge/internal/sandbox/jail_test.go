@@ -171,6 +171,14 @@ func TestRun_WritingPastTheOutputLimit_IsAnOutputLimit(t *testing.T) {
 	}
 }
 
+func TestRun_PythonWritingPastTheOutputLimit_IsAnOutputLimit(t *testing.T) {
+	// Python ignores SIGXFSZ, so the write fails and it exits with an error.
+	j := newJail(t)
+	if result := j.run(j.python("print('x' * (2 << 20))")); result.Status != sandbox.OutputLimit {
+		t.Errorf("result %+v", result)
+	}
+}
+
 // useMemory touches mb MiB at once, under a 128 MiB limit.
 func (j *jail) useMemory(mb int) sandbox.Result {
 	spec := j.shell("exec python3 -c 'b = bytearray(" + strconv.Itoa(mb) + " * 1024 * 1024); print(len(b))'")

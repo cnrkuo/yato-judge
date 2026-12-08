@@ -227,7 +227,25 @@ func solutionPolicy() string {
 
 // mib is kb in whole MiB, rounded up, at least 1.
 func mib(kb int64) string {
-	return strconv.FormatInt(max(1, (kb+1023)/1024), 10)
+	return strconv.FormatInt(wholeMiB(kb), 10)
+}
+
+// wholeMiB is kb rounded up to whole MiB, at least one.
+func wholeMiB(kb int64) int64 { return max(1, (kb+1023)/1024) }
+
+// filledOutput says whether a file the run's stdout or stderr went to is
+// as large as the output limit lets it be: the program was cut off there.
+func filledOutput(spec RunSpec) bool {
+	limit := wholeMiB(spec.Limits.OutputKb) << 20
+	for _, path := range []string{spec.Stdout, spec.Stderr} {
+		if path == "" {
+			continue
+		}
+		if info, err := os.Stat(path); err == nil && info.Size() >= limit {
+			return true
+		}
+	}
+	return false
 }
 
 // seconds is ms in whole seconds, rounded up, plus one: rlimits and nsjail's
@@ -356,8 +374,11 @@ func parseReport(text string) (report, bool) {
 	return report{syscall.WaitStatus(numbers[0]), numbers[1]/1000 + numbers[2]/1000, numbers[3]}, true
 }
 
-// classify judges a run the init reported on: usage against the limits, then how it ended.
-func classify(r report, limits Limits, timedOut, memoryCgroup bool) Result {
+// classify judges a run the init reported on: usage against the limits, then
+// how it ended. outputFull says its output reached the limit: a program that
+// then fails ran into it, even without dying of SIGXFSZ (Python ignores the
+// signal, so its write fails instead and it exits with an error).
+func classify(r report, limits Limits, timedOut, memoryCgroup, outputFull bool) Result {
 	result := Result{CPUMs: r.cpuMs, MemoryKb: r.memoryKb}
 	if r.status.Exited() {
 		result.ExitCode = r.status.ExitStatus()
@@ -370,7 +391,7 @@ func classify(r report, limits Limits, timedOut, memoryCgroup bool) Result {
 		result.Status = TimeLimit
 	case result.MemoryKb > limits.MemoryKb:
 		result.Status = MemoryLimit
-	case result.Signal == syscall.SIGXFSZ:
+	case result.Signal == syscall.SIGXFSZ || outputFull && (r.status.Signaled() || result.ExitCode != 0):
 		result.Status = OutputLimit
 	case result.Signal == syscall.SIGSYS:
 		result.Status = Restricted
@@ -552,7 +573,7 @@ func (s *Sandbox) Run(spec RunSpec) Result {
 	_ = logRead.SetReadDeadline(deadline)
 	var result Result
 	if r, ok := parseReport(<-statusText); ok {
-		result = classify(r, spec.Limits, timedOut, s.settings.MemoryCgroup != nil)
+		result = classify(r, spec.Limits, timedOut, s.settings.MemoryCgroup != nil, filledOutput(spec))
 	} else {
 		killed := command.ProcessState.ExitCode() == killedStatus
 		result = classifyUnreported(killed, timedOut, <-logText, spec.Limits, s.settings.MemoryCgroup != nil)

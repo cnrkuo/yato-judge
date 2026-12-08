@@ -167,24 +167,30 @@ func TestClassify_Report_IsJudgedAgainstTheLimitsInOrder(t *testing.T) {
 		timedOut     bool
 		memoryCgroup bool
 		want         Status
+		outputFull   bool
 	}{
-		{"clean exit", report{exited(0), 100, 1000}, false, false, Exited},
-		{"wall clock", report{exited(0), 100, 1000}, true, false, TimeLimit},
-		{"wall clock before memory", report{exited(0), 100, 900000}, true, false, TimeLimit},
-		{"CPU over the limit", report{exited(0), 1501, 1000}, false, false, TimeLimit},
-		{"SIGXCPU", report{signaled(syscall.SIGXCPU), 100, 1000}, false, false, TimeLimit},
-		{"peak memory", report{exited(0), 100, 262145}, false, false, MemoryLimit},
-		{"memory before output", report{signaled(syscall.SIGXFSZ), 100, 262145}, false, false, MemoryLimit},
-		{"SIGXFSZ", report{signaled(syscall.SIGXFSZ), 100, 1000}, false, false, OutputLimit},
-		{"SIGSYS", report{signaled(syscall.SIGSYS), 100, 1000}, false, false, Restricted},
-		{"SIGKILL near the CPU limit", report{signaled(syscall.SIGKILL), 500, 1000}, false, true, TimeLimit},
-		{"SIGKILL with a cgroup", report{signaled(syscall.SIGKILL), 499, 1000}, false, true, MemoryLimit},
-		{"SIGKILL without a cgroup", report{signaled(syscall.SIGKILL), 499, 1000}, false, false, Signaled},
-		{"crash", report{signaled(syscall.SIGSEGV), 100, 1000}, false, true, Signaled},
-		{"failure", report{exited(3), 100, 1000}, false, false, Exited},
+		{"clean exit", report{exited(0), 100, 1000}, false, false, Exited, false},
+		{"wall clock", report{exited(0), 100, 1000}, true, false, TimeLimit, false},
+		{"wall clock before memory", report{exited(0), 100, 900000}, true, false, TimeLimit, false},
+		{"CPU over the limit", report{exited(0), 1501, 1000}, false, false, TimeLimit, false},
+		{"SIGXCPU", report{signaled(syscall.SIGXCPU), 100, 1000}, false, false, TimeLimit, false},
+		{"peak memory", report{exited(0), 100, 262145}, false, false, MemoryLimit, false},
+		{"memory before output", report{signaled(syscall.SIGXFSZ), 100, 262145}, false, false, MemoryLimit, false},
+		{"SIGXFSZ", report{signaled(syscall.SIGXFSZ), 100, 1000}, false, false, OutputLimit, false},
+		{"SIGSYS", report{signaled(syscall.SIGSYS), 100, 1000}, false, false, Restricted, false},
+		{"SIGKILL near the CPU limit", report{signaled(syscall.SIGKILL), 500, 1000}, false, true, TimeLimit, false},
+		{"SIGKILL with a cgroup", report{signaled(syscall.SIGKILL), 499, 1000}, false, true, MemoryLimit, false},
+		{"SIGKILL without a cgroup", report{signaled(syscall.SIGKILL), 499, 1000}, false, false, Signaled, false},
+		{"crash", report{signaled(syscall.SIGSEGV), 100, 1000}, false, true, Signaled, false},
+		{"failure", report{exited(3), 100, 1000}, false, false, Exited, false},
+		// Python ignores SIGXFSZ: its write fails, and it exits with an error.
+		{"failure with the output full", report{exited(1), 100, 1000}, false, false, OutputLimit, true},
+		{"crash with the output full", report{signaled(syscall.SIGABRT), 100, 1000}, false, false, OutputLimit, true},
+		{"clean exit with the output full", report{exited(0), 100, 1000}, false, false, Exited, true},
+		{"memory before a full output", report{exited(1), 100, 262145}, false, false, MemoryLimit, true},
 	}
 	for _, c := range cases {
-		if got := classify(c.report, limits, c.timedOut, c.memoryCgroup).Status; got != c.want {
+		if got := classify(c.report, limits, c.timedOut, c.memoryCgroup, c.outputFull).Status; got != c.want {
 			t.Errorf("%s: status %d, want %d", c.name, got, c.want)
 		}
 	}
@@ -192,8 +198,8 @@ func TestClassify_Report_IsJudgedAgainstTheLimitsInOrder(t *testing.T) {
 
 func TestClassify_Report_KeepsTheUsageExitCodeAndSignal(t *testing.T) {
 	got := []Result{
-		classify(report{exited(3), 120, 3400}, limits, false, false),
-		classify(report{signaled(syscall.SIGSEGV), 0, 0}, limits, false, false),
+		classify(report{exited(3), 120, 3400}, limits, false, false, false),
+		classify(report{signaled(syscall.SIGSEGV), 0, 0}, limits, false, false, false),
 	}
 	want := []Result{
 		{Status: Exited, ExitCode: 3, CPUMs: 120, MemoryKb: 3400},
