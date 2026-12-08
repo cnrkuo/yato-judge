@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { UserLevel } from '@yato/contract';
 import { and, count, eq, ilike, inArray, ne, or, sql } from 'drizzle-orm';
 import { likePattern } from '../../common/like.js';
 import { offsetOf, type PageInput } from '../../common/pagination.js';
@@ -71,14 +72,22 @@ export class UserRepository {
     return row !== undefined;
   }
 
-  async count(): Promise<number> {
-    const [row] = await this.db.select({ n: count() }).from(users);
-    return row?.n ?? 0;
-  }
-
-  async create(data: NewUser): Promise<UserRow> {
-    const [row] = await this.db.insert(users).values(data).returning();
-    return row!;
+  /**
+   * Creates a self-registered account; the very first one becomes the site
+   * owner. Registrations take a lock for this, so of several that arrive at an
+   * empty table only one finds it empty.
+   */
+  async register(data: Omit<NewUser, 'level'>): Promise<UserRow> {
+    return this.db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext('users.register'))`);
+      const [anyone] = await tx.select({ id: users.id }).from(users).limit(1);
+      const level = anyone ? UserLevel.USER : UserLevel.ROOT;
+      const [row] = await tx
+        .insert(users)
+        .values({ ...data, level })
+        .returning();
+      return row!;
+    });
   }
 
   async update(id: number, patch: UserPatch): Promise<UserRow | undefined> {

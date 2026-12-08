@@ -28,13 +28,10 @@ export class AuthService {
       const taken = await this.users.registrationClash(input.email, input.username);
       if (taken) throw new ConflictError(`This ${taken} is already registered`);
 
-      // The very first account becomes the site owner.
-      const level = (await this.users.count()) === 0 ? UserLevel.ROOT : UserLevel.USER;
-      user = await this.users.create({
+      user = await this.users.register({
         email: input.email,
         username: input.username,
         passwordHash: await hashPassword(input.password),
-        level,
       });
     } catch (error) {
       // No account was made, so the registration does not count.

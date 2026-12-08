@@ -61,7 +61,22 @@ describe('UserRepository.createMany', () => {
   it('creates none of the accounts when one cannot be created', async () => {
     await insertUser(db(), { username: 'taken' });
     await expect(repository().createMany([newUser('fresh'), newUser('taken', 'other@example.com')])).rejects.toThrow();
-    expect(await repository().count()).toBe(1);
+    expect(await repository().findByUsername('fresh')).toBeUndefined();
+  });
+});
+
+describe('UserRepository.register', () => {
+  const account = (username: string) => ({ username, email: `${username}@example.com`, passwordHash: 'x' });
+
+  it('makes the very first account the site owner, later ones users', async () => {
+    const first = await repository().register(account('first'));
+    const second = await repository().register(account('second'));
+    expect([first.level, second.level]).toEqual([UserLevel.ROOT, UserLevel.USER]);
+  });
+
+  it('makes only one owner of accounts registered at the same moment', async () => {
+    const both = await Promise.all([repository().register(account('ann')), repository().register(account('ben'))]);
+    expect(both.map((user) => user.level).sort((a, b) => a - b)).toEqual([UserLevel.USER, UserLevel.ROOT]);
   });
 });
 

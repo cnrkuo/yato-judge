@@ -64,22 +64,13 @@ function service(
 
 describe('AuthService.register', () => {
   const input = { email: 'ann@example.com', username: 'ann', password: 'hunter22' };
-  const creating = (count: number) => ({
+  const creating = () => ({
     registrationClash: async () => null,
-    count: async () => count,
-    create: async (data: { level: number; passwordHash: string }) => ({
-      ...stored(data.passwordHash),
-      level: data.level,
-    }),
-  });
-
-  it('makes the very first account the site owner, later ones users', async () => {
-    expect((await service(creating(0)).auth.register(input, HOME)).user.level).toBe(UserLevel.ROOT);
-    expect((await service(creating(5)).auth.register(input, HOME)).user.level).toBe(UserLevel.USER);
+    register: async (data: { passwordHash: string }) => stored(data.passwordHash),
   });
 
   it('opens a session and stores only the hash of its token', async () => {
-    const { auth, sessions } = service(creating(1));
+    const { auth, sessions } = service(creating());
     const { token } = await auth.register(input, HOME);
     expect(sessions).toEqual([sha256(token)]);
   });
@@ -92,7 +83,7 @@ describe('AuthService.register', () => {
   it('refuses a registration over the limit before anything is stored', async () => {
     const limits = newLimits();
     for (let i = 0; i < 100; i++) limits.admitRegistration(HOME);
-    // Without registrationClash or create: calling either would fail.
+    // Without registrationClash or register: calling either would fail.
     const { auth } = service({}, limits);
     await expect(auth.register(input, HOME)).rejects.toThrow(TooManyRequestsError);
   });
@@ -101,7 +92,7 @@ describe('AuthService.register', () => {
     const limits = newLimits();
     const taken = service({ registrationClash: async () => 'email' }, limits).auth;
     for (let i = 0; i < 100; i++) await expect(taken.register(input, HOME)).rejects.toThrow(ConflictError);
-    await expect(service(creating(1), limits).auth.register(input, HOME)).resolves.toHaveProperty('token');
+    await expect(service(creating(), limits).auth.register(input, HOME)).resolves.toHaveProperty('token');
   });
 });
 
@@ -109,8 +100,7 @@ describe('AuthService.register at the same moment as another', () => {
   it('answers a duplicate the database refuses as already registered, not as a server error', async () => {
     const { auth } = service({
       registrationClash: async () => null,
-      count: async () => 1,
-      create: async () => {
+      register: async () => {
         throw Object.assign(new Error('Failed query'), {
           cause: Object.assign(new Error('duplicate key'), { code: '23505' }),
         });
