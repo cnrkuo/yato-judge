@@ -4,7 +4,7 @@ import { and, count, eq, ilike, inArray, ne, or, sql } from 'drizzle-orm';
 import { likePattern } from '../../common/like.js';
 import { offsetOf, type PageInput } from '../../common/pagination.js';
 import { type Database, DB } from '../../database/database.module.js';
-import { users } from '../../database/schema.js';
+import { sessions, users } from '../../database/schema.js';
 
 export type UserRow = typeof users.$inferSelect;
 export type NewUser = Pick<UserRow, 'email' | 'username' | 'passwordHash' | 'level'> &
@@ -93,6 +93,20 @@ export class UserRepository {
   async update(id: number, patch: UserPatch): Promise<UserRow | undefined> {
     const [row] = await this.db.update(users).set(patch).where(eq(users.id, id)).returning();
     return row;
+  }
+
+  /**
+   * Saves a change that must shut other sessions out, such as a new password,
+   * and ends the user's sessions, all but the one with `keepTokenHash`. In one
+   * transaction: the change never stands with the old sessions still open.
+   */
+  async updateAndEndSessions(id: number, patch: UserPatch, keepTokenHash?: string): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      await tx.update(users).set(patch).where(eq(users.id, id));
+      await tx
+        .delete(sessions)
+        .where(and(eq(sessions.userId, id), keepTokenHash ? ne(sessions.tokenHash, keepTokenHash) : undefined));
+    });
   }
 
   /** Creates every account in one transaction: all of them, or none. */

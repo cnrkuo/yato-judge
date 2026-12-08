@@ -28,6 +28,10 @@ function service(stored = target, repo: Partial<Record<keyof UserRepository, unk
     fake<UserRepository>({
       findById: async (id: number) => (id === stored.id ? stored : undefined),
       update: async (...args: unknown[]) => void updates.push(args),
+      updateAndEndSessions: async (id: number, patch: unknown) => {
+        updates.push([id, patch]);
+        loggedOut.push(id);
+      },
       usernameTaken: async () => false,
       clashes: async () => ({ usernames: [], emails: [] }),
       createMany: async (rows: (typeof created)[number]) => void created.push(rows),

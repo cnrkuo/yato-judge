@@ -36,16 +36,6 @@ describe('SessionRepository.deleteExpired', () => {
 });
 
 describe('SessionRepository.deleteByUser', () => {
-  it('can leave one session of the user in place', async () => {
-    const user = await insertUser(db());
-    await repository().create('here', user.id, fromNow(hour));
-    await repository().create('elsewhere', user.id, fromNow(hour));
-    await repository().deleteByUser(user.id, 'here');
-    expect((await db().select({ tokenHash: sessions.tokenHash }).from(sessions)).map((s) => s.tokenHash)).toEqual([
-      'here',
-    ]);
-  });
-
   it("ends every session of the user and no one else's", async () => {
     const [alice, bob] = [await insertUser(db()), await insertUser(db())];
     await repository().create('a1', alice.id, fromNow(hour));

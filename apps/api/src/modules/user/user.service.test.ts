@@ -6,7 +6,6 @@ import { ForbiddenError, NotFoundError, TooManyRequestsError, UnauthorizedError 
 import { RateLimiter } from '../../common/rate-limiter.js';
 import { fake, guest, user } from '../../testing/fixtures.js';
 import { AuthLimits } from '../auth/auth-limits.js';
-import type { SessionRepository } from '../auth/session.repository.js';
 import type { SubmissionRepository } from '../submission/submission.repository.js';
 import type { UserPatch, UserRepository } from './user.repository.js';
 import { UserService } from './user.service.js';
@@ -25,7 +24,7 @@ const stored = {
 
 function service(users: Partial<Record<keyof UserRepository, unknown>> = {}) {
   const patches: UserPatch[] = [];
-  const endedSessions: unknown[][] = [];
+  const passwordChanges: unknown[][] = [];
   const users_ = fake<UserRepository>({
     findById: async () => stored,
     findByUsername: async (username: string) =>
@@ -35,6 +34,7 @@ function service(users: Partial<Record<keyof UserRepository, unknown>> = {}) {
       return { ...stored, ...patch };
     },
     usernameTaken: async () => false,
+    updateAndEndSessions: async (...args: unknown[]) => void passwordChanges.push(args),
     ...users,
   });
   const submissions = fake<SubmissionRepository>({
@@ -46,11 +46,8 @@ function service(users: Partial<Record<keyof UserRepository, unknown>> = {}) {
         [3, Verdict.AC],
       ]),
   });
-  const sessions = fake<SessionRepository>({
-    deleteByUser: async (...args: unknown[]) => void endedSessions.push(args),
-  });
   const limits = new AuthLimits(new RateLimiter(), new RateLimiter());
-  return { service: new UserService(users_, submissions, sessions, limits), patches, endedSessions };
+  return { service: new UserService(users_, submissions, limits), patches, passwordChanges };
 }
 
 describe('UserService.getProfile', () => {
@@ -96,22 +93,22 @@ describe('UserService.changePassword', () => {
   const wrong = { oldPassword: 'wrong', newPassword: 'new-secret' };
 
   it('needs the old password, and ends no session without it', async () => {
-    const { service: users, patches, endedSessions } = await withPassword();
+    const { service: users, passwordChanges } = await withPassword();
     await expect(users.changePassword(user, wrong, here)).rejects.toThrow(ForbiddenError);
-    expect([patches, endedSessions]).toEqual([[], []]);
+    expect(passwordChanges).toEqual([]);
   });
 
   it('ends every session but the one changing the password', async () => {
-    const { service: users, endedSessions } = await withPassword();
+    const { service: users, passwordChanges } = await withPassword();
     await users.changePassword(user, right, here);
-    expect(endedSessions).toEqual([[user.id, sha256('token')]]);
+    expect(passwordChanges).toEqual([[user.id, { passwordHash: expect.any(String) }, sha256('token')]]);
   });
 
   it('stops listening after too many wrong passwords, even to the right one', async () => {
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-    const { service: users, patches } = await withPassword();
+    const { service: users, passwordChanges } = await withPassword();
     for (let i = 0; i < 10; i++) await expect(users.changePassword(user, wrong, here)).rejects.toThrow(ForbiddenError);
     await expect(users.changePassword(user, right, here)).rejects.toThrow(TooManyRequestsError);
-    expect(patches).toEqual([]);
+    expect(passwordChanges).toEqual([]);
   });
 });

@@ -4,7 +4,6 @@ import { type Actor, requireLogin, toActor } from '../../common/actor.js';
 import { hashPassword, md5, sha256, verifyPassword } from '../../common/crypto.js';
 import { ForbiddenError, NotFoundError } from '../../common/errors.js';
 import { AuthLimits } from '../auth/auth-limits.js';
-import { SessionRepository } from '../auth/session.repository.js';
 import { SubmissionRepository } from '../submission/submission.repository.js';
 import { type UserPatch, UserRepository } from './user.repository.js';
 
@@ -13,7 +12,6 @@ export class UserService {
   constructor(
     private readonly users: UserRepository,
     private readonly submissions: SubmissionRepository,
-    private readonly sessions: SessionRepository,
     private readonly limits: AuthLimits,
   ) {}
 
@@ -70,7 +68,7 @@ export class UserService {
     if (!(await verifyPassword(oldPassword, user.passwordHash)))
       throw new ForbiddenError('The current password is wrong');
     this.limits.passwordChangeSucceeded(from.address, actor.id);
-    await this.users.update(actor.id, { passwordHash: await hashPassword(newPassword) });
-    await this.sessions.deleteByUser(actor.id, sha256(from.token));
+    const passwordHash = await hashPassword(newPassword);
+    await this.users.updateAndEndSessions(actor.id, { passwordHash }, sha256(from.token));
   }
 }
