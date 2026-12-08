@@ -15,6 +15,7 @@ import {
 } from 'react-router';
 import type { Route } from './+types/root';
 import { api, as } from './lib/api.server';
+import { BUILD } from './lib/build-info.server';
 import { userPath } from './lib/params';
 import { SITE_NAME, SITE_TIMEZONE } from './lib/site.server';
 import { formatOffset } from './lib/time';
@@ -32,6 +33,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   return {
     user,
     siteName: SITE_NAME,
+    build: BUILD,
     timeZone: SITE_TIMEZONE,
     offset: formatOffset(new Date().toISOString(), SITE_TIMEZONE),
   };
@@ -106,7 +108,7 @@ const navLinks = [
 ];
 
 export default function App({ loaderData }: Route.ComponentProps) {
-  const { user, siteName } = loaderData;
+  const { user, siteName, build } = loaderData;
   // One cache per browser tab, and a fresh one for every server render.
   const [queryClient] = useState(
     () =>
@@ -173,10 +175,24 @@ export default function App({ loaderData }: Route.ComponentProps) {
             </Hydrated>
           </main>
           <footer className={shell.footer}>
-            &copy; {new Date().getFullYear()} {siteName} ·{' '}
-            <a href="https://github.com/cnrkuo/yato-judge" target="_blank" rel="noreferrer noopener">
-              GitHub repo
-            </a>
+            {/* The software this site runs, not the site itself: that is SITE_NAME, in the header. */}
+            Powered by{' '}
+            <a href="https://yato.cnrkuo.com" target="_blank" rel="noreferrer noopener">
+              YATO Judge
+            </a>{' '}
+            v{build.version}
+            {build.commit && (
+              <>
+                {' ('}
+                <a
+                  href={`https://github.com/cnrkuo/yato-judge/commit/${build.commit}`}
+                  target="_blank"
+                  rel="noreferrer noopener">
+                  {build.commit}
+                </a>
+                {')'}
+              </>
+            )}
           </footer>
         </div>
       </TooltipProvider>

@@ -57,6 +57,10 @@ services:
       context: .
       dockerfile: apps/web/Dockerfile
       secrets: [ca]
+      # Shown in the footer; docker/prod.sh reads them from git.
+      args:
+        YATO_VERSION: ${YATO_VERSION:-0.0.0}
+        YATO_COMMIT: ${YATO_COMMIT:-}
     image: yato/web:${YATO_TAG:-latest}
     environment:
       API_URL: http://api:3001

@@ -19,7 +19,10 @@ RUN --mount=type=cache,id=yato-pnpm,target=/pnpm/store --mount=type=secret,id=ca
   pnpm --filter @yato/web deploy --prod --legacy /out && rm -rf /out/app /out/public
 
 FROM gcr.io/distroless/nodejs26-debian13:nonroot-amd64@sha256:16c7da8df866907a5b5627e545ef57228927dcc921dbdd905c8df9ab3889d9a2
-ENV NODE_ENV=production PORT=3000
+# What the footer shows (see app/lib/build-info.server.ts); docker/prod.sh passes them.
+ARG YATO_VERSION=0.0.0
+ARG YATO_COMMIT=
+ENV NODE_ENV=production PORT=3000 YATO_VERSION=${YATO_VERSION} YATO_COMMIT=${YATO_COMMIT}
 WORKDIR /app
 COPY --from=build /out ./
 EXPOSE 3000
