@@ -1,0 +1,318 @@
+# `@yato/contract`
+
+The single source of truth for the HTTP API: shared domain enums, ArkType schemas, IP network parsing, and the oRPC procedure table. The API implements it with `@orpc/nest`; the web app consumes it through one typed client. Every procedure is exposed as `POST /<namespace>/<name>`.
+
+## Enums and constants
+
+Numeric values are kept identical to the legacy PHP implementation, so permission arithmetic and verdict ordering keep their meaning. The Go judge reuses the verdict ints.
+
+### `UserLevel`
+
+| Name | Value | Meaning |
+|---|---|---|
+| `GUEST` | 0 | Not logged in |
+| `BANNED` | 2 | Login refused |
+| `UNVERIFIED` | 4 | Logged in, cannot submit |
+| `USER` | 6 | Ordinary account |
+| `ADMIN` | 8 | Administrator |
+| `ROOT` | 100 | Site owner |
+
+### `AccessLevel`
+
+The minimum level a viewer must exceed to access an object they do not own.
+
+| Name | Value | Meaning |
+|---|---|---|
+| `OPEN` | -1 | Everyone, including guests |
+| `ADMIN` | 7 | Administrators only |
+| `HIDDEN` | 8 | Owner and higher-ranked administrators only |
+
+### `Verdict`
+
+A submission's overall verdict is the maximum of its per-testcase verdicts, so the ordering is significant.
+
+| Code | Value | Label | Short |
+|---|---|---|---|
+| `Q` | 0 | In Queue | Q |
+| `JUDGING` | 10 | Judging | JUDGING |
+| `AC` | 20 | Accepted | AC |
+| `PE` | 25 | Presentation Error | PE |
+| `WA` | 30 | Wrong Answer | WA |
+| `OLE` | 35 | Output Limit Exceeded | OLE |
+| `RE` | 40 | Runtime Error | RE |
+| `TLE` | 50 | Time Limit Exceeded | TLE |
+| `MLE` | 60 | Memory Limit Exceeded | MLE |
+| `RF` | 65 | Restricted Function | RF |
+| `CE` | 70 | Compile Error | CE |
+| `JE` | 80 | Judge Error | JE |
+| `SE` | 85 | Score Error | SE |
+
+`VERDICT_LABEL` maps each code to its label; `VERDICT_SHORT` to its short code.
+
+### `Language`
+
+| Id | Label |
+|---|---|
+| `c` | C (gcc -std=c11 -O2) |
+| `cpp` | GCC C++17 (g++ -std=gnu++17 -O2) |
+| `cpp23` | GCC C++23 (g++ -std=gnu++23 -O2) |
+| `clang-cpp17` | Clang C++17 (clang++ -std=c++17 -stdlib=libc++ -O2) |
+| `clang-cpp23` | Clang C++23 (clang++ -std=c++23 -stdlib=libc++ -O2) |
+| `py3` | Python 3 |
+
+`LANGUAGES` lists every language in menu order. `languageName(language)` returns the label without its compiler command.
+
+### Other enums
+
+| Name | Values | Meaning |
+|---|---|---|
+| `ScoreMode` | `average`, `group_min` | 100 × accepted / total, or subtask scoring |
+| `ContestStyle` | `icpc`, `ioi` | Ranking rules of a contest's scoreboard |
+| `RegisterType` | `CLOSED` 0, `OPEN` 1, `PERMIT_REQUIRED` 2, `PASSWORD` 3 | How a contest admits participants |
+| `TeamState` | `NOT_REGISTERED` 0, `PENDING` 1, `ACCEPTED` 2, `HIDDEN` 3, `REJECTED` 4, `UNOFFICIAL` 5, `DROPPED` 99 | Where a participant stands |
+| `ContestProblemState` | `HIDDEN` 0, `NORMAL` 1, `READONLY` 2 | A problem's state inside a contest |
+| `ContestPhase` | `preparing`, `running`, `ended` | Derived from the contest's window |
+
+`PARTICIPATING_STATES` is `[ACCEPTED, HIDDEN, UNOFFICIAL]`, the states allowed to take part.
+
+### Constants
+
+| Name | Value | Meaning |
+|---|---|---|
+| `CODE_MAX_LENGTH` | 100 000 | Longest submission or checker source |
+| `SUBMIT_COOLDOWN_MAX_SEC` | 3600 | Longest contest submission cooldown |
+| `TESTDATA_PREVIEW_BYTES` | 65 536 | Shown start of a testcase preview |
+| `INTRODUCTION_MAX_LENGTH` | 2000 | Longest profile self-introduction |
+| `TAG_MAX_LENGTH` | 40 | Longest single tag |
+| `TAGS_PER_PROBLEM` | 20 | Most tags on a problem |
+
+## `networks`
+
+IP addresses and networks, for lab-only contests. Shared by the API and the web app.
+
+| Symbol | Signature | Purpose |
+|---|---|---|
+| `Address` | `{ version: 4 \| 6, value: bigint }` | A parsed IP address |
+| `Network` | `Address & { prefix: number }` | An address with a prefix length |
+| `parseAddress(text)` | `string → Address \| null` | Parses IPv4 or IPv6; an IPv4-mapped IPv6 address is its IPv4 address |
+| `parseNetwork(text)` | `string → Network \| null` | `10.1.5.0/24`, `fd00::/64`, or a bare address as a network of one; host bits cleared |
+| `networkContains(network, address)` | `(Network, string) → boolean` | Whether the address is one of the network's; garbage is in no network |
+| `hostOffset(network, address)` | `(Network, string) → number \| null` | The address's host number; only the low 32 bits count |
+| `canonicalAddress(text)` | `string → string \| null` | The one way an address is written: mapped IPv6 as IPv4, IPv6 shortest lowercase |
+| `networkSize(network)` | `(Network) → bigint` | The number of addresses in the network |
+| `hostNumber(networks)` | `string[] → number \| null` | The host number of the first parseable network; null when none parses |
+
+## Schemas
+
+ArkType schemas; every one validates at runtime on both sides. `type.valueOf(Enum)` produces the enum schemas (`UserLevelSchema`, `VerdictSchema`, and so on for every enum above).
+
+### Primitives
+
+| Schema | Shape |
+|---|---|
+| `IdSchema` | Integer > 0; numeric strings parse, because multipart transports every field as a string |
+| `TimestampSchema` | ISO 8601 with an explicit UTC offset; the written date and time must exist on the calendar |
+| `FileSchema` | A `File` (multipart upload) |
+| `PageInputSchema` | `{ page ≥ 1 = 1, pageSize 1..100 = 20 }` |
+| `paged(t)` | Generic `{ items: t[], total, page, pageSize }` |
+| `OkSchema` | `{ ok: 'true' }` |
+
+### User
+
+| Schema | Shape |
+|---|---|
+| `AllowedNetworksSchema` | Up to 8 strings, each an address or network |
+| `AdminUsernameSchema` | Trimmed, lowercased, 2–30 chars of `a–z0–9._`, no `...`, not only dots; all-digit allowed |
+| `UsernameSchema` | As above, but not only digits (self-registration) |
+| `NicknameSchema` | Trimmed, ≤ 30 chars, need not be unique |
+| `PasswordSchema` | 6–128 chars |
+| `EmailSchema` | Valid e-mail, ≤ 64 chars |
+| `UserRefSchema` | `{ id, username }` |
+| `SessionUserSchema` | `UserRef & { email, level }` |
+| `UserProfileSchema` | `UserRef & { level, nickname, introduction, avatarUrl, createdAt, stats }`; stats carry submission counts, solved and tried problem ids |
+| `AdminUserSchema` | `SessionUser & { nickname, createdAt, allowedNetworks }` |
+| `RegisterInputSchema` | `{ email, username, password }` |
+| `LoginInputSchema` | `{ identifier (e-mail or username), password }` |
+| `AuthResultSchema` | `{ token, user }`; the token goes into an http-only cookie |
+| `UpdateProfileInputSchema` | Optional `nickname`, `introduction` (≤ 2000), `avatarUrl` (url ≤ 500), each nullable |
+| `AdminUpdateUserInputSchema` | `{ userId, username?, nickname?, newPassword?, allowedNetworks? }`; no old password |
+| `ImportUsersInputSchema` | `{ users: [{ username, email, password, allowedNetworks }] }`, ≤ 300 |
+| `ImportUsersResultSchema` | `{ created, errors: [{ index, message }] }`; any error means nothing was created |
+| `SiteSettingsSchema` | `{ ipRestriction: boolean }` |
+| `ChangePasswordInputSchema` | `{ oldPassword ≤ 128, newPassword }` |
+| `accepts(schema, value)` | `(unknown, unknown) → boolean`; full validation including transformations |
+
+### Problem
+
+| Schema | Shape |
+|---|---|
+| `ScoreGroupsSchema` | `[groupScore ≥ 0, testcaseCount ≥ 1][]` |
+| `TagSchema` | Normalized (trimmed, whitespace collapsed, lowercased), 1–40 chars, no commas or control characters |
+| `ProblemTagsSchema` | Up to 20 tags, deduplicated and sorted |
+| `normalizeTag(text)` / `splitTags(text)` | String helpers behind the schemas |
+| `TagCountSchema` | `{ tag, problems }`; problems counted only among those the administrator may see |
+| `ProblemSummarySchema` | `{ id, title, contentAccess, tags (admin only), acceptedUsers, accepted, submissions, myVerdict }` |
+| `ProblemSchema` | Summary plus owner, content, submitOpen, codeviewAccess, timeLimitMs, memoryLimitKb, scoreMode, scoreGroups, hasChecker, strictOutput, languages, checker (editor only), testcaseCount, timestamps, canEdit, canSubmit |
+| `ProblemTitleSchema` | Trimmed, 1–200 chars |
+| `ProblemUpdateInputSchema` | `{ id, title?, content? ≤ 200000, contentAccess?, tags?, submitOpen?, codeviewAccess?, timeLimitMs? 100..60000, memoryLimitKb? 4096..4194304, scoreMode?, scoreGroups?, strictOutput?, checker? ≤ CODE_MAX_LENGTH }` |
+| `ProblemFindInputSchema` | `{ query? ≤ 100, like? IdSchema[] ≤ 50 }`; contest editor search |
+| `FoundProblemSchema` | `{ id, title, contentAccess, tags, shared }`; shared counts tags in common with `like` |
+| `TestcaseSchema` | `{ id, ordinal, name, inputSize, outputSize }`; ids change whenever testdata is uploaded |
+| `TestdataPreviewSchema` | `{ text, truncated, binary }`; empty text when binary |
+| `TestcasePreviewSchema` | `{ testcase, input, output }` |
+| `TestcaseFileKindSchema` | `'input' \| 'output'` |
+| `AttachmentSchema` | `{ name, size }` |
+| `AttachmentNameSchema` | `^[a-zA-Z0-9._-]{1,64}$` |
+| `ProblemStatsSchema` | `{ verdicts: [{ verdict, count }], fastest: [{ submissionId, user, timeMs, memoryKb, language }] }` |
+
+### Submission
+
+| Schema | Shape |
+|---|---|
+| `SubmissionSummarySchema` | `{ id, problem: { id, title }, user: UserRef, language, verdict, score, timeMs, memoryKb, createdAt }` |
+| `TestResultSchema` | `{ testcaseId, ordinal, verdict, timeMs, memoryKb, score (0..1), message }` |
+| `SubmissionSchema` | Summary plus `code` (null when not viewable), compileMessage, comment, results, judgedAt, canRejudge, canInspectTestdata |
+| `SubmissionEventSchema` | `{ type: 'snapshot', submission }` or `{ type: 'progress', total, result }` |
+| `SubmitInputSchema` | `{ problemId, language, code 1..CODE_MAX_LENGTH }` |
+| `SubmissionListInputSchema` | Page plus `problemId?`, `username?`, `verdict?`, `contestId?` |
+
+### Contest
+
+| Schema | Shape |
+|---|---|
+| `ContestProblemSchema` | `{ problemId, tag, title, state, variant, variants, canOpen }` |
+| `ContestSummarySchema` | `{ id, title, style, startAt, endAt, phase, registerType, participants }` |
+| `ContestSchema` | Summary plus owner, description, freezeSec, penaltySec, languages, submitCooldownSec, myState, canManage, canEnter, problems (only when canEnter) |
+| `ContestProblemInputSchema` | `{ problemId, tag 1..8, state = NORMAL }` |
+| `ContestCreateInputSchema` | All editable fields with defaults: style ICPC, registerType OPEN, freezeSec 3600, penaltySec 1200, languages [], submitCooldownSec null, problems [] |
+| `ContestUpdateInputSchema` | Partial fields plus `{ id }` |
+| `ContestSettingsSchema` | All fields plus `{ id }`; administrators only |
+| `ParticipantSchema` | `{ user, state, note, registeredAt }` |
+| `ScoreboardCellSchema` | `{ attempts, accepted, firstBlood, score, submissionId, solvedSeconds }` |
+| `ScoreboardSchema` | `{ style, frozen, problems (one column per slot), rows (ranked) }`; row tie-breaks: solveSeconds, firstBloods, rejected, runTimeMs, memoryKb |
+
+### Board
+
+| Schema | Shape |
+|---|---|
+| `BoardSummarySchema` | `{ id, title, startAt, endAt, users, problems }` |
+| `BoardSchema` | Header plus owner, announce, allowJoin, canManage, canJoin, problems (title null when unreadable), rows sorted by score |
+| `BoardCreateInputSchema` | `{ title, announce ≤ 30000, startAt, endAt, allowJoin, userIds ≤ 2000, problems: [{ problemId, note ≤ 100 }] ≤ 200 }` |
+| `BoardUpdateInputSchema` | Partial fields plus `{ id }` |
+
+### Judge protocol
+
+| Schema | Shape |
+|---|---|
+| `JudgeMachineSchema` | `{ id, name, enabled, languages, online, lastSeenAt, createdAt }` |
+| `JudgeTaskSchema` | `{ submissionId, problemId, language, code, timeLimitMs, memoryLimitKb, testcases: [{ id, ordinal, inputSha256, outputSha256 }], checker: { sha256, source } \| null, strictOutput }` |
+| `JudgeTestResultSchema` | `{ testcaseId, verdict, timeMs ≥ 0, memoryKb ≥ 0, score 0..1, message ≤ 4096 = '' }` |
+| `JudgeProgressInputSchema` | `{ submissionId, total ≥ 1, result }`; nothing is stored |
+| `JudgeReportInputSchema` | `{ submissionId, verdict?, compileMessage ≤ 65536 = '', results = [] }`; verdict set when the run never reached testcases |
+
+## Procedures
+
+Every procedure may raise the shared errors `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `TOO_MANY_REQUESTS`, `SERVICE_UNAVAILABLE`. Inputs are JSON, or multipart where a `FileSchema` field appears.
+
+### `auth`
+
+| Procedure | Input | Output |
+|---|---|---|
+| `register` | `RegisterInputSchema` | `AuthResultSchema` |
+| `login` | `LoginInputSchema` | `AuthResultSchema` |
+| `logout` | — | `OkSchema` |
+| `me` | — | `SessionUserSchema \| null`; resolves the bearer token, null for guests |
+
+### `user`
+
+| Procedure | Input | Output |
+|---|---|---|
+| `get` | `{ username }` | `UserProfileSchema`; by username, so profiles do not reveal user counts |
+| `updateProfile` | `UpdateProfileInputSchema` | `SessionUserSchema`; logged in |
+| `changePassword` | `ChangePasswordInputSchema` | `OkSchema`; logged in; ends every other session |
+
+### `problem`
+
+| Procedure | Input | Output |
+|---|---|---|
+| `list` | Page + `search?`, `tags?` (administrators) | `paged(ProblemSummarySchema)` |
+| `get` | `{ id }` | `ProblemSchema` |
+| `create` | `{ title }` | `{ id }`; administrators |
+| `update` | `ProblemUpdateInputSchema` | `OkSchema`; editors |
+| `stats` | `{ id }` | `ProblemStatsSchema` |
+| `tags` | — | `TagCountSchema[]`; administrators |
+| `find` | `ProblemFindInputSchema` | `FoundProblemSchema[]`; administrators, ≤ 20 |
+| `listTestcases` | `{ problemId }` | `TestcaseSchema[]`; editors |
+| `uploadTestdata` | `{ problemId, archive: File }` | `{ testcases }`; editors; merges by name |
+| `clearTestdata` | `{ problemId }` | `OkSchema`; editors |
+| `previewTestcase` | `{ problemId, testcaseId }` | `TestcasePreviewSchema`; editors |
+| `getTestcaseFile` | `{ problemId, testcaseId, kind }` | `FileSchema`; editors |
+| `listAttachments` | `{ problemId }` | `AttachmentSchema[]` |
+| `uploadAttachment` | `{ problemId, file: File }` | `AttachmentSchema`; editors |
+| `deleteAttachment` | `{ problemId, name }` | `OkSchema`; editors |
+| `getAttachment` | `{ problemId, name }` | `FileSchema` |
+
+### `submission`
+
+| Procedure | Input | Output |
+|---|---|---|
+| `create` | `SubmitInputSchema` | `{ id }`; logged in; rate limited |
+| `list` | `SubmissionListInputSchema` | `paged(SubmissionSummarySchema)` |
+| `get` | `{ id }` | `SubmissionSchema` |
+| `watch` | `{ id }` | `eventIterator(SubmissionEventSchema)`; server-sent events |
+| `rejudge` | `{ id }` | `OkSchema`; administrators |
+| `rejudgeProblem` | `{ problemId }` | `{ count }`; administrators |
+| `setComment` | `{ id, comment ≤ 2000, verdict? }` | `OkSchema`; administrators |
+
+### `contest`
+
+| Procedure | Input | Output |
+|---|---|---|
+| `list` | Page | `paged(ContestSummarySchema)` |
+| `get` | `{ id }` | `ContestSchema` |
+| `settings` | `{ id }` | `ContestSettingsSchema`; administrators |
+| `create` | `ContestCreateInputSchema` | `{ id }`; administrators |
+| `update` | `ContestUpdateInputSchema` | `OkSchema`; administrators |
+| `register` | `{ id, password? }` | `{ state }`; logged in; password limited |
+| `participants` | `{ id }` | `ParticipantSchema[]`; administrators |
+| `setParticipant` | `{ id, userId, state, note? }` | `OkSchema`; administrators |
+| `scoreboard` | `{ id }` | `ScoreboardSchema` |
+
+### `board`
+
+| Procedure | Input | Output |
+|---|---|---|
+| `list` | Page | `paged(BoardSummarySchema)` |
+| `get` | `{ id }` | `BoardSchema` |
+| `create` | `BoardCreateInputSchema` | `{ id }`; administrators |
+| `update` | `BoardUpdateInputSchema` | `OkSchema`; administrators |
+| `join` | `{ id }` | `OkSchema`; logged in; boards that allow joining |
+
+### `admin`
+
+All procedures require administrator level.
+
+| Procedure | Input | Output |
+|---|---|---|
+| `listUsers` | Page + `search?` | `paged(AdminUserSchema)` |
+| `getUser` | `{ username }` | `AdminUserSchema` |
+| `setUserLevel` | `{ userId, level }` | `OkSchema`; ranks below the caller only |
+| `updateUser` | `AdminUpdateUserInputSchema` | `OkSchema`; lower-ranked users only |
+| `listJudges` | — | `JudgeMachineSchema[]` |
+| `createJudge` | `{ name }` | `{ judge, token }`; the plaintext token is returned exactly once |
+| `setJudgeEnabled` | `{ id, enabled }` | `OkSchema` |
+| `deleteJudge` | `{ id }` | `OkSchema` |
+| `importUsers` | `ImportUsersInputSchema` | `ImportUsersResultSchema`; all-or-nothing |
+| `siteSettings` | — | `SiteSettingsSchema` |
+| `updateSiteSettings` | `SiteSettingsSchema` | `OkSchema`; applies from the next request |
+
+### `judge`
+
+Authenticated with a judge token (`Authorization: Bearer <token>`), not a user session. The `/rpc` gateway blocks this namespace for browsers.
+
+| Procedure | Input | Output |
+|---|---|---|
+| `fetch` | `{ languages?, waitSec? }` | `{ task: JudgeTaskSchema \| null }`; long polling, held ≤ 30 s |
+| `testdata` | `{ testcaseId, kind }` | `FileSchema`; raw bytes of one testcase file |
+| `progress` | `JudgeProgressInputSchema` | `OkSchema`; best effort, watched pages only |
+| `report` | `JudgeReportInputSchema` | `OkSchema`; durable once returned |

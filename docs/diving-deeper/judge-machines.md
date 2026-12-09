@@ -1,0 +1,73 @@
+# Adding and tuning judge machines
+
+## Intent
+
+How judging capacity works on one machine and across a fleet: registering a judge, its config file, the language toolchains it probes, the long-poll protocol, and the cgroup and log details an operator meets first. Teachers running the bundled judge and operators adding machines both need this.
+
+## Design decisions
+
+**A judge machine is a row with a token.** The `judges` table holds the machine's name, the SHA-256 of its token, an enabled flag, its last sighting, and the languages it reported. Nothing else identifies a machine, so a row can be paused or deleted without touching the daemon.
+
+**Tokens are shown exactly once.** `admin.createJudge` answers with the machine and its plaintext token, and the API stores only the hash. The admin page shows the token a single time, so losing it means deleting the machine and creating a new one. The bundled judge takes its token from the environment instead.
+
+**Judges announce the languages they can run.** Each fetch carries the languages whose toolchain works, and the API stores them on the machine's row. A machine without, say, libc++ is never handed Clang submissions to fail as compile errors, and the admin page shows what each machine can run.
+
+**Toolchain probes run at startup.** Before accepting work, the daemon compiles and runs a hello-world sample per language inside the sandbox. The C++ sample pulls in `<iostream>` and `<vector>`, which catches a missing libc++ that a bare "hello world" would miss. A language whose probe fails is dropped from the announcement with its reason logged.
+
+**One judge works one submission at a time.** The worker loop is sequential: fetch, judge every testcase, report, repeat. The poll interval, one second by default, is the least gap between fetches that come back empty. A `--once` run judges a single submission and exits, which the self-test and the tests use.
+
+**The claim prevents double judging.** The database decides who judges: a conditional update succeeds only while the submission still waits, so a duplicate or outdated queue message claims nothing. A judge that hangs up mid-claim gets its task handed back at once, and a claim that expires is re-queued by the sweeper.
+
+**Testdata is cached by content hash.** The judge downloads each testcase file once per hash into its cache directory, verifies the SHA-256, and renames it into place, so a cache entry is never truncated or wrong. Compiled checkers are cached the same way. Several judges may share one cache volume safely.
+
+**Memory limits need a delegated cgroup.** The entrypoint runs as root only long enough to delegate a cgroup v2 subtree, then drops to an unprivileged uid with no capabilities. A judge that cannot get a cgroup carries on with rlimits only and logs the warning, because one huge allocation may then be judged RE instead of MLE.
+
+**Logs rotate on their own.** The log writer rotates at ten MiB and keeps four older generations, safe for several processes sharing a directory. Failed writes drop the line rather than stop the judge, and a crash's output lands in the same file, so the last words before a panic are kept.
+
+## API walkthrough
+
+### Registering a machine
+
+**`admin.createJudge`** makes a machine from a name and answers with the machine and its plaintext token, once. The token goes to the daemon as `YATO_JUDGE_TOKEN` or the config file's `token` key.
+
+**`BundledJudge`** registers the judge that ships with the deployment. `BUNDLED_JUDGE_TOKEN`, at least 32 characters, creates or re-keys the judge named by `BUNDLED_JUDGE_NAME`, so the compose judge container logs in without anyone creating it in the admin UI. Deleting the bundled judge while the variable is set recreates it at the next start.
+
+**`admin.setJudgeEnabled`** pauses a machine without deleting it: a disabled judge's token fails authentication, and its fetches are refused.
+
+**`admin.deleteJudge`** removes a machine and its token hash for good.
+
+**`JudgeRepository`** stores the machines: names, token hashes, the enabled flag, `lastSeenAt`, and the languages of the last fetch.
+
+### Running the daemon
+
+**`yato-judge`** is the entry point. It parses `--config` and `--once`, loads the configuration, prepares the work and cache directories, configures and probes the sandbox, probes the toolchains, and runs the worker loop. A stop signal cuts a held fetch short, while a submission being judged is still finished and reported.
+
+**`config.Load`** layers three sources: the built-in defaults, then a JSON file that allows comments, then `YATO_API_URL`, `YATO_JUDGE_TOKEN` and `YATO_CGROUP_ROOT` from the environment. A language in the file replaces the built-in one whole. The loader validates the token, the language specs and the paths before the daemon starts.
+
+**The startup probe** runs `/bin/cat` on a small file through the jail before any work is accepted. It catches a missing or broken nsjail, a kernel without user namespaces, and the classic misconfiguration where the jail cannot reach the work directory because a parent directory is not searchable by the submissions' uid.
+
+**`worker.Work`** is the loop: fetch, judge with the runner, report, repeat until stopped. An error is logged and retried after three seconds, and a fetch cut short by a stop signal counts as stopping rather than failing.
+
+**`api.Client`** implements the four procedures as JSON POSTs with the bearer token. Its timeouts are tuned so a long poll's silence is never mistaken for a failure, and a response read that stalls on a slow disk does not count as the API going quiet.
+
+### Tuning a machine
+
+**`Config`** carries every setting of one machine: the API address and token, the work, cache and log directories, the poll timings, the run uid and gid, the nsjail and init paths, the cgroup options, the output, compile and checker limits, and the language map.
+
+**`languages`** maps each contract language id to its source filename, compile command and run command. The defaults cover C, C++17 and C++23 with both GCC and Clang, and Python 3 with a byte-compile step that surfaces syntax errors as compile errors. A config file overrides or extends the map.
+
+**`WorkDir`** holds one directory per task, with the box, the io files and the checker's box, and is removed after the task. Judges sharing a volume use uniquely named temporary directories, so two machines with the same pid never collide.
+
+**`CacheDir`** holds the content-addressed testdata and the compiled checkers. It is the judge's private directory at mode 0700, and no submission ever sees inside it.
+
+**The compile limits** bound every build: fifteen seconds of CPU with the wall clock doubled, two GiB of memory, up to 256 MiB of compiler output, 512 MiB of /tmp for the compiler's intermediate files, and at least 256 processes so linkers can fork freely.
+
+### Watching a fleet
+
+**`JudgeMachineSchema`** describes what the admin page shows: the name, the enabled flag, the reported languages, the online flag, the last sighting and the creation time.
+
+**A fetch marks its judge seen.** Every pass of the fetch loop touches the judge's row with the current time and its languages, at least every ten seconds while the request is held open.
+
+**`JUDGE_ONLINE_WITHIN_MS`** sets the offline threshold at thirty seconds. A judge polls about once a second, so silence for thirty seconds means the machine is gone, and the admin page says so.
+
+**`JudgeSweeper`** re-queues work a judge abandoned: claims older than `JUDGE_TIMEOUT_SEC` go back to waiting, and waiting submissions with an empty judge queue get their tasks issued again.

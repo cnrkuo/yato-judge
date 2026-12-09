@@ -1,0 +1,8 @@
+last_synced_sha: d5c47373ac02f2fe5347694302543722b73ab14e
+last_synced_date: 2026-12-09
+audience:
+  primary: Teachers and contest organizers — run YATO for a school lab: deploy it, author problems, run contests, import student accounts, watch judge machines. Care about the site working for their students, not about the code.
+  secondary:
+    - Operators — sysadmins running YATO on their own servers: Docker deployment, reverse proxy, secrets, backups, scaling judge machines.
+  inferred: false
+ask_audience: true
