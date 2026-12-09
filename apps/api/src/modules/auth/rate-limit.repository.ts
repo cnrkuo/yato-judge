@@ -1,5 +1,5 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
-import { and, eq, gt, inArray, lte, type SQL, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, lte, type SQL, sql } from 'drizzle-orm';
 import { limitConcurrency, queueByKey } from '../../common/concurrency.js';
 import { type Database, DB } from '../../database/database.module.js';
 import { rateLimits } from '../../database/schema.js';
@@ -68,6 +68,11 @@ export interface RateLimitStore {
   clearAll(): Promise<number>;
   /** Deletes the counts whose window has ended; returns how many. */
   deleteExpired(): Promise<number>;
+  /**
+   * Deletes the counts whose subject starts with `prefix`, beyond the `keep`
+   * whose windows end last; returns how many. Other counts stay.
+   */
+  trimSubjects(prefix: string, keep: number): Promise<number>;
 }
 
 /**
@@ -159,15 +164,18 @@ export class RateLimitRepository implements RateLimitStore {
         .where(inArray(rateLimits.key, keys));
 
     // One query: the counts, and the time they were read at. No rows, no time needed: nothing is at its limit.
-    const rowsBefore = await this.db
-      .select({
-        key: rateLimits.key,
-        count: rateLimits.count,
-        resetAt: rateLimits.resetAt,
-        now: sql<number>`${this.clock()}`.mapWith(Number),
-      })
-      .from(rateLimits)
-      .where(inArray(rateLimits.key, keys));
+    // Under the five-at-once limit too, so a flood of refused attempts never holds more connections than that.
+    const rowsBefore = await this.transactions(() =>
+      this.db
+        .select({
+          key: rateLimits.key,
+          count: rateLimits.count,
+          resetAt: rateLimits.resetAt,
+          now: sql<number>`${this.clock()}`.mapWith(Number),
+        })
+        .from(rateLimits)
+        .where(inArray(rateLimits.key, keys)),
+    );
     const before = Math.floor(rowsBefore[0]?.now ?? 0);
     const refusedBefore = atLimit(counts, rowsBefore, before);
     if (refusedBefore.length > 0 && refusedBefore.every(({ rule, row }) => row.count > rule.limit)) {
@@ -288,6 +296,24 @@ export class RateLimitRepository implements RateLimitStore {
   private async time(db: Pick<Database, 'execute'>): Promise<number> {
     const { rows } = await db.execute<{ ms: number }>(sql`select ${this.clock()} as ms`);
     return Math.floor(Number(rows[0]?.ms));
+  }
+
+  async trimSubjects(prefix: string, keep: number): Promise<number> {
+    // Chosen without a lock, then deleted in batches under it, so admissions get the lock between batches.
+    const beyond = await this.db
+      .select({ key: rateLimits.key })
+      .from(rateLimits)
+      .where(sql`starts_with(${rateLimits.subject}, ${prefix})`)
+      .orderBy(desc(rateLimits.resetAt), rateLimits.key)
+      .offset(keep);
+    let total = 0;
+    for (let i = 0; i < beyond.length; i += SWEEP_BATCH) {
+      const keys = beyond.slice(i, i + SWEEP_BATCH).map(({ key }) => key);
+      total += await this.clearing(
+        and(inArray(rateLimits.key, keys), sql`starts_with(${rateLimits.subject}, ${prefix})`) as SQL,
+      );
+    }
+    return total;
   }
 
   /** Deletes the rows `where` matches while holding the clearing lock alone, so no admission is halfway. */

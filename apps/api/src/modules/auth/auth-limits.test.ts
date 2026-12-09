@@ -429,6 +429,24 @@ describe('AuthLimits sweeping', () => {
     expect(await store.clearAll()).toBe(1);
   });
 
+  it('skips its turn while the last sweep is still going', async () => {
+    vi.useFakeTimers();
+    const deleteExpired = vi.spyOn(store, 'deleteExpired').mockReturnValueOnce(new Promise(() => undefined));
+    limits.onModuleInit();
+    await vi.advanceTimersByTimeAsync(30 * MINUTE);
+    limits.onModuleDestroy();
+    expect(deleteExpired).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps no more counts by name than its cap, leaving counts by address and account id', async () => {
+    const capped = new AuthLimits(store, { maxNameCounts: 0 });
+    // Two counts by name, one by address, two by account id.
+    await capped.admitLogin(HOME, 'ann');
+    await capped.admitAccount(HOME, 7);
+    await capped.sweep();
+    expect(await store.clearAll()).toBe(3);
+  });
+
   it('logs a sweep that fails and keeps sweeping', async () => {
     vi.useFakeTimers();
     const deleteExpired = vi.spyOn(store, 'deleteExpired').mockRejectedValueOnce(new Error('connection lost'));

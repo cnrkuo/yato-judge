@@ -188,6 +188,18 @@ describe.each([
     await fill(store, 3, [count('a', 'x'), count('b')]);
   });
 
+  it('trimSubjects keeps only the counts under that prefix whose windows end last', async () => {
+    const store = storeOf();
+    for (const [i, key] of ['a', 'b', 'c'].entries()) {
+      t = i * 10;
+      await fill(store, 1, [count(key, `n:${key}`)]);
+    }
+    await fill(store, 1, [count('d', 'account')]);
+    expect(await store.trimSubjects('n:', 2)).toBe(1);
+    expect(await store.clearSubjects(['n:a'])).toBe(0);
+    expect(await store.clearSubjects(['n:b', 'n:c', 'account'])).toBe(3);
+  });
+
   it('deleteExpired deletes the counts whose window ended by now', async () => {
     const store = storeOf();
     await fill(store, 1, [count('a')]);

@@ -59,6 +59,14 @@ export class MemoryRateLimitStore implements RateLimitStore {
     return this.deleteWhere(() => true);
   }
 
+  async trimSubjects(prefix: string, keep: number): Promise<number> {
+    const under = [...this.entries]
+      .filter(([, { subject }]) => subject?.startsWith(prefix))
+      .sort(([a, x], [b, y]) => y.resetAt - x.resetAt || (a < b ? -1 : a > b ? 1 : 0));
+    for (const [key] of under.slice(keep)) this.entries.delete(key);
+    return Math.max(0, under.length - keep);
+  }
+
   async deleteExpired(): Promise<number> {
     const now = this.clock();
     return this.deleteWhere(({ resetAt }) => resetAt <= now);

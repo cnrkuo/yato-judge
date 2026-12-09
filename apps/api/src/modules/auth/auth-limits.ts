@@ -9,6 +9,17 @@ const MINUTE = 60_000;
 /** How often the counts whose window ended are deleted. */
 const SWEEP_INTERVAL_MS = 10 * MINUTE;
 
+/**
+ * Counts kept under names logins gave, at most, as the in-memory limiter
+ * kept: anyone can make names up, and each adds rows. Past it, a sweep
+ * forgets those whose windows end first. An account that exists is still
+ * guarded by its counts under its id, which no cap touches.
+ */
+const MAX_NAME_COUNTS = 100_000;
+
+/** The start of every subject of counts kept under a name (`nameSubject`). */
+const NAME_SUBJECT_PREFIX = '["name",';
+
 /** Failed logins to one account from one address; a successful login clears them. */
 const FAILED_LOGINS_PER_ADDRESS_AND_ACCOUNT: RateRule = { limit: 10, windowMs: 15 * MINUTE };
 /**
@@ -93,8 +104,15 @@ interface Counter {
 export class AuthLimits implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(AuthLimits.name);
   private sweeper?: ReturnType<typeof setInterval>;
+  private sweeping = false;
+  private readonly maxNameCounts: number;
 
-  constructor(private readonly store: RateLimitStore) {}
+  constructor(
+    private readonly store: RateLimitStore,
+    { maxNameCounts = MAX_NAME_COUNTS }: { maxNameCounts?: number } = {},
+  ) {
+    this.maxNameCounts = maxNameCounts;
+  }
 
   /**
    * Counts a login attempt under the name it gives, provisionally as a
@@ -280,7 +298,14 @@ export class AuthLimits implements OnModuleInit, OnModuleDestroy {
    * attack may see no successful login for a long time.
    */
   onModuleInit(): void {
-    this.sweeper = setInterval(() => void this.sweep(), SWEEP_INTERVAL_MS);
+    this.sweeper = setInterval(() => {
+      // A sweep still going, as when the database stalls, is not joined by another.
+      if (this.sweeping) return;
+      this.sweeping = true;
+      void this.sweep().finally(() => {
+        this.sweeping = false;
+      });
+    }, SWEEP_INTERVAL_MS);
     this.sweeper.unref();
   }
 
@@ -288,10 +313,14 @@ export class AuthLimits implements OnModuleInit, OnModuleDestroy {
     clearInterval(this.sweeper);
   }
 
-  /** Deletes the counts whose window ended; a failure is logged, and the next sweep tries again. */
+  /**
+   * Deletes the counts whose window ended, and the counts by name past
+   * `MAX_NAME_COUNTS`; a failure is logged, and the next sweep tries again.
+   */
   async sweep(): Promise<void> {
     try {
       await this.store.deleteExpired();
+      await this.store.trimSubjects(NAME_SUBJECT_PREFIX, this.maxNameCounts);
     } catch (error) {
       this.logger.warn(
         `Could not delete expired rate-limit counts: ${error instanceof Error ? error.message : String(error)}`,
