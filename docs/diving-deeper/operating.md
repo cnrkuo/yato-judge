@@ -20,7 +20,7 @@ The life of a running installation: deploying, upgrading, backing up, and the fi
 
 **Stuck submissions re-queue themselves.** The sweeper puts a submission that stayed JUDGING past `JUDGE_TIMEOUT_SEC` back to waiting, and it re-queues waiting submissions whose queue messages were lost while the judge queue is empty. Submissions that stay in Q mean no judge is connected, and the admin page says so.
 
-**Rate-limit counts live in memory.** Login and contest-password limits are counted in each API process's memory, and a restart clears every count. That is the documented way to let a locked-out administrator back in.
+**Rate-limit counts live in the database.** Login, registration, password-change and contest-password counts are kept in the `rate_limits` table, so every API instance shares them and a restart keeps them. The API deletes counts whose window ended every ten minutes. Letting a locked-out administrator back in is an action on the admin pages, not a restart.
 
 **A backup covers three things.** The PostgreSQL volume, the `DATA_DIR` blobs, and `.env.production`. Everything else rebuilds: the judge's cache re-downloads by content hash, and the queues' lost work returns through the sweeper.
 
@@ -56,7 +56,7 @@ The life of a running installation: deploying, upgrading, backing up, and the fi
 
 **The admin page shows each judge's status**: online means a fetch touched it within thirty seconds, and the row lists its languages and last sighting. An offline judge means submissions stay in Q.
 
-**Restarting the api clears the rate-limit counts.** The counts live in process memory, so `docker compose -f compose.prod.yaml --env-file .env.production restart api` is the documented way to let a locked-out administrator back in.
+**Rate-limit counts are cleared from the admin pages.** An administrator chooses "Clear rate limits" on an account's admin page, and may clear only their own account or one ranked below. The site owner chooses "Clear all rate limits" on the admin page to clear every count. Restarting the api no longer clears them: they live in the `rate_limits` table. A site owner locked out of the site entirely clears every count from the database with `docker compose -f compose.prod.yaml --env-file .env.production exec postgres psql -U yato -d yato -c 'TRUNCATE rate_limits'`.
 
 ### Releasing a version
 

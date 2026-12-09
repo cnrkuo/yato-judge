@@ -54,7 +54,7 @@ What runs where, and how the pieces talk to each other. An operator or a teacher
 
 **The services** hold the business rules and the authorization. They raise `DomainError` subclasses that carry the contract's error codes, and the oRPC interceptor turns those into the typed errors the client receives.
 
-**The repositories** hold the Drizzle queries. The interesting SQL lives here: a user's submission slot is taken by one locked `UPDATE ... RETURNING`, so two requests at once cannot both pass a rate limit, and a judge's claim is a conditional update that succeeds only while nobody else holds the submission.
+**The repositories** hold the Drizzle queries. The interesting SQL lives here: a user's submission slot is taken by one locked `UPDATE ... RETURNING`, so two requests at once cannot both pass a rate limit, and a judge's claim is a conditional update that succeeds only while nobody else holds the submission. The rate-limit counts are decided and added in one transaction that first takes a single advisory lock, so admissions run one at a time across all instances and parallel attempts cannot all pass a limit.
 
 **`orpcConfig`** installs the interceptor that translates service-layer `DomainError`s into the contract's typed errors, and logs anything unexpected before it becomes a 500. Streaming procedures wrap their errors as well, since a stream has already answered 200 when something fails halfway.
 
@@ -94,7 +94,7 @@ What runs where, and how the pieces talk to each other. An operator or a teacher
 
 ### Storing state
 
-**The Drizzle schema** defines every PostgreSQL table: users, sessions, problems, testcases, attachments, submissions, contests and their join tables, judges, boards and theirs, and the single-row site settings. Two details carry design weight. A submission id is reserved from the sequence before the write queue inserts the row, and timestamps come from the application's clock, with the database default only a fallback for hand-written rows.
+**The Drizzle schema** defines every PostgreSQL table: users, sessions, problems, testcases, attachments, submissions, contests and their join tables, judges, boards and theirs, the rate-limit counts, and the single-row site settings. Two details carry design weight. A submission id is reserved from the sequence before the write queue inserts the row, and timestamps come from the application's clock, with the database default only a fallback for hand-written rows.
 
 **`StorageService`** keeps blobs on the local filesystem under `DATA_DIR`, keyed by relative paths such as `problems/12/testdata/<sha256>`. Testdata is content-addressed, so an upload never overwrites bytes a judge may still be downloading. Callers ask it for only the first bytes of a file, which is what the testcase previews show.
 
