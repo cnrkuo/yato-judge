@@ -210,20 +210,20 @@ importers:
         specifier: ^12.6.3
         version: 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))(rxjs@7.8.2)
       '@orpc/contract':
-        specifier: ^1.16.7
-        version: 1.16.7
+        specifier: ^1.17.3
+        version: 1.17.3
       '@orpc/nest':
-        specifier: ^1.16.7
-        version: 1.16.7(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))(rxjs@7.8.2)
+        specifier: ^1.17.3
+        version: 1.17.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))(rxjs@7.8.2)
       '@orpc/server':
-        specifier: ^1.16.7
-        version: 1.16.7
+        specifier: ^1.17.3
+        version: 1.17.3
       '@yato/contract':
         specifier: workspace:*
         version: link:../../packages/contract
       amqplib:
-        specifier: ^2.4.2
-        version: 2.4.2
+        specifier: ^2.4.3
+        version: 2.4.3
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@electric-sql/pglite@0.6.1)(@types/pg@8.23.1)(pg@8.23.1)
@@ -269,7 +269,7 @@ importers:
         version: 6.0.3
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15))
+        version: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(jsdom@31.0.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15))
 
   apps/web:
     dependencies:
@@ -292,17 +292,17 @@ importers:
         specifier: ^2.1.11
         version: 2.1.11(hono@4.13.23)
       '@orpc/client':
-        specifier: ^1.16.7
-        version: 1.16.7
+        specifier: ^1.17.3
+        version: 1.17.3
       '@orpc/contract':
-        specifier: ^1.16.7
-        version: 1.16.7
+        specifier: ^1.17.3
+        version: 1.17.3
       '@orpc/openapi-client':
-        specifier: ^1.16.7
-        version: 1.16.7
+        specifier: ^1.17.3
+        version: 1.17.3
       '@orpc/tanstack-query':
-        specifier: ^1.16.7
-        version: 1.16.7(@orpc/client@1.16.7)(@tanstack/query-core@5.108.4)
+        specifier: ^1.17.3
+        version: 1.17.3(@orpc/client@1.17.3)(@tanstack/query-core@5.108.4)
       '@react-router/node':
         specifier: ^8.5.3
         version: 8.5.3(react-router@8.5.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@6.0.3)
@@ -334,8 +334,8 @@ importers:
         specifier: ^4.13.23
         version: 4.13.23
       isbot:
-        specifier: ^5.2.4
-        version: 5.2.4
+        specifier: ^5.2.5
+        version: 5.2.5
       monaco-editor:
         specifier: 0.58.0
         version: 0.58.0
@@ -349,8 +349,8 @@ importers:
         specifier: ^8.5.3
         version: 8.5.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react-router-hono-server:
-        specifier: ^4.1.14
-        version: 4.1.14(@react-router/dev@8.5.3(react-router@8.5.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@6.0.3)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)))(hono@4.13.23)(react-dom@19.3.1(react@19.3.1))(react-router@8.5.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15))
+        specifier: ^4.2.0
+        version: 4.2.0(@react-router/dev@8.5.3(react-router@8.5.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@6.0.3)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)))(hono@4.13.23)(react-dom@19.3.1(react@19.3.1))(react-router@8.5.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15))
       rehype-sanitize:
         specifier: ^6.0.0
         version: 6.0.0
@@ -419,8 +419,8 @@ importers:
         specifier: ^31.0.1
         version: 31.0.1
       playwright:
-        specifier: 1.65.1
-        version: 1.65.1
+        specifier: 1.65.2
+        version: 1.65.2
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -437,8 +437,8 @@ importers:
   packages/contract:
     dependencies:
       '@orpc/contract':
-        specifier: ^1.16.7
-        version: 1.16.7
+        specifier: ^1.17.3
+        version: 1.17.3
       arktype:
         specifier: 3.0.5
         version: 3.0.5
@@ -1581,17 +1581,17 @@ packages:
       prettier:
         optional: true
 
-  '@orpc/client@1.16.7':
-    resolution: {integrity: sha512-RcfmhaoUW8sKV1mhjVjsLcu6xZlbUNTBqiKCQCEFVkcTxyGerqrjJNYONwC+vRDWW6BOD+3DikHvp+L6HwU5BQ==}
+  '@orpc/client@1.17.3':
+    resolution: {integrity: sha512-6vGRv0f+fXoSxOg0vDtHcYzpHJKgifHN0ftwKx47FY6xxfWbMJBYj9EUJ2dYWI6FAbLIzvLZ8G/8MDawJ0Usiw==}
 
-  '@orpc/contract@1.16.7':
-    resolution: {integrity: sha512-oiMPTYQjgwLEaxVk2+NZCjnUm1aPRWQSqzss2Uxpb1eOInAu9OUd0LEp9IuLY9RJitz9IKQmak6QL+k6UNUJ7g==}
+  '@orpc/contract@1.17.3':
+    resolution: {integrity: sha512-NVahBy1pnzJLSr+ZMh4kkgUvzr2mtYnxO2pN/nyB4bVhb5t07EoxUfKK3mVZhCRhs2Z4ZcUtUCl7b/nYSHG+mA==}
 
-  '@orpc/interop@1.16.7':
-    resolution: {integrity: sha512-3SONkXR+l0qXyyqwvyD1MSsGx7mlTcLLvaAHyjWw7gl4WK+AkthrCCI1NRSwXZgn7dCpjOd8GaBQgd9t5wqyaA==}
+  '@orpc/interop@1.17.3':
+    resolution: {integrity: sha512-96imTWU5/bCmLJtK4cdJ0k7i9ZHGu4tX/yWAOhNG6m+LKGqUUUQGif6s0X1+xob57ZVfcMhLcgS947yLGWtvHw==}
 
-  '@orpc/nest@1.16.7':
-    resolution: {integrity: sha512-NLE5HUZ+GdILk/1ESKkV84t0zy9VTXKDx2miUTtsHhv2S27qEnt/HZfrmFKA3mfpoc6AEIZiisWOXwgWFbu7wA==}
+  '@orpc/nest@1.17.3':
+    resolution: {integrity: sha512-GCB7VrhDwUtKW6URrRN1mKWgkccspgzOY9knLLMKdO+CeXLypjHoqCK3Ot4FGHLCwfM+xgqYWeuqygdwKiM+uA==}
     peerDependencies:
       '@nestjs/common': '>=11.0.0'
       '@nestjs/core': '>=11.0.0'
@@ -1604,14 +1604,14 @@ packages:
       fastify:
         optional: true
 
-  '@orpc/openapi-client@1.16.7':
-    resolution: {integrity: sha512-DjyHU9OfFfzMAyA6jEs2xrbuRfHOPQ3G6MsvH110Do0vNeOI7dtbqb3PqrKt2kkncVEfDIKTEYq+Uw70LSiKNg==}
+  '@orpc/openapi-client@1.17.3':
+    resolution: {integrity: sha512-7ht9SPP1RglLyJ7hV3YJES66k9LypaGCsng+UiXTQm4k2fuiH/YVW+qnyIwcMt+S0PRV71cd62AdQpVVxpmOFw==}
 
-  '@orpc/openapi@1.16.7':
-    resolution: {integrity: sha512-pHOxioFdslSGzLX8fMznOK7f1cINo2ioJFd/EiGy/eU42GFwMRwBhU/4rl+XM0vJKMQLCRpxXcMjnIx/nJXQYg==}
+  '@orpc/openapi@1.17.3':
+    resolution: {integrity: sha512-SwdtPcJ/iXXGQuQ1JXwFcbFUL1h43vgR4V74JI8MoZGqHFLRYQAMThZy5Ugf6WsNb5oAlBOKb0hymWs30c4kXQ==}
 
-  '@orpc/server@1.16.7':
-    resolution: {integrity: sha512-TnyYIx4zU/DhWgyJ/2YGPW+YIhtXb0N4bdrEsuBFt6GRGiyzwgyg9VhUJs1whoym79HFbUjUCU+FqXwN3sTxwg==}
+  '@orpc/server@1.17.3':
+    resolution: {integrity: sha512-mIVI7kJ82Qv49m/Zf4sctaRn+mZaEVJf/IWbsGAszK3Oqek0jg+AKDV1g1uBVx2mFDJ2cmKcP1du1FRAqMmuQg==}
     peerDependencies:
       crossws: '>=0.3.4'
       ws: '>=8.18.1'
@@ -1621,41 +1621,41 @@ packages:
       ws:
         optional: true
 
-  '@orpc/shared@1.16.7':
-    resolution: {integrity: sha512-Z/veZ3GYvI72dDUlAxbwl8qJA2jRVwGyVfzZV2488QPtLF6ohf+Man/8GxDOShs5I5+IcAw7LukVM/nIiMZ4nA==}
+  '@orpc/shared@1.17.3':
+    resolution: {integrity: sha512-vwWARrgFyaNkSNUfQL14np3GSMlfeaecbPsKhPo8diDfGo04aSuuznJeKGzim3w9FL0lS1cRjTsyO9KwlLJ6Kw==}
     peerDependencies:
       '@opentelemetry/api': '>=1.9.0'
     peerDependenciesMeta:
       '@opentelemetry/api':
         optional: true
 
-  '@orpc/standard-server-aws-lambda@1.16.7':
-    resolution: {integrity: sha512-KZwJKEP/k72lZY7CMhYXh0W9Z+Z7h/NzvWA0aS2ZN+KTZd71I/di8+1gFN3PNLJp1lt9wu1mUXXQrB6K2jkMYg==}
+  '@orpc/standard-server-aws-lambda@1.17.3':
+    resolution: {integrity: sha512-O7REcSrANaLTspH2QSbj3YLZGknS/NlKvugHTBppalg1SSnrllJuUVmtJoWy9P7MMCnOPJh362giLjJ/KulXow==}
 
-  '@orpc/standard-server-fastify@1.16.7':
-    resolution: {integrity: sha512-IHglPNfRMxfEFu2n6+fA5tmiGQUYHBrrCh1sjDwGrt1gjjh6audEXYNiSEkS8VsSweblW/W+14ZEp3iSLFI5vg==}
+  '@orpc/standard-server-fastify@1.17.3':
+    resolution: {integrity: sha512-Un65odkfuHxyp9g8NLi1gbIAj2+QLHqpneZBt9yrQ91fwf6E/IiLxeoIfjBHyoMpQcHkG+LljzquLSmjy3AcwA==}
     peerDependencies:
       fastify: '>=5.6.1'
     peerDependenciesMeta:
       fastify:
         optional: true
 
-  '@orpc/standard-server-fetch@1.16.7':
-    resolution: {integrity: sha512-Vcz0W0j3dAV/6lJJWRpD+EjBx3sDWCG993QujG1P1xKvisRZfqjt5nqJNcca4I6W1Y4XPgs0oS8PpM3syPZlGw==}
+  '@orpc/standard-server-fetch@1.17.3':
+    resolution: {integrity: sha512-WyA/FQIuHZKh3rAb0Vsy/xc12KTjmo7H63F+dwNyfrMEM6byWEfHm9Yh/w2ynOFP8GRnfUQrIKv5oKMWMJpvTA==}
 
-  '@orpc/standard-server-node@1.16.7':
-    resolution: {integrity: sha512-X1tjmOOsll4+LXokifAtdvLoOaL+sFzm3t6OdMVy+pvbVrlugCmLJt/Rexs5YMUsA6koZ/+LqhfIkAz+Geofaw==}
+  '@orpc/standard-server-node@1.17.3':
+    resolution: {integrity: sha512-1/oC1kgM+FQmQVTQmzhQ0wLCE/+QUuk7gEwhuLZdtLHTPOcuNY++39sS+9AWQj+/1jKzn+3EHmUjeQjcdw/YpQ==}
 
-  '@orpc/standard-server-peer@1.16.7':
-    resolution: {integrity: sha512-OXiJNjRMZodZhsIT8eH0IT43KEcioWNEXkNnSIyTihwk/8PNxDJXHEV4UV192IwD12ZtmSkdS3+0X+ytdp8SQg==}
+  '@orpc/standard-server-peer@1.17.3':
+    resolution: {integrity: sha512-Co7fI7XaOdZqcAAlbpPfMxiyWr7qRXY0wS/3bKZqi752R3IHpAjzqR0lo1ueOX8BGRgeFSnr8BUexJ9jw6VvZA==}
 
-  '@orpc/standard-server@1.16.7':
-    resolution: {integrity: sha512-JjVjSS0Tor6zX+RudvDqk/ncHSNCtYAcAaaf8yn1VB1+BV957cA8EMVPsmISGRf7PwncXHCWm5tIIFiwd/NPEA==}
+  '@orpc/standard-server@1.17.3':
+    resolution: {integrity: sha512-Tsi2+q0wliCRsZbwIlUjXkd9emscNisYESgXq7MNDHpni1NJLMMHFL+1HdIV3/EC1v6bMm3fG68GyWKzETi5TQ==}
 
-  '@orpc/tanstack-query@1.16.7':
-    resolution: {integrity: sha512-lt3In2zPLn7P7mlg3My/eOVdOUsq7q7zYkWhBLnWlD6rk03iGqvcObOz54QIdhkRu69Wbt5kReAu2ZRwN9jZvA==}
+  '@orpc/tanstack-query@1.17.3':
+    resolution: {integrity: sha512-Ob4IiDSZHsVkdmAUorhuUq1EuDHRNRaW969LTnBuZA5ext7No5bz244AfSjQIKa9BH1sgwAj9cw21CHMdJiGyw==}
     peerDependencies:
-      '@orpc/client': 1.16.7
+      '@orpc/client': 1.17.3
       '@tanstack/query-core': '>=5.80.2'
 
   '@oxc-parser/binding-android-arm-eabi@0.153.0':
@@ -2397,8 +2397,8 @@ packages:
   ajv@8.20.0:
     resolution: {integrity: sha512-Thbli+OlOj+iMPYFBVBfJ3OmCAnaSyNn4M1vz9T6Gka5Jt9ba/HIR56joy65tY6kx/FCF5VXNB819Y7/GUrBGA==}
 
-  amqplib@2.4.2:
-    resolution: {integrity: sha512-FjhULAQ7jwjs8bi1eAwSyUfiY0tbyi8vsh4iRiHblxj2+QETfJcVobTQ1u919ARPq0TAxSR06m2gO0yp/ccgdw==}
+  amqplib@2.4.3:
+    resolution: {integrity: sha512-WWdpwphKYa2UxVYXqN1QjBdgs5j7pcGPmmLqz+wcvyRdp7bsM+SWP17wMFvYepziVseGLutYsvlV7tnjg/9W0Q==}
     engines: {node: '>=18'}
 
   ansi-regex@5.0.1:
@@ -3171,8 +3171,8 @@ packages:
     resolution: {integrity: sha512-mE00Gnza5EEB3Ds0HfMyllZzbBrmLOX3vfWoj9A9PEnTfratQ/BcaJOuMhnkhjXvb2+FkY3VuHqtAGpTPmglFQ==}
     engines: {node: '>=18'}
 
-  isbot@5.2.4:
-    resolution: {integrity: sha512-qFPSy82nnxEUrHdKpIQPVpYwsGJqL/+VGWYVYP5c8XMOyRRPDVb1C5ZMwmKs3nB4Evsw/ux0WqHBkf2UUawC1A==}
+  isbot@5.2.5:
+    resolution: {integrity: sha512-gspMa/NLiRYqjwiqbvtnUdqNTkeERrELY3L8ZmVmpqiX0k28zyu9mrMYNNQACbhUhIVaD4kVlTmoCIb0/9FUFA==}
     engines: {node: '>=18'}
 
   isexe@2.0.0:
@@ -3858,13 +3858,13 @@ packages:
   pkg-types@2.4.0:
     resolution: {integrity: sha512-07Fys7iVx0X6TcviMOgogM1Lk33ZyqOezMnU79S+kffWqwolG/5W9V8EgQSeYCIfFTYVgssRbnH630Oa2+soBA==}
 
-  playwright-core@1.65.1:
-    resolution: {integrity: sha512-hqPpz7blSMPxWVdoeE1yiBSzXsKiVOd2k+kjCvmUywD2GPO2Dd9HfcWnq9NN0GHbNZDFgZ9JfBFr+X5/BLo0qw==}
+  playwright-core@1.65.2:
+    resolution: {integrity: sha512-aHu9F46Mx5ha9iiB+VLZMUUtex3PBw4am9MHptc0IXaJhz++6YXsH96eEyThwCwMkIUiB8TdZcwXqnb3xKDzmA==}
     engines: {node: '>=20'}
     hasBin: true
 
-  playwright@1.65.1:
-    resolution: {integrity: sha512-vJ1FuoOrNwOKHUIVEvSt3jT1L+wjjDpwhwIstKtfvTh8XIG4FG4bIFuvNdMxi81LGfAhUgUZleVFaOLY4RIUUw==}
+  playwright@1.65.2:
+    resolution: {integrity: sha512-Bfg9lfUnqknFzjWrvz2GMckl656TWYwDHiR+T8MQK1V+Sp1D+ODuxpcsnMQ31BYH+LBiKs6kXRMInesqO8F41w==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -3937,17 +3937,17 @@ packages:
     resolution: {integrity: sha512-QgT5//D3jfjJb6Gsjxv0Slpj23ip+HtOpnNgnb2S5zU3CB26G/IDPGoy4RJB42wzFE46DRsstbW6tKHoKbhAxw==}
     engines: {node: '>=0.10.0'}
 
-  react-router-hono-server@4.1.14:
-    resolution: {integrity: sha512-Q8uM7DwnywfWGKFibqKAx4QU3Z1UpTo9a+JBA+xG+I5L7xzzK9CpGhdxZ0EOOT8g091SAC4FOipt1Y9CeuQSJA==}
+  react-router-hono-server@4.2.0:
+    resolution: {integrity: sha512-I/HHEPkZ1bo16xZ3Hs1KsKbTtvaLV1I75uXHyNhD1XwBWTJgSnc0V+ZHejgzO9l+UE0QxKqudx5NMydSjpHA3Q==}
     engines: {bun: '>=1.4.0', deno: '>=2.0.0', node: '>=24.19.0'}
     hasBin: true
     peerDependencies:
-      '@react-router/dev': ^8.3.0
+      '@react-router/dev': ^8.5.3
       '@types/ws': ^8.18.1
-      hono: ^4.13.7
+      hono: ^4.13.23
       react: ^19.3.0
       react-dom: ^19.3.0
-      react-router: ^8.3.1
+      react-router: ^8.5.3
       vite: '>=8.3.0'
       ws: ^8.21.3
     peerDependenciesMeta:
@@ -5467,64 +5467,64 @@ snapshots:
     transitivePeerDependencies:
       - chokidar
 
-  '@orpc/client@1.16.7':
+  '@orpc/client@1.17.3':
     dependencies:
-      '@orpc/shared': 1.16.7
-      '@orpc/standard-server': 1.16.7
-      '@orpc/standard-server-fetch': 1.16.7
-      '@orpc/standard-server-peer': 1.16.7
+      '@orpc/shared': 1.17.3
+      '@orpc/standard-server': 1.17.3
+      '@orpc/standard-server-fetch': 1.17.3
+      '@orpc/standard-server-peer': 1.17.3
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
-  '@orpc/contract@1.16.7':
+  '@orpc/contract@1.17.3':
     dependencies:
-      '@orpc/client': 1.16.7
-      '@orpc/shared': 1.16.7
+      '@orpc/client': 1.17.3
+      '@orpc/shared': 1.17.3
       '@standard-schema/spec': 1.1.0
       openapi-types: 12.1.3
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
-  '@orpc/interop@1.16.7': {}
+  '@orpc/interop@1.17.3': {}
 
-  '@orpc/nest@1.16.7(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))(rxjs@7.8.2)':
+  '@orpc/nest@1.17.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))(rxjs@7.8.2)':
     dependencies:
       '@nestjs/common': 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)
       '@nestjs/core': 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2)
-      '@orpc/client': 1.16.7
-      '@orpc/contract': 1.16.7
-      '@orpc/openapi': 1.16.7
-      '@orpc/openapi-client': 1.16.7
-      '@orpc/server': 1.16.7
-      '@orpc/shared': 1.16.7
-      '@orpc/standard-server': 1.16.7
-      '@orpc/standard-server-fastify': 1.16.7
-      '@orpc/standard-server-fetch': 1.16.7
-      '@orpc/standard-server-node': 1.16.7
+      '@orpc/client': 1.17.3
+      '@orpc/contract': 1.17.3
+      '@orpc/openapi': 1.17.3
+      '@orpc/openapi-client': 1.17.3
+      '@orpc/server': 1.17.3
+      '@orpc/shared': 1.17.3
+      '@orpc/standard-server': 1.17.3
+      '@orpc/standard-server-fastify': 1.17.3
+      '@orpc/standard-server-fetch': 1.17.3
+      '@orpc/standard-server-node': 1.17.3
       rxjs: 7.8.2
     transitivePeerDependencies:
       - '@opentelemetry/api'
       - crossws
       - ws
 
-  '@orpc/openapi-client@1.16.7':
+  '@orpc/openapi-client@1.17.3':
     dependencies:
-      '@orpc/client': 1.16.7
-      '@orpc/contract': 1.16.7
-      '@orpc/shared': 1.16.7
-      '@orpc/standard-server': 1.16.7
+      '@orpc/client': 1.17.3
+      '@orpc/contract': 1.17.3
+      '@orpc/shared': 1.17.3
+      '@orpc/standard-server': 1.17.3
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
-  '@orpc/openapi@1.16.7':
+  '@orpc/openapi@1.17.3':
     dependencies:
-      '@orpc/client': 1.16.7
-      '@orpc/contract': 1.16.7
-      '@orpc/interop': 1.16.7
-      '@orpc/openapi-client': 1.16.7
-      '@orpc/server': 1.16.7
-      '@orpc/shared': 1.16.7
-      '@orpc/standard-server': 1.16.7
+      '@orpc/client': 1.17.3
+      '@orpc/contract': 1.17.3
+      '@orpc/interop': 1.17.3
+      '@orpc/openapi-client': 1.17.3
+      '@orpc/server': 1.17.3
+      '@orpc/shared': 1.17.3
+      '@orpc/standard-server': 1.17.3
       json-schema-typed: 8.0.2
       rou3: 0.7.12
     transitivePeerDependencies:
@@ -5533,77 +5533,77 @@ snapshots:
       - fastify
       - ws
 
-  '@orpc/server@1.16.7':
+  '@orpc/server@1.17.3':
     dependencies:
-      '@orpc/client': 1.16.7
-      '@orpc/contract': 1.16.7
-      '@orpc/interop': 1.16.7
-      '@orpc/shared': 1.16.7
-      '@orpc/standard-server': 1.16.7
-      '@orpc/standard-server-aws-lambda': 1.16.7
-      '@orpc/standard-server-fastify': 1.16.7
-      '@orpc/standard-server-fetch': 1.16.7
-      '@orpc/standard-server-node': 1.16.7
-      '@orpc/standard-server-peer': 1.16.7
+      '@orpc/client': 1.17.3
+      '@orpc/contract': 1.17.3
+      '@orpc/interop': 1.17.3
+      '@orpc/shared': 1.17.3
+      '@orpc/standard-server': 1.17.3
+      '@orpc/standard-server-aws-lambda': 1.17.3
+      '@orpc/standard-server-fastify': 1.17.3
+      '@orpc/standard-server-fetch': 1.17.3
+      '@orpc/standard-server-node': 1.17.3
+      '@orpc/standard-server-peer': 1.17.3
       cookie: 1.1.1
     transitivePeerDependencies:
       - '@opentelemetry/api'
       - fastify
 
-  '@orpc/shared@1.16.7':
+  '@orpc/shared@1.17.3':
     dependencies:
       radash: 12.1.1
       type-fest: 5.10.0
 
-  '@orpc/standard-server-aws-lambda@1.16.7':
+  '@orpc/standard-server-aws-lambda@1.17.3':
     dependencies:
-      '@orpc/shared': 1.16.7
-      '@orpc/standard-server': 1.16.7
-      '@orpc/standard-server-fetch': 1.16.7
-      '@orpc/standard-server-node': 1.16.7
+      '@orpc/shared': 1.17.3
+      '@orpc/standard-server': 1.17.3
+      '@orpc/standard-server-fetch': 1.17.3
+      '@orpc/standard-server-node': 1.17.3
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
-  '@orpc/standard-server-fastify@1.16.7':
+  '@orpc/standard-server-fastify@1.17.3':
     dependencies:
-      '@orpc/shared': 1.16.7
-      '@orpc/standard-server': 1.16.7
-      '@orpc/standard-server-node': 1.16.7
+      '@orpc/shared': 1.17.3
+      '@orpc/standard-server': 1.17.3
+      '@orpc/standard-server-node': 1.17.3
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
-  '@orpc/standard-server-fetch@1.16.7':
+  '@orpc/standard-server-fetch@1.17.3':
     dependencies:
-      '@orpc/shared': 1.16.7
-      '@orpc/standard-server': 1.16.7
+      '@orpc/shared': 1.17.3
+      '@orpc/standard-server': 1.17.3
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
-  '@orpc/standard-server-node@1.16.7':
+  '@orpc/standard-server-node@1.17.3':
     dependencies:
-      '@orpc/shared': 1.16.7
-      '@orpc/standard-server': 1.16.7
-      '@orpc/standard-server-fetch': 1.16.7
+      '@orpc/shared': 1.17.3
+      '@orpc/standard-server': 1.17.3
+      '@orpc/standard-server-fetch': 1.17.3
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
-  '@orpc/standard-server-peer@1.16.7':
+  '@orpc/standard-server-peer@1.17.3':
     dependencies:
-      '@orpc/shared': 1.16.7
-      '@orpc/standard-server': 1.16.7
+      '@orpc/shared': 1.17.3
+      '@orpc/standard-server': 1.17.3
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
-  '@orpc/standard-server@1.16.7':
+  '@orpc/standard-server@1.17.3':
     dependencies:
-      '@orpc/shared': 1.16.7
+      '@orpc/shared': 1.17.3
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
-  '@orpc/tanstack-query@1.16.7(@orpc/client@1.16.7)(@tanstack/query-core@5.108.4)':
+  '@orpc/tanstack-query@1.17.3(@orpc/client@1.17.3)(@tanstack/query-core@5.108.4)':
     dependencies:
-      '@orpc/client': 1.16.7
-      '@orpc/shared': 1.16.7
+      '@orpc/client': 1.17.3
+      '@orpc/shared': 1.17.3
       '@tanstack/query-core': 5.108.4
     transitivePeerDependencies:
       - '@opentelemetry/api'
@@ -5746,7 +5746,7 @@ snapshots:
       dedent: 1.7.2
       es-module-lexer: 2.3.2
       exit-hook: 5.1.0
-      isbot: 5.2.4
+      isbot: 5.2.5
       jsesc: 3.1.0
       lodash: 4.18.1
       p-map: 7.1.1
@@ -6229,7 +6229,7 @@ snapshots:
       json-schema-traverse: 1.0.0
       require-from-string: 2.0.2
 
-  amqplib@2.4.2: {}
+  amqplib@2.4.3: {}
 
   ansi-regex@5.0.1: {}
 
@@ -6924,7 +6924,7 @@ snapshots:
 
   is-unicode-supported@2.1.0: {}
 
-  isbot@5.2.4: {}
+  isbot@5.2.5: {}
 
   isexe@2.0.0: {}
 
@@ -7688,11 +7688,11 @@ snapshots:
       exsolve: 1.2.0
       pathe: 2.0.3
 
-  playwright-core@1.65.1: {}
+  playwright-core@1.65.2: {}
 
-  playwright@1.65.1:
+  playwright@1.65.2:
     dependencies:
-      playwright-core: 1.65.1
+      playwright-core: 1.65.2
 
   pluralize@8.0.0: {}
 
@@ -7749,7 +7749,7 @@ snapshots:
 
   react-refresh@0.18.0: {}
 
-  react-router-hono-server@4.1.14(@react-router/dev@8.5.3(react-router@8.5.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@6.0.3)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)))(hono@4.13.23)(react-dom@19.3.1(react@19.3.1))(react-router@8.5.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)):
+  react-router-hono-server@4.2.0(@react-router/dev@8.5.3(react-router@8.5.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@6.0.3)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)))(hono@4.13.23)(react-dom@19.3.1(react@19.3.1))(react-router@8.5.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)):
     dependencies:
       '@drizzle-team/brocli': 0.12.1
       '@hono/node-server': 2.1.11(hono@4.13.23)
@@ -8319,28 +8319,6 @@ snapshots:
       '@types/node': 26.6.11
       '@vitest/coverage-v8': 5.1.2(vitest@5.1.2)
       jsdom: 31.0.1
-    transitivePeerDependencies:
-      - msw
-
-  vitest@5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)):
-    dependencies:
-      '@types/chai': 5.2.3
-      '@vitest/mocker': 5.1.2(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15))
-      chai: 6.3.0
-      es-module-lexer: 2.3.2
-      expect-type: 1.4.0
-      magic-string: 1.4.5
-      obug: 3.0.0
-      picomatch: 4.0.7
-      std-env: 4.3.0
-      tinybench: 6.2.3
-      tinyexec: 1.3.1
-      tinyglobby: 0.2.17
-      vite: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)
-      why-is-node-running: 3.2.1
-    optionalDependencies:
-      '@types/node': 26.6.11
-      '@vitest/coverage-v8': 5.1.2(vitest@5.1.2)
     transitivePeerDependencies:
       - msw
 
