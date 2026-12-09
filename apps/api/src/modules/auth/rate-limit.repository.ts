@@ -64,19 +64,17 @@ export interface RateLimitStore {
   deleteExpired(): Promise<number>;
 }
 
-/** Tells the time, in milliseconds, through `db`: in the transaction that is about to decide by it. */
-export type RateLimitClock = (db: Pick<Database, 'execute'>) => Promise<number>;
+/**
+ * The time, in milliseconds, as an SQL expression: read in the query that
+ * decides by it, so no wait for a connection falls between the two.
+ */
+export type RateLimitClock = () => SQL;
 
 /** Replaces the database's clock in tests; never provided in the app. */
 export const RATE_LIMIT_CLOCK = Symbol('RATE_LIMIT_CLOCK');
 
 /** The database's clock: API hosts' clocks may disagree on when a shared window ends. */
-const databaseClock: RateLimitClock = async (db) => {
-  const { rows } = await db.execute<{ ms: number }>(
-    sql`select extract(epoch from clock_timestamp())::float8 * 1000 as ms`,
-  );
-  return Math.floor(Number(rows[0]?.ms));
-};
+const databaseClock: RateLimitClock = () => sql`extract(epoch from clock_timestamp())::float8 * 1000`;
 
 /**
  * Admissions in one API process at once: at most half of the default pool of
@@ -141,8 +139,18 @@ export class RateLimitRepository implements RateLimitStore {
         .from(rateLimits)
         .where(inArray(rateLimits.key, keys));
 
-    const before = await this.clock(this.db);
-    const refusedBefore = atLimit(counts, await read(this.db), before);
+    // One query: the counts, and the time they were read at. No rows, no time needed: nothing is at its limit.
+    const rowsBefore = await this.db
+      .select({
+        key: rateLimits.key,
+        count: rateLimits.count,
+        resetAt: rateLimits.resetAt,
+        now: sql<number>`${this.clock()}`.mapWith(Number),
+      })
+      .from(rateLimits)
+      .where(inArray(rateLimits.key, keys));
+    const before = Math.floor(rowsBefore[0]?.now ?? 0);
+    const refusedBefore = atLimit(counts, rowsBefore, before);
     if (refusedBefore.length > 0 && refusedBefore.every(({ rule, row }) => row.count > rule.limit)) {
       const refused = refusedBefore.map(({ key, row }) => ({
         key,
@@ -157,7 +165,7 @@ export class RateLimitRepository implements RateLimitStore {
         await tx.execute(sql`select pg_advisory_xact_lock_shared(${CLEARING})`);
         for (const key of keys) await tx.execute(sql`select pg_advisory_xact_lock(${keyLock(key)})`);
         // The time it decides by: whatever it waited for to get here is over.
-        const now = await this.clock(tx);
+        const now = await this.time(tx);
         const at = new Date(now);
         const reached = atLimit(counts, await read(tx), now);
 
@@ -227,14 +235,20 @@ export class RateLimitRepository implements RateLimitStore {
   async deleteExpired(): Promise<number> {
     // Under the clearing lock too: its row locks, taken in no particular order,
     // could otherwise meet those of an admission rolling its windows over.
-    return this.clearing(async (tx) => lte(rateLimits.resetAt, new Date(await this.clock(tx))));
+    return this.clearing(lte(rateLimits.resetAt, sql`to_timestamp(${this.clock()} / 1000)`));
+  }
+
+  /** The time by the clock, in milliseconds. */
+  private async time(db: Pick<Database, 'execute'>): Promise<number> {
+    const { rows } = await db.execute<{ ms: number }>(sql`select ${this.clock()} as ms`);
+    return Math.floor(Number(rows[0]?.ms));
   }
 
   /** Deletes the rows `where` matches while holding the clearing lock alone, so no admission is halfway. */
-  private clearing(where: SQL | ((tx: Pick<Database, 'execute'>) => Promise<SQL>)): Promise<number> {
+  private clearing(where: SQL): Promise<number> {
     return this.db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(${CLEARING})`);
-      return deleteCounting(tx, typeof where === 'function' ? await where(tx) : where);
+      return deleteCounting(tx, where);
     });
   }
 }

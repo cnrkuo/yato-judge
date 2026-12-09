@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useTestDatabase } from '../../testing/database.js';
 import { MemoryRateLimitStore } from '../../testing/rate-limits.js';
@@ -11,6 +12,9 @@ const count = (key: string, subject?: string): RateCount => ({ key, rule: RULE, 
 /** The time on the stores' clock, set by each test. */
 let t = 0;
 
+/** A clock for the repository that reads `time()` each time it is asked. */
+const clockOf = (time: () => number) => () => sql`${time()}::float8`;
+
 beforeEach(() => {
   t = 0;
 });
@@ -18,7 +22,14 @@ beforeEach(() => {
 // The in-memory store stands in for the repository in unit tests, so both
 // must keep the same contract.
 describe.each([
-  ['RateLimitRepository', (): RateLimitStore => new RateLimitRepository(db(), async () => t)],
+  [
+    'RateLimitRepository',
+    (): RateLimitStore =>
+      new RateLimitRepository(
+        db(),
+        clockOf(() => t),
+      ),
+  ],
   ['MemoryRateLimitStore', (): RateLimitStore => new MemoryRateLimitStore(() => t)],
 ])('%s', (_, storeOf) => {
   /** Admits `times` attempts on `counts`, expecting each to pass. */
@@ -180,11 +191,17 @@ describe.each([
 
 describe('RateLimitRepository clock', () => {
   it('decides an attempt by the time once it holds the locks, not the time it waited from', async () => {
-    const store = new RateLimitRepository(db(), async () => t);
+    const store = new RateLimitRepository(
+      db(),
+      clockOf(() => t),
+    );
     for (let i = 0; i < 3; i++) await store.admit([count('a')]);
     // The window ends while the attempt waits for its turn.
     const times = [59_999];
-    const waiting = new RateLimitRepository(db(), async () => times.shift() ?? 60_000);
+    const waiting = new RateLimitRepository(
+      db(),
+      clockOf(() => times.shift() ?? 60_000),
+    );
     expect((await waiting.admit([count('a')])).refused).toEqual([]);
   });
 
