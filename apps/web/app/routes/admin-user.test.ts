@@ -2,7 +2,10 @@ import { ORPCError } from '@orpc/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { action, loader } from './admin-user';
 
-const api = vi.hoisted(() => ({ admin: { updateUser: vi.fn(), getUser: vi.fn() }, user: { get: vi.fn() } }));
+const api = vi.hoisted(() => ({
+  admin: { updateUser: vi.fn(), getUser: vi.fn(), resetUserRateLimits: vi.fn() },
+  user: { get: vi.fn() },
+}));
 vi.mock('~/lib/orpc', () => ({ api }));
 
 const save = (fields: Record<string, string>) =>
@@ -21,6 +24,7 @@ beforeEach(() => {
   api.user.get.mockReset().mockResolvedValue({ id: 7, username: 'alice' });
   api.admin.updateUser.mockReset().mockResolvedValue({ ok: true });
   api.admin.getUser.mockReset();
+  api.admin.resetUserRateLimits.mockReset().mockResolvedValue({ ok: true });
 });
 
 describe('admin user loader', () => {
@@ -79,5 +83,27 @@ describe('admin user action', () => {
   it('stays on the page and says why a rename was refused', async () => {
     api.admin.updateUser.mockRejectedValue(new ORPCError('CONFLICT', { message: 'This username is already taken' }));
     expect(await save({ username: 'bob' })).toMatchObject({ ok: false, error: 'This username is already taken' });
+  });
+});
+
+describe('admin user action: rate limits', () => {
+  it('clears the rate limits of the account the page is about, changing nothing else', async () => {
+    const result = await save({ intent: 'limits' });
+    expect([api.admin.resetUserRateLimits.mock.calls[0]?.[0], api.admin.updateUser.mock.calls.length, result]).toEqual([
+      { userId: 7 },
+      0,
+      { intent: 'limits', ok: true, data: { ok: true }, message: 'Rate limits cleared. This user can try again now.' },
+    ]);
+  });
+
+  it('says why clearing was refused', async () => {
+    api.admin.resetUserRateLimits.mockRejectedValue(
+      new ORPCError('FORBIDDEN', { message: 'You may only clear the rate limits of users ranked below you' }),
+    );
+    expect(await save({ intent: 'limits' })).toMatchObject({
+      intent: 'limits',
+      ok: false,
+      error: 'You may only clear the rate limits of users ranked below you',
+    });
   });
 });

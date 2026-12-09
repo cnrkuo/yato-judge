@@ -66,8 +66,9 @@ const IMPORT_FILE_MAX_BYTES = 512 * 1024;
 type Problem = { line: number; message: string };
 
 /**
- * Form actions: the IP restriction switch, the bulk import, and creating a
- * judge, which returns its token exactly once.
+ * Form actions: the IP restriction switch, clearing every rate limit (the
+ * site owner only), the bulk import, and creating a judge, which returns its
+ * token exactly once.
  */
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
@@ -77,6 +78,11 @@ export async function action({ request }: Route.ActionArgs) {
     const on = form.get('ipRestriction') === 'on';
     const result = await submit(request, (o) => api.admin.updateSiteSettings({ ipRestriction: on }, o));
     return { intent: 'restriction' as const, ...result };
+  }
+
+  if (intent === 'limits') {
+    const result = await submit(request, (o) => api.admin.resetAllRateLimits(undefined, o));
+    return { intent: 'limits' as const, ...result, message: 'Every rate limit has been cleared.' };
   }
 
   if (intent === 'import') {
@@ -158,6 +164,21 @@ function IpRestriction() {
           {on ? 'Turn off' : 'Turn on'}
         </Button>
       </noscript>
+    </Form>
+  );
+}
+
+/** Clears every rate-limit count, for the site owner only: a classroom locked out behind one address. */
+function RateLimitsReset() {
+  const { user: me } = useRoot();
+  const pending = useNavigation().formData?.get('intent') === 'limits';
+  if ((me?.level ?? 0) < UserLevel.ROOT) return null;
+  return (
+    <Form method="post">
+      <input type="hidden" name="intent" value="limits" />
+      <Button variant="secondary" size="sm" disabled={pending}>
+        Clear all rate limits
+      </Button>
     </Form>
   );
 }
@@ -430,10 +451,16 @@ export default function Admin({ actionData }: Route.ComponentProps) {
       <PageHeader
         title="Administration"
         meta="When IP restriction is on, an account with allowed IP addresses can only be used from those addresses."
-        actions={<IpRestriction />}
+        actions={
+          <>
+            <RateLimitsReset />
+            <IpRestriction />
+          </>
+        }
       />
       <Stack gap="lg">
         {actionData?.intent === 'restriction' && !actionData.ok && <Notice result={actionData} />}
+        {actionData?.intent === 'limits' && <Notice result={actionData} />}
         <ImportUsers actionData={actionData} />
         <Judges actionData={actionData} />
         <Users />

@@ -49,9 +49,19 @@ const me = { id: 1, username: 'user1', level: UserLevel.ADMIN };
 
 type ActionData = Record<string, unknown> | undefined;
 
-async function open({ actionData, url, action }: { actionData?: ActionData; url?: string; action?: never } = {}) {
+async function open({
+  actionData,
+  url,
+  action,
+  user = me,
+}: {
+  actionData?: ActionData;
+  url?: string;
+  action?: never;
+  user?: { id: number; username: string; level: UserLevel };
+} = {}) {
   await renderPage(() => <Admin {...({ actionData } as ComponentProps<typeof Admin>)} />, {
-    root: { user: me },
+    root: { user },
     url,
     action,
   });
@@ -221,5 +231,18 @@ describe('admin page, users', () => {
   it('searches for the words in the address', async () => {
     await open({ url: '/?q=%20ann%20' });
     await waitFor(() => expect(api.admin.listUsers.mock.calls[0]?.[0]).toMatchObject({ search: 'ann' }));
+  });
+});
+
+describe('admin page, rate limits', () => {
+  it('offers the site owner to clear every rate limit', async () => {
+    await open({ user: { ...me, level: UserLevel.ROOT } });
+    expect(await screen.findByRole('button', { name: 'Clear all rate limits' })).toBeTruthy();
+  });
+
+  it('does not offer it to an administrator', async () => {
+    await open();
+    await screen.findByRole('heading', { name: 'Administration' });
+    expect(screen.queryByRole('button', { name: 'Clear all rate limits' })).toBeNull();
   });
 });
