@@ -19,7 +19,7 @@ const newLimits = (store = new MemoryRateLimitStore()) => new AuthLimits(store);
 /** Counts that can be taken, but whose take-backs fail, as when the database went down meanwhile. */
 function unforgiving() {
   const store = new MemoryRateLimitStore();
-  vi.spyOn(store, 'forgive').mockRejectedValue(new Error('still down'));
+  vi.spyOn(store, 'takeBack').mockRejectedValue(new Error('still down'));
   return store;
 }
 

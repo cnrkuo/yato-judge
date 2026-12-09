@@ -465,9 +465,24 @@ describe('AuthLimits take-backs that fail', () => {
   ];
 
   it.each(takeBacks)('%s logs the failure instead of throwing it', async (_, takeBack) => {
-    vi.spyOn(store, 'forgive').mockRejectedValue(new Error('connection lost'));
-    vi.spyOn(store, 'clear').mockRejectedValue(new Error('connection lost'));
+    vi.spyOn(store, 'takeBack').mockRejectedValue(new Error('connection lost'));
     await takeBack(limits);
     expect(warn).toHaveBeenCalledWith('Could not take back rate-limit counts: connection lost');
+  });
+
+  it.each(takeBacks)('%s asks the store once, so it holds one connection', async (_, takeBack) => {
+    const asked = vi.spyOn(store, 'takeBack');
+    await takeBack(limits);
+    expect(asked).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('AuthLimits names', () => {
+  it('keeps no name a login gave as it was typed, in case it was a password', async () => {
+    const admitted = vi.spyOn(store, 'admit');
+    const takenBack = vi.spyOn(store, 'takeBack');
+    const login = await limits.admitLogin(HOME, ' Hunter2-Secret ');
+    await limits.loginAborted(HOME, ' Hunter2-Secret ', login);
+    expect(JSON.stringify([admitted.mock.calls, takenBack.mock.calls])).not.toMatch(/hunter2-secret/i);
   });
 });

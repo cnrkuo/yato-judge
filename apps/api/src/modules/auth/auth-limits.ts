@@ -1,7 +1,8 @@
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { addressKey } from '../../common/client-address.js';
+import { sha256 } from '../../common/crypto.js';
 import { TooManyRequestsError } from '../../common/errors.js';
-import type { RateLimitStore, RateRule } from './rate-limit.repository.js';
+import type { RateLimitStore, RateRule, TakeBack } from './rate-limit.repository.js';
 
 const MINUTE = 60_000;
 
@@ -101,7 +102,7 @@ export class AuthLimits implements OnModuleInit, OnModuleDestroy {
    */
   async admitLogin(address: string, identifier: string): Promise<Admission> {
     const login = loginKeys(address, identifier);
-    const subject = nameSubject(login.account);
+    const subject = nameSubject(login.name);
     return this.admit(
       [
         {
@@ -113,7 +114,7 @@ export class AuthLimits implements OnModuleInit, OnModuleDestroy {
         { name: 'failed logins per account', key: login.failures, rule: FAILED_LOGINS_PER_ACCOUNT, subject },
         { name: 'logins per address', key: login.logins, rule: LOGINS_PER_ADDRESS },
       ],
-      `a login to account ${JSON.stringify(login.account)} from ${login.client}`,
+      `a login to account ${JSON.stringify(login.name)} from ${login.client}`,
       loginRefused,
     );
   }
@@ -165,7 +166,7 @@ export class AuthLimits implements OnModuleInit, OnModuleDestroy {
    */
   async loginAborted(address: string, identifier: string, login: Admission, account?: CountedAccount): Promise<void> {
     const byName = loginKeys(address, identifier);
-    const takeBacks = [this.forgive(byName.failuresHere, login), this.forgive(byName.failures, login)];
+    const takeBacks: TakeBack[][] = [this.forgive(byName.failuresHere, login), this.forgive(byName.failures, login)];
     if (account) {
       const byId = accountKeys(address, account.id);
       takeBacks.push(this.forgive(byId.failuresHere, account.admitted), this.forgive(byId.failures, account.admitted));
@@ -263,8 +264,8 @@ export class AuthLimits implements OnModuleInit, OnModuleDestroy {
   async clearAccount(account: { id: number; username: string; email: string }): Promise<void> {
     await this.store.clearSubjects([
       accountSubject(account.id),
-      nameSubject(account.username.trim().toLowerCase()),
-      nameSubject(account.email.trim().toLowerCase()),
+      nameSubject(normalName(account.username)),
+      nameSubject(normalName(account.email)),
     ]);
   }
 
@@ -298,11 +299,16 @@ export class AuthLimits implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /** Waits for every one of `takeBacks`; a failure is logged, not thrown. */
-  private async takeBack(takeBacks: Promise<void>[]): Promise<void> {
-    for (const result of await Promise.allSettled(takeBacks)) {
-      if (result.status === 'fulfilled') continue;
-      const error: unknown = result.reason;
+  /**
+   * Takes back every one of `takeBacks` in one call to the store, so one
+   * connection per attempt; a failure is logged, not thrown.
+   */
+  private async takeBack(takeBacks: TakeBack[][]): Promise<void> {
+    const steps = takeBacks.flat();
+    if (steps.length === 0) return;
+    try {
+      await this.store.takeBack(steps);
+    } catch (error) {
       this.logger.warn(
         `Could not take back rate-limit counts: ${error instanceof Error ? error.message : String(error)}`,
       );
@@ -310,15 +316,15 @@ export class AuthLimits implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Takes back one count of `key` that the `admitted` attempt counted, if it counted one. */
-  private async forgive(key: string, admitted: Admission): Promise<void> {
+  private forgive(key: string, admitted: Admission): TakeBack[] {
     const window = admitted.windows.get(key);
-    if (window !== undefined) await this.store.forgive(key, window);
+    return window === undefined ? [] : [{ key, window }];
   }
 
   /** Clears `key` while it is still in the window the `admitted` attempt was counted in. */
-  private async clear(key: string, admitted: Admission): Promise<void> {
+  private clear(key: string, admitted: Admission): TakeBack[] {
     const window = admitted.windows.get(key);
-    if (window !== undefined) await this.store.clear(key, window);
+    return window === undefined ? [] : [{ key, window, clear: true }];
   }
 
   /**
@@ -350,14 +356,29 @@ export class AuthLimits implements OnModuleInit, OnModuleDestroy {
  */
 function loginKeys(address: string, identifier: string) {
   const client = addressKey(address);
-  const account = identifier.trim().toLowerCase();
+  const name = normalName(identifier);
+  const account = nameDigest(name);
   return {
     client,
-    account,
+    name,
     failuresHere: JSON.stringify(['failed logins', client, account]),
     failures: JSON.stringify(['failed logins', account]),
     logins: JSON.stringify(['logins', client]),
   };
+}
+
+/** A name a login gives, as it is counted: trimmed and in lowercase. */
+function normalName(identifier: string): string {
+  return identifier.trim().toLowerCase();
+}
+
+/**
+ * What the database keeps of a name a login gave: its SHA-256, never the
+ * name. Someone may type a password into the name field, and the counts, and
+ * any backup taken meanwhile, must not keep it as typed.
+ */
+function nameDigest(name: string): string {
+  return sha256(name);
 }
 
 /** The keys a login to an existing account is counted under. */
@@ -396,9 +417,9 @@ function accountSubject(accountId: number): string {
   return JSON.stringify(['account', accountId]);
 }
 
-/** The subject of the counts kept under a name a login gave, trimmed and in lowercase. */
-function nameSubject(account: string): string {
-  return JSON.stringify(['name', account]);
+/** The subject of the counts kept under a name a login gave (`normalName`). */
+function nameSubject(name: string): string {
+  return JSON.stringify(['name', nameDigest(name)]);
 }
 
 function registrationsKey(client: string): string {

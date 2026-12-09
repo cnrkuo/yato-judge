@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Admitted, RateCount, RateLimitStore } from '../modules/auth/rate-limit.repository.js';
+import type { Admitted, RateCount, RateLimitStore, TakeBack } from '../modules/auth/rate-limit.repository.js';
 
 /**
  * Rate-limit counts in memory, for unit tests that need `AuthLimits` without
@@ -42,13 +42,13 @@ export class MemoryRateLimitStore implements RateLimitStore {
     return { refused: reached.length > 0 ? counted : [], windows };
   }
 
-  async forgive(key: string, window: string): Promise<void> {
-    const entry = this.entries.get(key);
-    if (entry && entry.count > 0 && entry.generation === window) entry.count--;
-  }
-
-  async clear(key: string, window?: string): Promise<void> {
-    if (window === undefined || this.entries.get(key)?.generation === window) this.entries.delete(key);
+  async takeBack(steps: readonly TakeBack[]): Promise<void> {
+    for (const { key, window, clear } of steps) {
+      const entry = this.entries.get(key);
+      if (entry?.generation !== window) continue;
+      if (clear) this.entries.delete(key);
+      else if (entry.count > 0) entry.count--;
+    }
   }
 
   async clearSubjects(subjects: readonly string[]): Promise<number> {

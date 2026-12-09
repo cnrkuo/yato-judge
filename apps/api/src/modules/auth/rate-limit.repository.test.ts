@@ -85,28 +85,28 @@ describe.each([
     expect(results.filter(({ refused }) => refused.length === 0)).toHaveLength(1);
   });
 
-  it('forgive takes back one count of the window the attempt was counted in', async () => {
+  it('takeBack takes back one count of the window the attempt was counted in', async () => {
     const store = storeOf();
     await fill(store, 2, [count('a')]);
-    await store.forgive('a', await windowOf(store, 'a'));
+    await store.takeBack([{ key: 'a', window: await windowOf(store, 'a') }]);
     await fill(store, 1, [count('a')]);
     expect(await refusals(store, [count('a')])).toEqual([{ key: 'a', waitMs: 60_000, count: 4 }]);
   });
 
-  it('forgive never takes a count below zero', async () => {
+  it('takeBack never takes a count below zero', async () => {
     const store = storeOf();
     const window = await windowOf(store, 'a');
-    for (let i = 0; i < 3; i++) await store.forgive('a', window);
+    for (let i = 0; i < 3; i++) await store.takeBack([{ key: 'a', window }]);
     await fill(store, 3, [count('a')]);
     expect(await refusals(store, [count('a')])).toEqual([{ key: 'a', waitMs: 60_000, count: 4 }]);
   });
 
-  it('forgive leaves alone a window opened after a clear, though at the same moment', async () => {
+  it('takeBack leaves alone a window opened after a clear, though at the same moment', async () => {
     const store = storeOf();
     const window = await windowOf(store, 'a');
-    await store.clear('a');
+    await store.clearAll();
     await fill(store, 1, [count('a')]);
-    await store.forgive('a', window);
+    await store.takeBack([{ key: 'a', window }]);
     await fill(store, 2, [count('a')]);
     expect(await refusals(store, [count('a')])).toEqual([{ key: 'a', waitMs: 60_000, count: 4 }]);
   });
@@ -138,27 +138,36 @@ describe.each([
     expect(await refusals(store, [count('a')])).toEqual([{ key: 'a', waitMs: 60_000, count: 5 }]);
   });
 
-  it('clear forgets every count of the key', async () => {
-    const store = storeOf();
-    await fill(store, 3, [count('a')]);
-    await store.clear('a');
-    await fill(store, 3, [count('a')]);
-  });
-
-  it('clear of a window forgets the counts of that window', async () => {
+  it('takeBack clearing a window forgets every count of that window', async () => {
     const store = storeOf();
     await fill(store, 2, [count('a')]);
-    await store.clear('a', await windowOf(store, 'a'));
+    await store.takeBack([{ key: 'a', window: await windowOf(store, 'a'), clear: true }]);
     await fill(store, 3, [count('a')]);
   });
 
-  it('clear of a window leaves alone a window opened after a clear, though at the same moment', async () => {
+  it('takeBack clearing a window leaves alone a window opened after a clear, though at the same moment', async () => {
     const store = storeOf();
     const window = await windowOf(store, 'a');
-    await store.clear('a');
+    await store.clearAll();
     await fill(store, 3, [count('a')]);
-    await store.clear('a', window);
+    await store.takeBack([{ key: 'a', window, clear: true }]);
     expect(await refusals(store, [count('a')])).toEqual([{ key: 'a', waitMs: 60_000, count: 4 }]);
+  });
+
+  it('takeBack takes back every step it is given', async () => {
+    const store = storeOf();
+    await fill(store, 2, [count('a'), count('b')]);
+    const { windows } = await store.admit([count('a'), count('b')]);
+    await store.takeBack([
+      { key: 'b', window: windows.get('b') ?? '', clear: true },
+      { key: 'a', window: windows.get('a') ?? '' },
+    ]);
+    await fill(store, 1, [count('a')]);
+    await fill(store, 3, [count('b')]);
+    expect(await refusals(store, [count('a'), count('b')])).toEqual([
+      { key: 'a', waitMs: 60_000, count: 4 },
+      { key: 'b', waitMs: 60_000, count: 4 },
+    ]);
   });
 
   it('clearSubjects forgets only the counts about those subjects', async () => {
