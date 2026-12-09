@@ -7,6 +7,9 @@
 
   "work_dir": "/var/lib/yato-judge/work",
   "cache_dir": "/var/lib/yato-judge/cache",
+  // The judge's log, which also goes to stderr: judge.log, rotated at 10 MB,
+  // 5 files in all. "" writes no file.
+  "log_dir": "/var/lib/yato-judge/logs",
   // Long polling: the API holds a fetch open up to this many seconds (30 at
   // most) and answers as soon as a submission is queued. 0 asks without
   // waiting, every poll_interval_ms.

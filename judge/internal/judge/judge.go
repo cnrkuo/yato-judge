@@ -26,6 +26,35 @@ const (
 	JudgeError          Verdict = 80
 )
 
+// String is the verdict as the website names it (VERDICT_LABEL in
+// packages/contract/src/enums.ts).
+func (v Verdict) String() string {
+	switch v {
+	case Accepted:
+		return "Accepted"
+	case PresentationError:
+		return "Presentation Error"
+	case WrongAnswer:
+		return "Wrong Answer"
+	case OutputLimitExceeded:
+		return "Output Limit Exceeded"
+	case RuntimeError:
+		return "Runtime Error"
+	case TimeLimitExceeded:
+		return "Time Limit Exceeded"
+	case MemoryLimitExceeded:
+		return "Memory Limit Exceeded"
+	case RestrictedFunction:
+		return "Restricted Function"
+	case CompileError:
+		return "Compile Error"
+	case JudgeError:
+		return "Judge Error"
+	default:
+		return fmt.Sprintf("Verdict %d", int(v))
+	}
+}
+
 // Testcase is one testcase of a task. Its files are named by their content hash.
 type Testcase struct {
 	ID           int    `json:"id"`
@@ -85,8 +114,13 @@ func Failed(submissionID int, verdict Verdict, message string) Report {
 // LogOutput is where Log writes; tests may silence it.
 var LogOutput io.Writer = os.Stderr
 
-// Log writes a timestamped line, in UTC (2026-11-14T11:09:32Z [INFO] …) so
-// logs read the same on every host. The daemon runs under a supervisor.
+// Line is a log line with a timestamp, in UTC (2026-11-14T11:09:32Z [INFO] …)
+// so logs read the same on every host.
+func Line(level, format string, args ...any) string {
+	return fmt.Sprintf("%s [%s] %s\n", time.Now().UTC().Format(time.RFC3339), level, fmt.Sprintf(format, args...))
+}
+
+// Log writes one Line to LogOutput, in a single Write.
 func Log(level, format string, args ...any) {
-	fmt.Fprintf(LogOutput, "%s [%s] %s\n", time.Now().UTC().Format(time.RFC3339), level, fmt.Sprintf(format, args...))
+	io.WriteString(LogOutput, Line(level, format, args...))
 }

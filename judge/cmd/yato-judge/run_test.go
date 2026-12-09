@@ -93,6 +93,7 @@ func daemonConfig(t *testing.T, change func(map[string]any)) string {
 	file := map[string]any{
 		"work_dir":       filepath.Join(dir, "work"),
 		"cache_dir":      filepath.Join(dir, "cache"),
+		"log_dir":        filepath.Join(dir, "logs"),
 		"nsjail_path":    settings.Nsjail,
 		"init_path":      settings.Init,
 		"memory_cgroup":  false,

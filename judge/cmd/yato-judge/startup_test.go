@@ -13,7 +13,13 @@ import (
 	"github.com/cnrkuo/yato-judge/judge/internal/sandbox"
 )
 
-func TestMain(m *testing.M) { os.Exit(jailtest.Main(m)) }
+func TestMain(m *testing.M) {
+	// A process that is about to crash must have nothing for jailtest to clean up.
+	if os.Getenv(crashDirEnv) != "" {
+		os.Exit(m.Run())
+	}
+	os.Exit(jailtest.Main(m))
+}
 
 // startupConfig is the judge's configuration for one test, with the jail
 // settings the tests run with.
