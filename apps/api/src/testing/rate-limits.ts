@@ -6,7 +6,7 @@ import type { RateCount, RateLimitStore, Refusal } from '../modules/auth/rate-li
  * run against both (`rate-limit.repository.test.ts`).
  */
 export class MemoryRateLimitStore implements RateLimitStore {
-  private readonly entries = new Map<string, { count: number; resetAt: number; subject?: string }>();
+  private readonly entries = new Map<string, { count: number; startedAt: number; resetAt: number; subject?: string }>();
 
   async admit(counts: readonly RateCount[], now: number): Promise<Refusal[]> {
     const live = (key: string) => {
@@ -14,8 +14,14 @@ export class MemoryRateLimitStore implements RateLimitStore {
       return entry && now < entry.resetAt ? entry : undefined;
     };
     const reached = counts.filter(({ key, rule }) => (live(key)?.count ?? 0) >= rule.limit);
+    if (reached.length > 0 && reached.every(({ key, rule }) => (live(key)?.count ?? 0) > rule.limit)) {
+      return reached.map(({ key }) => {
+        const entry = live(key);
+        return { key, waitMs: (entry?.resetAt ?? now) - now, count: (entry?.count ?? 0) + 1 };
+      });
+    }
     const counted = (reached.length > 0 ? reached : counts).map(({ key, rule, subject }) => {
-      const entry = live(key) ?? { count: 0, resetAt: now + rule.windowMs, subject };
+      const entry = live(key) ?? { count: 0, startedAt: now, resetAt: now + rule.windowMs, subject };
       entry.count++;
       this.entries.set(key, entry);
       return { key, waitMs: entry.resetAt - now, count: entry.count };
@@ -23,9 +29,9 @@ export class MemoryRateLimitStore implements RateLimitStore {
     return reached.length > 0 ? counted : [];
   }
 
-  async forgive(key: string, now: number): Promise<void> {
+  async forgive(key: string, countedAt: number, now: number): Promise<void> {
     const entry = this.entries.get(key);
-    if (entry && entry.count > 0 && now < entry.resetAt) entry.count--;
+    if (entry && entry.count > 0 && now < entry.resetAt && entry.startedAt <= countedAt) entry.count--;
   }
 
   async clear(key: string): Promise<void> {

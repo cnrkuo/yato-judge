@@ -30,7 +30,11 @@ export async function action({ request, params }: Route.ActionArgs) {
   const user = await load(request, (o) => api.user.get({ username: params.username }, o));
   if (form.get('intent') === 'limits') {
     const result = await submit(request, (o) => api.admin.resetUserRateLimits({ userId: user.id }, o));
-    return { intent: 'limits' as const, ...result, message: 'Rate limits cleared. This user can try again now.' };
+    return {
+      intent: 'limits' as const,
+      ...result,
+      message: "Account rate limits cleared. Limits on this user's address still apply.",
+    };
   }
   const newPassword = String(form.get('newPassword') ?? '');
   const username = String(form.get('username') ?? '').trim();
@@ -114,7 +118,10 @@ export default function AdminUser({ loaderData: user, actionData }: Route.Compon
             <input type="hidden" name="intent" value="limits" />
             <Stack>
               <Notice result={cleared} />
-              <p>Clears this account's failed logins and wrong passwords, so it can try again at once.</p>
+              <p>
+                Clears this account's failed logins and wrong passwords. Limits on the address it logs in from, shared
+                with everyone there, still apply.
+              </p>
               <div>
                 <Button variant="secondary">Clear rate limits</Button>
               </div>

@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, gt, inArray, lte, type SQL, sql } from 'drizzle-orm';
+import { limitConcurrency } from '../../common/concurrency.js';
 import { type Database, DB } from '../../database/database.module.js';
 import { rateLimits } from '../../database/schema.js';
 
@@ -34,11 +35,16 @@ export interface RateLimitStore {
   /**
    * Counts an attempt, all or nothing: when none of `counts` is at its limit,
    * adds one to each and returns none. Otherwise the attempt is refused: adds
-   * one only to those at their limit and returns them.
+   * one only to those at their limit and returns them. A count already past
+   * its limit, refused before in this window, is not added to again.
    */
   admit(counts: readonly RateCount[], now: number): Promise<Refusal[]>;
-  /** Takes back one count of `key` in its current window; does nothing when there is none. */
-  forgive(key: string, now: number): Promise<void>;
+  /**
+   * Takes back one count of `key` that an attempt counted at `countedAt`:
+   * only while that window lasts, so never one of a window started after it,
+   * as after the key was cleared. Does nothing when there is none.
+   */
+  forgive(key: string, countedAt: number, now: number): Promise<void>;
   /** Forgets every count of `key`. */
   clear(key: string): Promise<void>;
   /** Forgets the counts about any of `subjects`; returns how many keys were forgotten. */
@@ -50,85 +56,148 @@ export interface RateLimitStore {
 }
 
 /**
+ * Admissions in one API process at once: at most half of the default pool of
+ * ten connections, so logins waiting on one another never hold every
+ * connection that other requests need.
+ */
+const ADMISSIONS_AT_ONCE = 5;
+
+/** The lock admissions share and clearing takes alone (the two-key advisory lock space). */
+const CLEARING = sql`hashtext('rate_limits'), 0`;
+
+/** The lock of one key, in the one-key advisory lock space. */
+const keyLock = (key: string) => sql`hashtextextended(${key}, 0)`;
+
+/** The counts of `counts` at their limit in their current window, by the stored rows. */
+function atLimit(
+  counts: readonly RateCount[],
+  rows: readonly { key: string; count: number; resetAt: Date }[],
+  now: number,
+) {
+  return counts.flatMap((count) => {
+    const row = rows.find((r) => r.key === count.key && now < r.resetAt.getTime());
+    return row && row.count >= count.rule.limit ? [{ ...count, row }] : [];
+  });
+}
+
+/**
  * The rate-limit counts, in `rate_limits`, shared by every API instance.
  *
- * `admit` decides and counts in one transaction that first takes a single
- * advisory lock, so admissions run one at a time across all instances and
- * parallel attempts cannot all pass a limit. The transaction holds a few
- * short queries and never a password hash, so the queue stays short.
+ * `admit` decides and counts in one transaction holding the advisory lock of
+ * each of its keys, taken in key order so two admissions never wait on each
+ * other in a circle. Parallel attempts on a key cannot all pass its limit,
+ * across all instances, while attempts on other keys go on. Clearing takes
+ * the clearing lock alone, so it never falls between an admission's read and
+ * its write. An attempt already refused before in its window is refused again
+ * by one read, without a transaction or a write, so a flood of refused
+ * attempts holds no lock.
  */
 @Injectable()
 export class RateLimitRepository implements RateLimitStore {
+  private readonly admissions = limitConcurrency(ADMISSIONS_AT_ONCE);
+
   constructor(@Inject(DB) private readonly db: Database) {}
 
   async admit(counts: readonly RateCount[], now: number): Promise<Refusal[]> {
     if (counts.length === 0) return [];
-    const at = new Date(now);
-    return this.db.transaction(async (tx) => {
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtext('rate_limits'))`);
-      const rows = await tx
+    const keys = [...new Set(counts.map(({ key }) => key))].sort();
+    const read = (db: Pick<Database, 'select'>) =>
+      db
         .select({ key: rateLimits.key, count: rateLimits.count, resetAt: rateLimits.resetAt })
         .from(rateLimits)
+        .where(inArray(rateLimits.key, keys));
+
+    const refusedBefore = atLimit(counts, await read(this.db), now);
+    if (refusedBefore.length > 0 && refusedBefore.every(({ rule, row }) => row.count > rule.limit)) {
+      return refusedBefore.map(({ key, row }) => ({
+        key,
+        waitMs: row.resetAt.getTime() - now,
+        count: row.count + 1,
+      }));
+    }
+
+    const at = new Date(now);
+    return this.admissions(() =>
+      this.db.transaction(async (tx) => {
+        await tx.execute(sql`select pg_advisory_xact_lock_shared(${CLEARING})`);
+        for (const key of keys) await tx.execute(sql`select pg_advisory_xact_lock(${keyLock(key)})`);
+        const reached = atLimit(counts, await read(tx), now);
+
+        const counted: Refusal[] = [];
+        for (const { key, rule, subject } of reached.length > 0 ? reached : counts) {
+          const [row] = await tx
+            .insert(rateLimits)
+            .values({ key, subject: subject ?? null, count: 1, startedAt: at, resetAt: new Date(now + rule.windowMs) })
+            .onConflictDoUpdate({
+              target: rateLimits.key,
+              set: {
+                count: sql`case when ${rateLimits.resetAt} > ${at} then ${rateLimits.count} + 1 else 1 end`,
+                startedAt: sql`case when ${rateLimits.resetAt} > ${at} then ${rateLimits.startedAt} else excluded.started_at end`,
+                resetAt: sql`case when ${rateLimits.resetAt} > ${at} then ${rateLimits.resetAt} else excluded.reset_at end`,
+              },
+            })
+            .returning({ count: rateLimits.count, resetAt: rateLimits.resetAt });
+          if (row) counted.push({ key, waitMs: row.resetAt.getTime() - now, count: row.count });
+        }
+        return reached.length > 0 ? counted : [];
+      }),
+    );
+  }
+
+  async forgive(key: string, countedAt: number, now: number): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(${keyLock(key)})`);
+      await tx
+        .update(rateLimits)
+        .set({ count: sql`${rateLimits.count} - 1` })
         .where(
-          inArray(
-            rateLimits.key,
-            counts.map(({ key }) => key),
+          and(
+            eq(rateLimits.key, key),
+            gt(rateLimits.count, 0),
+            gt(rateLimits.resetAt, new Date(now)),
+            lte(rateLimits.startedAt, new Date(countedAt)),
           ),
         );
-      const live = new Map(rows.filter((row) => now < row.resetAt.getTime()).map((row) => [row.key, row.count]));
-      const reached = counts.filter(({ key, rule }) => (live.get(key) ?? 0) >= rule.limit);
-
-      const counted: Refusal[] = [];
-      for (const { key, rule, subject } of reached.length > 0 ? reached : counts) {
-        const [row] = await tx
-          .insert(rateLimits)
-          .values({ key, subject: subject ?? null, count: 1, resetAt: new Date(now + rule.windowMs) })
-          .onConflictDoUpdate({
-            target: rateLimits.key,
-            set: {
-              count: sql`case when ${rateLimits.resetAt} > ${at} then ${rateLimits.count} + 1 else 1 end`,
-              resetAt: sql`case when ${rateLimits.resetAt} > ${at} then ${rateLimits.resetAt} else excluded.reset_at end`,
-            },
-          })
-          .returning({ count: rateLimits.count, resetAt: rateLimits.resetAt });
-        if (row) counted.push({ key, waitMs: row.resetAt.getTime() - now, count: row.count });
-      }
-      return reached.length > 0 ? counted : [];
     });
   }
 
-  async forgive(key: string, now: number): Promise<void> {
-    await this.db
-      .update(rateLimits)
-      .set({ count: sql`${rateLimits.count} - 1` })
-      .where(and(eq(rateLimits.key, key), gt(rateLimits.count, 0), gt(rateLimits.resetAt, new Date(now))));
-  }
-
   async clear(key: string): Promise<void> {
-    await this.db.delete(rateLimits).where(eq(rateLimits.key, key));
+    await this.db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(${keyLock(key)})`);
+      await tx.delete(rateLimits).where(eq(rateLimits.key, key));
+    });
   }
 
   async clearSubjects(subjects: readonly string[]): Promise<number> {
     if (subjects.length === 0) return 0;
-    return this.deleteCounting(inArray(rateLimits.subject, [...subjects]));
+    return this.clearing(inArray(rateLimits.subject, [...subjects]));
   }
 
   async clearAll(): Promise<number> {
-    return this.deleteCounting(sql`true`);
+    return this.clearing(sql`true`);
   }
 
   async deleteExpired(now: number): Promise<number> {
-    return this.deleteCounting(lte(rateLimits.resetAt, new Date(now)));
+    // No lock: an admission treats a count whose window ended as gone already.
+    return deleteCounting(this.db, lte(rateLimits.resetAt, new Date(now)));
   }
 
-  /**
-   * Deletes the rows `where` matches and counts them in the database: made-up
-   * names can leave many rows, and none of their keys need to reach the API.
-   */
-  private async deleteCounting(where: SQL): Promise<number> {
-    const { rows } = await this.db.execute<{ deleted: number }>(
-      sql`with gone as (delete from ${rateLimits} where ${where} returning 1) select count(*)::int as deleted from gone`,
-    );
-    return rows[0]?.deleted ?? 0;
+  /** Deletes the rows `where` matches while holding the clearing lock alone, so no admission is halfway. */
+  private clearing(where: SQL): Promise<number> {
+    return this.db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(${CLEARING})`);
+      return deleteCounting(tx, where);
+    });
   }
+}
+
+/**
+ * Deletes the rows `where` matches and counts them in the database: made-up
+ * names can leave many rows, and none of their keys need to reach the API.
+ */
+async function deleteCounting(db: Pick<Database, 'execute'>, where: SQL): Promise<number> {
+  const { rows } = await db.execute<{ deleted: number }>(
+    sql`with gone as (delete from ${rateLimits} where ${where} returning 1) select count(*)::int as deleted from gone`,
+  );
+  return rows[0]?.deleted ?? 0;
 }

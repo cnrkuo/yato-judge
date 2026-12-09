@@ -1,5 +1,5 @@
 {
-  "id": "9e808c84-c7fa-4007-a841-a5ad845631ec",
+  "id": "aa153b7e-b899-426d-984f-c2a099c30f81",
   "prevId": "20d80b0b-fd96-489f-9328-db38831c2d85",
   "version": "7",
   "dialect": "postgresql",
@@ -884,6 +884,12 @@
         "count": {
           "name": "count",
           "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
         },

@@ -30,6 +30,16 @@ const WRONG_CONTEST_PASSWORDS_PER_ADDRESS: RateRule = { limit: 100, windowMs: 60
 /** Accounts registered from one address. */
 const REGISTRATIONS_PER_ADDRESS: RateRule = { limit: 100, windowMs: 60 * MINUTE };
 
+/**
+ * An admitted attempt, for taking back what it counted: only counts of the
+ * windows it was counted in, never of one started after it, as after an
+ * administrator cleared the account.
+ */
+export interface Admission {
+  /** When the attempt was counted, on the limits' clock. */
+  readonly at: number;
+}
+
 /** One count an attempt adds to, and the limit that count must stay under. */
 interface Counter {
   /** The limit's name, for the log. */
@@ -79,10 +89,10 @@ export class AuthLimits implements OnModuleInit, OnModuleDestroy {
    * Counts a login attempt under the name it gives, provisionally as a
    * failure; throws when a limit is reached.
    */
-  async admitLogin(address: string, identifier: string): Promise<void> {
+  async admitLogin(address: string, identifier: string): Promise<Admission> {
     const login = loginKeys(address, identifier);
     const subject = nameSubject(login.account);
-    await this.admit(
+    return this.admit(
       [
         {
           name: 'failed logins per address and account',
@@ -102,10 +112,10 @@ export class AuthLimits implements OnModuleInit, OnModuleDestroy {
    * Counts a login attempt under the id of the account its name was found
    * to be, provisionally as a failure; throws when a limit is reached.
    */
-  async admitAccount(address: string, accountId: number): Promise<void> {
+  async admitAccount(address: string, accountId: number): Promise<Admission> {
     const login = accountKeys(address, accountId);
     const subject = accountSubject(accountId);
-    await this.admit(
+    return this.admit(
       [
         {
           name: 'failed logins per address and account',
@@ -126,15 +136,14 @@ export class AuthLimits implements OnModuleInit, OnModuleDestroy {
    * counted for the account. The login still counts toward the address's
    * logins.
    */
-  async loginSucceeded(address: string, identifier: string, accountId: number): Promise<void> {
+  async loginSucceeded(address: string, identifier: string, accountId: number, admitted: Admission): Promise<void> {
     const login = loginKeys(address, identifier);
     const account = accountKeys(address, accountId);
-    const now = this.now();
     await Promise.all([
       this.store.clear(login.failuresHere),
-      this.store.forgive(login.failures, now),
+      this.forgive(login.failures, admitted),
       this.store.clear(account.failuresHere),
-      this.store.forgive(account.failures, now),
+      this.forgive(account.failures, admitted),
     ]);
   }
 
@@ -144,21 +153,20 @@ export class AuthLimits implements OnModuleInit, OnModuleDestroy {
    * `admitAccount` counted when the account was found (`accountId`). The
    * login still counts toward the address's logins.
    */
-  async loginAborted(address: string, identifier: string, accountId?: number): Promise<void> {
+  async loginAborted(address: string, identifier: string, admitted: Admission, accountId?: number): Promise<void> {
     const login = loginKeys(address, identifier);
     const keys = [login.failuresHere, login.failures];
     if (accountId !== undefined) {
       const account = accountKeys(address, accountId);
       keys.push(account.failuresHere, account.failures);
     }
-    const now = this.now();
-    await Promise.all(keys.map((key) => this.store.forgive(key, now)));
+    await Promise.all(keys.map((key) => this.forgive(key, admitted)));
   }
 
   /** Provisionally counts a registration as a success; throws when the address reached its limit. */
-  async admitRegistration(address: string): Promise<void> {
+  async admitRegistration(address: string): Promise<Admission> {
     const client = addressKey(address);
-    await this.admit(
+    return this.admit(
       [{ name: 'registrations per address', key: registrationsKey(client), rule: REGISTRATIONS_PER_ADDRESS }],
       `a registration from ${client}`,
       (wait) => `Too many accounts were registered from your network; try again in ${wait}.`,
@@ -166,8 +174,8 @@ export class AuthLimits implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Takes back the registration `admitRegistration` counted: no account was made. */
-  async registrationFailed(address: string): Promise<void> {
-    await this.store.forgive(registrationsKey(addressKey(address)), this.now());
+  async registrationFailed(address: string, admitted: Admission): Promise<void> {
+    await this.forgive(registrationsKey(addressKey(address)), admitted);
   }
 
   /**
@@ -176,10 +184,10 @@ export class AuthLimits implements OnModuleInit, OnModuleDestroy {
    * logins but counted apart. The one per address matters most: whoever holds
    * a stolen session must not keep the owner from changing the password.
    */
-  async admitPasswordChange(address: string, accountId: number): Promise<void> {
+  async admitPasswordChange(address: string, accountId: number): Promise<Admission> {
     const change = passwordKeys(address, accountId);
     const subject = accountSubject(accountId);
-    await this.admit(
+    return this.admit(
       [
         {
           name: 'wrong passwords per address and account',
@@ -196,18 +204,18 @@ export class AuthLimits implements OnModuleInit, OnModuleDestroy {
   }
 
   /** The current password was right: clears and takes back what `admitPasswordChange` counted as wrong. */
-  async passwordChangeSucceeded(address: string, accountId: number): Promise<void> {
+  async passwordChangeSucceeded(address: string, accountId: number, admitted: Admission): Promise<void> {
     const change = passwordKeys(address, accountId);
-    await Promise.all([this.store.clear(change.failuresHere), this.store.forgive(change.failures, this.now())]);
+    await Promise.all([this.store.clear(change.failuresHere), this.forgive(change.failures, admitted)]);
   }
 
   /**
    * Counts a try at a contest's registration password, provisionally as a
    * wrong one; throws when a limit is reached.
    */
-  async admitContestPassword(address: string, accountId: number, contestId: number): Promise<void> {
+  async admitContestPassword(address: string, accountId: number, contestId: number): Promise<Admission> {
     const guess = contestKeys(address, accountId, contestId);
-    await this.admit(
+    return this.admit(
       [
         {
           name: 'wrong contest passwords per account',
@@ -227,9 +235,14 @@ export class AuthLimits implements OnModuleInit, OnModuleDestroy {
   }
 
   /** The contest password was right: takes back what `admitContestPassword` counted as wrong. */
-  async contestPasswordSucceeded(address: string, accountId: number, contestId: number): Promise<void> {
+  async contestPasswordSucceeded(
+    address: string,
+    accountId: number,
+    contestId: number,
+    admitted: Admission,
+  ): Promise<void> {
     const guess = contestKeys(address, accountId, contestId);
-    await Promise.all([this.store.clear(guess.byAccount), this.store.forgive(guess.byAddress, this.now())]);
+    await Promise.all([this.store.clear(guess.byAccount), this.forgive(guess.byAddress, admitted)]);
   }
 
   /**
@@ -284,9 +297,15 @@ export class AuthLimits implements OnModuleInit, OnModuleDestroy {
    * its window, the one that takes its count past the limit: refusals cost
    * nothing to send, and every line logged stays on disk.
    */
-  private async admit(counters: Counter[], attempt: string, message: (wait: string) => string): Promise<void> {
-    const refusals = await this.store.admit(counters, this.now());
-    if (refusals.length === 0) return;
+  /** Takes back one count of `key` that the `admitted` attempt counted. */
+  private forgive(key: string, admitted: Admission): Promise<void> {
+    return this.store.forgive(key, admitted.at, this.now());
+  }
+
+  private async admit(counters: Counter[], attempt: string, message: (wait: string) => string): Promise<Admission> {
+    const at = this.now();
+    const refusals = await this.store.admit(counters, at);
+    if (refusals.length === 0) return { at };
     const reached = refusals.flatMap((refusal) => {
       const counter = counters.find(({ key }) => key === refusal.key);
       return counter ? [{ ...counter, ...refusal }] : [];

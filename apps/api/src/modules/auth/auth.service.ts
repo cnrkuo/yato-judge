@@ -24,7 +24,7 @@ export class AuthService {
   ) {}
 
   async register(input: { email: string; username: string; password: string }, address: string) {
-    await this.limits.admitRegistration(address);
+    const admitted = await this.limits.admitRegistration(address);
     let user: UserRow;
     try {
       const taken = await this.users.registrationClash(input.email, input.username);
@@ -37,7 +37,7 @@ export class AuthService {
       });
     } catch (error) {
       // No account was made, so the registration does not count.
-      await this.takeBack(() => this.limits.registrationFailed(address));
+      await this.takeBack(() => this.limits.registrationFailed(address, admitted));
       // Registered by another request since the check: the unique index refused it.
       if (isUniqueViolation(error)) throw new ConflictError('This e-mail or username is already registered');
       throw error;
@@ -47,7 +47,7 @@ export class AuthService {
 
   async login(input: { identifier: string; password: string }, address: string) {
     // Counted as a failed login until the password proves right.
-    await this.limits.admitLogin(address, input.identifier);
+    let admitted = await this.limits.admitLogin(address, input.identifier);
     let user: UserRow | undefined;
     // The account whose id the attempt was counted under, once that count went through.
     let countedAccount: number | undefined;
@@ -55,7 +55,7 @@ export class AuthService {
       user = await this.users.findByIdentifier(input.identifier);
       // And under the account's id, whichever of its names was given.
       if (user) {
-        await this.limits.admitAccount(address, user.id);
+        admitted = await this.limits.admitAccount(address, user.id);
         countedAccount = user.id;
       }
       if (!user || !(await verifyPassword(input.password, user.passwordHash))) {
@@ -65,11 +65,11 @@ export class AuthService {
       // A server error says nothing about the password: the attempt is not a
       // failed login. A wrong password or a refusal keeps its count.
       if (!(error instanceof UnauthorizedError || error instanceof TooManyRequestsError)) {
-        await this.takeBack(() => this.limits.loginAborted(address, input.identifier, countedAccount));
+        await this.takeBack(() => this.limits.loginAborted(address, input.identifier, admitted, countedAccount));
       }
       throw error;
     }
-    await this.limits.loginSucceeded(address, input.identifier, user.id);
+    await this.limits.loginSucceeded(address, input.identifier, user.id, admitted);
     if (user.level <= UserLevel.BANNED) throw new ForbiddenError('This account has been banned');
     // The password was right; the IP restriction may still keep the account on its own machine.
     if (!(await this.gate.check(user, address))) {

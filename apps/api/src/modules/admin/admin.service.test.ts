@@ -287,8 +287,8 @@ describe('AdminService rate limits', () => {
     const { admin: admins, limits } = service();
     await lockOut(limits, target);
     await admins.resetUserRateLimits(admin, target.id);
-    await expect(limits.admitLogin(HOME, 'target')).resolves.toBeUndefined();
-    await expect(limits.admitAccount(HOME, target.id)).resolves.toBeUndefined();
+    await expect(limits.admitLogin(HOME, 'target')).resolves.toHaveProperty('at');
+    await expect(limits.admitAccount(HOME, target.id)).resolves.toHaveProperty('at');
   });
 
   it('lets an administrator clear their own account', async () => {
@@ -296,7 +296,7 @@ describe('AdminService rate limits', () => {
     const { admin: admins, limits } = service(self);
     await lockOut(limits, self);
     await admins.resetUserRateLimits(admin, self.id);
-    await expect(limits.admitAccount(HOME, self.id)).resolves.toBeUndefined();
+    await expect(limits.admitAccount(HOME, self.id)).resolves.toHaveProperty('at');
   });
 
   it.each([
@@ -324,7 +324,7 @@ describe('AdminService rate limits', () => {
     const { admin: admins, limits } = service();
     for (let i = 0; i < 100; i++) await limits.admitRegistration(HOME);
     await admins.resetAllRateLimits(root);
-    await expect(limits.admitRegistration(HOME)).resolves.toBeUndefined();
+    await expect(limits.admitRegistration(HOME)).resolves.toHaveProperty('at');
   });
 
   it('refuses to clear every count for an administrator, leaving them', async () => {

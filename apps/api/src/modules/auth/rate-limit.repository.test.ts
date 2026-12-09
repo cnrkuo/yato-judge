@@ -55,16 +55,35 @@ describe.each([
   it('forgive takes back one count in the current window', async () => {
     const store = storeOf();
     await fill(store, 3, [count('a')]);
-    await store.forgive('a', 10);
+    await store.forgive('a', 0, 10);
     await fill(store, 1, [count('a')], 10);
   });
 
   it('forgive never takes a count below zero', async () => {
     const store = storeOf();
     await fill(store, 1, [count('a')]);
-    for (let i = 0; i < 3; i++) await store.forgive('a', 0);
+    for (let i = 0; i < 3; i++) await store.forgive('a', 0, 0);
     await fill(store, 3, [count('a')]);
     expect(await store.admit([count('a')], 0)).toEqual([{ key: 'a', waitMs: 60_000, count: 4 }]);
+  });
+
+  it('forgive leaves alone a count whose window started after the attempt was counted', async () => {
+    const store = storeOf();
+    await fill(store, 1, [count('a')]);
+    // An administrator clears the key, and a new attempt starts a new window at 10.
+    await store.clear('a');
+    await fill(store, 1, [count('a')], 10);
+    await store.forgive('a', 0, 20);
+    await fill(store, 2, [count('a')], 20);
+    expect(await store.admit([count('a')], 20)).toEqual([{ key: 'a', waitMs: 59_990, count: 4 }]);
+  });
+
+  it('stores no count past the first refusal', async () => {
+    const store = storeOf();
+    await fill(store, 3, [count('a')]);
+    await store.admit([count('a')], 0);
+    const later = [await store.admit([count('a')], 0), await store.admit([count('a')], 0)];
+    expect(later).toEqual([[{ key: 'a', waitMs: 60_000, count: 5 }], [{ key: 'a', waitMs: 60_000, count: 5 }]]);
   });
 
   it('clear forgets every count of the key', async () => {

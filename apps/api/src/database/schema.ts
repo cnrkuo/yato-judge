@@ -304,6 +304,8 @@ export const rateLimits = pgTable(
     /** The account the count is about, for clearing it; none for counts by address only. */
     subject: text(),
     count: integer().notNull(),
+    /** When the current window started: a take-back applies only to a window its attempt was counted in. */
+    startedAt: timestamp({ withTimezone: true }).notNull(),
     resetAt: timestamp({ withTimezone: true }).notNull(),
   },
   (t) => [index('rate_limits_subject_idx').on(t.subject), index('rate_limits_reset_at_idx').on(t.resetAt)],

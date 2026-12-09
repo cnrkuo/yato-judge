@@ -243,12 +243,13 @@ export class ContestService {
       case RegisterType.PERMIT_REQUIRED:
         state = TeamState.PENDING;
         break;
-      case RegisterType.PASSWORD:
-        await this.limits.admitContestPassword(address, actor.id, id);
+      case RegisterType.PASSWORD: {
+        const admitted = await this.limits.admitContestPassword(address, actor.id, id);
         if (password !== contest.registerPassword) throw new ForbiddenError('Wrong contest password');
-        await this.limits.contestPasswordSucceeded(address, actor.id, id);
+        await this.limits.contestPasswordSucceeded(address, actor.id, id, admitted);
         state = TeamState.ACCEPTED;
         break;
+      }
       default:
         throw new ForbiddenError('Registration is not open for this contest');
     }

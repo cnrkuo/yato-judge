@@ -92,7 +92,12 @@ describe('admin user action: rate limits', () => {
     expect([api.admin.resetUserRateLimits.mock.calls[0]?.[0], api.admin.updateUser.mock.calls.length, result]).toEqual([
       { userId: 7 },
       0,
-      { intent: 'limits', ok: true, data: { ok: true }, message: 'Rate limits cleared. This user can try again now.' },
+      {
+        intent: 'limits',
+        ok: true,
+        data: { ok: true },
+        message: "Account rate limits cleared. Limits on this user's address still apply.",
+      },
     ]);
   });
 
