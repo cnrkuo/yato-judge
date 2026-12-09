@@ -1,5 +1,5 @@
 import './arktype-config.js';
-import { type } from 'arktype';
+import { type Type, type } from 'arktype';
 import {
   AccessLevel,
   CODE_MAX_LENGTH,
@@ -17,19 +17,24 @@ import {
 } from './enums.js';
 import { parseNetwork } from './networks.js';
 
+/** Builds a literal union from one of the `as const` enum objects. */
+function valuesOf<const T extends Record<string, string | number>>(obj: T): Type<T[keyof T]> {
+  return type.enumerated(...Object.values(obj)) as never;
+}
+
 /** A string that is trimmed first and must then be `min`..`max` characters. */
 const trimmed = (min: number, max: number) => type('string.trim').to(`${min} <= string <= ${max}`);
 
-export const UserLevelSchema = type.valueOf(UserLevel);
-export const AccessLevelSchema = type.valueOf(AccessLevel);
-export const VerdictSchema = type.valueOf(Verdict);
-export const LanguageSchema = type.valueOf(Language);
-export const ScoreModeSchema = type.valueOf(ScoreMode);
-export const ContestStyleSchema = type.valueOf(ContestStyle);
-export const RegisterTypeSchema = type.valueOf(RegisterType);
-export const TeamStateSchema = type.valueOf(TeamState);
-export const ContestProblemStateSchema = type.valueOf(ContestProblemState);
-export const ContestPhaseSchema = type.valueOf(ContestPhase);
+export const UserLevelSchema = valuesOf(UserLevel);
+export const AccessLevelSchema = valuesOf(AccessLevel);
+export const VerdictSchema = valuesOf(Verdict);
+export const LanguageSchema = valuesOf(Language);
+export const ScoreModeSchema = valuesOf(ScoreMode);
+export const ContestStyleSchema = valuesOf(ContestStyle);
+export const RegisterTypeSchema = valuesOf(RegisterType);
+export const TeamStateSchema = valuesOf(TeamState);
+export const ContestProblemStateSchema = valuesOf(ContestProblemState);
+export const ContestPhaseSchema = valuesOf(ContestPhase);
 
 // ---------------------------------------------------------------- primitives
 

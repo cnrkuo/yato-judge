@@ -3,13 +3,12 @@ ENV PNPM_HOME=/pnpm CI=true
 WORKDIR /src
 COPY package.json ./
 COPY pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
-COPY patches patches
 COPY packages/contract/package.json packages/contract/
 COPY apps/api/package.json apps/api/
 RUN --mount=type=cache,id=yato-pnpm,target=/pnpm/store --mount=type=secret,id=ca \
   if [ -s /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi && \
   pnpm install --frozen-lockfile --filter '@yato/api...'
-COPY packages/contract/tsconfig.json packages/contract/ark.json packages/contract/
+COPY packages/contract/tsconfig.json packages/contract/
 COPY packages/contract/src packages/contract/src
 COPY apps/api/tsconfig.json apps/api/tsconfig.build.json apps/api/
 COPY apps/api/src apps/api/src

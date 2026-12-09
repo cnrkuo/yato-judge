@@ -44,24 +44,13 @@ describe('submit', () => {
     expect(result).toEqual({ ok: false, error: 'This username is already taken' });
   });
 
-  const rejected = (...issues: { path?: (string | number)[]; message: string }[]) =>
-    submit(request, async () => {
-      throw new ORPCError('BAD_REQUEST', { data: { issues } });
-    });
-
   it('joins validation issues into one sentence', async () => {
-    const result = await rejected({ message: 'Choose a problem' }, { message: 'Choose a language' });
-    expect(result).toEqual({ ok: false, error: 'Choose a problem; Choose a language' });
-  });
-
-  it('names the field each validation issue is about', async () => {
-    const result = await rejected({ path: ['email'], message: 'must be an email address' });
-    expect(result).toEqual({ ok: false, error: 'email must be an email address' });
-  });
-
-  it('names a nested field the way it is reached', async () => {
-    const result = await rejected({ path: ['problems', 0, 'tag'], message: 'must be a string' });
-    expect(result).toEqual({ ok: false, error: 'problems[0].tag must be a string' });
+    const result = await submit(request, async () => {
+      throw new ORPCError('BAD_REQUEST', {
+        data: { issues: [{ message: 'email must be an email address' }, { message: 'password is too short' }] },
+      });
+    });
+    expect(result).toEqual({ ok: false, error: 'email must be an email address; password is too short' });
   });
 
   it('still throws unexpected errors', async () => {

@@ -12,17 +12,16 @@
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && ark emit",
+    "build": "tsc -p tsconfig.json",
     "dev": "tsc -p tsconfig.json --watch --preserveWatchOutput",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
     "@orpc/contract": "^1.16.7",
-    "arktype": "3.0.5"
+    "arktype": "^2.2.10"
   },
   "devDependencies": {
-    "@ark/aot": "3.0.5",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2"
   }

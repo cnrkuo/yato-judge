@@ -1,7 +1,7 @@
 import { SessionUserSchema } from '@yato/contract';
 import { describe, expect, it } from 'vitest';
 
-// The package as the API loads it: built, with its schemas precompiled.
+// The package as the API loads it: built.
 describe('the built contract', () => {
   it('drops what a schema does not declare, so no column leaks', () => {
     const row = { id: 1, username: 'ada', email: 'ada@example.com', level: 0, passwordHash: 'secret' };

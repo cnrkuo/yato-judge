@@ -104,7 +104,7 @@ IP addresses and networks, for lab-only contests. Shared by the API and the web 
 
 ## Schemas
 
-ArkType schemas; every one validates at runtime on both sides. `type.valueOf(Enum)` produces the enum schemas (`UserLevelSchema`, `VerdictSchema`, and so on for every enum above).
+ArkType schemas; every one validates at runtime on both sides. A `valuesOf(Enum)` helper builds the enum schemas (`UserLevelSchema`, `VerdictSchema`, and so on for every enum above).
 
 ### Primitives
 
