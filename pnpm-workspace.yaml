@@ -5,3 +5,5 @@ allowBuilds:
   '@swc/core': true
   core-js: true
   esbuild: true
+patchedDependencies:
+  '@ark/aot@3.0.5': patches/@ark__aot@3.0.5.patch

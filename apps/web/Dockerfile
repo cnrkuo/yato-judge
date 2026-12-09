@@ -3,6 +3,7 @@ ENV PNPM_HOME=/pnpm CI=true
 WORKDIR /src
 COPY package.json ./
 COPY pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
+COPY patches patches
 COPY packages/contract/package.json packages/contract/
 COPY apps/web/package.json apps/web/
 RUN --mount=type=cache,id=yato-pnpm,target=/pnpm/store --mount=type=secret,id=ca \
