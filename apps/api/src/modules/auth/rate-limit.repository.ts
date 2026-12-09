@@ -26,6 +26,13 @@ export interface Refusal {
   count: number;
 }
 
+/** What an attempt counted: its refusals, none when admitted, and the window it was counted in, by key. */
+export interface Admitted {
+  refused: Refusal[];
+  /** When each window the attempt was counted in started: the window's identity, for taking the count back. */
+  windows: ReadonlyMap<string, number>;
+}
+
 /**
  * Where rate-limit counts are kept. A key's window starts at its first count
  * and ends `rule.windowMs` later; the first count after that starts a new one.
@@ -38,13 +45,15 @@ export interface RateLimitStore {
    * one only to those at their limit and returns them. A count already past
    * its limit, refused before in this window, is not added to again.
    */
-  admit(counts: readonly RateCount[], now: number): Promise<Refusal[]>;
+  admit(counts: readonly RateCount[], now: number): Promise<Admitted>;
   /**
-   * Takes back one count of `key` that an attempt counted at `countedAt`:
-   * only while that window lasts, so never one of a window started after it,
-   * as after the key was cleared. Does nothing when there is none.
+   * Takes back one count of `key` from the window that started at `window`
+   * (`Admitted.windows`), while it lasts: never one of another window, as
+   * after the key was cleared. Does nothing when there is none.
    */
-  forgive(key: string, countedAt: number, now: number): Promise<void>;
+  forgive(key: string, window: number, now: number): Promise<void>;
+  /** The time, in milliseconds, by the one clock every API instance shares. */
+  now(): Promise<number>;
   /** Forgets every count of `key`. */
   clear(key: string): Promise<void>;
   /** Forgets the counts about any of `subjects`; returns how many keys were forgotten. */
@@ -101,8 +110,8 @@ export class RateLimitRepository implements RateLimitStore {
 
   constructor(@Inject(DB) private readonly db: Database) {}
 
-  async admit(counts: readonly RateCount[], now: number): Promise<Refusal[]> {
-    if (counts.length === 0) return [];
+  async admit(counts: readonly RateCount[], now: number): Promise<Admitted> {
+    if (counts.length === 0) return { refused: [], windows: new Map() };
     const keys = [...new Set(counts.map(({ key }) => key))].sort();
     const read = (db: Pick<Database, 'select'>) =>
       db
@@ -112,11 +121,12 @@ export class RateLimitRepository implements RateLimitStore {
 
     const refusedBefore = atLimit(counts, await read(this.db), now);
     if (refusedBefore.length > 0 && refusedBefore.every(({ rule, row }) => row.count > rule.limit)) {
-      return refusedBefore.map(({ key, row }) => ({
+      const refused = refusedBefore.map(({ key, row }) => ({
         key,
         waitMs: row.resetAt.getTime() - now,
         count: row.count + 1,
       }));
+      return { refused, windows: new Map() };
     }
 
     const at = new Date(now);
@@ -127,6 +137,7 @@ export class RateLimitRepository implements RateLimitStore {
         const reached = atLimit(counts, await read(tx), now);
 
         const counted: Refusal[] = [];
+        const windows = new Map<string, number>();
         for (const { key, rule, subject, row: prior } of reached.length > 0 ? reached : counts.map(unread)) {
           // Refused before in this window, by an attempt that took the lock first: nothing more to add.
           if (prior && prior.count > rule.limit) {
@@ -144,15 +155,17 @@ export class RateLimitRepository implements RateLimitStore {
                 resetAt: sql`case when ${rateLimits.resetAt} > ${at} then ${rateLimits.resetAt} else excluded.reset_at end`,
               },
             })
-            .returning({ count: rateLimits.count, resetAt: rateLimits.resetAt });
-          if (row) counted.push({ key, waitMs: row.resetAt.getTime() - now, count: row.count });
+            .returning({ count: rateLimits.count, startedAt: rateLimits.startedAt, resetAt: rateLimits.resetAt });
+          if (!row) continue;
+          counted.push({ key, waitMs: row.resetAt.getTime() - now, count: row.count });
+          windows.set(key, row.startedAt.getTime());
         }
-        return reached.length > 0 ? counted : [];
+        return { refused: reached.length > 0 ? counted : [], windows };
       }),
     );
   }
 
-  async forgive(key: string, countedAt: number, now: number): Promise<void> {
+  async forgive(key: string, window: number, now: number): Promise<void> {
     await this.db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(${keyLock(key)})`);
       await tx
@@ -163,10 +176,18 @@ export class RateLimitRepository implements RateLimitStore {
             eq(rateLimits.key, key),
             gt(rateLimits.count, 0),
             gt(rateLimits.resetAt, new Date(now)),
-            lte(rateLimits.startedAt, new Date(countedAt)),
+            eq(rateLimits.startedAt, new Date(window)),
           ),
         );
     });
+  }
+
+  /** The database's clock: API hosts' clocks may disagree on when a shared window ends. */
+  async now(): Promise<number> {
+    const { rows } = await this.db.execute<{ ms: number }>(
+      sql`select extract(epoch from clock_timestamp())::float8 * 1000 as ms`,
+    );
+    return Math.floor(Number(rows[0]?.ms));
   }
 
   async clear(key: string): Promise<void> {

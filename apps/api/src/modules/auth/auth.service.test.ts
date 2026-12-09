@@ -126,6 +126,13 @@ describe('AuthService take-backs that fail', () => {
     );
     await expect(auth.login({ identifier: 'ann', password: 'right' }, HOME)).rejects.toThrow('connection refused');
   });
+
+  it('let a login with the right password through', async () => {
+    const hash = await hashPassword('right');
+    const { auth, sessions } = service({ findByIdentifier: async () => stored(hash) }, newLimits(unforgiving()));
+    await auth.login({ identifier: 'ann', password: 'right' }, HOME);
+    expect(sessions).toHaveLength(1);
+  });
 });
 
 describe('AuthService logins that fail while counting', () => {

@@ -19,9 +19,9 @@ let warn: MockInstance<Logger['warn']>;
 
 beforeEach(() => {
   t = 0;
-  store = new MemoryRateLimitStore();
-  // Limits on a clock the test sets.
-  limits = new AuthLimits(store, () => t);
+  // Counts on a clock the test sets.
+  store = new MemoryRateLimitStore(() => t);
+  limits = new AuthLimits(store);
   // Refusals log warn lines: kept out of the test output, and checked where it matters.
   warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
 });
@@ -52,7 +52,7 @@ describe('AuthLimits logins', () => {
   it('still admits other addresses to that account', async () => {
     await failLogins(10, HOME, 'ann');
     await expect(limits.admitLogin(HOME, 'ann')).rejects.toThrow(TooManyRequestsError);
-    await expect(limits.admitLogin(AWAY, 'ann')).resolves.toEqual({ at: t });
+    await expect(limits.admitLogin(AWAY, 'ann')).resolves.toHaveProperty('windows');
   });
 
   it('treats the account name without regard to case or surrounding spaces', async () => {
@@ -66,7 +66,7 @@ describe('AuthLimits logins', () => {
     const account = await limits.admitAccount(HOME, 7);
     await limits.loginSucceeded(HOME, 'ann', login, { id: 7, admitted: account });
     await failLogins(9, HOME, 'ann');
-    await expect(limits.admitLogin(HOME, 'ann')).resolves.toEqual({ at: t });
+    await expect(limits.admitLogin(HOME, 'ann')).resolves.toHaveProperty('windows');
   });
 
   it('refuses an account after 100 failures from any addresses', async () => {
@@ -91,7 +91,7 @@ describe('AuthLimits logins', () => {
     }
     await expect(limits.admitLogin(HOME, 'student300')).rejects.toThrow(loginRefused('10 minutes'));
     t = 10 * MINUTE;
-    await expect(limits.admitLogin(HOME, 'student301')).resolves.toEqual({ at: t });
+    await expect(limits.admitLogin(HOME, 'student301')).resolves.toHaveProperty('windows');
   });
 
   it('counts an IPv6 /64 as one address', async () => {
@@ -103,7 +103,7 @@ describe('AuthLimits logins', () => {
     await failLogins(10, HOME, 'ann');
     for (let i = 10; i < 100; i++) await expect(limits.admitLogin(HOME, 'ann')).rejects.toThrow(TooManyRequestsError);
     // Only the 10 admitted attempts count as failures for ann.
-    await expect(limits.admitLogin(AWAY, 'ann')).resolves.toEqual({ at: t });
+    await expect(limits.admitLogin(AWAY, 'ann')).resolves.toHaveProperty('windows');
   });
 
   it('names the longest wait when several limits are reached', async () => {
@@ -151,7 +151,7 @@ describe('AuthLimits logins to an existing account', () => {
     await failAccountLogins(10, HOME);
     for (let i = 10; i < 100; i++) await expect(limits.admitAccount(HOME, 7)).rejects.toThrow(TooManyRequestsError);
     // Only the 10 admitted attempts count as failures for the account.
-    await expect(limits.admitAccount(AWAY, 7)).resolves.toEqual({ at: t });
+    await expect(limits.admitAccount(AWAY, 7)).resolves.toHaveProperty('windows');
   });
 
   it("takes back only the account's failure a successful login counted", async () => {
@@ -160,7 +160,7 @@ describe('AuthLimits logins to an existing account', () => {
     const account = await limits.admitAccount(HOME, 7);
     await limits.loginSucceeded(HOME, 'ann', login, { id: 7, admitted: account });
     // The 99 failures from elsewhere still count: one more is admitted, then none.
-    await expect(limits.admitAccount(AWAY, 7)).resolves.toEqual({ at: t });
+    await expect(limits.admitAccount(AWAY, 7)).resolves.toHaveProperty('windows');
     await expect(limits.admitAccount('192.0.2.200', 7)).rejects.toThrow(loginRefused('60 minutes'));
   });
 
@@ -199,7 +199,7 @@ describe('AuthLimits registrations', () => {
     for (let i = 0; i < 100; i++) await limits.admitRegistration(HOME);
     await expect(limits.admitRegistration(HOME)).rejects.toThrow(registrationRefused('60 minutes'));
     t = 60 * MINUTE;
-    await expect(limits.admitRegistration(HOME)).resolves.toEqual({ at: t });
+    await expect(limits.admitRegistration(HOME)).resolves.toHaveProperty('windows');
   });
 
   it('takes back only the registration that failed', async () => {
@@ -207,7 +207,7 @@ describe('AuthLimits registrations', () => {
     const admitted = await limits.admitRegistration(HOME);
     await limits.registrationFailed(HOME, admitted);
     // The 99 earlier registrations still count: one more is admitted, then none.
-    await expect(limits.admitRegistration(HOME)).resolves.toEqual({ at: t });
+    await expect(limits.admitRegistration(HOME)).resolves.toHaveProperty('windows');
     await expect(limits.admitRegistration(HOME)).rejects.toThrow(registrationRefused('60 minutes'));
   });
 
@@ -216,7 +216,7 @@ describe('AuthLimits registrations', () => {
       const admitted = await limits.admitRegistration(HOME);
       await limits.registrationFailed(HOME, admitted);
     }
-    await expect(limits.admitRegistration(HOME)).resolves.toEqual({ at: t });
+    await expect(limits.admitRegistration(HOME)).resolves.toHaveProperty('windows');
   });
 });
 
@@ -229,7 +229,7 @@ describe('AuthLimits password changes', () => {
   it('refuses the 11th wrong password from one address, leaving the account open from others', async () => {
     await guess(10, HOME);
     await expect(limits.admitPasswordChange(HOME, 7)).rejects.toThrow(TooManyRequestsError);
-    await expect(limits.admitPasswordChange(AWAY, 7)).resolves.toEqual({ at: t });
+    await expect(limits.admitPasswordChange(AWAY, 7)).resolves.toHaveProperty('windows');
   });
 
   it('refuses the account after 100 wrong passwords spread over addresses', async () => {
@@ -246,7 +246,7 @@ describe('AuthLimits password changes', () => {
 
   it('does not count against logging in', async () => {
     await guess(10, HOME);
-    await expect(limits.admitAccount(HOME, 7)).resolves.toEqual({ at: t });
+    await expect(limits.admitAccount(HOME, 7)).resolves.toHaveProperty('windows');
   });
 });
 
@@ -259,13 +259,13 @@ describe('AuthLimits contest passwords', () => {
   it('refuses an account the 11th wrong password of a contest, from any address, but not of another contest', async () => {
     await guess(10, 7);
     await expect(limits.admitContestPassword(AWAY, 7, 1)).rejects.toThrow(TooManyRequestsError);
-    await expect(limits.admitContestPassword(HOME, 7, 2)).resolves.toEqual({ at: t });
+    await expect(limits.admitContestPassword(HOME, 7, 2)).resolves.toHaveProperty('windows');
   });
 
   it('refuses an address after 100 wrong passwords of a contest spread over accounts', async () => {
     for (let accountId = 1; accountId <= 10; accountId++) await guess(10, accountId);
     await expect(limits.admitContestPassword(HOME, 11, 1)).rejects.toThrow(TooManyRequestsError);
-    await expect(limits.admitContestPassword(AWAY, 11, 1)).resolves.toEqual({ at: t });
+    await expect(limits.admitContestPassword(AWAY, 11, 1)).resolves.toHaveProperty('windows');
   });
 
   it('does not count right passwords against a classroom sharing one address', async () => {
@@ -273,7 +273,7 @@ describe('AuthLimits contest passwords', () => {
       const admitted = await limits.admitContestPassword(HOME, accountId, 1);
       await limits.contestPasswordSucceeded(HOME, accountId, 1, admitted);
     }
-    await expect(limits.admitContestPassword(HOME, 201, 1)).resolves.toEqual({ at: t });
+    await expect(limits.admitContestPassword(HOME, 201, 1)).resolves.toHaveProperty('windows');
   });
 });
 
@@ -285,9 +285,9 @@ describe('AuthLimits clearing', () => {
     await failLogins(10, HOME, 'ANN');
     await failAccountLogins(10, AWAY);
     await limits.clearAccount(ann);
-    await expect(limits.admitLogin(HOME, 'ann@example.com')).resolves.toEqual({ at: t });
-    await expect(limits.admitLogin(HOME, 'ann')).resolves.toEqual({ at: t });
-    await expect(limits.admitAccount(AWAY, 7)).resolves.toEqual({ at: t });
+    await expect(limits.admitLogin(HOME, 'ann@example.com')).resolves.toHaveProperty('windows');
+    await expect(limits.admitLogin(HOME, 'ann')).resolves.toHaveProperty('windows');
+    await expect(limits.admitAccount(AWAY, 7)).resolves.toHaveProperty('windows');
   });
 
   it("frees an account's wrong current and contest passwords", async () => {
@@ -296,8 +296,8 @@ describe('AuthLimits clearing', () => {
       await limits.admitContestPassword(HOME, 7, 1);
     }
     await limits.clearAccount(ann);
-    await expect(limits.admitPasswordChange(HOME, 7)).resolves.toEqual({ at: t });
-    await expect(limits.admitContestPassword(AWAY, 7, 1)).resolves.toEqual({ at: t });
+    await expect(limits.admitPasswordChange(HOME, 7)).resolves.toHaveProperty('windows');
+    await expect(limits.admitContestPassword(AWAY, 7, 1)).resolves.toHaveProperty('windows');
   });
 
   it("leaves an account's address counts alone", async () => {
@@ -338,12 +338,24 @@ describe('AuthLimits clearing', () => {
     await expect(limits.admitLogin(HOME, 'ann')).rejects.toThrow(loginRefused('15 minutes'));
   });
 
+  it('takes back a count from the window it went into, though a later attempt opened that window', async () => {
+    t = 10;
+    await limits.admitLogin(HOME, 'ann');
+    // This attempt read the clock before the one above, but was counted after it.
+    t = 5;
+    const login = await limits.admitLogin(HOME, 'ann');
+    await limits.loginAborted(HOME, 'ann', login);
+    t = 20;
+    await failLogins(9, HOME, 'ann');
+    await expect(limits.admitLogin(HOME, 'ann')).rejects.toThrow(loginRefused('15 minutes'));
+  });
+
   it('clearAll frees addresses and accounts alike', async () => {
     for (let i = 0; i < 100; i++) await limits.admitRegistration(HOME);
     await failAccountLogins(10, AWAY);
     await limits.clearAll();
-    await expect(limits.admitRegistration(HOME)).resolves.toEqual({ at: t });
-    await expect(limits.admitAccount(AWAY, 7)).resolves.toEqual({ at: t });
+    await expect(limits.admitRegistration(HOME)).resolves.toHaveProperty('windows');
+    await expect(limits.admitAccount(AWAY, 7)).resolves.toHaveProperty('windows');
   });
 
   it('sweep deletes only the counts whose window ended', async () => {
@@ -361,7 +373,7 @@ describe('AuthLimits clearing', () => {
 describe('AuthLimits state', () => {
   it('keeps no counts of its own: a new instance on the same store refuses alike', async () => {
     await failLogins(10, HOME, 'ann');
-    const restarted = new AuthLimits(store, () => t);
+    const restarted = new AuthLimits(store);
     await expect(restarted.admitLogin(HOME, 'ann')).rejects.toThrow(loginRefused('15 minutes'));
   });
 });

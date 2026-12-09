@@ -31,13 +31,13 @@ const WRONG_CONTEST_PASSWORDS_PER_ADDRESS: RateRule = { limit: 100, windowMs: 60
 const REGISTRATIONS_PER_ADDRESS: RateRule = { limit: 100, windowMs: 60 * MINUTE };
 
 /**
- * An admitted attempt, for taking back what it counted: only counts of the
- * windows it was counted in, never of one started after it, as after an
- * administrator cleared the account.
+ * An admitted attempt, for taking back what it counted: only from the windows
+ * it was counted in, never from another, as after an administrator cleared
+ * the account.
  */
 export interface Admission {
-  /** When the attempt was counted, on the limits' clock. */
-  readonly at: number;
+  /** The window each key was counted in (`Admitted.windows`). */
+  readonly windows: ReadonlyMap<string, number>;
 }
 
 /** The account a login was counted under by its id (`admitAccount`), and that admission. */
@@ -86,10 +86,8 @@ export class AuthLimits implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(AuthLimits.name);
   private sweeper?: ReturnType<typeof setInterval>;
 
-  constructor(
-    private readonly store: RateLimitStore,
-    private readonly now: () => number = Date.now,
-  ) {}
+  /** Times come from the store's clock, the one every API instance shares. */
+  constructor(private readonly store: RateLimitStore) {}
 
   /**
    * Counts a login attempt under the name it gives, provisionally as a
@@ -286,7 +284,7 @@ export class AuthLimits implements OnModuleInit, OnModuleDestroy {
   /** Deletes the counts whose window ended; a failure is logged, and the next sweep tries again. */
   async sweep(): Promise<void> {
     try {
-      await this.store.deleteExpired(this.now());
+      await this.store.deleteExpired(await this.store.now());
     } catch (error) {
       this.logger.warn(
         `Could not delete expired rate-limit counts: ${error instanceof Error ? error.message : String(error)}`,
@@ -303,15 +301,15 @@ export class AuthLimits implements OnModuleInit, OnModuleDestroy {
    * its window, the one that takes its count past the limit: refusals cost
    * nothing to send, and every line logged stays on disk.
    */
-  /** Takes back one count of `key` that the `admitted` attempt counted. */
-  private forgive(key: string, admitted: Admission): Promise<void> {
-    return this.store.forgive(key, admitted.at, this.now());
+  /** Takes back one count of `key` that the `admitted` attempt counted, if it counted one. */
+  private async forgive(key: string, admitted: Admission): Promise<void> {
+    const window = admitted.windows.get(key);
+    if (window !== undefined) await this.store.forgive(key, window, await this.store.now());
   }
 
   private async admit(counters: Counter[], attempt: string, message: (wait: string) => string): Promise<Admission> {
-    const at = this.now();
-    const refusals = await this.store.admit(counters, at);
-    if (refusals.length === 0) return { at };
+    const { refused: refusals, windows } = await this.store.admit(counters, await this.store.now());
+    if (refusals.length === 0) return { windows };
     const reached = refusals.flatMap((refusal) => {
       const counter = counters.find(({ key }) => key === refusal.key);
       return counter ? [{ ...counter, ...refusal }] : [];

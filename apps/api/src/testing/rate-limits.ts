@@ -1,4 +1,4 @@
-import type { RateCount, RateLimitStore, Refusal } from '../modules/auth/rate-limit.repository.js';
+import type { Admitted, RateCount, RateLimitStore } from '../modules/auth/rate-limit.repository.js';
 
 /**
  * Rate-limit counts in memory, for unit tests that need `AuthLimits` without
@@ -8,32 +8,42 @@ import type { RateCount, RateLimitStore, Refusal } from '../modules/auth/rate-li
 export class MemoryRateLimitStore implements RateLimitStore {
   private readonly entries = new Map<string, { count: number; startedAt: number; resetAt: number; subject?: string }>();
 
-  async admit(counts: readonly RateCount[], now: number): Promise<Refusal[]> {
+  /** `clock` stands for the database's clock. */
+  constructor(private readonly clock: () => number = Date.now) {}
+
+  async now(): Promise<number> {
+    return this.clock();
+  }
+
+  async admit(counts: readonly RateCount[], now: number): Promise<Admitted> {
     const live = (key: string) => {
       const entry = this.entries.get(key);
       return entry && now < entry.resetAt ? entry : undefined;
     };
     const reached = counts.filter(({ key, rule }) => (live(key)?.count ?? 0) >= rule.limit);
     if (reached.length > 0 && reached.every(({ key, rule }) => (live(key)?.count ?? 0) > rule.limit)) {
-      return reached.map(({ key }) => {
+      const refused = reached.map(({ key }) => {
         const entry = live(key);
         return { key, waitMs: (entry?.resetAt ?? now) - now, count: (entry?.count ?? 0) + 1 };
       });
+      return { refused, windows: new Map() };
     }
+    const windows = new Map<string, number>();
     const counted = (reached.length > 0 ? reached : counts).map(({ key, rule, subject }) => {
       const entry = live(key) ?? { count: 0, startedAt: now, resetAt: now + rule.windowMs, subject };
       // Refused before in this window: nothing more to add.
       if (entry.count > rule.limit) return { key, waitMs: entry.resetAt - now, count: entry.count + 1 };
       entry.count++;
       this.entries.set(key, entry);
+      windows.set(key, entry.startedAt);
       return { key, waitMs: entry.resetAt - now, count: entry.count };
     });
-    return reached.length > 0 ? counted : [];
+    return { refused: reached.length > 0 ? counted : [], windows };
   }
 
-  async forgive(key: string, countedAt: number, now: number): Promise<void> {
+  async forgive(key: string, window: number, now: number): Promise<void> {
     const entry = this.entries.get(key);
-    if (entry && entry.count > 0 && now < entry.resetAt && entry.startedAt <= countedAt) entry.count--;
+    if (entry && entry.count > 0 && now < entry.resetAt && entry.startedAt === window) entry.count--;
   }
 
   async clear(key: string): Promise<void> {

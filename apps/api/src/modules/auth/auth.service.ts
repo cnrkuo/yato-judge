@@ -66,7 +66,8 @@ export class AuthService {
       }
       throw error;
     }
-    await this.limits.loginSucceeded(address, input.identifier, login, account);
+    const counted = account;
+    await this.takeBack(() => this.limits.loginSucceeded(address, input.identifier, login, counted));
     if (user.level <= UserLevel.BANNED) throw new ForbiddenError('This account has been banned');
     // The password was right; the IP restriction may still keep the account on its own machine.
     if (!(await this.gate.check(user, address))) {
@@ -93,9 +94,9 @@ export class AuthService {
   }
 
   /**
-   * Takes back counts while another error is on its way to the caller. A
-   * failure here must not replace that error: it is logged, and the counts
-   * stay until their windows end.
+   * Takes back counts while another error, or a login whose password proved
+   * right, is on its way. A failure here must not replace either: it is
+   * logged, and the counts stay until their windows end.
    */
   private async takeBack(run: () => Promise<void>): Promise<void> {
     try {

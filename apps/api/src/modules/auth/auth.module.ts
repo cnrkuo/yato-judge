@@ -11,7 +11,7 @@ import { RateLimitRepository } from './rate-limit.repository.js';
   providers: [
     AuthService,
     IpGate,
-    // A factory, so Nest does not try to inject the clock.
+    // A factory: AuthLimits takes the store by its interface, which Nest cannot resolve.
     {
       provide: AuthLimits,
       useFactory: (store: RateLimitRepository) => new AuthLimits(store),
