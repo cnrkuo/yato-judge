@@ -3,6 +3,7 @@ package logfile
 import (
 	"fmt"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -208,6 +209,31 @@ func TestWrite_DirectoryThatBecomesUsable_IsWrittenAgain(t *testing.T) {
 	}
 	say(w, "back")
 	if got := content(t, dir, Name); got != "back\n" {
+		t.Errorf("content %q", got)
+	}
+}
+
+// A disk that fills up mid-line takes part of it; a file size limit does the same.
+func TestWrite_LineThatOnlyPartlyFits_LeavesNoPieceBehind(t *testing.T) {
+	signal.Ignore(syscall.SIGXFSZ)
+	defer signal.Reset(syscall.SIGXFSZ)
+	var unlimited syscall.Rlimit
+	if err := syscall.Getrlimit(syscall.RLIMIT_FSIZE, &unlimited); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	w := &Writer{Dir: dir, MaxBytes: 100, Warn: func(error) {}}
+	t.Cleanup(func() { w.Close() })
+	say(w, "one")
+	if err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &syscall.Rlimit{Cur: 7, Max: unlimited.Max}); err != nil {
+		t.Fatal(err)
+	}
+	say(w, "truncated")
+	if err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &unlimited); err != nil {
+		t.Fatal(err)
+	}
+	say(w, "two")
+	if got := content(t, dir, Name); got != "one\ntwo\n" {
 		t.Errorf("content %q", got)
 	}
 }

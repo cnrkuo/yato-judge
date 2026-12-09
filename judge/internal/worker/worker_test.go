@@ -429,6 +429,14 @@ func TestWork_LongJudgeErrorReason_IsCutBetweenCharacters(t *testing.T) {
 	}
 }
 
+func TestWork_JudgeErrorReasonWithBadBytes_IsLoggedAsValidText(t *testing.T) {
+	b := newBench(t, hands(task(41, 1)))
+	b.judges(judge.Failed(41, judge.JudgeError, "bad\xffbyte"))
+	if got := endingOf(t, b.logged(), 41).reason; got != "bad\uFFFDbyte" {
+		t.Errorf("reason %q", got)
+	}
+}
+
 func TestWork_OtherVerdicts_LogNoMessage(t *testing.T) {
 	for name, report := range map[string]judge.Report{
 		"compiler output": judge.Failed(41, judge.CompileError, "secret"),

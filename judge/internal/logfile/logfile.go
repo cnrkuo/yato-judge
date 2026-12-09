@@ -91,9 +91,17 @@ func (w *Writer) append(p []byte) error {
 		if err := w.rotate(); err != nil {
 			return err
 		}
+		if info, err = w.file.Stat(); err != nil {
+			return err
+		}
 	}
-	_, err = w.file.Write(p)
-	return err
+	if _, err := w.file.Write(p); err != nil {
+		// A full disk may have taken part of the line, which the next one
+		// would be glued to.
+		w.file.Truncate(info.Size())
+		return err
+	}
+	return nil
 }
 
 // makeDir creates dir if it is missing, readable by all whatever the umask.

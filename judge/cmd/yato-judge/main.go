@@ -158,7 +158,10 @@ func attachLog(dir string, maxBytes int64) (detach func()) {
 		},
 		Opened: func(f *os.File) { debug.SetCrashOutput(f, debug.CrashOptions{}) },
 	}
-	judge.LogOutput = io.MultiWriter(stderr, file)
+	// The file first: MultiWriter stops at the first writer that fails.
+	judge.LogOutput = io.MultiWriter(file, stderr)
+	// Opens the file now, so that a crash before the first line reaches it.
+	file.Write(nil)
 	return func() {
 		judge.LogOutput = stderr
 		debug.SetCrashOutput(nil, debug.CrashOptions{})

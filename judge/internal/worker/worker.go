@@ -153,7 +153,7 @@ func outcome(report judge.Report) (judge.Verdict, string) {
 
 // oneLine joins text into one line of at most reasonLimit bytes and an ellipsis.
 func oneLine(text string) string {
-	line := strings.Join(strings.Fields(text), " ")
+	line := strings.ToValidUTF8(strings.Join(strings.Fields(text), " "), "\uFFFD")
 	if len(line) <= reasonLimit {
 		return line
 	}
