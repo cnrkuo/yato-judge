@@ -1,8 +1,11 @@
+import { Logger } from '@nestjs/common';
 import { UserLevel } from '@yato/contract';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sha256 } from '../../common/crypto.js';
-import { ConflictError, ForbiddenError, NotFoundError } from '../../common/errors.js';
+import { ConflictError, ForbiddenError, NotFoundError, TooManyRequestsError } from '../../common/errors.js';
 import { actor, admin, fake, root, user } from '../../testing/fixtures.js';
+import { MemoryRateLimitStore } from '../../testing/rate-limits.js';
+import { AuthLimits } from '../auth/auth-limits.js';
 import type { IpGate } from '../auth/ip-gate.js';
 import type { SessionRepository } from '../auth/session.repository.js';
 import type { JudgeRepository } from '../judge/judge.repository.js';
@@ -10,7 +13,14 @@ import type { UserRepository } from '../user/user.repository.js';
 import { AdminService } from './admin.service.js';
 import type { SiteSettingsRepository } from './site-settings.repository.js';
 
-const target: { id: number; username: string; level: number } = { id: 50, username: 'target', level: UserLevel.USER };
+const target: { id: number; username: string; email: string; level: number } = {
+  id: 50,
+  username: 'target',
+  email: 'target@example.com',
+  level: UserLevel.USER,
+};
+
+const HOME = '203.0.113.7';
 
 function service(stored = target, repo: Partial<Record<keyof UserRepository, unknown>> = {}) {
   const updates: unknown[][] = [];
@@ -24,6 +34,7 @@ function service(stored = target, repo: Partial<Record<keyof UserRepository, unk
     allowedNetworks?: string[];
   }[][] = [];
   const site = { ipRestriction: false, forgotten: 0 };
+  const limits = new AuthLimits(new MemoryRateLimitStore());
   const admin = new AdminService(
     fake<UserRepository>({
       findById: async (id: number) => (id === stored.id ? stored : undefined),
@@ -52,8 +63,9 @@ function service(stored = target, repo: Partial<Record<keyof UserRepository, unk
       },
     }),
     fake<IpGate>({ forget: () => void site.forgotten++ }),
+    limits,
   );
-  return { admin, updates, loggedOut, judgesCreated, created, site };
+  return { admin, updates, loggedOut, judgesCreated, created, site, limits };
 }
 
 describe('AdminService.setUserLevel', () => {
@@ -249,5 +261,78 @@ describe('AdminService.getUser', () => {
     });
     await expect(service_.getUser(admin, 'nobody')).rejects.toThrow(NotFoundError);
     await expect(service_.getUser(user, 'li')).rejects.toThrow(ForbiddenError);
+  });
+});
+
+describe('AdminService rate limits', () => {
+  beforeEach(() => {
+    // AuthLimits logs a warn line on refusals: kept out of the test output.
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** Ten failed logins to `account` from HOME, under its name and its id: the next is refused. */
+  async function lockOut(limits: AuthLimits, account: { id: number; username: string }) {
+    for (let i = 0; i < 10; i++) {
+      await limits.admitLogin(HOME, account.username);
+      await limits.admitAccount(HOME, account.id);
+    }
+  }
+
+  it("clears a lower-ranked account's failed logins", async () => {
+    const { admin: admins, limits } = service();
+    await lockOut(limits, target);
+    await admins.resetUserRateLimits(admin, target.id);
+    await expect(limits.admitLogin(HOME, 'target')).resolves.toHaveProperty('windows');
+    await expect(limits.admitAccount(HOME, target.id)).resolves.toHaveProperty('windows');
+  });
+
+  it('lets an administrator clear their own account', async () => {
+    const self = { ...target, id: admin.id, level: admin.level };
+    const { admin: admins, limits } = service(self);
+    await lockOut(limits, self);
+    await admins.resetUserRateLimits(admin, self.id);
+    await expect(limits.admitAccount(HOME, self.id)).resolves.toHaveProperty('windows');
+  });
+
+  it.each([
+    ['a peer administrator', UserLevel.ADMIN],
+    ['the site owner', UserLevel.ROOT],
+  ])('refuses to clear %s, leaving the counts', async (_, level) => {
+    const above = { ...target, level };
+    const { admin: admins, limits } = service(above);
+    await lockOut(limits, above);
+    await expect(admins.resetUserRateLimits(admin, above.id)).rejects.toThrow(
+      new ForbiddenError('You may only clear the rate limits of users ranked below you'),
+    );
+    await expect(limits.admitAccount(HOME, above.id)).rejects.toThrow(TooManyRequestsError);
+  });
+
+  it('refuses users below administrator', async () => {
+    await expect(service().admin.resetUserRateLimits(user, target.id)).rejects.toThrow(ForbiddenError);
+  });
+
+  it('answers a missing account as not found', async () => {
+    await expect(service().admin.resetUserRateLimits(admin, 999)).rejects.toThrow(NotFoundError);
+  });
+
+  it('lets the site owner clear every count, those by address included', async () => {
+    const { admin: admins, limits } = service();
+    for (let i = 0; i < 100; i++) await limits.admitRegistration(HOME);
+    await admins.resetAllRateLimits(root);
+    await expect(limits.admitRegistration(HOME)).resolves.toHaveProperty('windows');
+  });
+
+  it('refuses to clear every count for an administrator, leaving them', async () => {
+    const { admin: admins, limits } = service();
+    for (let i = 0; i < 100; i++) await limits.admitRegistration(HOME);
+    await expect(admins.resetAllRateLimits(admin)).rejects.toThrow(
+      new ForbiddenError('Only the site owner can clear every rate limit'),
+    );
+    await expect(limits.admitRegistration(HOME)).rejects.toThrow(TooManyRequestsError);
   });
 });

@@ -1,9 +1,24 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { addressKey } from '../../common/client-address.js';
+import { sha256 } from '../../common/crypto.js';
 import { TooManyRequestsError } from '../../common/errors.js';
-import { RateLimiter, type RateRule } from '../../common/rate-limiter.js';
+import type { RateLimitStore, RateRule, TakeBack } from './rate-limit.repository.js';
 
 const MINUTE = 60_000;
+
+/** How often the counts whose window ended are deleted. */
+const SWEEP_INTERVAL_MS = 10 * MINUTE;
+
+/**
+ * Counts kept under names logins gave, at most, as the in-memory limiter
+ * kept: anyone can make names up, and each adds rows. Past it, a sweep
+ * forgets those whose windows end first. An account that exists is still
+ * guarded by its counts under its id, which no cap touches.
+ */
+const MAX_NAME_COUNTS = 100_000;
+
+/** The start of every subject of counts kept under a name (`nameSubject`). */
+const NAME_SUBJECT_PREFIX = '["name",';
 
 /** Failed logins to one account from one address; a successful login clears them. */
 const FAILED_LOGINS_PER_ADDRESS_AND_ACCOUNT: RateRule = { limit: 10, windowMs: 15 * MINUTE };
@@ -28,12 +43,20 @@ const WRONG_CONTEST_PASSWORDS_PER_ADDRESS: RateRule = { limit: 100, windowMs: 60
 const REGISTRATIONS_PER_ADDRESS: RateRule = { limit: 100, windowMs: 60 * MINUTE };
 
 /**
- * The `RateLimiter` that counts by account id: failed logins, and wrong
- * passwords (their own or a contest's) from those logged in. Only existing
- * accounts reach it, so names made up by anyone cannot push those counts out
- * of it.
+ * An admitted attempt, for taking back what it counted: only from the windows
+ * it was counted in, never from another, as after an administrator cleared
+ * the account.
  */
-export const ACCOUNT_LIMITER = Symbol('ACCOUNT_LIMITER');
+export interface Admission {
+  /** The window each key was counted in (`Admitted.windows`). */
+  readonly windows: ReadonlyMap<string, string>;
+}
+
+/** The account a login was counted under by its id (`admitAccount`), and that admission. */
+export interface CountedAccount {
+  id: number;
+  admitted: Admission;
+}
 
 /** One count an attempt adds to, and the limit that count must stay under. */
 interface Counter {
@@ -41,18 +64,22 @@ interface Counter {
   name: string;
   key: string;
   rule: RateRule;
+  /** The account the count is about (`accountSubject`, `nameSubject`), so clearing the account clears it. */
+  subject?: string;
 }
 
 /**
  * Decides when a login or a registration must wait, before any password is
  * hashed or account stored.
  *
+ * The counts live in the database (`RateLimitStore`), so a restart keeps
+ * them and every API instance shares them. Administrators clear an account's
+ * counts with `clearAccount`, and the site owner every count with `clearAll`.
+ *
  * A login is checked twice. `admitLogin`, before the account is looked up,
  * counts it under the name it gives: names of no account are limited too,
  * and refused alike. `admitAccount`, once the account is found, counts it
- * under the account's id, in a `RateLimiter` of its own (`ACCOUNT_LIMITER`):
- * an e-mail address and a username name one account, and no made-up name
- * ever reaches that limiter to push the account's counts out of it.
+ * under the account's id: an e-mail address and a username name one account.
  *
  * An attempt is counted the moment it is admitted, as though it will count
  * (a login as a failure, a registration as a success), and taken back when it turns
@@ -60,42 +87,52 @@ interface Counter {
  * afterwards would let parallel attempts all pass before any of them was
  * counted.
  *
- * A refused attempt is counted only on the limits that refused it. That keeps
- * the counts of an account under attack among the most recently counted, so a
- * flood of made-up keys cannot evict them from the `RateLimiter` while the
- * attack goes on; windows are fixed, so this never makes a refusal last
- * longer. The counts that would have admitted it are left alone: a refused
- * attempt never adds a key, and never adds to an account's failures through
- * another key, which would let one refused address lock that account out
- * everywhere.
+ * A refused attempt is counted only on the limits that refused it; windows
+ * are fixed, so this never makes a refusal last longer. The counts that would
+ * have admitted it are left alone: a refused attempt never adds a key, and
+ * never adds to an account's failures through another key, which would let
+ * one refused address lock that account out everywhere.
+ *
+ * Taking counts back, or clearing them on a success, never throws: it runs
+ * while another error is on its way to the caller, or once a password proved
+ * right, and must replace neither. A failure is logged, and the counts stay
+ * until their windows end. It touches only the windows its attempt was
+ * counted in, never one opened since, as after an administrator cleared the
+ * account.
  */
 @Injectable()
-export class AuthLimits {
+export class AuthLimits implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(AuthLimits.name);
+  private sweeper?: ReturnType<typeof setInterval>;
+  private sweeping = false;
+  private readonly maxNameCounts: number;
 
   constructor(
-    private readonly limiter: RateLimiter,
-    @Inject(ACCOUNT_LIMITER) private readonly accounts: RateLimiter,
-  ) {}
+    private readonly store: RateLimitStore,
+    { maxNameCounts = MAX_NAME_COUNTS }: { maxNameCounts?: number } = {},
+  ) {
+    this.maxNameCounts = maxNameCounts;
+  }
 
   /**
    * Counts a login attempt under the name it gives, provisionally as a
    * failure; throws when a limit is reached.
    */
-  admitLogin(address: string, identifier: string): void {
+  async admitLogin(address: string, identifier: string): Promise<Admission> {
     const login = loginKeys(address, identifier);
-    this.admit(
-      this.limiter,
+    const subject = nameSubject(login.name);
+    return this.admit(
       [
         {
           name: 'failed logins per address and account',
           key: login.failuresHere,
           rule: FAILED_LOGINS_PER_ADDRESS_AND_ACCOUNT,
+          subject,
         },
-        { name: 'failed logins per account', key: login.failures, rule: FAILED_LOGINS_PER_ACCOUNT },
+        { name: 'failed logins per account', key: login.failures, rule: FAILED_LOGINS_PER_ACCOUNT, subject },
         { name: 'logins per address', key: login.logins, rule: LOGINS_PER_ADDRESS },
       ],
-      `a login to account ${JSON.stringify(login.account)} from ${login.client}`,
+      `a login to account ${JSON.stringify(login.name)} from ${login.client}`,
       loginRefused,
     );
   }
@@ -104,17 +141,18 @@ export class AuthLimits {
    * Counts a login attempt under the id of the account its name was found
    * to be, provisionally as a failure; throws when a limit is reached.
    */
-  admitAccount(address: string, accountId: number): void {
+  async admitAccount(address: string, accountId: number): Promise<Admission> {
     const login = accountKeys(address, accountId);
-    this.admit(
-      this.accounts,
+    const subject = accountSubject(accountId);
+    return this.admit(
       [
         {
           name: 'failed logins per address and account',
           key: login.failuresHere,
           rule: FAILED_LOGINS_PER_ADDRESS_AND_ACCOUNT,
+          subject,
         },
-        { name: 'failed logins per account', key: login.failures, rule: FAILED_LOGINS_PER_ACCOUNT },
+        { name: 'failed logins per account', key: login.failures, rule: FAILED_LOGINS_PER_ACCOUNT, subject },
       ],
       `a login to account #${accountId} from ${login.client}`,
       loginRefused,
@@ -123,40 +161,41 @@ export class AuthLimits {
 
   /**
    * Clears the failures from this address to this account, under its name
-   * and its id, and takes back the ones `admitLogin` and `admitAccount`
-   * counted for the account. The login still counts toward the address's
-   * logins.
+   * and its id, and takes back the ones `admitLogin` (`login`) and
+   * `admitAccount` (`account`) counted for the account, each from its own
+   * windows. The login still counts toward the address's logins.
    */
-  loginSucceeded(address: string, identifier: string, accountId: number): void {
-    const login = loginKeys(address, identifier);
-    this.limiter.reset(login.failuresHere);
-    this.limiter.forgive(login.failures);
-    const account = accountKeys(address, accountId);
-    this.accounts.reset(account.failuresHere);
-    this.accounts.forgive(account.failures);
+  async loginSucceeded(address: string, identifier: string, login: Admission, account: CountedAccount): Promise<void> {
+    const byName = loginKeys(address, identifier);
+    const byId = accountKeys(address, account.id);
+    await this.takeBack([
+      this.clear(byName.failuresHere, login),
+      this.forgive(byName.failures, login),
+      this.clear(byId.failuresHere, account.admitted),
+      this.forgive(byId.failures, account.admitted),
+    ]);
   }
 
   /**
-   * Takes back the failures `admitLogin` counted for an attempt that ended in
-   * a server error, which says nothing about the password, and the ones
-   * `admitAccount` counted when the account was found (`accountId`). The
-   * login still counts toward the address's logins.
+   * Takes back the failures `admitLogin` counted (`login`) for an attempt
+   * that ended in a server error, which says nothing about the password, and
+   * the ones `admitAccount` counted, if it did (`account`), each from its own
+   * windows. The login still counts toward the address's logins.
    */
-  loginAborted(address: string, identifier: string, accountId?: number): void {
-    const login = loginKeys(address, identifier);
-    this.limiter.forgive(login.failuresHere);
-    this.limiter.forgive(login.failures);
-    if (accountId === undefined) return;
-    const account = accountKeys(address, accountId);
-    this.accounts.forgive(account.failuresHere);
-    this.accounts.forgive(account.failures);
+  async loginAborted(address: string, identifier: string, login: Admission, account?: CountedAccount): Promise<void> {
+    const byName = loginKeys(address, identifier);
+    const takeBacks: TakeBack[][] = [this.forgive(byName.failuresHere, login), this.forgive(byName.failures, login)];
+    if (account) {
+      const byId = accountKeys(address, account.id);
+      takeBacks.push(this.forgive(byId.failuresHere, account.admitted), this.forgive(byId.failures, account.admitted));
+    }
+    await this.takeBack(takeBacks);
   }
 
   /** Provisionally counts a registration as a success; throws when the address reached its limit. */
-  admitRegistration(address: string): void {
+  async admitRegistration(address: string): Promise<Admission> {
     const client = addressKey(address);
-    this.admit(
-      this.limiter,
+    return this.admit(
       [{ name: 'registrations per address', key: registrationsKey(client), rule: REGISTRATIONS_PER_ADDRESS }],
       `a registration from ${client}`,
       (wait) => `Too many accounts were registered from your network; try again in ${wait}.`,
@@ -164,8 +203,8 @@ export class AuthLimits {
   }
 
   /** Takes back the registration `admitRegistration` counted: no account was made. */
-  registrationFailed(address: string): void {
-    this.limiter.forgive(registrationsKey(addressKey(address)));
+  async registrationFailed(address: string, admitted: Admission): Promise<void> {
+    await this.takeBack([this.forgive(registrationsKey(addressKey(address)), admitted)]);
   }
 
   /**
@@ -174,17 +213,18 @@ export class AuthLimits {
    * logins but counted apart. The one per address matters most: whoever holds
    * a stolen session must not keep the owner from changing the password.
    */
-  admitPasswordChange(address: string, accountId: number): void {
+  async admitPasswordChange(address: string, accountId: number): Promise<Admission> {
     const change = passwordKeys(address, accountId);
-    this.admit(
-      this.accounts,
+    const subject = accountSubject(accountId);
+    return this.admit(
       [
         {
           name: 'wrong passwords per address and account',
           key: change.failuresHere,
           rule: FAILED_LOGINS_PER_ADDRESS_AND_ACCOUNT,
+          subject,
         },
-        { name: 'wrong passwords per account', key: change.failures, rule: FAILED_LOGINS_PER_ACCOUNT },
+        { name: 'wrong passwords per account', key: change.failures, rule: FAILED_LOGINS_PER_ACCOUNT, subject },
         { name: 'password changes per address', key: change.tries, rule: LOGINS_PER_ADDRESS },
       ],
       `a password change of account #${accountId} from ${change.client}`,
@@ -193,25 +233,24 @@ export class AuthLimits {
   }
 
   /** The current password was right: clears and takes back what `admitPasswordChange` counted as wrong. */
-  passwordChangeSucceeded(address: string, accountId: number): void {
+  async passwordChangeSucceeded(address: string, accountId: number, admitted: Admission): Promise<void> {
     const change = passwordKeys(address, accountId);
-    this.accounts.reset(change.failuresHere);
-    this.accounts.forgive(change.failures);
+    await this.takeBack([this.clear(change.failuresHere, admitted), this.forgive(change.failures, admitted)]);
   }
 
   /**
    * Counts a try at a contest's registration password, provisionally as a
    * wrong one; throws when a limit is reached.
    */
-  admitContestPassword(address: string, accountId: number, contestId: number): void {
+  async admitContestPassword(address: string, accountId: number, contestId: number): Promise<Admission> {
     const guess = contestKeys(address, accountId, contestId);
-    this.admit(
-      this.accounts,
+    return this.admit(
       [
         {
           name: 'wrong contest passwords per account',
           key: guess.byAccount,
           rule: WRONG_CONTEST_PASSWORDS_PER_ACCOUNT,
+          subject: accountSubject(accountId),
         },
         {
           name: 'wrong contest passwords per address',
@@ -225,10 +264,96 @@ export class AuthLimits {
   }
 
   /** The contest password was right: takes back what `admitContestPassword` counted as wrong. */
-  contestPasswordSucceeded(address: string, accountId: number, contestId: number): void {
+  async contestPasswordSucceeded(
+    address: string,
+    accountId: number,
+    contestId: number,
+    admitted: Admission,
+  ): Promise<void> {
     const guess = contestKeys(address, accountId, contestId);
-    this.accounts.reset(guess.byAccount);
-    this.accounts.forgive(guess.byAddress);
+    await this.takeBack([this.clear(guess.byAccount, admitted), this.forgive(guess.byAddress, admitted)]);
+  }
+
+  /**
+   * Forgets every count kept on the account, under its id and both its names,
+   * from any address: its failed logins and wrong passwords. Counts by address
+   * alone stay.
+   */
+  async clearAccount(account: { id: number; username: string; email: string }): Promise<void> {
+    await this.store.clearSubjects([
+      accountSubject(account.id),
+      nameSubject(normalName(account.username)),
+      nameSubject(normalName(account.email)),
+    ]);
+  }
+
+  /** Forgets every count, those by address included. */
+  async clearAll(): Promise<void> {
+    await this.store.clearAll();
+  }
+
+  /**
+   * Deletes the counts whose window ended every `SWEEP_INTERVAL_MS`, whether
+   * or not anyone logs in: names made up by anyone add rows, and a site under
+   * attack may see no successful login for a long time.
+   */
+  onModuleInit(): void {
+    this.sweeper = setInterval(() => {
+      // A sweep still going, as when the database stalls, is not joined by another.
+      if (this.sweeping) return;
+      this.sweeping = true;
+      void this.sweep().finally(() => {
+        this.sweeping = false;
+      });
+    }, SWEEP_INTERVAL_MS);
+    this.sweeper.unref();
+  }
+
+  onModuleDestroy(): void {
+    clearInterval(this.sweeper);
+  }
+
+  /**
+   * Deletes the counts whose window ended, and the counts by name past
+   * `MAX_NAME_COUNTS`; a failure is logged, and the next sweep tries again.
+   */
+  async sweep(): Promise<void> {
+    try {
+      await this.store.deleteExpired();
+      await this.store.trimSubjects(NAME_SUBJECT_PREFIX, this.maxNameCounts);
+    } catch (error) {
+      this.logger.warn(
+        `Could not delete expired rate-limit counts: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+
+  /**
+   * Takes back every one of `takeBacks` in one call to the store, so one
+   * connection per attempt; a failure is logged, not thrown.
+   */
+  private async takeBack(takeBacks: TakeBack[][]): Promise<void> {
+    const steps = takeBacks.flat();
+    if (steps.length === 0) return;
+    try {
+      await this.store.takeBack(steps);
+    } catch (error) {
+      this.logger.warn(
+        `Could not take back rate-limit counts: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+
+  /** Takes back one count of `key` that the `admitted` attempt counted, if it counted one. */
+  private forgive(key: string, admitted: Admission): TakeBack[] {
+    const window = admitted.windows.get(key);
+    return window === undefined ? [] : [{ key, window }];
+  }
+
+  /** Clears `key` while it is still in the window the `admitted` attempt was counted in. */
+  private clear(key: string, admitted: Admission): TakeBack[] {
+    const window = admitted.windows.get(key);
+    return window === undefined ? [] : [{ key, window, clear: true }];
   }
 
   /**
@@ -240,19 +365,17 @@ export class AuthLimits {
    * its window, the one that takes its count past the limit: refusals cost
    * nothing to send, and every line logged stays on disk.
    */
-  private admit(limiter: RateLimiter, counters: Counter[], attempt: string, message: (wait: string) => string): void {
-    const reached = counters
-      .map((counter) => ({ ...counter, wait: limiter.retryAfter(counter.key, counter.rule) }))
-      .filter(({ wait }) => wait > 0);
-    if (reached.length === 0) {
-      for (const { key, rule } of counters) limiter.hit(key, rule);
-      return;
-    }
-    const refusing = reached.map((counter) => ({ ...counter, count: limiter.hit(counter.key, counter.rule) }));
-    if (refusing.some(({ count, rule }) => count === rule.limit + 1)) {
+  private async admit(counters: Counter[], attempt: string, message: (wait: string) => string): Promise<Admission> {
+    const { refused: refusals, windows } = await this.store.admit(counters);
+    if (refusals.length === 0) return { windows };
+    const reached = refusals.flatMap((refusal) => {
+      const counter = counters.find(({ key }) => key === refusal.key);
+      return counter ? [{ ...counter, ...refusal }] : [];
+    });
+    if (reached.some(({ count, rule }) => count === rule.limit + 1)) {
       this.logger.warn(`Refused ${attempt} (limit reached: ${reached.map(({ name }) => name).join(', ')})`);
     }
-    throw new TooManyRequestsError(message(inMinutes(Math.max(...reached.map(({ wait }) => wait)))));
+    throw new TooManyRequestsError(message(inMinutes(Math.max(...refusals.map(({ waitMs }) => waitMs)))));
   }
 }
 
@@ -262,17 +385,32 @@ export class AuthLimits {
  */
 function loginKeys(address: string, identifier: string) {
   const client = addressKey(address);
-  const account = identifier.trim().toLowerCase();
+  const name = normalName(identifier);
+  const account = nameDigest(name);
   return {
     client,
-    account,
+    name,
     failuresHere: JSON.stringify(['failed logins', client, account]),
     failures: JSON.stringify(['failed logins', account]),
     logins: JSON.stringify(['logins', client]),
   };
 }
 
-/** The keys a login to an existing account is counted under, in `ACCOUNT_LIMITER`. */
+/** A name a login gives, as it is counted: trimmed and in lowercase. */
+function normalName(identifier: string): string {
+  return identifier.trim().toLowerCase();
+}
+
+/**
+ * What the database keeps of a name a login gave: its SHA-256, never the
+ * name. Someone may type a password into the name field, and the counts, and
+ * any backup taken meanwhile, must not keep it as typed.
+ */
+function nameDigest(name: string): string {
+  return sha256(name);
+}
+
+/** The keys a login to an existing account is counted under. */
 function accountKeys(address: string, accountId: number) {
   const client = addressKey(address);
   return {
@@ -282,7 +420,7 @@ function accountKeys(address: string, accountId: number) {
   };
 }
 
-/** The keys a try at the current password is counted under, in `ACCOUNT_LIMITER`. */
+/** The keys a try at the current password is counted under. */
 function passwordKeys(address: string, accountId: number) {
   const client = addressKey(address);
   return {
@@ -293,7 +431,7 @@ function passwordKeys(address: string, accountId: number) {
   };
 }
 
-/** The keys a try at a contest password is counted under, in `ACCOUNT_LIMITER`. */
+/** The keys a try at a contest password is counted under. */
 function contestKeys(address: string, accountId: number, contestId: number) {
   const client = addressKey(address);
   return {
@@ -301,6 +439,16 @@ function contestKeys(address: string, accountId: number, contestId: number) {
     byAccount: JSON.stringify(['contest password', contestId, accountId]),
     byAddress: JSON.stringify(['contest password', contestId, client]),
   };
+}
+
+/** The subject of the counts kept under an account's id. */
+function accountSubject(accountId: number): string {
+  return JSON.stringify(['account', accountId]);
+}
+
+/** The subject of the counts kept under a name a login gave (`normalName`). */
+function nameSubject(name: string): string {
+  return JSON.stringify(['name', nameDigest(name)]);
 }
 
 function registrationsKey(client: string): string {

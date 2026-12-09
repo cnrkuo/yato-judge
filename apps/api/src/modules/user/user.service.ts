@@ -64,10 +64,10 @@ export class UserService {
     requireLogin(actor);
     const user = await this.users.findById(actor.id);
     if (!user) throw new NotFoundError('User');
-    this.limits.admitPasswordChange(from.address, actor.id);
+    const admitted = await this.limits.admitPasswordChange(from.address, actor.id);
     if (!(await verifyPassword(oldPassword, user.passwordHash)))
       throw new ForbiddenError('The current password is wrong');
-    this.limits.passwordChangeSucceeded(from.address, actor.id);
+    await this.limits.passwordChangeSucceeded(from.address, actor.id, admitted);
     const passwordHash = await hashPassword(newPassword);
     const saved = await this.users.updateAndEndSessions(
       actor.id,

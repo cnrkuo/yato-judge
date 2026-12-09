@@ -6,7 +6,7 @@ import { isUniqueViolation } from '../../common/database-errors.js';
 import { ConflictError, ForbiddenError, TooManyRequestsError, UnauthorizedError } from '../../common/errors.js';
 import { config } from '../../config.js';
 import { UserRepository, type UserRow } from '../user/user.repository.js';
-import { AuthLimits } from './auth-limits.js';
+import { AuthLimits, type CountedAccount } from './auth-limits.js';
 import { IpGate } from './ip-gate.js';
 import { SessionRepository } from './session.repository.js';
 
@@ -22,7 +22,7 @@ export class AuthService {
   ) {}
 
   async register(input: { email: string; username: string; password: string }, address: string) {
-    this.limits.admitRegistration(address);
+    const admitted = await this.limits.admitRegistration(address);
     let user: UserRow;
     try {
       const taken = await this.users.registrationClash(input.email, input.username);
@@ -35,7 +35,7 @@ export class AuthService {
       });
     } catch (error) {
       // No account was made, so the registration does not count.
-      this.limits.registrationFailed(address);
+      await this.limits.registrationFailed(address, admitted);
       // Registered by another request since the check: the unique index refused it.
       if (isUniqueViolation(error)) throw new ConflictError('This e-mail or username is already registered');
       throw error;
@@ -45,24 +45,26 @@ export class AuthService {
 
   async login(input: { identifier: string; password: string }, address: string) {
     // Counted as a failed login until the password proves right.
-    this.limits.admitLogin(address, input.identifier);
+    const login = await this.limits.admitLogin(address, input.identifier);
     let user: UserRow | undefined;
+    // The account the attempt was counted under by its id, once that count went through.
+    let account: CountedAccount | undefined;
     try {
       user = await this.users.findByIdentifier(input.identifier);
       // And under the account's id, whichever of its names was given.
-      if (user) this.limits.admitAccount(address, user.id);
-      if (!user || !(await verifyPassword(input.password, user.passwordHash))) {
+      if (user) account = { id: user.id, admitted: await this.limits.admitAccount(address, user.id) };
+      if (!user || !account || !(await verifyPassword(input.password, user.passwordHash))) {
         throw new UnauthorizedError('Wrong e-mail, username or password');
       }
     } catch (error) {
       // A server error says nothing about the password: the attempt is not a
       // failed login. A wrong password or a refusal keeps its count.
       if (!(error instanceof UnauthorizedError || error instanceof TooManyRequestsError)) {
-        this.limits.loginAborted(address, input.identifier, user?.id);
+        await this.limits.loginAborted(address, input.identifier, login, account);
       }
       throw error;
     }
-    this.limits.loginSucceeded(address, input.identifier, user.id);
+    await this.limits.loginSucceeded(address, input.identifier, login, account);
     if (user.level <= UserLevel.BANNED) throw new ForbiddenError('This account has been banned');
     // The password was right; the IP restriction may still keep the account on its own machine.
     if (!(await this.gate.check(user, address))) {

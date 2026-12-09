@@ -305,6 +305,8 @@ All procedures require administrator level.
 | `importUsers` | `ImportUsersInputSchema` | `ImportUsersResultSchema`; all-or-nothing |
 | `siteSettings` | — | `SiteSettingsSchema` |
 | `updateSiteSettings` | `SiteSettingsSchema` | `OkSchema`; applies from the next request |
+| `resetUserRateLimits` | `{ userId }` | `OkSchema`; own account or ranks below the caller only |
+| `resetAllRateLimits` | — | `OkSchema`; site owner only |
 
 ### `judge`
 

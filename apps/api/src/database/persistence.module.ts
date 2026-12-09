@@ -1,5 +1,6 @@
 import { Global, Module } from '@nestjs/common';
 import { SiteSettingsRepository } from '../modules/admin/site-settings.repository.js';
+import { RateLimitRepository } from '../modules/auth/rate-limit.repository.js';
 import { SessionRepository } from '../modules/auth/session.repository.js';
 import { BoardRepository } from '../modules/board/board.repository.js';
 import { ContestRepository } from '../modules/contest/contest.repository.js';
@@ -17,6 +18,7 @@ const repositories = [
   SiteSettingsRepository,
   BoardRepository,
   JudgeRepository,
+  RateLimitRepository,
 ];
 
 /**

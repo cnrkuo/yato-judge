@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { action } from './admin';
 
 const api = vi.hoisted(() => ({
-  admin: { updateSiteSettings: vi.fn(), importUsers: vi.fn(), createJudge: vi.fn() },
+  admin: { updateSiteSettings: vi.fn(), importUsers: vi.fn(), createJudge: vi.fn(), resetAllRateLimits: vi.fn() },
 }));
 vi.mock('~/lib/orpc', () => ({ api }));
 
@@ -116,5 +116,16 @@ describe('admin action: judges', () => {
       ok: false,
       error: 'A judge with this name exists',
     });
+  });
+});
+
+describe('admin action: rate limits', () => {
+  it('clears every rate limit', async () => {
+    api.admin.resetAllRateLimits.mockResolvedValue({ ok: true });
+    const result = await post({ intent: 'limits' });
+    expect([api.admin.resetAllRateLimits.mock.calls.length, result]).toEqual([
+      1,
+      { intent: 'limits', ok: true, data: { ok: true }, message: 'Every rate limit has been cleared.' },
+    ]);
   });
 });

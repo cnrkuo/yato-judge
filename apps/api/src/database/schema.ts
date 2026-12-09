@@ -11,6 +11,7 @@ import {
   text,
   timestamp,
   uniqueIndex,
+  uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
 
@@ -290,4 +291,27 @@ export const siteSettings = pgTable(
     ipRestriction: boolean().notNull().default(false),
   },
   (t) => [check('site_settings_single_row', sql`${t.id} = 1`)],
+);
+
+/**
+ * Rate-limit counts (`AuthLimits`): how many times `key` was counted in its
+ * current fixed window, which ends at `resetAt`. Kept here rather than in
+ * memory, so restarts keep them and every API instance shares them.
+ */
+export const rateLimits = pgTable(
+  'rate_limits',
+  {
+    key: text().primaryKey(),
+    /** The account the count is about, for clearing it; none for counts by address only. */
+    subject: text(),
+    count: integer().notNull(),
+    /**
+     * The current window, new each time one opens: a take-back applies only to
+     * the window its attempt was counted in. A timestamp would not do, as a
+     * window opened in the same millisecond after a clear would match.
+     */
+    generation: uuid().notNull(),
+    resetAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [index('rate_limits_subject_idx').on(t.subject), index('rate_limits_reset_at_idx').on(t.resetAt)],
 );

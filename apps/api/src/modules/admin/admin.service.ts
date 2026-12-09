@@ -1,10 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Language, parseNetwork, UserLevel } from '@yato/contract';
 import { type Actor, requireAdmin } from '../../common/actor.js';
 import { hashPassword, randomToken, sha256 } from '../../common/crypto.js';
 import { isUniqueViolation } from '../../common/database-errors.js';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../common/errors.js';
 import { type PageInput, pageOf } from '../../common/pagination.js';
+import { AuthLimits } from '../auth/auth-limits.js';
 import { IpGate } from '../auth/ip-gate.js';
 import { SessionRepository } from '../auth/session.repository.js';
 import { JudgeRepository, type JudgeRow } from '../judge/judge.repository.js';
@@ -66,13 +67,41 @@ function toAdminUser(user: UserRow) {
 
 @Injectable()
 export class AdminService {
+  private readonly logger = new Logger(AdminService.name);
+
   constructor(
     private readonly users: UserRepository,
     private readonly sessions: SessionRepository,
     private readonly judges: JudgeRepository,
     private readonly settings: SiteSettingsRepository,
     private readonly gate: IpGate,
+    private readonly limits: AuthLimits,
   ) {}
+
+  /**
+   * Clears the rate-limit counts kept on an account, so it can try again at
+   * once. Only on one's own account or a lower-ranked one: clearing a peer's
+   * or a superior's failed logins would let an administrator keep guessing
+   * their password.
+   */
+  async resetUserRateLimits(actor: Actor, userId: number): Promise<void> {
+    requireAdmin(actor);
+    const target = await this.users.findById(userId);
+    if (!target) throw new NotFoundError('User');
+    if (target.id !== actor.id && target.level >= actor.level) {
+      throw new ForbiddenError('You may only clear the rate limits of users ranked below you');
+    }
+    await this.limits.clearAccount(target);
+    this.logger.log(`Account #${actor.id} cleared the rate limits of account #${target.id}`);
+  }
+
+  /** Clears every rate-limit count. The site owner only: it clears those on administrators too. */
+  async resetAllRateLimits(actor: Actor): Promise<void> {
+    requireAdmin(actor);
+    if (actor.level < UserLevel.ROOT) throw new ForbiddenError('Only the site owner can clear every rate limit');
+    await this.limits.clearAll();
+    this.logger.log(`Account #${actor.id} cleared every rate limit`);
+  }
 
   async listUsers(actor: Actor, input: PageInput & { search?: string }) {
     requireAdmin(actor);

@@ -9,8 +9,8 @@ import {
   TooManyRequestsError,
   UnauthorizedError,
 } from '../../common/errors.js';
-import { RateLimiter } from '../../common/rate-limiter.js';
 import { fake, guest, user } from '../../testing/fixtures.js';
+import { MemoryRateLimitStore } from '../../testing/rate-limits.js';
 import { AuthLimits } from '../auth/auth-limits.js';
 import type { SubmissionRepository } from '../submission/submission.repository.js';
 import type { UserPatch, UserRepository } from './user.repository.js';
@@ -52,7 +52,7 @@ function service(users: Partial<Record<keyof UserRepository, unknown>> = {}) {
         [3, Verdict.AC],
       ]),
   });
-  const limits = new AuthLimits(new RateLimiter(), new RateLimiter());
+  const limits = new AuthLimits(new MemoryRateLimitStore());
   return { service: new UserService(users_, submissions, limits), patches, passwordChanges };
 }
 
