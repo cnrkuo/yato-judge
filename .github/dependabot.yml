@@ -8,6 +8,12 @@ updates:
     cooldown:
       default-days: 7
     groups:
+      # @ark/aot works with one arktype version only. First, so that the group
+      # below does not take them.
+      arktype:
+        patterns:
+          - arktype
+          - "@ark/*"
       npm-minor-patch:
         update-types:
           - minor
