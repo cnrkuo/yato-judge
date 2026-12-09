@@ -68,6 +68,9 @@ const CLEARING = sql`hashtext('rate_limits'), 0`;
 /** The lock of one key, in the one-key advisory lock space. */
 const keyLock = (key: string) => sql`hashtextextended(${key}, 0)`;
 
+/** A count with no stored row read for it. */
+const unread = (count: RateCount) => ({ ...count, row: undefined });
+
 /** The counts of `counts` at their limit in their current window, by the stored rows. */
 function atLimit(
   counts: readonly RateCount[],
@@ -86,9 +89,9 @@ function atLimit(
  * `admit` decides and counts in one transaction holding the advisory lock of
  * each of its keys, taken in key order so two admissions never wait on each
  * other in a circle. Parallel attempts on a key cannot all pass its limit,
- * across all instances, while attempts on other keys go on. Clearing takes
- * the clearing lock alone, so it never falls between an admission's read and
- * its write. An attempt already refused before in its window is refused again
+ * across all instances, while attempts on other keys go on. Clearing and
+ * sweeping take the clearing lock alone, so neither falls between an
+ * admission's read and its write. An attempt already refused before in its window is refused again
  * by one read, without a transaction or a write, so a flood of refused
  * attempts holds no lock.
  */
@@ -124,7 +127,12 @@ export class RateLimitRepository implements RateLimitStore {
         const reached = atLimit(counts, await read(tx), now);
 
         const counted: Refusal[] = [];
-        for (const { key, rule, subject } of reached.length > 0 ? reached : counts) {
+        for (const { key, rule, subject, row: prior } of reached.length > 0 ? reached : counts.map(unread)) {
+          // Refused before in this window, by an attempt that took the lock first: nothing more to add.
+          if (prior && prior.count > rule.limit) {
+            counted.push({ key, waitMs: prior.resetAt.getTime() - now, count: prior.count + 1 });
+            continue;
+          }
           const [row] = await tx
             .insert(rateLimits)
             .values({ key, subject: subject ?? null, count: 1, startedAt: at, resetAt: new Date(now + rule.windowMs) })
@@ -178,8 +186,9 @@ export class RateLimitRepository implements RateLimitStore {
   }
 
   async deleteExpired(now: number): Promise<number> {
-    // No lock: an admission treats a count whose window ended as gone already.
-    return deleteCounting(this.db, lte(rateLimits.resetAt, new Date(now)));
+    // Under the clearing lock too: its row locks, taken in no particular order,
+    // could otherwise meet those of an admission rolling its windows over.
+    return this.clearing(lte(rateLimits.resetAt, new Date(now)));
   }
 
   /** Deletes the rows `where` matches while holding the clearing lock alone, so no admission is halfway. */

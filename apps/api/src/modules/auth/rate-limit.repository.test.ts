@@ -86,6 +86,25 @@ describe.each([
     expect(later).toEqual([[{ key: 'a', waitMs: 60_000, count: 5 }], [{ key: 'a', waitMs: 60_000, count: 5 }]]);
   });
 
+  it('adds nothing to a count past its limit when another count of the attempt reaches its own', async () => {
+    const store = storeOf();
+    await fill(store, 3, [count('a')]);
+    await store.admit([count('a')], 0);
+    await fill(store, 3, [count('b')]);
+    expect(await store.admit([count('a'), count('b')], 0)).toEqual([
+      { key: 'a', waitMs: 60_000, count: 5 },
+      { key: 'b', waitMs: 60_000, count: 4 },
+    ]);
+    expect(await store.admit([count('a')], 0)).toEqual([{ key: 'a', waitMs: 60_000, count: 5 }]);
+  });
+
+  it('adds only the first of parallel refusals to a count at its limit', async () => {
+    const store = storeOf();
+    await fill(store, 3, [count('a')]);
+    await Promise.all([store.admit([count('a')], 0), store.admit([count('a')], 0)]);
+    expect(await store.admit([count('a')], 0)).toEqual([{ key: 'a', waitMs: 60_000, count: 5 }]);
+  });
+
   it('clear forgets every count of the key', async () => {
     const store = storeOf();
     await fill(store, 3, [count('a')]);

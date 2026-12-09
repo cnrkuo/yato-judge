@@ -22,6 +22,8 @@ export class MemoryRateLimitStore implements RateLimitStore {
     }
     const counted = (reached.length > 0 ? reached : counts).map(({ key, rule, subject }) => {
       const entry = live(key) ?? { count: 0, startedAt: now, resetAt: now + rule.windowMs, subject };
+      // Refused before in this window: nothing more to add.
+      if (entry.count > rule.limit) return { key, waitMs: entry.resetAt - now, count: entry.count + 1 };
       entry.count++;
       this.entries.set(key, entry);
       return { key, waitMs: entry.resetAt - now, count: entry.count };

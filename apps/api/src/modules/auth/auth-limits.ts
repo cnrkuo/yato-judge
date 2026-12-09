@@ -40,6 +40,12 @@ export interface Admission {
   readonly at: number;
 }
 
+/** The account a login was counted under by its id (`admitAccount`), and that admission. */
+export interface CountedAccount {
+  id: number;
+  admitted: Admission;
+}
+
 /** One count an attempt adds to, and the limit that count must stay under. */
 interface Counter {
   /** The limit's name, for the log. */
@@ -132,35 +138,35 @@ export class AuthLimits implements OnModuleInit, OnModuleDestroy {
 
   /**
    * Clears the failures from this address to this account, under its name
-   * and its id, and takes back the ones `admitLogin` and `admitAccount`
-   * counted for the account. The login still counts toward the address's
-   * logins.
+   * and its id, and takes back the ones `admitLogin` (`login`) and
+   * `admitAccount` (`account`) counted for the account, each from its own
+   * windows. The login still counts toward the address's logins.
    */
-  async loginSucceeded(address: string, identifier: string, accountId: number, admitted: Admission): Promise<void> {
-    const login = loginKeys(address, identifier);
-    const account = accountKeys(address, accountId);
+  async loginSucceeded(address: string, identifier: string, login: Admission, account: CountedAccount): Promise<void> {
+    const byName = loginKeys(address, identifier);
+    const byId = accountKeys(address, account.id);
     await Promise.all([
-      this.store.clear(login.failuresHere),
-      this.forgive(login.failures, admitted),
-      this.store.clear(account.failuresHere),
-      this.forgive(account.failures, admitted),
+      this.store.clear(byName.failuresHere),
+      this.forgive(byName.failures, login),
+      this.store.clear(byId.failuresHere),
+      this.forgive(byId.failures, account.admitted),
     ]);
   }
 
   /**
-   * Takes back the failures `admitLogin` counted for an attempt that ended in
-   * a server error, which says nothing about the password, and the ones
-   * `admitAccount` counted when the account was found (`accountId`). The
-   * login still counts toward the address's logins.
+   * Takes back the failures `admitLogin` counted (`login`) for an attempt
+   * that ended in a server error, which says nothing about the password, and
+   * the ones `admitAccount` counted, if it did (`account`), each from its own
+   * windows. The login still counts toward the address's logins.
    */
-  async loginAborted(address: string, identifier: string, admitted: Admission, accountId?: number): Promise<void> {
-    const login = loginKeys(address, identifier);
-    const keys = [login.failuresHere, login.failures];
-    if (accountId !== undefined) {
-      const account = accountKeys(address, accountId);
-      keys.push(account.failuresHere, account.failures);
+  async loginAborted(address: string, identifier: string, login: Admission, account?: CountedAccount): Promise<void> {
+    const byName = loginKeys(address, identifier);
+    const takeBacks = [this.forgive(byName.failuresHere, login), this.forgive(byName.failures, login)];
+    if (account) {
+      const byId = accountKeys(address, account.id);
+      takeBacks.push(this.forgive(byId.failuresHere, account.admitted), this.forgive(byId.failures, account.admitted));
     }
-    await Promise.all(keys.map((key) => this.forgive(key, admitted)));
+    await Promise.all(takeBacks);
   }
 
   /** Provisionally counts a registration as a success; throws when the address reached its limit. */

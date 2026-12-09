@@ -62,8 +62,9 @@ describe('AuthLimits logins', () => {
 
   it("clears an address's failures on a successful login", async () => {
     await failLogins(9, HOME, 'ann');
-    const admitted = await limits.admitLogin(HOME, 'ann');
-    await limits.loginSucceeded(HOME, 'ann', 7, admitted);
+    const login = await limits.admitLogin(HOME, 'ann');
+    const account = await limits.admitAccount(HOME, 7);
+    await limits.loginSucceeded(HOME, 'ann', login, { id: 7, admitted: account });
     await failLogins(9, HOME, 'ann');
     await expect(limits.admitLogin(HOME, 'ann')).resolves.toEqual({ at: t });
   });
@@ -76,15 +77,17 @@ describe('AuthLimits logins', () => {
   it('admits a classroom behind one address', async () => {
     for (let i = 0; i < 100; i++) {
       await failLogins(2, HOME, `student${i}`);
-      const admitted = await limits.admitLogin(HOME, `student${i}`);
-      await limits.loginSucceeded(HOME, `student${i}`, i, admitted);
+      const login = await limits.admitLogin(HOME, `student${i}`);
+      const account = await limits.admitAccount(HOME, i);
+      await limits.loginSucceeded(HOME, `student${i}`, login, { id: i, admitted: account });
     }
   });
 
   it('caps one address at 300 logins in 10 minutes', async () => {
     for (let i = 0; i < 300; i++) {
-      const admitted = await limits.admitLogin(HOME, `student${i}`);
-      await limits.loginSucceeded(HOME, `student${i}`, i, admitted);
+      const login = await limits.admitLogin(HOME, `student${i}`);
+      const account = await limits.admitAccount(HOME, i);
+      await limits.loginSucceeded(HOME, `student${i}`, login, { id: i, admitted: account });
     }
     await expect(limits.admitLogin(HOME, 'student300')).rejects.toThrow(loginRefused('10 minutes'));
     t = 10 * MINUTE;
@@ -153,8 +156,9 @@ describe('AuthLimits logins to an existing account', () => {
 
   it("takes back only the account's failure a successful login counted", async () => {
     for (let i = 1; i <= 99; i++) await limits.admitAccount(`192.0.2.${i}`, 7);
-    const admitted = await limits.admitAccount(HOME, 7);
-    await limits.loginSucceeded(HOME, 'ann', 7, admitted);
+    const login = await limits.admitLogin(HOME, 'ann');
+    const account = await limits.admitAccount(HOME, 7);
+    await limits.loginSucceeded(HOME, 'ann', login, { id: 7, admitted: account });
     // The 99 failures from elsewhere still count: one more is admitted, then none.
     await expect(limits.admitAccount(AWAY, 7)).resolves.toEqual({ at: t });
     await expect(limits.admitAccount('192.0.2.200', 7)).rejects.toThrow(loginRefused('60 minutes'));
@@ -163,9 +167,9 @@ describe('AuthLimits logins to an existing account', () => {
   it('takes back the failures counted for a login aborted by a server error, and only those', async () => {
     await failAccountLogins(9, HOME);
     for (let i = 0; i < 10; i++) {
-      await limits.admitLogin(HOME, 'ann');
-      const admitted = await limits.admitAccount(HOME, 7);
-      await limits.loginAborted(HOME, 'ann', admitted, 7);
+      const login = await limits.admitLogin(HOME, 'ann');
+      const account = await limits.admitAccount(HOME, 7);
+      await limits.loginAborted(HOME, 'ann', login, { id: 7, admitted: account });
     }
     // Only the 9 failures count: the 10th is admitted, the 11th refused.
     await expect(failAccountLogins(1, HOME)).resolves.toBeUndefined();
@@ -310,14 +314,28 @@ describe('AuthLimits clearing', () => {
   });
 
   it('takes back nothing from a window started after the attempt was counted', async () => {
+    const login = await limits.admitLogin(HOME, 'ann');
     const admitted = await limits.admitAccount(HOME, 7);
     await limits.clearAccount(ann);
     t = 1;
     // A full window of failures to account 7 from other addresses, started after the reset.
     for (let i = 1; i <= 100; i++) await limits.admitAccount(`192.0.2.${i}`, 7);
     // The attempt from before the reset ends in a server error: there is nothing of it to take back.
-    await limits.loginAborted(HOME, 'ann', admitted, 7);
+    await limits.loginAborted(HOME, 'ann', login, { id: 7, admitted });
     await expect(limits.admitAccount(AWAY, 7)).rejects.toThrow(loginRefused('60 minutes'));
+  });
+
+  it("takes back an aborted login's counts by name only from the windows its name was counted in", async () => {
+    const login = await limits.admitLogin(HOME, 'ann');
+    // While the account is looked up, it is cleared, and ten failures by name fill a new window.
+    t = 1;
+    await limits.clearAccount(ann);
+    t = 2;
+    await failLogins(10, HOME, 'ann');
+    t = 3;
+    const account = await limits.admitAccount(HOME, 7);
+    await limits.loginAborted(HOME, 'ann', login, { id: 7, admitted: account });
+    await expect(limits.admitLogin(HOME, 'ann')).rejects.toThrow(loginRefused('15 minutes'));
   });
 
   it('clearAll frees addresses and accounts alike', async () => {
