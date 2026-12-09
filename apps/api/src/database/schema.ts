@@ -291,3 +291,20 @@ export const siteSettings = pgTable(
   },
   (t) => [check('site_settings_single_row', sql`${t.id} = 1`)],
 );
+
+/**
+ * Rate-limit counts (`AuthLimits`): how many times `key` was counted in its
+ * current fixed window, which ends at `resetAt`. Kept here rather than in
+ * memory, so restarts keep them and every API instance shares them.
+ */
+export const rateLimits = pgTable(
+  'rate_limits',
+  {
+    key: text().primaryKey(),
+    /** The account the count is about, for clearing it; none for counts by address only. */
+    subject: text(),
+    count: integer().notNull(),
+    resetAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [index('rate_limits_subject_idx').on(t.subject), index('rate_limits_reset_at_idx').on(t.resetAt)],
+);

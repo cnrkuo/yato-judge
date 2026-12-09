@@ -1,0 +1,57 @@
+import type { RateCount, RateLimitStore, Refusal } from '../modules/auth/rate-limit.repository.js';
+
+/**
+ * Rate-limit counts in memory, for unit tests that need `AuthLimits` without
+ * a database. It keeps the contract of `RateLimitRepository`: the same tests
+ * run against both (`rate-limit.repository.test.ts`).
+ */
+export class MemoryRateLimitStore implements RateLimitStore {
+  private readonly entries = new Map<string, { count: number; resetAt: number; subject?: string }>();
+
+  async admit(counts: readonly RateCount[], now: number): Promise<Refusal[]> {
+    const live = (key: string) => {
+      const entry = this.entries.get(key);
+      return entry && now < entry.resetAt ? entry : undefined;
+    };
+    const reached = counts.filter(({ key, rule }) => (live(key)?.count ?? 0) >= rule.limit);
+    const counted = (reached.length > 0 ? reached : counts).map(({ key, rule, subject }) => {
+      const entry = live(key) ?? { count: 0, resetAt: now + rule.windowMs, subject };
+      entry.count++;
+      this.entries.set(key, entry);
+      return { key, waitMs: entry.resetAt - now, count: entry.count };
+    });
+    return reached.length > 0 ? counted : [];
+  }
+
+  async forgive(key: string, now: number): Promise<void> {
+    const entry = this.entries.get(key);
+    if (entry && entry.count > 0 && now < entry.resetAt) entry.count--;
+  }
+
+  async clear(key: string): Promise<void> {
+    this.entries.delete(key);
+  }
+
+  async clearSubjects(subjects: readonly string[]): Promise<number> {
+    return this.deleteWhere(({ subject }) => subject !== undefined && subjects.includes(subject));
+  }
+
+  async clearAll(): Promise<number> {
+    return this.deleteWhere(() => true);
+  }
+
+  async deleteExpired(now: number): Promise<number> {
+    return this.deleteWhere(({ resetAt }) => resetAt <= now);
+  }
+
+  private deleteWhere(matches: (entry: { resetAt: number; subject?: string }) => boolean): number {
+    let deleted = 0;
+    for (const [key, entry] of this.entries) {
+      if (matches(entry)) {
+        this.entries.delete(key);
+        deleted++;
+      }
+    }
+    return deleted;
+  }
+}

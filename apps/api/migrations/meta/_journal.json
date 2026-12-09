@@ -78,6 +78,13 @@
       "when": 1796277573378,
       "tag": "0010_strict_output",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796794561500,
+      "tag": "0011_rate_limits",
+      "breakpoints": true
     }
   ]
 }
