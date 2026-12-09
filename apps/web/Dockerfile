@@ -8,7 +8,7 @@ COPY apps/web/package.json apps/web/
 RUN --mount=type=cache,id=yato-pnpm,target=/pnpm/store --mount=type=secret,id=ca \
   if [ -s /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi && \
   pnpm install --frozen-lockfile --filter '@yato/web...'
-COPY packages/contract/tsconfig.json packages/contract/
+COPY packages/contract/tsconfig.json packages/contract/ark.json packages/contract/
 COPY packages/contract/src packages/contract/src
 COPY apps/web/tsconfig.json apps/web/react-router.config.ts apps/web/vite.config.ts apps/web/
 COPY apps/web/app apps/web/app

@@ -111,9 +111,20 @@ export async function submit<T>(
   }
 }
 
+/** A validation issue: ArkType's message says what is wrong, its path where. */
+type Issue = { message: string; path?: (string | number)[] };
+
 function describe(error: ORPCError<string, unknown>): string {
-  const issues = (error.data as { issues?: { message: string }[] } | undefined)?.issues;
+  const issues = (error.data as { issues?: Issue[] } | undefined)?.issues;
   if (!issues?.length) return error.message;
-  // ArkType messages already name the field ("email must be an email address").
-  return issues.map((issue) => issue.message).join('; ');
+  return issues.map(sentence).join('; ');
+}
+
+/** "problems[0].tag must be a string"; an issue with the whole input is its message alone. */
+function sentence({ message, path = [] }: Issue): string {
+  const field = path.reduce<string>((name, key) => {
+    if (typeof key === 'number') return `${name}[${key}]`;
+    return name ? `${name}.${key}` : key;
+  }, '');
+  return field ? `${field} ${message}` : message;
 }
