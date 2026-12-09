@@ -1,4 +1,4 @@
-FROM ghcr.io/pnpm/pnpm:12.26.0@sha256:a786cedd8eb12b4952d107fc1fd803b1f5dbd09bbe6b3ff324bdbabcb582e842 AS build
+FROM ghcr.io/pnpm/pnpm:12.28.0@sha256:197e2c8e9860be69d4ce0f7dd1bc856673f1fa5419da3df474049daf2d74d024 AS build
 ENV PNPM_HOME=/pnpm CI=true
 WORKDIR /src
 COPY package.json ./
