@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { and, eq, gt, inArray, lte, type SQL, sql } from 'drizzle-orm';
 import { limitConcurrency } from '../../common/concurrency.js';
 import { type Database, DB } from '../../database/database.module.js';
@@ -29,14 +29,16 @@ export interface Refusal {
 /** What an attempt counted: its refusals, none when admitted, and the window it was counted in, by key. */
 export interface Admitted {
   refused: Refusal[];
-  /** When each window the attempt was counted in started: the window's identity, for taking the count back. */
-  windows: ReadonlyMap<string, number>;
+  /** The window each key was counted in, for taking the count back from that window only. */
+  windows: ReadonlyMap<string, string>;
 }
 
 /**
  * Where rate-limit counts are kept. A key's window starts at its first count
  * and ends `rule.windowMs` later; the first count after that starts a new one.
- * Times are the API's clock, in milliseconds.
+ * Every window gets an identity of its own, which no later window of the key
+ * shares. The store tells the time itself, by the one clock every API
+ * instance shares, at the moment it decides.
  */
 export interface RateLimitStore {
   /**
@@ -45,24 +47,36 @@ export interface RateLimitStore {
    * one only to those at their limit and returns them. A count already past
    * its limit, refused before in this window, is not added to again.
    */
-  admit(counts: readonly RateCount[], now: number): Promise<Admitted>;
+  admit(counts: readonly RateCount[]): Promise<Admitted>;
   /**
-   * Takes back one count of `key` from the window that started at `window`
-   * (`Admitted.windows`), while it lasts: never one of another window, as
-   * after the key was cleared. Does nothing when there is none.
+   * Takes back one count of `key` from `window` (`Admitted.windows`) while it
+   * is the key's current one: never one of another window, as after the key
+   * was cleared. Does nothing when there is none.
    */
-  forgive(key: string, window: number, now: number): Promise<void>;
-  /** The time, in milliseconds, by the one clock every API instance shares. */
-  now(): Promise<number>;
-  /** Forgets every count of `key`. */
-  clear(key: string): Promise<void>;
+  forgive(key: string, window: string): Promise<void>;
+  /** Forgets every count of `key`; with `window`, only while that is the key's current one. */
+  clear(key: string, window?: string): Promise<void>;
   /** Forgets the counts about any of `subjects`; returns how many keys were forgotten. */
   clearSubjects(subjects: readonly string[]): Promise<number>;
   /** Forgets every count; returns how many keys were forgotten. */
   clearAll(): Promise<number>;
-  /** Deletes the counts whose window ended at or before `now`; returns how many. */
-  deleteExpired(now: number): Promise<number>;
+  /** Deletes the counts whose window has ended; returns how many. */
+  deleteExpired(): Promise<number>;
 }
+
+/** Tells the time, in milliseconds, through `db`: in the transaction that is about to decide by it. */
+export type RateLimitClock = (db: Pick<Database, 'execute'>) => Promise<number>;
+
+/** Replaces the database's clock in tests; never provided in the app. */
+export const RATE_LIMIT_CLOCK = Symbol('RATE_LIMIT_CLOCK');
+
+/** The database's clock: API hosts' clocks may disagree on when a shared window ends. */
+const databaseClock: RateLimitClock = async (db) => {
+  const { rows } = await db.execute<{ ms: number }>(
+    sql`select extract(epoch from clock_timestamp())::float8 * 1000 as ms`,
+  );
+  return Math.floor(Number(rows[0]?.ms));
+};
 
 /**
  * Admissions in one API process at once: at most half of the default pool of
@@ -98,19 +112,27 @@ function atLimit(
  * `admit` decides and counts in one transaction holding the advisory lock of
  * each of its keys, taken in key order so two admissions never wait on each
  * other in a circle. Parallel attempts on a key cannot all pass its limit,
- * across all instances, while attempts on other keys go on. Clearing and
- * sweeping take the clearing lock alone, so neither falls between an
- * admission's read and its write. An attempt already refused before in its window is refused again
- * by one read, without a transaction or a write, so a flood of refused
- * attempts holds no lock.
+ * across all instances, while attempts on other keys go on. It tells the
+ * time once it holds them, so a window that ended while it waited has ended.
+ * Clearing and sweeping take the clearing lock alone, so neither falls
+ * between an admission's read and its write. An attempt already refused
+ * before in its window is refused again by one read, without a transaction or
+ * a write, so a flood of refused attempts holds no lock.
  */
 @Injectable()
 export class RateLimitRepository implements RateLimitStore {
   private readonly admissions = limitConcurrency(ADMISSIONS_AT_ONCE);
 
-  constructor(@Inject(DB) private readonly db: Database) {}
+  private readonly clock: RateLimitClock;
 
-  async admit(counts: readonly RateCount[], now: number): Promise<Admitted> {
+  constructor(
+    @Inject(DB) private readonly db: Database,
+    @Optional() @Inject(RATE_LIMIT_CLOCK) clock?: RateLimitClock,
+  ) {
+    this.clock = clock ?? databaseClock;
+  }
+
+  async admit(counts: readonly RateCount[]): Promise<Admitted> {
     if (counts.length === 0) return { refused: [], windows: new Map() };
     const keys = [...new Set(counts.map(({ key }) => key))].sort();
     const read = (db: Pick<Database, 'select'>) =>
@@ -119,25 +141,28 @@ export class RateLimitRepository implements RateLimitStore {
         .from(rateLimits)
         .where(inArray(rateLimits.key, keys));
 
-    const refusedBefore = atLimit(counts, await read(this.db), now);
+    const before = await this.clock(this.db);
+    const refusedBefore = atLimit(counts, await read(this.db), before);
     if (refusedBefore.length > 0 && refusedBefore.every(({ rule, row }) => row.count > rule.limit)) {
       const refused = refusedBefore.map(({ key, row }) => ({
         key,
-        waitMs: row.resetAt.getTime() - now,
+        waitMs: row.resetAt.getTime() - before,
         count: row.count + 1,
       }));
       return { refused, windows: new Map() };
     }
 
-    const at = new Date(now);
     return this.admissions(() =>
       this.db.transaction(async (tx) => {
         await tx.execute(sql`select pg_advisory_xact_lock_shared(${CLEARING})`);
         for (const key of keys) await tx.execute(sql`select pg_advisory_xact_lock(${keyLock(key)})`);
+        // The time it decides by: whatever it waited for to get here is over.
+        const now = await this.clock(tx);
+        const at = new Date(now);
         const reached = atLimit(counts, await read(tx), now);
 
         const counted: Refusal[] = [];
-        const windows = new Map<string, number>();
+        const windows = new Map<string, string>();
         for (const { key, rule, subject, row: prior } of reached.length > 0 ? reached : counts.map(unread)) {
           // Refused before in this window, by an attempt that took the lock first: nothing more to add.
           if (prior && prior.count > rule.limit) {
@@ -146,54 +171,47 @@ export class RateLimitRepository implements RateLimitStore {
           }
           const [row] = await tx
             .insert(rateLimits)
-            .values({ key, subject: subject ?? null, count: 1, startedAt: at, resetAt: new Date(now + rule.windowMs) })
+            .values({
+              key,
+              subject: subject ?? null,
+              count: 1,
+              generation: sql`gen_random_uuid()`,
+              resetAt: new Date(now + rule.windowMs),
+            })
             .onConflictDoUpdate({
               target: rateLimits.key,
               set: {
                 count: sql`case when ${rateLimits.resetAt} > ${at} then ${rateLimits.count} + 1 else 1 end`,
-                startedAt: sql`case when ${rateLimits.resetAt} > ${at} then ${rateLimits.startedAt} else excluded.started_at end`,
+                generation: sql`case when ${rateLimits.resetAt} > ${at} then ${rateLimits.generation} else excluded.generation end`,
                 resetAt: sql`case when ${rateLimits.resetAt} > ${at} then ${rateLimits.resetAt} else excluded.reset_at end`,
               },
             })
-            .returning({ count: rateLimits.count, startedAt: rateLimits.startedAt, resetAt: rateLimits.resetAt });
+            .returning({ count: rateLimits.count, generation: rateLimits.generation, resetAt: rateLimits.resetAt });
           if (!row) continue;
           counted.push({ key, waitMs: row.resetAt.getTime() - now, count: row.count });
-          windows.set(key, row.startedAt.getTime());
+          windows.set(key, row.generation);
         }
         return { refused: reached.length > 0 ? counted : [], windows };
       }),
     );
   }
 
-  async forgive(key: string, window: number, now: number): Promise<void> {
+  async forgive(key: string, window: string): Promise<void> {
+    // A window that has ended can lose a count too: the next attempt starts over anyway.
     await this.db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(${keyLock(key)})`);
       await tx
         .update(rateLimits)
         .set({ count: sql`${rateLimits.count} - 1` })
-        .where(
-          and(
-            eq(rateLimits.key, key),
-            gt(rateLimits.count, 0),
-            gt(rateLimits.resetAt, new Date(now)),
-            eq(rateLimits.startedAt, new Date(window)),
-          ),
-        );
+        .where(and(eq(rateLimits.key, key), eq(rateLimits.generation, window), gt(rateLimits.count, 0)));
     });
   }
 
-  /** The database's clock: API hosts' clocks may disagree on when a shared window ends. */
-  async now(): Promise<number> {
-    const { rows } = await this.db.execute<{ ms: number }>(
-      sql`select extract(epoch from clock_timestamp())::float8 * 1000 as ms`,
-    );
-    return Math.floor(Number(rows[0]?.ms));
-  }
-
-  async clear(key: string): Promise<void> {
+  async clear(key: string, window?: string): Promise<void> {
     await this.db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(${keyLock(key)})`);
-      await tx.delete(rateLimits).where(eq(rateLimits.key, key));
+      const ofKey = eq(rateLimits.key, key);
+      await tx.delete(rateLimits).where(window === undefined ? ofKey : and(ofKey, eq(rateLimits.generation, window)));
     });
   }
 
@@ -206,17 +224,17 @@ export class RateLimitRepository implements RateLimitStore {
     return this.clearing(sql`true`);
   }
 
-  async deleteExpired(now: number): Promise<number> {
+  async deleteExpired(): Promise<number> {
     // Under the clearing lock too: its row locks, taken in no particular order,
     // could otherwise meet those of an admission rolling its windows over.
-    return this.clearing(lte(rateLimits.resetAt, new Date(now)));
+    return this.clearing(async (tx) => lte(rateLimits.resetAt, new Date(await this.clock(tx))));
   }
 
   /** Deletes the rows `where` matches while holding the clearing lock alone, so no admission is halfway. */
-  private clearing(where: SQL): Promise<number> {
+  private clearing(where: SQL | ((tx: Pick<Database, 'execute'>) => Promise<SQL>)): Promise<number> {
     return this.db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(${CLEARING})`);
-      return deleteCounting(tx, where);
+      return deleteCounting(tx, typeof where === 'function' ? await where(tx) : where);
     });
   }
 }

@@ -1,5 +1,5 @@
 {
-  "id": "aa153b7e-b899-426d-984f-c2a099c30f81",
+  "id": "d976aa60-83ff-4282-a13f-b72e72d927cc",
   "prevId": "20d80b0b-fd96-489f-9328-db38831c2d85",
   "version": "7",
   "dialect": "postgresql",
@@ -887,9 +887,9 @@
           "primaryKey": false,
           "notNull": true
         },
-        "started_at": {
-          "name": "started_at",
-          "type": "timestamp with time zone",
+        "generation": {
+          "name": "generation",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },

@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { UserLevel } from '@yato/contract';
 import { type Actor, GUEST, toActor } from '../../common/actor.js';
 import { hashPassword, randomToken, sha256, verifyPassword } from '../../common/crypto.js';
@@ -14,8 +14,6 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class AuthService {
-  private readonly logger = new Logger(AuthService.name);
-
   constructor(
     private readonly users: UserRepository,
     private readonly sessions: SessionRepository,
@@ -37,7 +35,7 @@ export class AuthService {
       });
     } catch (error) {
       // No account was made, so the registration does not count.
-      await this.takeBack(() => this.limits.registrationFailed(address, admitted));
+      await this.limits.registrationFailed(address, admitted);
       // Registered by another request since the check: the unique index refused it.
       if (isUniqueViolation(error)) throw new ConflictError('This e-mail or username is already registered');
       throw error;
@@ -62,12 +60,11 @@ export class AuthService {
       // A server error says nothing about the password: the attempt is not a
       // failed login. A wrong password or a refusal keeps its count.
       if (!(error instanceof UnauthorizedError || error instanceof TooManyRequestsError)) {
-        await this.takeBack(() => this.limits.loginAborted(address, input.identifier, login, account));
+        await this.limits.loginAborted(address, input.identifier, login, account);
       }
       throw error;
     }
-    const counted = account;
-    await this.takeBack(() => this.limits.loginSucceeded(address, input.identifier, login, counted));
+    await this.limits.loginSucceeded(address, input.identifier, login, account);
     if (user.level <= UserLevel.BANNED) throw new ForbiddenError('This account has been banned');
     // The password was right; the IP restriction may still keep the account on its own machine.
     if (!(await this.gate.check(user, address))) {
@@ -91,21 +88,6 @@ export class AuthService {
     const user = await this.sessions.findUser(sha256(token));
     if (!user) return GUEST;
     return (await this.gate.check(user, address)) ? toActor(user) : GUEST;
-  }
-
-  /**
-   * Takes back counts while another error, or a login whose password proved
-   * right, is on its way. A failure here must not replace either: it is
-   * logged, and the counts stay until their windows end.
-   */
-  private async takeBack(run: () => Promise<void>): Promise<void> {
-    try {
-      await run();
-    } catch (error) {
-      this.logger.warn(
-        `Could not take back rate-limit counts: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
   }
 
   private async openSession(user: UserRow) {

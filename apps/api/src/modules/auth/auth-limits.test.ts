@@ -350,6 +350,32 @@ describe('AuthLimits clearing', () => {
     await expect(limits.admitLogin(HOME, 'ann')).rejects.toThrow(loginRefused('15 minutes'));
   });
 
+  it('leaves alone failures from this address in a window opened after the account was cleared, when a login succeeds', async () => {
+    const login = await limits.admitLogin(HOME, 'ann');
+    const account = await limits.admitAccount(HOME, 7);
+    // While the password is checked, the account is cleared, and ten failures from this address fill a new window.
+    await limits.clearAccount(ann);
+    await failAccountLogins(10, HOME);
+    await limits.loginSucceeded(HOME, 'ann', login, { id: 7, admitted: account });
+    await expect(limits.admitAccount(HOME, 7)).rejects.toThrow(loginRefused('15 minutes'));
+  });
+
+  it('leaves alone wrong current passwords in a window opened after the account was cleared, when a change succeeds', async () => {
+    const admitted = await limits.admitPasswordChange(HOME, 7);
+    await limits.clearAccount(ann);
+    for (let i = 0; i < 10; i++) await limits.admitPasswordChange(HOME, 7);
+    await limits.passwordChangeSucceeded(HOME, 7, admitted);
+    await expect(limits.admitPasswordChange(HOME, 7)).rejects.toThrow(TooManyRequestsError);
+  });
+
+  it('leaves alone wrong contest passwords in a window opened after the account was cleared, when one is right', async () => {
+    const admitted = await limits.admitContestPassword(HOME, 7, 1);
+    await limits.clearAccount(ann);
+    for (let i = 0; i < 10; i++) await limits.admitContestPassword(AWAY, 7, 1);
+    await limits.contestPasswordSucceeded(HOME, 7, 1, admitted);
+    await expect(limits.admitContestPassword(AWAY, 7, 1)).rejects.toThrow(TooManyRequestsError);
+  });
+
   it('clearAll frees addresses and accounts alike', async () => {
     for (let i = 0; i < 100; i++) await limits.admitRegistration(HOME);
     await failAccountLogins(10, AWAY);
@@ -362,11 +388,11 @@ describe('AuthLimits clearing', () => {
     await limits.admitRegistration(HOME);
     t = 60 * MINUTE - 1;
     await limits.sweep();
-    expect(await store.deleteExpired(Number.POSITIVE_INFINITY)).toBe(1);
+    expect(await store.clearAll()).toBe(1);
     await limits.admitRegistration(HOME);
     t += 60 * MINUTE;
     await limits.sweep();
-    expect(await store.deleteExpired(Number.POSITIVE_INFINITY)).toBe(0);
+    expect(await store.clearAll()).toBe(0);
   });
 });
 
@@ -413,5 +439,35 @@ describe('AuthLimits sweeping', () => {
       2,
       'Could not delete expired rate-limit counts: connection lost',
     ]);
+  });
+});
+
+describe('AuthLimits take-backs that fail', () => {
+  const takeBacks: [string, (limits: AuthLimits) => Promise<void>][] = [
+    [
+      'loginSucceeded',
+      async (limits) => {
+        const login = await limits.admitLogin(HOME, 'ann');
+        const admitted = await limits.admitAccount(HOME, 7);
+        await limits.loginSucceeded(HOME, 'ann', login, { id: 7, admitted });
+      },
+    ],
+    ['loginAborted', async (limits) => limits.loginAborted(HOME, 'ann', await limits.admitLogin(HOME, 'ann'))],
+    ['registrationFailed', async (limits) => limits.registrationFailed(HOME, await limits.admitRegistration(HOME))],
+    [
+      'passwordChangeSucceeded',
+      async (limits) => limits.passwordChangeSucceeded(HOME, 7, await limits.admitPasswordChange(HOME, 7)),
+    ],
+    [
+      'contestPasswordSucceeded',
+      async (limits) => limits.contestPasswordSucceeded(HOME, 7, 1, await limits.admitContestPassword(HOME, 7, 1)),
+    ],
+  ];
+
+  it.each(takeBacks)('%s logs the failure instead of throwing it', async (_, takeBack) => {
+    vi.spyOn(store, 'forgive').mockRejectedValue(new Error('connection lost'));
+    vi.spyOn(store, 'clear').mockRejectedValue(new Error('connection lost'));
+    await takeBack(limits);
+    expect(warn).toHaveBeenCalledWith('Could not take back rate-limit counts: connection lost');
   });
 });

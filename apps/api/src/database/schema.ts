@@ -11,6 +11,7 @@ import {
   text,
   timestamp,
   uniqueIndex,
+  uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
 
@@ -304,8 +305,12 @@ export const rateLimits = pgTable(
     /** The account the count is about, for clearing it; none for counts by address only. */
     subject: text(),
     count: integer().notNull(),
-    /** When the current window started: a take-back applies only to a window its attempt was counted in. */
-    startedAt: timestamp({ withTimezone: true }).notNull(),
+    /**
+     * The current window, new each time one opens: a take-back applies only to
+     * the window its attempt was counted in. A timestamp would not do, as a
+     * window opened in the same millisecond after a clear would match.
+     */
+    generation: uuid().notNull(),
     resetAt: timestamp({ withTimezone: true }).notNull(),
   },
   (t) => [index('rate_limits_subject_idx').on(t.subject), index('rate_limits_reset_at_idx').on(t.resetAt)],

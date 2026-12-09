@@ -37,7 +37,7 @@ const REGISTRATIONS_PER_ADDRESS: RateRule = { limit: 100, windowMs: 60 * MINUTE 
  */
 export interface Admission {
   /** The window each key was counted in (`Admitted.windows`). */
-  readonly windows: ReadonlyMap<string, number>;
+  readonly windows: ReadonlyMap<string, string>;
 }
 
 /** The account a login was counted under by its id (`admitAccount`), and that admission. */
@@ -80,13 +80,19 @@ interface Counter {
  * have admitted it are left alone: a refused attempt never adds a key, and
  * never adds to an account's failures through another key, which would let
  * one refused address lock that account out everywhere.
+ *
+ * Taking counts back, or clearing them on a success, never throws: it runs
+ * while another error is on its way to the caller, or once a password proved
+ * right, and must replace neither. A failure is logged, and the counts stay
+ * until their windows end. It touches only the windows its attempt was
+ * counted in, never one opened since, as after an administrator cleared the
+ * account.
  */
 @Injectable()
 export class AuthLimits implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(AuthLimits.name);
   private sweeper?: ReturnType<typeof setInterval>;
 
-  /** Times come from the store's clock, the one every API instance shares. */
   constructor(private readonly store: RateLimitStore) {}
 
   /**
@@ -143,10 +149,10 @@ export class AuthLimits implements OnModuleInit, OnModuleDestroy {
   async loginSucceeded(address: string, identifier: string, login: Admission, account: CountedAccount): Promise<void> {
     const byName = loginKeys(address, identifier);
     const byId = accountKeys(address, account.id);
-    await Promise.all([
-      this.store.clear(byName.failuresHere),
+    await this.takeBack([
+      this.clear(byName.failuresHere, login),
       this.forgive(byName.failures, login),
-      this.store.clear(byId.failuresHere),
+      this.clear(byId.failuresHere, account.admitted),
       this.forgive(byId.failures, account.admitted),
     ]);
   }
@@ -164,7 +170,7 @@ export class AuthLimits implements OnModuleInit, OnModuleDestroy {
       const byId = accountKeys(address, account.id);
       takeBacks.push(this.forgive(byId.failuresHere, account.admitted), this.forgive(byId.failures, account.admitted));
     }
-    await Promise.all(takeBacks);
+    await this.takeBack(takeBacks);
   }
 
   /** Provisionally counts a registration as a success; throws when the address reached its limit. */
@@ -179,7 +185,7 @@ export class AuthLimits implements OnModuleInit, OnModuleDestroy {
 
   /** Takes back the registration `admitRegistration` counted: no account was made. */
   async registrationFailed(address: string, admitted: Admission): Promise<void> {
-    await this.forgive(registrationsKey(addressKey(address)), admitted);
+    await this.takeBack([this.forgive(registrationsKey(addressKey(address)), admitted)]);
   }
 
   /**
@@ -210,7 +216,7 @@ export class AuthLimits implements OnModuleInit, OnModuleDestroy {
   /** The current password was right: clears and takes back what `admitPasswordChange` counted as wrong. */
   async passwordChangeSucceeded(address: string, accountId: number, admitted: Admission): Promise<void> {
     const change = passwordKeys(address, accountId);
-    await Promise.all([this.store.clear(change.failuresHere), this.forgive(change.failures, admitted)]);
+    await this.takeBack([this.clear(change.failuresHere, admitted), this.forgive(change.failures, admitted)]);
   }
 
   /**
@@ -246,7 +252,7 @@ export class AuthLimits implements OnModuleInit, OnModuleDestroy {
     admitted: Admission,
   ): Promise<void> {
     const guess = contestKeys(address, accountId, contestId);
-    await Promise.all([this.store.clear(guess.byAccount), this.forgive(guess.byAddress, admitted)]);
+    await this.takeBack([this.clear(guess.byAccount, admitted), this.forgive(guess.byAddress, admitted)]);
   }
 
   /**
@@ -284,12 +290,35 @@ export class AuthLimits implements OnModuleInit, OnModuleDestroy {
   /** Deletes the counts whose window ended; a failure is logged, and the next sweep tries again. */
   async sweep(): Promise<void> {
     try {
-      await this.store.deleteExpired(await this.store.now());
+      await this.store.deleteExpired();
     } catch (error) {
       this.logger.warn(
         `Could not delete expired rate-limit counts: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
+  }
+
+  /** Waits for every one of `takeBacks`; a failure is logged, not thrown. */
+  private async takeBack(takeBacks: Promise<void>[]): Promise<void> {
+    for (const result of await Promise.allSettled(takeBacks)) {
+      if (result.status === 'fulfilled') continue;
+      const error: unknown = result.reason;
+      this.logger.warn(
+        `Could not take back rate-limit counts: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+
+  /** Takes back one count of `key` that the `admitted` attempt counted, if it counted one. */
+  private async forgive(key: string, admitted: Admission): Promise<void> {
+    const window = admitted.windows.get(key);
+    if (window !== undefined) await this.store.forgive(key, window);
+  }
+
+  /** Clears `key` while it is still in the window the `admitted` attempt was counted in. */
+  private async clear(key: string, admitted: Admission): Promise<void> {
+    const window = admitted.windows.get(key);
+    if (window !== undefined) await this.store.clear(key, window);
   }
 
   /**
@@ -301,14 +330,8 @@ export class AuthLimits implements OnModuleInit, OnModuleDestroy {
    * its window, the one that takes its count past the limit: refusals cost
    * nothing to send, and every line logged stays on disk.
    */
-  /** Takes back one count of `key` that the `admitted` attempt counted, if it counted one. */
-  private async forgive(key: string, admitted: Admission): Promise<void> {
-    const window = admitted.windows.get(key);
-    if (window !== undefined) await this.store.forgive(key, window, await this.store.now());
-  }
-
   private async admit(counters: Counter[], attempt: string, message: (wait: string) => string): Promise<Admission> {
-    const { refused: refusals, windows } = await this.store.admit(counters, await this.store.now());
+    const { refused: refusals, windows } = await this.store.admit(counters);
     if (refusals.length === 0) return { windows };
     const reached = refusals.flatMap((refusal) => {
       const counter = counters.find(({ key }) => key === refusal.key);
