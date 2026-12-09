@@ -222,3 +222,17 @@ describe('RateLimitRepository clock', () => {
     expect(refusal?.waitMs).toBeLessThanOrEqual(60_000);
   });
 });
+
+describe('RateLimitRepository sweeping', () => {
+  it('deletes every expired count, however many, in batches that each let admissions through', async () => {
+    await db().execute(
+      sql`insert into rate_limits select 'k' || g, null, 1, gen_random_uuid(), to_timestamp(0) from generate_series(1, 2500) g`,
+    );
+    await expect(
+      new RateLimitRepository(
+        db(),
+        clockOf(() => 1_000),
+      ).deleteExpired(),
+    ).resolves.toBe(2500);
+  });
+});

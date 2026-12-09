@@ -18,3 +18,37 @@ export function limitConcurrency(limit: number): <T>(task: () => Promise<T>) => 
     }
   };
 }
+
+/**
+ * Runs tasks one at a time per key: a task waits for every earlier task that
+ * shares one of its keys, and runs at once beside tasks on other keys. Keys
+ * are taken in sorted order, so two tasks never wait on each other in a
+ * circle. Within one process only: across processes, the database's locks
+ * still decide.
+ */
+export function queueByKey(): <T>(keys: readonly string[], task: () => Promise<T>) => Promise<T> {
+  // The end of each key's queue: settles when the last task in it is done.
+  const tails = new Map<string, Promise<void>>();
+  return async (keys, task) => {
+    const releases: (() => void)[] = [];
+    try {
+      for (const key of [...new Set(keys)].sort()) {
+        const before = tails.get(key);
+        let release!: () => void;
+        const tail = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        tails.set(key, tail);
+        releases.push(() => {
+          release();
+          // Last in the queue: nothing waits on it, so the key needs no entry.
+          if (tails.get(key) === tail) tails.delete(key);
+        });
+        await before;
+      }
+      return await task();
+    } finally {
+      for (const release of releases) release();
+    }
+  };
+}

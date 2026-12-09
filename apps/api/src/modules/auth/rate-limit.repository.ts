@@ -1,6 +1,6 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { and, eq, gt, inArray, lte, type SQL, sql } from 'drizzle-orm';
-import { limitConcurrency } from '../../common/concurrency.js';
+import { limitConcurrency, queueByKey } from '../../common/concurrency.js';
 import { type Database, DB } from '../../database/database.module.js';
 import { rateLimits } from '../../database/schema.js';
 
@@ -89,11 +89,17 @@ const databaseClock: RateLimitClock = () => sql`extract(epoch from clock_timesta
  */
 const TRANSACTIONS_AT_ONCE = 5;
 
+/** Expired counts one sweep transaction deletes, so it never holds the clearing lock for long. */
+const SWEEP_BATCH = 1000;
+
 /** The lock admissions and take-backs share and clearing takes alone (the two-key advisory lock space). */
 const CLEARING = sql`hashtext('rate_limits'), 0`;
 
 /** The lock of one key, in the one-key advisory lock space. */
 const keyLock = (key: string) => sql`hashtextextended(${key}, 0)`;
+
+/** A transaction on the database. */
+type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 /** A count with no stored row read for it. */
 const unread = (count: RateCount) => ({ ...count, row: undefined });
@@ -127,6 +133,12 @@ function atLimit(
 @Injectable()
 export class RateLimitRepository implements RateLimitStore {
   private readonly transactions = limitConcurrency(TRANSACTIONS_AT_ONCE);
+  /**
+   * Work on keys another transaction of this process holds waits here, before
+   * it takes a slot or a connection: a classroom behind one address, whose
+   * logins share a key, cannot fill every slot while sign-ins elsewhere wait.
+   */
+  private readonly byKey = queueByKey();
 
   private readonly clock: RateLimitClock;
 
@@ -167,48 +179,44 @@ export class RateLimitRepository implements RateLimitStore {
       return { refused, windows: new Map() };
     }
 
-    return this.transactions(() =>
-      this.db.transaction(async (tx) => {
-        await tx.execute(sql`select pg_advisory_xact_lock_shared(${CLEARING})`);
-        for (const key of keys) await tx.execute(sql`select pg_advisory_xact_lock(${keyLock(key)})`);
-        // The time it decides by: whatever it waited for to get here is over.
-        const now = await this.time(tx);
-        const at = new Date(now);
-        const reached = atLimit(counts, await read(tx), now);
+    return this.locked(keys, async (tx) => {
+      // The time it decides by: whatever it waited for to get here is over.
+      const now = await this.time(tx);
+      const at = new Date(now);
+      const reached = atLimit(counts, await read(tx), now);
 
-        const counted: Refusal[] = [];
-        const windows = new Map<string, string>();
-        for (const { key, rule, subject, row: prior } of reached.length > 0 ? reached : counts.map(unread)) {
-          // Refused before in this window, by an attempt that took the lock first: nothing more to add.
-          if (prior && prior.count > rule.limit) {
-            counted.push({ key, waitMs: prior.resetAt.getTime() - now, count: prior.count + 1 });
-            continue;
-          }
-          const [row] = await tx
-            .insert(rateLimits)
-            .values({
-              key,
-              subject: subject ?? null,
-              count: 1,
-              generation: sql`gen_random_uuid()`,
-              resetAt: new Date(now + rule.windowMs),
-            })
-            .onConflictDoUpdate({
-              target: rateLimits.key,
-              set: {
-                count: sql`case when ${rateLimits.resetAt} > ${at} then ${rateLimits.count} + 1 else 1 end`,
-                generation: sql`case when ${rateLimits.resetAt} > ${at} then ${rateLimits.generation} else excluded.generation end`,
-                resetAt: sql`case when ${rateLimits.resetAt} > ${at} then ${rateLimits.resetAt} else excluded.reset_at end`,
-              },
-            })
-            .returning({ count: rateLimits.count, generation: rateLimits.generation, resetAt: rateLimits.resetAt });
-          if (!row) continue;
-          counted.push({ key, waitMs: row.resetAt.getTime() - now, count: row.count });
-          windows.set(key, row.generation);
+      const counted: Refusal[] = [];
+      const windows = new Map<string, string>();
+      for (const { key, rule, subject, row: prior } of reached.length > 0 ? reached : counts.map(unread)) {
+        // Refused before in this window, by an attempt that took the lock first: nothing more to add.
+        if (prior && prior.count > rule.limit) {
+          counted.push({ key, waitMs: prior.resetAt.getTime() - now, count: prior.count + 1 });
+          continue;
         }
-        return { refused: reached.length > 0 ? counted : [], windows };
-      }),
-    );
+        const [row] = await tx
+          .insert(rateLimits)
+          .values({
+            key,
+            subject: subject ?? null,
+            count: 1,
+            generation: sql`gen_random_uuid()`,
+            resetAt: new Date(now + rule.windowMs),
+          })
+          .onConflictDoUpdate({
+            target: rateLimits.key,
+            set: {
+              count: sql`case when ${rateLimits.resetAt} > ${at} then ${rateLimits.count} + 1 else 1 end`,
+              generation: sql`case when ${rateLimits.resetAt} > ${at} then ${rateLimits.generation} else excluded.generation end`,
+              resetAt: sql`case when ${rateLimits.resetAt} > ${at} then ${rateLimits.resetAt} else excluded.reset_at end`,
+            },
+          })
+          .returning({ count: rateLimits.count, generation: rateLimits.generation, resetAt: rateLimits.resetAt });
+        if (!row) continue;
+        counted.push({ key, waitMs: row.resetAt.getTime() - now, count: row.count });
+        windows.set(key, row.generation);
+      }
+      return { refused: reached.length > 0 ? counted : [], windows };
+    });
   }
 
   async takeBack(steps: readonly TakeBack[]): Promise<void> {
@@ -217,21 +225,35 @@ export class RateLimitRepository implements RateLimitStore {
     // One transaction, so one connection, per attempt, locked as admissions are: it touches several rows,
     // whose row locks must never meet those of a clearing in another order.
     // A window that has ended can lose a count too: the next attempt starts over anyway.
-    await this.transactions(() =>
-      this.db.transaction(async (tx) => {
-        await tx.execute(sql`select pg_advisory_xact_lock_shared(${CLEARING})`);
-        for (const key of keys) await tx.execute(sql`select pg_advisory_xact_lock(${keyLock(key)})`);
-        for (const { key, window, clear } of steps) {
-          const ofWindow = and(eq(rateLimits.key, key), eq(rateLimits.generation, window));
-          if (clear) await tx.delete(rateLimits).where(ofWindow);
-          else {
-            await tx
-              .update(rateLimits)
-              .set({ count: sql`${rateLimits.count} - 1` })
-              .where(and(ofWindow, gt(rateLimits.count, 0)));
-          }
+    await this.locked(keys, async (tx) => {
+      for (const { key, window, clear } of steps) {
+        const ofWindow = and(eq(rateLimits.key, key), eq(rateLimits.generation, window));
+        if (clear) await tx.delete(rateLimits).where(ofWindow);
+        else {
+          await tx
+            .update(rateLimits)
+            .set({ count: sql`${rateLimits.count} - 1` })
+            .where(and(ofWindow, gt(rateLimits.count, 0)));
         }
-      }),
+      }
+    });
+  }
+
+  /**
+   * Runs `run` in a transaction holding the shared clearing lock and the lock
+   * of each of `keys`, in key order. It first waits its turn in this process
+   * behind work on the same keys, then for a slot, so only work ready to go
+   * holds a connection.
+   */
+  private locked<T>(keys: readonly string[], run: (tx: Transaction) => Promise<T>): Promise<T> {
+    return this.byKey(keys, () =>
+      this.transactions(() =>
+        this.db.transaction(async (tx) => {
+          await tx.execute(sql`select pg_advisory_xact_lock_shared(${CLEARING})`);
+          for (const key of [...keys].sort()) await tx.execute(sql`select pg_advisory_xact_lock(${keyLock(key)})`);
+          return run(tx);
+        }),
+      ),
     );
   }
 
@@ -247,9 +269,19 @@ export class RateLimitRepository implements RateLimitStore {
   async deleteExpired(): Promise<number> {
     // Under the clearing lock too: its row locks, taken in no particular order,
     // could otherwise meet those of an admission rolling its windows over.
+    // In batches, each its own transaction, so admissions get the lock between
+    // them however many counts a surge of made-up names left behind.
     // The clock in a subquery is read once, so the cutoff can bound a scan of rate_limits_reset_at_idx;
     // read for each row, as a volatile function is, it would make the sweep scan the whole table.
-    return this.clearing(lte(rateLimits.resetAt, sql`to_timestamp((select ${this.clock()}) / 1000)`));
+    const expired = lte(rateLimits.resetAt, sql`to_timestamp((select ${this.clock()}) / 1000)`);
+    // = any(array(...)), not in (...): the planner then deletes by primary key instead of scanning to join.
+    const batch = sql`${rateLimits.key} = any(array(select ${rateLimits.key} from ${rateLimits} where ${expired} limit ${SWEEP_BATCH}))`;
+    let total = 0;
+    for (;;) {
+      const deleted = await this.clearing(batch);
+      total += deleted;
+      if (deleted < SWEEP_BATCH) return total;
+    }
   }
 
   /** The time by the clock, in milliseconds. */
