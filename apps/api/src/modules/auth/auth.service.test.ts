@@ -128,20 +128,19 @@ describe('AuthService take-backs that fail', () => {
   });
 });
 
-describe('AuthService sessions', () => {
-  it('delete the rate-limit counts whose window ended when a session opens', async () => {
+describe('AuthService logins that fail while counting', () => {
+  it("take back no account count that was never added, leaving the account's earlier failures", async () => {
+    const hash = await hashPassword('right');
     const store = new MemoryRateLimitStore();
-    await store.admit([{ key: 'old', rule: { limit: 1, windowMs: 1 } }], 0);
-    const { auth } = service(
-      {
-        registrationClash: async () => null,
-        register: async (data: { passwordHash: string }) => stored(data.passwordHash),
-      },
-      newLimits(store),
-    );
-    await auth.register({ email: 'ann@example.com', username: 'ann', password: 'hunter22' }, HOME);
-    // The old count ended at 1 ms; the registration's own count is still running.
-    expect(await store.deleteExpired(1)).toBe(0);
+    const limits = newLimits(store);
+    // Ten failures to account 7 by its id only: the next one by id is refused.
+    for (let i = 0; i < 10; i++) await limits.admitAccount(HOME, 7);
+    // The login's count by name goes through; its count by id fails in the database.
+    const admit = store.admit.bind(store);
+    vi.spyOn(store, 'admit').mockImplementationOnce(admit).mockRejectedValueOnce(new Error('connection lost'));
+    const { auth } = service({ findByIdentifier: async () => stored(hash) }, limits);
+    await expect(auth.login({ identifier: 'ann', password: 'wrong' }, HOME)).rejects.toThrow('connection lost');
+    await expect(limits.admitAccount(HOME, 7)).rejects.toThrow(TooManyRequestsError);
   });
 });
 

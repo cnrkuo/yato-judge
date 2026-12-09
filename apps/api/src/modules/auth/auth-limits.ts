@@ -1,9 +1,12 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { addressKey } from '../../common/client-address.js';
 import { TooManyRequestsError } from '../../common/errors.js';
 import type { RateLimitStore, RateRule } from './rate-limit.repository.js';
 
 const MINUTE = 60_000;
+
+/** How often the counts whose window ended are deleted. */
+const SWEEP_INTERVAL_MS = 10 * MINUTE;
 
 /** Failed logins to one account from one address; a successful login clears them. */
 const FAILED_LOGINS_PER_ADDRESS_AND_ACCOUNT: RateRule = { limit: 10, windowMs: 15 * MINUTE };
@@ -63,8 +66,9 @@ interface Counter {
  * one refused address lock that account out everywhere.
  */
 @Injectable()
-export class AuthLimits {
+export class AuthLimits implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(AuthLimits.name);
+  private sweeper?: ReturnType<typeof setInterval>;
 
   constructor(
     private readonly store: RateLimitStore,
@@ -246,9 +250,29 @@ export class AuthLimits {
     await this.store.clearAll();
   }
 
-  /** Deletes the counts whose window ended. */
+  /**
+   * Deletes the counts whose window ended every `SWEEP_INTERVAL_MS`, whether
+   * or not anyone logs in: names made up by anyone add rows, and a site under
+   * attack may see no successful login for a long time.
+   */
+  onModuleInit(): void {
+    this.sweeper = setInterval(() => void this.sweep(), SWEEP_INTERVAL_MS);
+    this.sweeper.unref();
+  }
+
+  onModuleDestroy(): void {
+    clearInterval(this.sweeper);
+  }
+
+  /** Deletes the counts whose window ended; a failure is logged, and the next sweep tries again. */
   async sweep(): Promise<void> {
-    await this.store.deleteExpired(this.now());
+    try {
+      await this.store.deleteExpired(this.now());
+    } catch (error) {
+      this.logger.warn(
+        `Could not delete expired rate-limit counts: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 
   /**

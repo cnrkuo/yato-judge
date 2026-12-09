@@ -49,10 +49,15 @@ export class AuthService {
     // Counted as a failed login until the password proves right.
     await this.limits.admitLogin(address, input.identifier);
     let user: UserRow | undefined;
+    // The account whose id the attempt was counted under, once that count went through.
+    let countedAccount: number | undefined;
     try {
       user = await this.users.findByIdentifier(input.identifier);
       // And under the account's id, whichever of its names was given.
-      if (user) await this.limits.admitAccount(address, user.id);
+      if (user) {
+        await this.limits.admitAccount(address, user.id);
+        countedAccount = user.id;
+      }
       if (!user || !(await verifyPassword(input.password, user.passwordHash))) {
         throw new UnauthorizedError('Wrong e-mail, username or password');
       }
@@ -60,7 +65,7 @@ export class AuthService {
       // A server error says nothing about the password: the attempt is not a
       // failed login. A wrong password or a refusal keeps its count.
       if (!(error instanceof UnauthorizedError || error instanceof TooManyRequestsError)) {
-        await this.takeBack(() => this.limits.loginAborted(address, input.identifier, user?.id));
+        await this.takeBack(() => this.limits.loginAborted(address, input.identifier, countedAccount));
       }
       throw error;
     }
@@ -112,7 +117,6 @@ export class AuthService {
       throw new UnauthorizedError('Your password has just been changed; log in with the new one');
     }
     void this.sessions.deleteExpired().catch(() => undefined);
-    void this.limits.sweep().catch(() => undefined);
     return { token, user: toActor(user) };
   }
 }

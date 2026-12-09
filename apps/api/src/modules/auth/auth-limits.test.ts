@@ -335,3 +335,41 @@ describe('AuthLimits state', () => {
     await expect(restarted.admitLogin(HOME, 'ann')).rejects.toThrow(loginRefused('15 minutes'));
   });
 });
+
+describe('AuthLimits sweeping', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('deletes the counts whose window ended every ten minutes while the module runs', async () => {
+    vi.useFakeTimers();
+    await limits.admitRegistration(HOME);
+    limits.onModuleInit();
+    t = 60 * MINUTE;
+    await vi.advanceTimersByTimeAsync(10 * MINUTE);
+    limits.onModuleDestroy();
+    expect(await store.clearAll()).toBe(0);
+  });
+
+  it('stops sweeping once the module is destroyed', async () => {
+    vi.useFakeTimers();
+    limits.onModuleInit();
+    limits.onModuleDestroy();
+    await limits.admitRegistration(HOME);
+    t = 60 * MINUTE;
+    await vi.advanceTimersByTimeAsync(10 * MINUTE);
+    expect(await store.clearAll()).toBe(1);
+  });
+
+  it('logs a sweep that fails and keeps sweeping', async () => {
+    vi.useFakeTimers();
+    const deleteExpired = vi.spyOn(store, 'deleteExpired').mockRejectedValueOnce(new Error('connection lost'));
+    limits.onModuleInit();
+    await vi.advanceTimersByTimeAsync(20 * MINUTE);
+    limits.onModuleDestroy();
+    expect([deleteExpired.mock.calls.length, warn.mock.calls[0]?.[0]]).toEqual([
+      2,
+      'Could not delete expired rate-limit counts: connection lost',
+    ]);
+  });
+});

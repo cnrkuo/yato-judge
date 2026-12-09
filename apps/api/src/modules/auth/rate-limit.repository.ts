@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, gt, inArray, lte, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, lte, type SQL, sql } from 'drizzle-orm';
 import { type Database, DB } from '../../database/database.module.js';
 import { rateLimits } from '../../database/schema.js';
 
@@ -110,23 +110,25 @@ export class RateLimitRepository implements RateLimitStore {
 
   async clearSubjects(subjects: readonly string[]): Promise<number> {
     if (subjects.length === 0) return 0;
-    const deleted = await this.db
-      .delete(rateLimits)
-      .where(inArray(rateLimits.subject, [...subjects]))
-      .returning({ key: rateLimits.key });
-    return deleted.length;
+    return this.deleteCounting(inArray(rateLimits.subject, [...subjects]));
   }
 
   async clearAll(): Promise<number> {
-    const deleted = await this.db.delete(rateLimits).returning({ key: rateLimits.key });
-    return deleted.length;
+    return this.deleteCounting(sql`true`);
   }
 
   async deleteExpired(now: number): Promise<number> {
-    const deleted = await this.db
-      .delete(rateLimits)
-      .where(lte(rateLimits.resetAt, new Date(now)))
-      .returning({ key: rateLimits.key });
-    return deleted.length;
+    return this.deleteCounting(lte(rateLimits.resetAt, new Date(now)));
+  }
+
+  /**
+   * Deletes the rows `where` matches and counts them in the database: made-up
+   * names can leave many rows, and none of their keys need to reach the API.
+   */
+  private async deleteCounting(where: SQL): Promise<number> {
+    const { rows } = await this.db.execute<{ deleted: number }>(
+      sql`with gone as (delete from ${rateLimits} where ${where} returning 1) select count(*)::int as deleted from gone`,
+    );
+    return rows[0]?.deleted ?? 0;
   }
 }
