@@ -142,6 +142,13 @@ const admin = {
   importUsers: base.input(s.ImportUsersInputSchema).output(s.ImportUsersResultSchema),
   siteSettings: base.output(s.SiteSettingsSchema),
   updateSiteSettings: base.input(s.SiteSettingsSchema).output(s.OkSchema),
+  /**
+   * Clears the rate-limit counts kept on one account: its failed logins and
+   * wrong passwords, from any address. Own account or lower-ranked only.
+   */
+  resetUserRateLimits: base.input(type({ userId: s.IdSchema })).output(s.OkSchema),
+  /** Clears every rate-limit count, those by address included. The site owner only. */
+  resetAllRateLimits: base.output(s.OkSchema),
 };
 
 /**

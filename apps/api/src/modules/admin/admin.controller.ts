@@ -41,6 +41,14 @@ export class AdminController {
         await this.admin.updateSiteSettings(actor, input);
         return OK;
       }),
+      resetUserRateLimits: os.resetUserRateLimits.handler(async ({ input }) => {
+        await this.admin.resetUserRateLimits(actor, input.userId);
+        return OK;
+      }),
+      resetAllRateLimits: os.resetAllRateLimits.handler(async () => {
+        await this.admin.resetAllRateLimits(actor);
+        return OK;
+      }),
     };
   }
 }

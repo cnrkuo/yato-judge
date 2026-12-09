@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { admin, fake } from '../../testing/fixtures.js';
+import type { AuthLimits } from '../auth/auth-limits.js';
 import type { IpGate } from '../auth/ip-gate.js';
 import type { SessionRepository } from '../auth/session.repository.js';
 import type { JudgeRepository } from '../judge/judge.repository.js';
@@ -23,6 +24,7 @@ const list = (msAgo: number | null) =>
     fake<JudgeRepository>({ list: async () => [judgeSeen(msAgo)] }),
     fake<SiteSettingsRepository>({}),
     fake<IpGate>({}),
+    fake<AuthLimits>({}),
   ).listJudges(admin);
 
 describe('judges online', () => {
