@@ -244,9 +244,9 @@ export class ContestService {
         state = TeamState.PENDING;
         break;
       case RegisterType.PASSWORD:
-        this.limits.admitContestPassword(address, actor.id, id);
+        await this.limits.admitContestPassword(address, actor.id, id);
         if (password !== contest.registerPassword) throw new ForbiddenError('Wrong contest password');
-        this.limits.contestPasswordSucceeded(address, actor.id, id);
+        await this.limits.contestPasswordSucceeded(address, actor.id, id);
         state = TeamState.ACCEPTED;
         break;
       default:

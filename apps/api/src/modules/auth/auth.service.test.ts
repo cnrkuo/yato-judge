@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GUEST } from '../../common/actor.js';
 import { hashPassword, sha256 } from '../../common/crypto.js';
 import { ConflictError, ForbiddenError, TooManyRequestsError, UnauthorizedError } from '../../common/errors.js';
-import { RateLimiter } from '../../common/rate-limiter.js';
 import { fake } from '../../testing/fixtures.js';
+import { MemoryRateLimitStore } from '../../testing/rate-limits.js';
 import type { UserRepository } from '../user/user.repository.js';
 import { AuthService } from './auth.service.js';
 import { AuthLimits } from './auth-limits.js';
@@ -14,7 +14,14 @@ import type { SessionRepository } from './session.repository.js';
 
 const HOME = '203.0.113.7';
 
-const newLimits = () => new AuthLimits(new RateLimiter(), new RateLimiter());
+const newLimits = (store = new MemoryRateLimitStore()) => new AuthLimits(store);
+
+/** Counts that can be taken, but whose take-backs fail, as when the database went down meanwhile. */
+function unforgiving() {
+  const store = new MemoryRateLimitStore();
+  vi.spyOn(store, 'forgive').mockRejectedValue(new Error('still down'));
+  return store;
+}
 
 const stored = (passwordHash: string, level: number = UserLevel.USER) => ({
   id: 7,
@@ -83,7 +90,7 @@ describe('AuthService.register', () => {
 
   it('refuses a registration over the limit before anything is stored', async () => {
     const limits = newLimits();
-    for (let i = 0; i < 100; i++) limits.admitRegistration(HOME);
+    for (let i = 0; i < 100; i++) await limits.admitRegistration(HOME);
     // Without registrationClash or register: calling either would fail.
     const { auth } = service({}, limits);
     await expect(auth.register(input, HOME)).rejects.toThrow(TooManyRequestsError);
@@ -94,6 +101,47 @@ describe('AuthService.register', () => {
     const taken = service({ registrationClash: async () => 'email' }, limits).auth;
     for (let i = 0; i < 100; i++) await expect(taken.register(input, HOME)).rejects.toThrow(ConflictError);
     await expect(service(creating(), limits).auth.register(input, HOME)).resolves.toHaveProperty('token');
+  });
+});
+
+describe('AuthService take-backs that fail', () => {
+  it('report the error of a registration, not that of taking its count back', async () => {
+    const { auth } = service(
+      { registrationClash: async () => 'username', register: async () => undefined },
+      newLimits(unforgiving()),
+    );
+    await expect(
+      auth.register({ email: 'ann@example.com', username: 'ann', password: 'hunter22' }, HOME),
+    ).rejects.toThrow(new ConflictError('This username is already registered'));
+  });
+
+  it('report the server error of a login, not that of taking its counts back', async () => {
+    const { auth } = service(
+      {
+        findByIdentifier: async () => {
+          throw new Error('connection refused');
+        },
+      },
+      newLimits(unforgiving()),
+    );
+    await expect(auth.login({ identifier: 'ann', password: 'right' }, HOME)).rejects.toThrow('connection refused');
+  });
+});
+
+describe('AuthService sessions', () => {
+  it('delete the rate-limit counts whose window ended when a session opens', async () => {
+    const store = new MemoryRateLimitStore();
+    await store.admit([{ key: 'old', rule: { limit: 1, windowMs: 1 } }], 0);
+    const { auth } = service(
+      {
+        registrationClash: async () => null,
+        register: async (data: { passwordHash: string }) => stored(data.passwordHash),
+      },
+      newLimits(store),
+    );
+    await auth.register({ email: 'ann@example.com', username: 'ann', password: 'hunter22' }, HOME);
+    // The old count ended at 1 ms; the registration's own count is still running.
+    expect(await store.deleteExpired(1)).toBe(0);
   });
 });
 
@@ -141,7 +189,7 @@ describe('AuthService.login', () => {
 
   it('refuses a login over the limit before looking the account up', async () => {
     const limits = newLimits();
-    for (let i = 0; i < 10; i++) limits.admitLogin(HOME, 'ann');
+    for (let i = 0; i < 10; i++) await limits.admitLogin(HOME, 'ann');
     // Without findByIdentifier: looking the account up would fail.
     const { auth } = service({}, limits);
     await expect(auth.login({ identifier: 'ann', password: 'right' }, HOME)).rejects.toThrow(TooManyRequestsError);

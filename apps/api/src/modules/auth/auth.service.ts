@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { UserLevel } from '@yato/contract';
 import { type Actor, GUEST, toActor } from '../../common/actor.js';
 import { hashPassword, randomToken, sha256, verifyPassword } from '../../common/crypto.js';
@@ -14,6 +14,8 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly users: UserRepository,
     private readonly sessions: SessionRepository,
@@ -22,7 +24,7 @@ export class AuthService {
   ) {}
 
   async register(input: { email: string; username: string; password: string }, address: string) {
-    this.limits.admitRegistration(address);
+    await this.limits.admitRegistration(address);
     let user: UserRow;
     try {
       const taken = await this.users.registrationClash(input.email, input.username);
@@ -35,7 +37,7 @@ export class AuthService {
       });
     } catch (error) {
       // No account was made, so the registration does not count.
-      this.limits.registrationFailed(address);
+      await this.takeBack(() => this.limits.registrationFailed(address));
       // Registered by another request since the check: the unique index refused it.
       if (isUniqueViolation(error)) throw new ConflictError('This e-mail or username is already registered');
       throw error;
@@ -45,12 +47,12 @@ export class AuthService {
 
   async login(input: { identifier: string; password: string }, address: string) {
     // Counted as a failed login until the password proves right.
-    this.limits.admitLogin(address, input.identifier);
+    await this.limits.admitLogin(address, input.identifier);
     let user: UserRow | undefined;
     try {
       user = await this.users.findByIdentifier(input.identifier);
       // And under the account's id, whichever of its names was given.
-      if (user) this.limits.admitAccount(address, user.id);
+      if (user) await this.limits.admitAccount(address, user.id);
       if (!user || !(await verifyPassword(input.password, user.passwordHash))) {
         throw new UnauthorizedError('Wrong e-mail, username or password');
       }
@@ -58,11 +60,11 @@ export class AuthService {
       // A server error says nothing about the password: the attempt is not a
       // failed login. A wrong password or a refusal keeps its count.
       if (!(error instanceof UnauthorizedError || error instanceof TooManyRequestsError)) {
-        this.limits.loginAborted(address, input.identifier, user?.id);
+        await this.takeBack(() => this.limits.loginAborted(address, input.identifier, user?.id));
       }
       throw error;
     }
-    this.limits.loginSucceeded(address, input.identifier, user.id);
+    await this.limits.loginSucceeded(address, input.identifier, user.id);
     if (user.level <= UserLevel.BANNED) throw new ForbiddenError('This account has been banned');
     // The password was right; the IP restriction may still keep the account on its own machine.
     if (!(await this.gate.check(user, address))) {
@@ -88,6 +90,21 @@ export class AuthService {
     return (await this.gate.check(user, address)) ? toActor(user) : GUEST;
   }
 
+  /**
+   * Takes back counts while another error is on its way to the caller. A
+   * failure here must not replace that error: it is logged, and the counts
+   * stay until their windows end.
+   */
+  private async takeBack(run: () => Promise<void>): Promise<void> {
+    try {
+      await run();
+    } catch (error) {
+      this.logger.warn(
+        `Could not take back rate-limit counts: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+
   private async openSession(user: UserRow) {
     const token = randomToken();
     const expiresAt = new Date(Date.now() + config.sessionTtlDays * MS_PER_DAY);
@@ -95,6 +112,7 @@ export class AuthService {
       throw new UnauthorizedError('Your password has just been changed; log in with the new one');
     }
     void this.sessions.deleteExpired().catch(() => undefined);
+    void this.limits.sweep().catch(() => undefined);
     return { token, user: toActor(user) };
   }
 }

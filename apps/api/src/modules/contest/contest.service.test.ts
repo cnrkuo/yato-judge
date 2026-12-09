@@ -9,9 +9,9 @@ import {
   TooManyRequestsError,
   UnauthorizedError,
 } from '../../common/errors.js';
-import { RateLimiter } from '../../common/rate-limiter.js';
 import { config } from '../../config.js';
 import { admin, fake, guest, minutesFrom, root, user } from '../../testing/fixtures.js';
+import { MemoryRateLimitStore } from '../../testing/rate-limits.js';
 import { AuthLimits } from '../auth/auth-limits.js';
 import type { ProblemRepository } from '../problem/problem.repository.js';
 import type { SubmissionRepository } from '../submission/submission.repository.js';
@@ -67,7 +67,7 @@ function service(contest = contestRow(), repo: Partial<Record<keyof ContestRepos
       problems,
       submissions,
       fake<UserRepository>(extra),
-      new AuthLimits(new RateLimiter(), new RateLimiter()),
+      new AuthLimits(new MemoryRateLimitStore()),
     ),
     calls,
   };
