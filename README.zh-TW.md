@@ -7,11 +7,11 @@
 
 [English](README.md) | 正體中文
 
-**YATO Judge** 是 **Y**et **A**nother **T**rashy **O**nline **Judge** 的縮寫，一套為學校電腦教室打造的開源線上評測系統，支援多種程式語言。網站本身是以 TypeScript 開發的全端應用程式（[React Router](https://reactrouter.com/) + [NestJS](https://nestjs.com/) + [oRPC](https://orpc.dev/)），每份提交都會由 [Go](https://go.dev/) 撰寫的評測常駐程式（judge daemon）放進 [nsjail](https://github.com/google/nsjail) 沙箱中執行。
+**YATO Judge** 是 **Y**et **A**nother **T**rashy **O**nline **Judge** 的縮寫，一套為學校電腦教室打造的開源線上程式碼判題系統，支援多種程式語言。網站本身是以 TypeScript 開發的全端應用程式（[React Router](https://reactrouter.com/) + [NestJS](https://nestjs.com/) + [oRPC](https://orpc.dev/)），每份提交都會由 [Go](https://go.dev/) 撰寫的判題常駐程式放進 [nsjail](https://github.com/google/nsjail) 沙箱中執行。
 
 ## 示範網站
 
-示範網站在 <https://yato.cnrkuo.cc>，跑在洛杉磯一台 4C4G 的 VPS 上（Ubuntu 24.04）。快速預覽：
+示範網站是 <https://yato.cnrkuo.cc>，跑在一台美國洛杉磯的 Ubuntu 24.04 4C4G VPS 上。以下是截圖預覽：
 
 ![首頁](https://upload.cc/i1/2026/12/08/92TaLj.png)
 ![題目頁面](https://upload.cc/i1/2026/12/08/HKnqv8.png)
@@ -19,26 +19,26 @@
 
 ## 部署
 
-用 [Docker Compose](https://docs.docker.com/compose/) 來跑 YATO 是最簡單的方式：安裝 [Git](https://git-scm.com/)、[Docker](https://www.docker.com/) 與 Docker Compose 之後，照著〈[Starting YATO on a server](docs/getting-started.md#starting-yato-on-a-server)〉一節操作。Ubuntu 24.04 以上版本在安裝前，還要先調整[一項核心設定](docs/getting-started.md#ubuntu-2404-needs-one-kernel-setting-first)，全部完成後再設定[反向代理](#反向代理)。
+用 [Docker Compose](https://docs.docker.com/compose/) 部署 YATO 是最簡單的方式：安裝 [Git](https://git-scm.com/)、[Docker](https://www.docker.com/) 與 Docker Compose 之後，照著〈[Starting YATO on a server](docs/getting-started.md#starting-yato-on-a-server)〉一節操作。Ubuntu 24.04 以上版本在安裝前，還要先調整[一項核心設定](docs/getting-started.md#ubuntu-2404-needs-one-kernel-setting-first)，全部完成後再設定[反向代理](#反向代理)。
 
-YATO 在任何支援 Docker 的 x86_64 環境下都應該能正常運作，不過我們推薦 **Debian 13** 或 **Ubuntu LTS**：我們的測試與自架的站台，主要就是在這些平台上進行。YATO 也可以手動安裝，但專案還在開發初期，我們目前不建議這麼做，詳細的安裝指南不久後會發布。
+YATO 在任何支援 Docker 的 x86_64 環境下都應該能正常運作，但筆者強力推薦 **Debian 13** 或 **Ubuntu LTS**，因為我們的開發測試與自架站台主要在這兩個發行版上進行和營運。YATO 也可以手動安裝，但專案還在開發初期，我們目前不建議這麼做，詳細的安裝指南不久後會發布。
 
 ### 從發布包安裝
 
-有版本發布之後，x86_64 伺服器只需要 Docker 就夠了，不必 clone 專案，也不必自行建置，發布的映像檔也只有 `linux/amd64` 一種。請從 [Releases 頁面](https://github.com/cnrkuo/yato-judge/releases)下載 `yato-vX.Y.Z.tar.gz`，再[執行發布包內附的腳本](docs/getting-started.md#running-the-script)。指令裡出現 `compose.prod.yaml` 或 `.env.production` 時，請在 `yato/` 目錄內執行。
+x86_64 架構的 Linux 伺服器只需要 Docker 來安裝發布的版本，不必 clone 專案，也不必自行建置。請從 [Releases 頁面](https://github.com/cnrkuo/yato-judge/releases)下載 `yato-vX.Y.Z.tar.gz`，再[執行發布包內附的指令稿](docs/getting-started.md#running-the-script)。指令裡出現 `compose.prod.yaml` 或 `.env.production` 時，請在 `yato/` 目錄內執行。
 
-升級之前請先備份資料庫，因為系統啟動時會執行資料庫遷移（migration）。〈[Operating the instance](docs/diving-deeper/operating.md#design-decisions)〉一節說明升級流程，以及其他需要備份的項目。
+升級之前請先備份資料庫，因為系統啟動時會執行資料庫遷移。〈[Operating the instance](docs/diving-deeper/operating.md#design-decisions)〉一節說明升級流程，以及其他需要備份的項目。
 
 ## 反向代理
 
-網站**必須**透過 TLS 反向代理對外提供服務，〈[Serving the site through TLS](docs/getting-started.md#serving-the-site-through-tls)〉一節有 Caddy 的設定範例，並說明什麼情況下要設定 `TRUSTED_PROXIES`：這個變數除了規範 `X-Forwarded-For`，也規範 `X-Forwarded-Proto`。該設而未設時，表單會被拒絕。
+網站**必須**透過 TLS 反向代理對外提供服務，〈[Serving the site through TLS](docs/getting-started.md#serving-the-site-through-tls)〉一節有 Caddy 的設定範例，並說明什麼情況下要設定 `TRUSTED_PROXIES`：這個變數規範 `X-Forwarded-For` 和 `X-Forwarded-Proto`。該設而未設時，表單會被拒絕。
 
 如果反向代理跑在 Docker host 上，而 `WEB_BIND` 綁定的範圍大於 loopback，可以把 `TRUSTED_PROXIES` 設成 `gateway`：
 
 - 在 rootless Docker 或 Docker Desktop 上**不要**這樣設：這類環境裡，直接連上網站的訪客看起來也會像來自 gateway，因此可能假冒成任何位址。請改把 `WEB_BIND` 綁在 loopback 上。
-- `gateway` 只代表 IPv4 閘道。如果反向代理是走 IPv6 連到 web 容器（Docker Compose 預設不啟用），請列出它連線時的來源位址。
+- `gateway` 只代表 IPv4 閘道。如果反向代理是走 IPv6 連到 Web 容器（Docker Compose 預設不啟用），請列出它連線時的來源位址。
 
-觸發速率限制的請求會收到 HTTP 429（Too Many Requests），訊息會註明要等幾分鐘。清除計數的方式，請見〈[Troubleshooting a stuck site](docs/diving-deeper/operating.md#troubleshooting-a-stuck-site)〉。
+觸發速率限制的請求會收到 HTTP 429 (Too Many Requests) 錯誤，訊息會註明要等幾分鐘。清除計數的方式，請見〈[Troubleshooting a stuck site](docs/diving-deeper/operating.md#troubleshooting-a-stuck-site)〉。
 
 ## 發布
 
