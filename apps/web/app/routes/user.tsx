@@ -1,9 +1,10 @@
 import { UserLevel } from '@yato/contract';
 import { Link } from 'react-router';
 import { Markdown } from '~/components/markdown';
+import { ProblemGrid } from '~/components/problem-grid';
 import { api, load } from '~/lib/api.server';
 import { renderMarkdown } from '~/lib/markdown.server';
-import { Badge, ButtonLink, Card, Cluster, css, Empty, Grid, PageHeader, Stack, Stats, Time } from '~/ui';
+import { Badge, Card, Cluster, css, Empty, PageHeader, Stack, Stats, Time } from '~/ui';
 import type { Route } from './+types/user';
 
 export async function loader({ request, params }: Route.LoaderArgs) {
@@ -20,19 +21,6 @@ function role(level: UserLevel): string | null {
   if (level >= UserLevel.ADMIN) return 'Administrator';
   if (level <= UserLevel.BANNED) return 'Banned';
   return null;
-}
-
-function ProblemLinks({ ids, empty }: { ids: number[]; empty: string }) {
-  if (ids.length === 0) return <Empty>{empty}</Empty>;
-  return (
-    <Cluster gap="xs">
-      {ids.map((id) => (
-        <ButtonLink key={id} to={`/problems/${id}`} size="sm">
-          {id}
-        </ButtonLink>
-      ))}
-    </Cluster>
-  );
 }
 
 export default function User({ loaderData: user }: Route.ComponentProps) {
@@ -72,19 +60,13 @@ export default function User({ loaderData: user }: Route.ComponentProps) {
         ]}
       />
 
-      <Grid columns={2}>
-        <Card title="Solved problems">
-          <ProblemLinks ids={stats.solvedProblemIds} empty="No solved problems yet." />
-        </Card>
-        <Card title="Tried but not solved">
-          <ProblemLinks
-            ids={stats.triedProblemIds}
-            empty={
-              stats.solvedProblemIds.length > 0 ? 'Every problem tried so far is solved.' : 'No problems tried yet.'
-            }
-          />
-        </Card>
-      </Grid>
+      <Card title="Problems">
+        {stats.lastProblemId > 0 ? (
+          <ProblemGrid last={stats.lastProblemId} solved={stats.solvedProblemIds} tried={stats.triedProblemIds} />
+        ) : (
+          <Empty>No problems yet.</Empty>
+        )}
+      </Card>
       <p>
         <Link to={`/submissions?user=${encodeURIComponent(user.username)}`}>All submissions by {user.username} →</Link>
       </p>

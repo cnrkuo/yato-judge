@@ -109,6 +109,47 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+/* A profile's problem grid: rows of 5, 10 or 20, so 1, 11, 21… line up. */
+.oj-problem-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 2px;
+}
+@media (min-width: 576px) {
+  .oj-problem-grid {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+  }
+}
+@media (min-width: 992px) {
+  .oj-problem-grid {
+    grid-template-columns: repeat(20, minmax(0, 1fr));
+  }
+}
+.oj-problem-cell {
+  display: block;
+  padding: 0.25rem 0;
+  border-radius: var(--bs-border-radius-sm);
+  font-family: var(--bs-font-monospace);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  text-decoration: none;
+}
+a.oj-problem-cell:hover {
+  text-decoration: underline;
+}
+a.oj-problem-cell:focus-visible {
+  outline: 2px solid var(--bs-focus-ring-color);
+  outline-offset: 1px;
+}
+.oj-problem-swatch {
+  display: inline-block;
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: var(--bs-border-radius-sm);
+  vertical-align: -0.125rem;
+}
+
 @media (min-width: 992px) {
   .oj-split-narrow {
     grid-template-columns: minmax(0, 1fr) 19rem;
