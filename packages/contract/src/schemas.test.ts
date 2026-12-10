@@ -11,6 +11,7 @@ import {
   PageInputSchema,
   PasswordSchema,
   ProblemTagsSchema,
+  ProblemUpdateInputSchema,
   SubmitInputSchema,
   splitTags,
   TagSchema,
@@ -187,5 +188,19 @@ describe('tags', () => {
     expect(ok(ProblemTagsSchema(['B', 'a', 'b']))).toEqual(['a', 'b']);
     const many = Array.from({ length: 21 }, (_, i) => `t${i}`);
     expect(ProblemTagsSchema(many)).toBeInstanceOf(type.errors);
+  });
+});
+
+describe('ProblemUpdateInputSchema PDF statement', () => {
+  it('clears the PDF statement with null', () => {
+    expect(ok(ProblemUpdateInputSchema({ id: 1, statementPdf: null }))).toEqual({ id: 1, statementPdf: null });
+  });
+
+  it('takes an attachment name', () => {
+    expect(ok(ProblemUpdateInputSchema({ id: 1, statementPdf: 'a.pdf' }))).toEqual({ id: 1, statementPdf: 'a.pdf' });
+  });
+
+  it('refuses a name that could escape the problem folder', () => {
+    rejects(ProblemUpdateInputSchema({ id: 1, statementPdf: '../x.pdf' }));
   });
 });

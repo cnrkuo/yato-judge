@@ -79,6 +79,8 @@ export const problems = pgTable(
       .references(() => users.id),
     title: varchar({ length: 200 }).notNull(),
     content: text().notNull().default(''),
+    /** The attachment shown as the statement instead of `content`; null for Markdown. */
+    statementPdf: varchar({ length: 64 }),
     contentAccess: integer().notNull(),
     submitOpen: boolean().notNull().default(false),
     codeviewAccess: integer().notNull(),

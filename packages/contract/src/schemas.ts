@@ -81,6 +81,8 @@ export const TimestampSchema = type('string').narrow(
     ctx.mustBe('a valid date and time with a UTC offset, like 2026-03-01T08:00:00Z'),
 );
 export const FileSchema = type('File');
+/** An attachment's name: plain letters, digits, dots, underscores and hyphens. */
+export const AttachmentNameSchema = type(/^[a-zA-Z0-9._-]{1,64}$/);
 
 export const PageInputSchema = type({
   page: 'number.integer >= 1 = 1',
@@ -306,6 +308,8 @@ export const ProblemSchema = type({
   title: 'string',
   /** Markdown statement. */
   content: 'string',
+  /** The attachment shown as the statement instead of `content`, or null for Markdown. */
+  statementPdf: 'string | null',
   contentAccess: AccessLevelSchema,
   /** Empty unless the viewer is an administrator. */
   tags: 'string[]',
@@ -339,6 +343,8 @@ export const ProblemUpdateInputSchema = type({
   id: IdSchema,
   'title?': ProblemTitleSchema,
   'content?': 'string <= 200000',
+  /** One of the problem's attachments, or null to show the Markdown statement again. */
+  'statementPdf?': AttachmentNameSchema.or('null'),
   'contentAccess?': AccessLevelSchema,
   'tags?': ProblemTagsSchema,
   'submitOpen?': 'boolean',
@@ -406,7 +412,6 @@ export const AttachmentSchema = type({
   name: 'string',
   size: 'number.integer',
 });
-export const AttachmentNameSchema = type(/^[a-zA-Z0-9._-]{1,64}$/);
 
 export const ProblemStatsSchema = type({
   verdicts: type({ verdict: VerdictSchema, count: 'number.integer' }).array(),
