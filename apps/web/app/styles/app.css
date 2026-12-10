@@ -551,3 +551,15 @@ blockquote {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+/* PDF statement viewer (ui PdfViewer): pages stacked, each framed. */
+.oj-pdf {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.oj-pdf-page {
+  border: var(--bs-border-width) solid var(--bs-border-color);
+  max-width: 100%;
+  overflow: hidden;
+}

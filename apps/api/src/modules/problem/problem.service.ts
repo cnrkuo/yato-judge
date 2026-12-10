@@ -140,7 +140,10 @@ export class ProblemService {
 
   async update(actor: Actor, id: number, patch: ProblemPatch): Promise<void> {
     const { problem } = await this.editable(actor, id);
-    if (patch.statementPdf && (!/\.pdf$/i.test(patch.statementPdf) || !(await this.problems.hasAttachment(id, patch.statementPdf)))) {
+    if (
+      patch.statementPdf &&
+      (!/\.pdf$/i.test(patch.statementPdf) || !(await this.problems.hasAttachment(id, patch.statementPdf)))
+    ) {
       throw new BadRequestError("The PDF statement must be one of the problem's PDF attachments");
     }
     const mode = patch.scoreMode ?? problem.scoreMode;
