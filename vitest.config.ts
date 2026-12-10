@@ -10,8 +10,8 @@ export default defineConfig({
       exclude: ['**/*.test.{ts,tsx}', 'apps/api/src/testing/**', 'apps/web/app/testing/**'],
       reporter: ['text-summary', 'html', 'lcov'],
       reportsDirectory: 'coverage/node',
-      // Just below the coverage on 2026-12-09; raise them as tests are added.
-      thresholds: { statements: 83, branches: 83, functions: 78, lines: 84 },
+      // Just below the coverage on 2026-12-10; raise them as tests are added.
+      thresholds: { statements: 84, branches: 84, functions: 80, lines: 85 },
     },
   },
 });
