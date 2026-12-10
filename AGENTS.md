@@ -1,0 +1,38 @@
+# AGENTS.md
+
+YATO Judge: an online judge for school computer labs. Full-stack TypeScript monorepo (pnpm) plus a Go judge daemon.
+
+## Layout
+
+- `apps/api` — NestJS backend (`@yato/api`): modules under `src/modules/` (admin, auth, board, contest, judge, problem, submission, user), Drizzle ORM, RabbitMQ messaging, storage service.
+- `apps/web` — React Router v7 app (`@yato/web`): routes, components, UI under `app/`; Playwright e2e in `scripts/e2e.mjs`.
+- `packages/contract` — shared package (`@yato/contract`): ArkType schemas, enums, network parsing, the oRPC procedure table. **Both apps depend on it; build it first** after changing it: `pnpm --filter @yato/contract build`.
+- `judge/` — Go daemon (module `github.com/cnrkuo/yato-judge/judge`): `cmd/yato-judge`, `internal/{sandbox,cgroup,checker,runner,judge,worker,api}`, plus `init/yato-init.c` (C, built with `build:judge`). Runs submissions under nsjail.
+- `docs/` — user-facing docs (getting-started, diving-deeper, reference).
+
+## Commands
+
+Run from the repo root:
+
+| Task | Command |
+|---|---|
+| Lint (biome) | `pnpm lint` (fix: `pnpm lint:fix`) |
+| Typecheck | `pnpm typecheck` |
+| Unit tests | `pnpm test` |
+| Coverage (thresholds enforced) | `pnpm test:coverage` |
+| Go tests | `pnpm test:judge` |
+| Go lint (gofmt + vet + staticcheck) | `pnpm lint:judge` |
+| Build everything | `pnpm build` (judge: `pnpm build:judge`) |
+| Drizzle migrations | `pnpm db:generate` |
+| e2e (needs the prod stack up) | `pnpm test:e2e` |
+
+CI (`.github/workflows/ci.yaml`) runs: `pnpm lint`, contract build, `pnpm typecheck`, `pnpm test:coverage`, `sh judge/scripts/coverage.sh`, compose config validation, a full `docker/prod.sh` stack, and Playwright e2e against it. Judge sandbox tests need `kernel.apparmor_restrict_unprivileged_userns=0` (CI sets it with sysctl).
+
+## Conventions
+
+- Biome formats and lints everything under `apps/` and `packages/` except `apps/web/public` and `apps/api/migrations` (`biome.json`): single quotes, 2-space indent, 120 cols, trailing commas. Don't hand-format; run `pnpm lint:fix`.
+- TypeScript is strict with `noUncheckedIndexedAccess` (`tsconfig.base.json`).
+- Runtime validation goes through ArkType schemas in `packages/contract` — never duplicate a shape in an app.
+- Go code: gofmt-clean, `go vet` and staticcheck must pass.
+- Coverage thresholds in `vitest.config.ts` sit just below current coverage; raise them when tests are added, never lower them to make a change pass.
+- User-visible behavior changes get matching updates in `docs/`; security expectations live in `SECURITY.md` (threat model included).
