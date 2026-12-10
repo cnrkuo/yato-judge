@@ -4,6 +4,7 @@ import { type Actor, requireLogin, toActor } from '../../common/actor.js';
 import { hashPassword, md5, sha256, verifyPassword } from '../../common/crypto.js';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../common/errors.js';
 import { AuthLimits } from '../auth/auth-limits.js';
+import { ProblemRepository } from '../problem/problem.repository.js';
 import { SubmissionRepository } from '../submission/submission.repository.js';
 import { type UserPatch, UserRepository } from './user.repository.js';
 
@@ -12,15 +13,17 @@ export class UserService {
   constructor(
     private readonly users: UserRepository,
     private readonly submissions: SubmissionRepository,
+    private readonly problems: ProblemRepository,
     private readonly limits: AuthLimits,
   ) {}
 
   async getProfile(viewer: Actor, username: string) {
     const user = await this.users.findByUsername(username);
     if (!user) throw new NotFoundError('User');
-    const [totals, best] = await Promise.all([
+    const [totals, best, lastVisible] = await Promise.all([
       this.submissions.totalsOfUser(viewer, user.id),
       this.submissions.bestVerdicts(viewer, user.id),
+      this.problems.lastVisibleId(viewer),
     ]);
     const byId = (a: number, b: number) => a - b;
     const solved = [...best].filter(([, verdict]) => verdict === Verdict.AC).map(([problemId]) => problemId);
@@ -35,7 +38,13 @@ export class UserService {
       avatarUrl:
         user.avatarUrl || `https://www.gravatar.com/avatar/${md5(user.email.trim().toLowerCase())}?d=identicon&s=200`,
       createdAt: user.createdAt.toISOString(),
-      stats: { ...totals, solvedProblemIds: solved.sort(byId), triedProblemIds: tried.sort(byId) },
+      stats: {
+        ...totals,
+        solvedProblemIds: solved.sort(byId),
+        triedProblemIds: tried.sort(byId),
+        // A problem hidden after the user submitted to it still counts.
+        lastProblemId: Math.max(lastVisible, ...best.keys()),
+      },
     };
   }
 

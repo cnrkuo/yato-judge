@@ -12,6 +12,7 @@ import {
 import { fake, guest, user } from '../../testing/fixtures.js';
 import { MemoryRateLimitStore } from '../../testing/rate-limits.js';
 import { AuthLimits } from '../auth/auth-limits.js';
+import type { ProblemRepository } from '../problem/problem.repository.js';
 import type { SubmissionRepository } from '../submission/submission.repository.js';
 import type { UserPatch, UserRepository } from './user.repository.js';
 import { UserService } from './user.service.js';
@@ -28,7 +29,7 @@ const stored = {
   createdAt: new Date('2026-01-01T00:00:00Z'),
 };
 
-function service(users: Partial<Record<keyof UserRepository, unknown>> = {}) {
+function service(users: Partial<Record<keyof UserRepository, unknown>> = {}, { lastVisible = 10 } = {}) {
   const patches: UserPatch[] = [];
   const passwordChanges: unknown[][] = [];
   const users_ = fake<UserRepository>({
@@ -52,15 +53,44 @@ function service(users: Partial<Record<keyof UserRepository, unknown>> = {}) {
         [3, Verdict.AC],
       ]),
   });
+  const visibilityChecks: unknown[] = [];
+  const problems = fake<ProblemRepository>({
+    lastVisibleId: async (viewer: unknown) => {
+      visibilityChecks.push(viewer);
+      return lastVisible;
+    },
+  });
   const limits = new AuthLimits(new MemoryRateLimitStore());
-  return { service: new UserService(users_, submissions, limits), patches, passwordChanges };
+  return {
+    service: new UserService(users_, submissions, problems, limits),
+    patches,
+    passwordChanges,
+    visibilityChecks,
+  };
 }
 
 describe('UserService.getProfile', () => {
   it('shows the self-introduction as written and the solved and tried problems in order', async () => {
     const profile = await service().service.getProfile(guest, stored.username.toUpperCase());
     expect(profile.introduction).toBe(stored.introduction);
-    expect(profile.stats).toEqual({ submissions: 3, accepted: 1, solvedProblemIds: [3, 7], triedProblemIds: [2] });
+    expect(profile.stats).toEqual({
+      submissions: 3,
+      accepted: 1,
+      solvedProblemIds: [3, 7],
+      triedProblemIds: [2],
+      lastProblemId: 10,
+    });
+  });
+
+  it('runs the grid to a touched problem above the visible ones', async () => {
+    const profile = await service({}, { lastVisible: 5 }).service.getProfile(guest, stored.username);
+    expect(profile.stats.lastProblemId).toBe(7);
+  });
+
+  it('checks visibility as the viewer, not as the profile owner', async () => {
+    const { service: users, visibilityChecks } = service();
+    await users.getProfile(guest, stored.username);
+    expect(visibilityChecks).toEqual([guest]);
   });
 
   it('is found by username, not by id', async () => {

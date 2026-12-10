@@ -129,7 +129,7 @@ ArkType schemas; every one validates at runtime on both sides. A `valuesOf(Enum)
 | `EmailSchema` | Valid e-mail, ≤ 64 chars |
 | `UserRefSchema` | `{ id, username }` |
 | `SessionUserSchema` | `UserRef & { email, level }` |
-| `UserProfileSchema` | `UserRef & { level, nickname, introduction, avatarUrl, createdAt, stats }`; stats carry submission counts, solved and tried problem ids |
+| `UserProfileSchema` | `UserRef & { level, nickname, introduction, avatarUrl, createdAt, stats }`; stats carry submission counts, solved and tried problem ids, and `lastProblemId` (where the profile's problem grid ends) |
 | `AdminUserSchema` | `SessionUser & { nickname, createdAt, allowedNetworks }` |
 | `RegisterInputSchema` | `{ email, username, password }` |
 | `LoginInputSchema` | `{ identifier (e-mail or username), password }` |
