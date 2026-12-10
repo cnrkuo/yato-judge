@@ -106,6 +106,26 @@ describe('ProblemRepository.tagCounts', () => {
   });
 });
 
+describe('ProblemRepository.lastVisibleId', () => {
+  it('is 0 when there are no problems', async () => {
+    expect(await repository().lastVisibleId(guest)).toBe(0);
+  });
+
+  it('ignores newer problems the actor cannot see', async () => {
+    const admin = await insertUser(db(), { level: UserLevel.ADMIN });
+    const open = await insertProblem(db(), admin.id);
+    await insertProblem(db(), admin.id, { contentAccess: AccessLevel.HIDDEN });
+    expect(await repository().lastVisibleId(guest)).toBe(open.id);
+  });
+
+  it("counts the owner's own hidden problem", async () => {
+    const admin = await insertUser(db(), { level: UserLevel.ADMIN });
+    await insertProblem(db(), admin.id);
+    const hidden = await insertProblem(db(), admin.id, { contentAccess: AccessLevel.HIDDEN });
+    expect(await repository().lastVisibleId(toActor(admin))).toBe(hidden.id);
+  });
+});
+
 describe('ProblemRepository.find', () => {
   it('finds problems by title, by tag or by number', async () => {
     const owner = await insertUser(db());

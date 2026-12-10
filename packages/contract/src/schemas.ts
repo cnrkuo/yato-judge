@@ -170,6 +170,11 @@ export const UserProfileSchema = UserRefSchema.merge({
     accepted: 'number.integer',
     solvedProblemIds: 'number.integer[]',
     triedProblemIds: 'number.integer[]',
+    /**
+     * The newest problem the viewer can see, or a newer one this user has
+     * submitted to; the profile's problem grid runs from 1 to this.
+     */
+    lastProblemId: 'number.integer',
   },
 });
 

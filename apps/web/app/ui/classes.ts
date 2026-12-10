@@ -158,6 +158,19 @@ export const css = {
   statLabel: 'small text-body-secondary',
   statValue: 'fs-5 fw-semibold mb-0',
   empty: 'text-center text-body-secondary py-5 mb-0',
+  /** A profile's grid of problem numbers: 5, 10 or 20 to a row, by width. */
+  problemGrid: 'oj-problem-grid list-unstyled mb-0',
+  /** One number in the grid, tinted by the user's standing on that problem. */
+  problemCell: {
+    solved: 'oj-problem-cell bg-success-subtle text-success-emphasis',
+    tried: 'oj-problem-cell bg-warning-subtle text-warning-emphasis',
+    untouched: 'oj-problem-cell text-body-secondary',
+  },
+  /** The colour key above the grid. */
+  problemSwatch: {
+    solved: 'oj-problem-swatch bg-success-subtle border border-success-subtle',
+    tried: 'oj-problem-swatch bg-warning-subtle border border-warning-subtle',
+  },
   list: 'list-group list-group-flush',
   listItem: 'list-group-item d-flex align-items-center gap-3',
   avatar: 'rounded border oj-avatar',
