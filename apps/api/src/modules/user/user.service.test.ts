@@ -29,7 +29,17 @@ const stored = {
   createdAt: new Date('2026-01-01T00:00:00Z'),
 };
 
-function service(users: Partial<Record<keyof UserRepository, unknown>> = {}, { lastVisible = 10 } = {}) {
+const someVerdicts = () =>
+  new Map([
+    [7, Verdict.AC],
+    [2, Verdict.WA],
+    [3, Verdict.AC],
+  ]);
+
+function service(
+  users: Partial<Record<keyof UserRepository, unknown>> = {},
+  { lastVisible = 10, best = someVerdicts() } = {},
+) {
   const patches: UserPatch[] = [];
   const passwordChanges: unknown[][] = [];
   const users_ = fake<UserRepository>({
@@ -46,12 +56,7 @@ function service(users: Partial<Record<keyof UserRepository, unknown>> = {}, { l
   });
   const submissions = fake<SubmissionRepository>({
     totalsOfUser: async () => ({ submissions: 3, accepted: 1 }),
-    bestVerdicts: async () =>
-      new Map([
-        [7, Verdict.AC],
-        [2, Verdict.WA],
-        [3, Verdict.AC],
-      ]),
+    bestVerdicts: async () => best,
   });
   const visibilityChecks: unknown[] = [];
   const problems = fake<ProblemRepository>({
@@ -85,6 +90,12 @@ describe('UserService.getProfile', () => {
   it('runs the grid to a touched problem above the visible ones', async () => {
     const profile = await service({}, { lastVisible: 5 }).service.getProfile(guest, stored.username);
     expect(profile.stats.lastProblemId).toBe(7);
+  });
+
+  it('finds the last problem among more touched problems than a call takes arguments', async () => {
+    const best = new Map(Array.from({ length: 500_000 }, (_, i) => [i + 1, Verdict.WA]));
+    const profile = await service({}, { best }).service.getProfile(guest, stored.username);
+    expect(profile.stats.lastProblemId).toBe(500_000);
   });
 
   it('checks visibility as the viewer, not as the profile owner', async () => {

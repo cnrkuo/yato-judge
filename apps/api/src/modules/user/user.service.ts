@@ -43,7 +43,8 @@ export class UserService {
         solvedProblemIds: solved.sort(byId),
         triedProblemIds: tried.sort(byId),
         // A problem hidden after the user submitted to it still counts.
-        lastProblemId: Math.max(lastVisible, ...best.keys()),
+        // Not `Math.max(...keys)`: a long history would pass too many arguments.
+        lastProblemId: [...best.keys()].reduce((last, id) => Math.max(last, id), lastVisible),
       },
     };
   }
