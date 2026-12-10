@@ -135,6 +135,16 @@ export class ProblemRepository {
       .orderBy(asc(tagged.tag));
   }
 
+  /** The highest number among the problems the actor may see; 0 when there are none. */
+  async lastVisibleId(actor: Actor): Promise<number> {
+    const [row] = await this.db
+      .select({ last: sql<number>`coalesce(max(${problems.id}), 0)`.mapWith(Number) })
+      .from(problems)
+      .innerJoin(users, eq(users.id, problems.ownerId))
+      .where(visibleTo(actor));
+    return row?.last ?? 0;
+  }
+
   /**
    * The contest editor's search, among problems the actor may see. With a
    * query: the title or a tag contains it, or it is the problem's number.
