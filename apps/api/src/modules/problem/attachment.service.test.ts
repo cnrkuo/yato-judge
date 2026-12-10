@@ -52,3 +52,32 @@ describe('AttachmentService', () => {
     expect(await file.text()).toBe('data');
   });
 });
+
+describe('AttachmentService PDF statement', () => {
+  const deleting = (statementPdf: string | null) => {
+    const patches: unknown[] = [];
+    const service = new AttachmentService(
+      fake<ProblemService>({
+        editable: async () => ({ problem: { id: 7, statementPdf }, owner: {} }),
+      }),
+      fake<ProblemRepository>({
+        deleteAttachment: async () => true,
+        update: async (_id: number, patch: unknown) => void patches.push(patch),
+      }),
+      fake<StorageService>({ delete: async () => undefined }),
+    );
+    return { patches, service };
+  };
+
+  it('shows the Markdown statement again when its PDF is deleted', async () => {
+    const { patches, service } = deleting('s.pdf');
+    await service.delete(admin, 7, 's.pdf');
+    expect(patches).toEqual([{ statementPdf: null }]);
+  });
+
+  it('leaves the statement alone when another attachment is deleted', async () => {
+    const { patches, service } = deleting('s.pdf');
+    await service.delete(admin, 7, 'figure.png');
+    expect(patches).toEqual([]);
+  });
+});

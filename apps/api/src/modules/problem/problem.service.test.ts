@@ -277,3 +277,64 @@ describe('ProblemService.update', () => {
     expect(patches).toEqual([patch]);
   });
 });
+
+describe('ProblemService PDF statement', () => {
+  const stored = (statementPdf: string | null) => ({
+    ...problem(AccessLevel.HIDDEN, false),
+    statementPdf,
+    scoreMode: ScoreMode.AVERAGE,
+    scoreGroups: [] as [number, number][],
+    checker: '',
+    strictOutput: true,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
+
+  const pdfService = (found: ReturnType<typeof stored>, hasAttachment = true) => {
+    const patches: unknown[] = [];
+    const checks: unknown[] = [];
+    const problems = fake<ProblemRepository>({
+      findById: async () => ({ problem: found, owner }),
+      countTestcases: async () => 0,
+      hasAttachment: async (...args: unknown[]) => {
+        checks.push(args);
+        return hasAttachment;
+      },
+      update: async (_id: number, patch: unknown) => void patches.push(patch),
+    });
+    const contests = fake<ContestRepository>({ entriesFor: async () => [] });
+    return {
+      checks,
+      patches,
+      service: new ProblemService(problems, fake<SubmissionRepository>({}), contests),
+    };
+  };
+
+  it('accepts an existing PDF attachment as the statement, whatever the extension case', async () => {
+    const { patches, service } = pdfService(stored(null));
+    await service.update(admin, 7, { statementPdf: 'Statement.PDF' });
+    expect(patches).toEqual([{ statementPdf: 'Statement.PDF' }]);
+  });
+
+  it('refuses an attachment that is not a PDF', async () => {
+    const { checks, service } = pdfService(stored(null));
+    await expect(service.update(admin, 7, { statementPdf: 'figure.png' })).rejects.toThrow(BadRequestError);
+    expect(checks).toEqual([]);
+  });
+
+  it('refuses a PDF that is not one of the problem attachments', async () => {
+    const { service } = pdfService(stored(null), false);
+    await expect(service.update(admin, 7, { statementPdf: 'missing.pdf' })).rejects.toThrow(BadRequestError);
+  });
+
+  it('shows the Markdown statement again with null, without checking attachments', async () => {
+    const { checks, patches, service } = pdfService(stored('s.pdf'));
+    await service.update(admin, 7, { statementPdf: null });
+    expect(patches).toEqual([{ statementPdf: null }]);
+    expect(checks).toEqual([]);
+  });
+
+  it('reports the PDF statement with the problem', async () => {
+    expect(await pdfService(stored('s.pdf')).service.get(admin, 7)).toMatchObject({ statementPdf: 's.pdf' });
+  });
+});
