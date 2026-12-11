@@ -48,7 +48,7 @@ Everything a problem setter does before students see a problem: the statement, t
 
 **`scoreMode`** chooses how the testcases become a score. Average is 100 times accepted over total. Group-min walks the subtasks, and each subtask earns `points × min(testcase score)`, so one weak testcase caps its whole subtask.
 
-**`subtasks`** describes the subtasks by name: `{ name, points, testcases }`, where each entry of `testcases` is a pattern matched against testcase names. `*` matches any run of characters and everything else matches literally, so `small-*` covers `small-01` and `small-big`, while `a.b` matches only `a.b`. Names are unique within the problem, 1–60 characters. A testcase may belong to several subtasks, and testcases in no subtask earn nothing. In the editor, one line is one subtask: `Small | 30 | small-* sample`. A pattern that matches no testcase is kept and marked in the editor — testdata may not be uploaded yet — but a package import refuses it.
+**`subtasks`** describes the subtasks by name: `{ name, points, testcases }`, where each entry of `testcases` is a pattern matched against testcase names. `*` matches any run of characters and everything else matches literally, so `small-*` covers `small-01` and `small-big`, while `a.b` matches only `a.b`. Names are unique within the problem, 1–60 characters. A testcase may belong to several subtasks, and testcases in no subtask earn nothing. In the editor, one line is one subtask: `Small | 30 | small-* sample`. A pattern that matches no testcase is kept and marked in the editor, since testdata may not be uploaded yet; a package import keeps it too, so an exported problem always imports again.
 
 **`strictOutput`** chooses the comparison strictness. When true, the default, every space and line break must match, with CRLF read as LF. When false, trailing spaces and trailing blank lines stop counting. Either way, tokens that match with a different layout earn Presentation Error.
 
@@ -58,7 +58,7 @@ Everything a problem setter does before students see a problem: the statement, t
 
 **`problem.importPackage`** reads and validates the package first (`readProblemPackage`), then writes in an order that repairs itself: settings and statement, checker, attachments, testcases, and the PDF statement last so its attachment already exists. Without a `problemId`, administrators create a new problem first; a failure after creation names the problem and tells them to import into it again, which replaces everything and finishes the job.
 
-**Subtasks travel by name and pattern**, not by ordinal: `{ name, points, testcases: ["small-*", "sample"] }`. The importer refuses a package whose subtask matches no testcase, because its score could never be earned; the editor keeps such a subtask and marks it, since testdata may come later.
+**Subtasks travel by name and pattern**, not by ordinal: `{ name, points, testcases: ["small-*", "sample"] }`. A subtask that matches no testcase travels too: the editor keeps and marks it, since testdata may come later, and the importer keeps it, so export and import always agree. It earns nothing until a testcase matches.
 
 ### Uploading testdata
 

@@ -238,6 +238,29 @@ describe('PackageService.importPackage', () => {
     expect(h.updateCalls()).toBe(1);
   });
 
+  it('keeps the old testcases when storing the new testdata fails', async () => {
+    const h = harness();
+    h.addProblem(2);
+    h.addTestcase(2, 'x', 'x', 'X');
+    h.addTestcase(2, 'y', 'y', 'Y');
+    const second = strToU8('second input');
+    h.failOn(Storage.testdataKey(2, sha256(second)));
+    const pkg = {
+      manifest: manifest(),
+      statement: '',
+      checker: '',
+      attachments: [],
+      testcases: [
+        { name: 'a', input: strToU8('first input'), output: strToU8('A') },
+        { name: 'b', input: second, output: strToU8('B') },
+      ],
+    };
+
+    await expect(h.service.importPackage(admin, fileOf(pkg), 2)).rejects.toThrow('disk full');
+
+    expect((h.testcases.get(2) ?? []).map((row) => row.name)).toEqual(['x', 'y']);
+  });
+
   it('refuses a non-administrator importing without a problem', async () => {
     const h = harness();
     await expect(

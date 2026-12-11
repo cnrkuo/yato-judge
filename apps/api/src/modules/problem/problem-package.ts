@@ -4,7 +4,6 @@ import {
   CODE_MAX_LENGTH,
   type ProblemManifest,
   ProblemManifestSchema,
-  resolveSubtasks,
 } from '@yato/contract';
 import { strToU8, unzipSync, zipSync } from 'fflate';
 import { parse, stringify } from 'yaml';
@@ -115,14 +114,8 @@ export function readProblemPackage(zip: Uint8Array, maxExtractedBytes: number): 
     throw new BadRequestError('The package has no testcases (tests/<name>.in with tests/<name>.ans)');
   }
 
-  for (const subtask of resolveSubtasks(
-    manifest.subtasks,
-    testcases.map((testcase, ordinal) => ({ name: testcase.name, ordinal })),
-  )) {
-    if (subtask.ordinals.length === 0) {
-      throw new BadRequestError(`subtask "${subtask.name}" matches no testcase`);
-    }
-  }
+  // A subtask that matches no testcase is kept, as the editor keeps it, so an
+  // exported problem always imports again. It earns nothing until testdata matches.
 
   if (manifest.statement_pdf !== null && !attachments.some((file) => file.name === manifest.statement_pdf)) {
     throw new BadRequestError(

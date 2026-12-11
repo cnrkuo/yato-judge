@@ -58,7 +58,7 @@ Every key except `format` and `title` may be omitted; the value shown is the def
 | `scoring` | `per-testcase` or `subtasks`. |
 | `subtasks` | Required and non-empty when `scoring` is `subtasks`; may be omitted otherwise. |
 
-A subtask has a unique `name` (1–60 characters, trimmed), `points` (a number ≥ 0), and `testcases`: a list of patterns. A pattern is a testcase name in which `*` matches any run of characters; everything else, including `.`, matches literally. A testcase may belong to several subtasks; one in no subtask earns nothing. A subtask pattern that matches no testcase is refused at import (`subtask "Small inputs" matches no testcase`), while the editor keeps it and marks it, because testdata may not be uploaded yet.
+A subtask has a unique `name` (1–60 characters, trimmed), `points` (a number ≥ 0), and `testcases`: a list of patterns. A pattern is a testcase name in which `*` matches any run of characters; everything else, including `.`, matches literally. A testcase may belong to several subtasks; one in no subtask earns nothing. A subtask whose patterns match no testcase is kept, at import as in the editor (which marks it), because testdata may not be uploaded yet; it earns nothing until a testcase matches.
 
 The scoring rule is unchanged: a subtask earns `points × min(testcase score)` over the testcases it selects.
 
@@ -72,7 +72,6 @@ An import validates the whole package before writing anything, so a failed impor
 | `problem.yaml: <YAML error>` | The YAML does not parse. |
 | `problem.yaml: <schema error>` | A key is missing or out of range, or subtask names repeat. |
 | `The package has no testcases (tests/<name>.in with tests/<name>.ans)` | No complete `.in`/answer pair. |
-| `subtask "<name>" matches no testcase` | A subtask's patterns select no testcase. |
 | `statement_pdf names attachments/<x>, which the package doesn't have` | The manifest points at a missing PDF. |
 | `attachments/<x>: file names may only contain letters, digits, ".", "_" and "-" (max 64 characters)` | An invalid attachment name. |
 | `The package is too large when extracted` | The zip exceeds the extraction budget. |

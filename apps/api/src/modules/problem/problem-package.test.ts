@@ -118,18 +118,20 @@ describe('problem packages', () => {
     );
   });
 
-  it('refuses a subtask whose patterns match no testcase', () => {
-    const bad = archive({
-      'problem.yaml': stringify(
-        manifest({
-          scoring: 'subtasks',
-          subtasks: [{ name: 'Missing', points: 10, testcases: ['gone-*'] }],
-        }),
-      ),
-      'tests/1.in': '1',
-      'tests/1.ans': '2',
-    });
-    expect(() => readProblemPackage(bad, 1e8)).toThrow('subtask "Missing" matches no testcase');
+  it('keeps a subtask whose patterns match no testcase, as the editor and export do', () => {
+    const subtasks = [
+      { name: 'All', points: 90, testcases: ['*'] },
+      { name: 'Missing', points: 10, testcases: ['gone-*'] },
+    ];
+    const pkg = readProblemPackage(
+      archive({
+        'problem.yaml': stringify(manifest({ scoring: 'subtasks', subtasks })),
+        'tests/1.in': '1',
+        'tests/1.ans': '2',
+      }),
+      1e8,
+    );
+    expect(pkg.manifest.subtasks).toEqual(subtasks);
   });
 
   it('refuses a statement_pdf that the package does not carry', () => {

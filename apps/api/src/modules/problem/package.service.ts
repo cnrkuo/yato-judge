@@ -159,7 +159,8 @@ export class PackageService {
     testcases: readonly { name: string; input: Uint8Array; output: Uint8Array }[],
   ) {
     const previous = await this.repository.listTestcases(id);
-    await this.repository.replaceTestcases(id, []);
+    // Every file is stored before the rows switch, in one transaction, so a
+    // failed write leaves the old testcases in place.
 
     const rows: NewTestcase[] = [];
     for (const [ordinal, testcase] of testcases.entries()) {
