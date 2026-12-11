@@ -13,6 +13,7 @@ import {
   ScoreMode,
   SUBMIT_COOLDOWN_MAX_SEC,
   TeamState,
+  THEME_PREFERENCES,
   UserLevel,
   Verdict,
 } from './enums.js';
@@ -37,6 +38,7 @@ export const TeamStateSchema = valuesOf(TeamState);
 export const ContestProblemStateSchema = valuesOf(ContestProblemState);
 export const ContestPhaseSchema = valuesOf(ContestPhase);
 export const LocalePreferenceSchema = type.enumerated(...LOCALE_PREFERENCES);
+export const ThemePreferenceSchema = type.enumerated(...THEME_PREFERENCES);
 
 // ---------------------------------------------------------------- primitives
 
@@ -160,6 +162,7 @@ export const SessionUserSchema = UserRefSchema.merge({
   email: 'string',
   level: UserLevelSchema,
   locale: LocalePreferenceSchema,
+  theme: ThemePreferenceSchema,
 });
 
 export const UserProfileSchema = UserRefSchema.merge({
@@ -217,6 +220,7 @@ export const UpdateProfileInputSchema = type({
   'introduction?': `string <= ${INTRODUCTION_MAX_LENGTH} | null`,
   'avatarUrl?': 'string.url <= 500 | null',
   'locale?': LocalePreferenceSchema,
+  'theme?': ThemePreferenceSchema,
 });
 
 /** Administrators editing another user's account, without the old password. */

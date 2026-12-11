@@ -1,4 +1,4 @@
-import { type LocalePreference, UserLevel } from '@yato/contract';
+import { type LocalePreference, type ThemePreference, UserLevel } from '@yato/contract';
 import { ForbiddenError, UnauthorizedError } from './errors.js';
 
 export interface Actor {
@@ -7,19 +7,35 @@ export interface Actor {
   email: string;
   level: UserLevel;
   locale: LocalePreference;
+  theme: ThemePreference;
 }
 
-export function toActor(user: { id: number; username: string; email: string; level: number; locale: string }): Actor {
+export function toActor(user: {
+  id: number;
+  username: string;
+  email: string;
+  level: number;
+  locale: string;
+  theme: string;
+}): Actor {
   return {
     id: user.id,
     username: user.username,
     email: user.email,
     level: user.level as UserLevel,
     locale: user.locale as LocalePreference,
+    theme: user.theme as ThemePreference,
   };
 }
 
-export const GUEST: Actor = { id: 0, username: 'Guest', email: '', level: UserLevel.GUEST, locale: 'auto' };
+export const GUEST: Actor = {
+  id: 0,
+  username: 'Guest',
+  email: '',
+  level: UserLevel.GUEST,
+  locale: 'auto',
+  theme: 'auto',
+};
 
 export const isLoggedIn = (actor: Actor) => actor.id !== 0;
 export const isUser = (actor: Actor) => actor.level >= UserLevel.USER;

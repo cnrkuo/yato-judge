@@ -50,12 +50,15 @@ export class UserService {
   }
 
   /** Only administrators change usernames (`admin.updateUser`); a username sent here is ignored. */
-  async updateProfile(actor: Actor, patch: Pick<UserPatch, 'nickname' | 'introduction' | 'avatarUrl' | 'locale'>) {
+  async updateProfile(
+    actor: Actor,
+    patch: Pick<UserPatch, 'nickname' | 'introduction' | 'avatarUrl' | 'locale' | 'theme'>,
+  ) {
     requireLogin(actor);
-    const { nickname, introduction, avatarUrl, locale } = patch;
+    const { nickname, introduction, avatarUrl, locale, theme } = patch;
     const fields = Object.fromEntries(
-      Object.entries({ nickname, introduction, avatarUrl, locale }).filter(([, value]) => value !== undefined),
-    ) as Pick<UserPatch, 'nickname' | 'introduction' | 'avatarUrl' | 'locale'>;
+      Object.entries({ nickname, introduction, avatarUrl, locale, theme }).filter(([, value]) => value !== undefined),
+    ) as Pick<UserPatch, 'nickname' | 'introduction' | 'avatarUrl' | 'locale' | 'theme'>;
     const user = await this.users.update(actor.id, fields);
     if (!user) throw new NotFoundError('User');
     return toActor(user);
