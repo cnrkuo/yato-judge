@@ -55,7 +55,8 @@ jobs:
             --domain "$(hostname -I | cut -d' ' -f1)" --tls internal
           sleep 15 # long enough for a crash loop to show
           cd "$RUNNER_TEMP/yato"
-          compose="docker compose -f compose.prod.yaml --env-file .env.production"
+          # The installer ran as root, so .env.production is readable by root only.
+          compose="sudo docker compose -f compose.prod.yaml --env-file .env.production"
           running=$($compose ps --status running --services | wc -l)
           if [ "$running" -ne 6 ]; then
             $compose ps -a
