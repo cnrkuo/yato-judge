@@ -87,6 +87,10 @@ type RunSpec struct {
 	Cwd string
 	// Stdin, Stdout and Stderr are host files for the standard streams; empty means /dev/null.
 	Stdin, Stdout, Stderr string
+	// StdinFile and StdoutFile, when set, are open files used instead of
+	// Stdin and Stdout, and the sandbox closes them once the jail has started,
+	// so the other end of a pipe sees end-of-file. It owns them from then on.
+	StdinFile, StdoutFile *os.File
 	Limits                Limits
 	// ReadonlyCwd mounts the work directory read-only (testcase runs) instead of read-write (compilation).
 	ReadonlyCwd bool
@@ -473,15 +477,22 @@ func openStreams(spec RunSpec) (files [3]*os.File, err error) {
 		return os.OpenFile(path, flags, 0o600)
 	}
 	write := os.O_WRONLY | os.O_CREATE | os.O_TRUNC
-	if files[0], err = open(spec.Stdin, os.O_RDONLY); err == nil {
-		if files[1], err = open(spec.Stdout, write); err == nil {
-			// stdout and stderr to one file share a file description, so they interleave.
-			if spec.Stderr != "" && spec.Stderr == spec.Stdout {
-				files[2] = files[1]
-			} else {
-				files[2], err = open(spec.Stderr, write)
-			}
-		}
+	if spec.StdinFile != nil {
+		files[0] = spec.StdinFile
+	} else if files[0], err = open(spec.Stdin, os.O_RDONLY); err != nil {
+		return files, err
+	}
+	if spec.StdoutFile != nil {
+		files[1] = spec.StdoutFile
+	} else if files[1], err = open(spec.Stdout, write); err != nil {
+		closeAll(files[:])
+		return files, err
+	}
+	// stdout and stderr to one file share a file description, so they interleave.
+	if spec.StdoutFile == nil && spec.Stderr != "" && spec.Stderr == spec.Stdout {
+		files[2] = files[1]
+	} else {
+		files[2], err = open(spec.Stderr, write)
 	}
 	if err != nil {
 		closeAll(files[:])
@@ -554,6 +565,13 @@ func (s *Sandbox) Run(spec RunSpec) Result {
 	err = command.Start()
 	statusWrite.Close()
 	logWrite.Close()
+	// The sandbox gives up its copies at once: a jail whose peer has exited
+	// must see end-of-file, not wait on an end the judge still holds.
+	for _, file := range []*os.File{spec.StdinFile, spec.StdoutFile} {
+		if file != nil {
+			_ = file.Close()
+		}
+	}
 	if err != nil {
 		return internalError("cannot execute %s: %v", args[0], err)
 	}
