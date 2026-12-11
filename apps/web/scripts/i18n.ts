@@ -134,7 +134,16 @@ function todo(locale: string): void {
   for (const key of missing) {
     const files = usages(key, used);
     console.log(`\n${key}\n  English: ${englishText(english[key])}`);
-    console.log(`  Used in: ${files.length > 0 ? files.join(', ') : '(nothing in app/ yet)'}`);
+    // The error messages are named by the API's keys; the web translates whichever it receives.
+    console.log(
+      `  Used in: ${
+        key.startsWith('error_')
+          ? 'the API, through this error key'
+          : files.length > 0
+            ? files.join(', ')
+            : '(nothing in app/ yet)'
+      }`,
+    );
   }
   console.log(`\n${missing.length} message(s) still need ${locale}.`);
 }
