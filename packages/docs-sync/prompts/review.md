@@ -1,0 +1,1 @@
+Check the revised page against the changes and against the page as it was. Judge whether every added or changed statement is supported by the changes or already stated in the page, and whether the page still speaks to its audience. Reply with JSON only: `{"approved":true,"problems":[]}`; when it is not approved, set `approved` to false and name each problem that must be fixed.

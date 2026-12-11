@@ -1,0 +1,1 @@
+Revise the one page given. For an existing page, reply with JSON only: `{"edits":[{"find":"exact text from the page","replace":"its replacement"}],"summary":"what changed and why"}`. Each `find` must occur exactly once in the page; quote enough context to be unique. For a new page, reply with JSON only: `{"content":"the full page","summary":"what the page covers"}`.
