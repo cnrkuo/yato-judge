@@ -28,6 +28,14 @@ refused_and() { # refused_and <name> <message> <check> <command…>: fails, says
   name=$1 message=$2 check=$3; shift 3
   if ! "$@" > "$tmp/out" 2>&1 && grep -qF -- "$message" "$tmp/out" && "$check"; then pass "$name"; else fail "$name"; fi
 }
+refused_with() { # refused_with <name> <command> <message…>: fails, and names every message
+  name=$1 cmd=$2; shift 2
+  if "$cmd" > "$tmp/out" 2>&1; then fail "$name"; return; fi
+  for message in "$@"; do
+    grep -qF -- "$message" "$tmp/out" || { fail "$name"; return; }
+  done
+  pass "$name"
+}
 
 # ---------------------------------------------------------- the script and bundle
 bundle=$tmp/dist/yato-v1.2.3.tar.gz
@@ -128,8 +136,8 @@ while [ $# -gt 0 ]; do
   esac
 done
 case "$url" in
-  *"$YATO_MYIP"*) echo 203.0.113.7 ;;
-  *"$YATO_DOH"*)
+  "$YATO_MYIP") echo 203.0.113.7 ;;
+  "$YATO_DOH"*)
     q=${url#*\?}
     name=$(printf '%s' "$q" | sed -n 's/^name=\([^&]*\).*/\1/p')
     type=$(printf '%s' "$q" | sed -n 's/.*&type=\([^&]*\).*/\1/p')
@@ -194,9 +202,9 @@ fedora_refused() {
 aarch64_refused() {
   new_case aarch64
   load_installer
-  YATO_OS_RELEASE="$c/os-release"
-  export YATO_OS_RELEASE
   (
+    YATO_OS_RELEASE="$c/os-release"
+    export YATO_OS_RELEASE
     . "$tmp/lib.sh"
     machine() { echo aarch64; }
     check_system
@@ -347,5 +355,166 @@ half_runs_nothing() {
 }
 
 ok "load: half the script, runs nothing" half_runs_nothing
+
+# --------------------------------------------------------------------------- CAA
+caa_fixture() { # caa_fixture <case> <name> <quoted JSON data>
+  mkdir -p "$1/doh"
+  printf '{"Status":0,"Answer":[{"name":"%s.","type":257,"TTL":300,"data":%s}]}\n' "$2" "$3" > "$1/doh/$2.CAA.json"
+}
+
+caa_call() { # caa_call <domain> <issuer>: caa_allows with this case's DoH fixtures
+  (
+    PATH=$tmp/bin:/usr/bin:/bin
+    CASE=$c
+    YATO_DOH=https://doh.test/dns-query
+    export PATH CASE YATO_DOH
+    . "$tmp/lib.sh"
+    caa_allows "$@"
+  )
+}
+
+caa_parent_refused() {
+  new_case caa-parent
+  caa_fixture "$c" school.edu.tw '"0 issue \"digicert.com\""'
+  if out=$(caa_call judge.cs.school.edu.tw letsencrypt.org); then return 1; fi
+  [ "$out" = "school.edu.tw digicert.com" ]
+}
+
+caa_hex_refused() {
+  new_case caa-hex
+  caa_fixture "$c" school.edu.tw '"\\# 19 00 05 69 73 73 75 65 64 69 67 69 63 65 72 74 2e 63 6f 6d"'
+  if out=$(caa_call judge.cs.school.edu.tw letsencrypt.org); then return 1; fi
+  [ "$out" = "school.edu.tw digicert.com" ]
+}
+
+caa_none() {
+  new_case caa-none
+  caa_call judge.example.edu.tw letsencrypt.org
+}
+
+caa_self_allows() {
+  new_case caa-self
+  caa_fixture "$c" judge.example.edu.tw '"0 issue \"letsencrypt.org; validationmethods=dns-01\""'
+  caa_call judge.example.edu.tw letsencrypt.org
+}
+
+ok "caa: a parent's record forbids Let's Encrypt, names it" caa_parent_refused
+ok "caa: the same record in RFC 3597 hex, is read the same" caa_hex_refused
+ok "caa: no record anywhere, allows any authority" caa_none
+ok "caa: allowed on the name itself, allows it" caa_self_allows
+
+# ----------------------------------------------------------------------- TLS choices
+tls_caa_refused() {
+  new_case tls-caa
+  caa_fixture "$c" school.edu.tw '"0 issue \"digicert.com\""'
+  run_at "$c" --dir "$c/opt" --bundle "$bundle" --yes --site-name Test --access both \
+    --domain judge.cs.school.edu.tw --tls auto
+}
+
+internal_internet_refused() {
+  new_case tls-internal
+  run_at "$c" --dir "$c/opt" --bundle "$bundle" --yes --site-name Test --access both \
+    --domain judge.example.edu.tw --tls internal
+}
+
+lan_uses_address() {
+  new_case lan-address
+  quiet &&
+    grep -q '^192.168.10.5 {' "$c/opt/yato/caddy/Caddyfile" &&
+    grep -qx 'YATO_DOMAIN=""' "$c/opt/yato/.env.production"
+}
+
+proxy_remote() {
+  new_case proxy-remote
+  install --yes --site-name Test --access lan --tls proxy --proxy-address 10.0.0.2 &&
+    grep -qx 'TRUSTED_PROXIES="10.0.0.2"' "$c/opt/yato/.env.production" &&
+    grep -qx 'WEB_BIND="0.0.0.0"' "$c/opt/yato/.env.production" &&
+    ! grep -q '^COMPOSE_PROFILES=' "$c/opt/yato/.env.production"
+}
+
+proxy_local() {
+  new_case proxy-local
+  install --yes --site-name Test --access lan --tls proxy --proxy-address 127.0.0.1 &&
+    grep -qx 'WEB_BIND="127.0.0.1"' "$c/opt/yato/.env.production" &&
+    ! grep -q '^TRUSTED_PROXIES=' "$c/opt/yato/.env.production"
+}
+
+eab_key() {
+  new_case eab
+  export YATO_EAB_HMAC=s3cret
+  if install --yes --site-name Test --access internet --domain judge.example.edu.tw --tls auto \
+    --acme-ca https://acme.test/directory --eab-kid kid1; then st=0; else st=1; fi
+  unset YATO_EAB_HMAC
+  [ "$st" = 0 ] &&
+    grep -qF '{env.YATO_EAB_HMAC}' "$c/opt/yato/caddy/Caddyfile" &&
+    ! grep -qF 's3cret' "$c/opt/yato/caddy/Caddyfile" &&
+    grep -qx 'YATO_EAB_HMAC="s3cret"' "$c/opt/yato/.env.production"
+}
+
+refused_with "tls: auto with Let's Encrypt under that CAA, offers the ways out" tls_caa_refused \
+  "digicert.com" "school.edu.tw" "--acme-ca" "--tls files"
+refused "tls: internal for internet, is lan only" "--tls internal" internal_internet_refused
+ok "tls: lan without a domain, uses the LAN address" lan_uses_address
+ok "tls: proxy on another machine, publishes the site to it" proxy_remote
+ok "tls: proxy on this machine, keeps loopback" proxy_local
+ok "tls: an EAB key, never reaches the Caddyfile" eab_key
+
+# ------------------------------------------------------------------ DNS instructions
+dns_both() {
+  new_case dns-both
+  out=$(install --yes --site-name Test --access both --domain judge.example.edu.tw --tls auto 2>&1) || return 1
+  printf '%s\n' "$out" | grep -qF 'judge.example.edu.tw A 203.0.113.7' &&
+    printf '%s\n' "$out" | grep -qF 'judge.example.edu.tw A 192.168.10.5' &&
+    printf '%s\n' "$out" | grep -qF 'nslookup judge.example.edu.tw'
+}
+
+dns_forwarding() {
+  new_case dns-forwarding
+  out=$(install --yes --site-name Test --access internet --domain judge.example.edu.tw --tls auto 2>&1) || return 1
+  printf '%s\n' "$out" | grep -qF '80' &&
+    printf '%s\n' "$out" | grep -qF '443' &&
+    printf '%s\n' "$out" | grep -qF '192.168.10.5'
+}
+
+dns_ipv6() {
+  new_case dns-ipv6
+  echo '2: eth0    inet6 2001:db8::5/64 scope global' > "$c/ip6"
+  out=$(install --yes --site-name Test --access internet --domain judge.example.edu.tw --tls auto 2>&1) || return 1
+  printf '%s\n' "$out" | grep -qF 'judge.example.edu.tw AAAA 2001:db8::5'
+}
+
+dns_waits() {
+  new_case dns-wait
+  : > "$c/tty"
+  printf '{"Status":0}\n{"Status":0,"Answer":[{"name":"judge.example.edu.tw.","type":1,"TTL":60,"data":"203.0.113.7"}]}\n' \
+    > "$c/doh/judge.example.edu.tw.A.queue"
+  install --site-name Test --access internet --domain judge.example.edu.tw \
+    --public-address 203.0.113.7 --lan-address 192.168.10.5 --tls auto &&
+    [ "$(grep -c 'type=A' "$c/calls")" -ge 2 ]
+}
+
+dns_skip() {
+  new_case dns-skip
+  install --yes --site-name Test --access internet --domain judge.example.edu.tw \
+    --public-address 203.0.113.7 --lan-address 192.168.10.5 --tls auto &&
+    ! grep -q '^sleep' "$c/calls"
+}
+
+ok "dns: both, prints the public and school records" dns_both
+ok "dns: public address on no interface, explains port forwarding" dns_forwarding
+ok "dns: public IPv6, adds an AAAA record" dns_ipv6
+ok "dns: waits until the name answers the public address" dns_waits
+ok "dns: --yes, skips the wait" dns_skip
+
+# -------------------------------------------------------------------------- firewall
+firewall_open() {
+  new_case firewall
+  : > "$c/ufw-active"
+  quiet &&
+    grep -q 'ufw allow 80/tcp' "$c/calls" &&
+    grep -q 'ufw allow 443/tcp' "$c/calls"
+}
+
+ok "firewall: active ufw, opens 80 and 443" firewall_open
 
 exit "$failed"
