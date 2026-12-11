@@ -154,6 +154,11 @@ describe('UserService.updateProfile', () => {
     expect(updated.theme).toBe('dark');
   });
 
+  it('reports an account that disappeared before the change was saved', async () => {
+    const { service: users } = service({ update: async () => undefined });
+    await expect(users.updateProfile(user, { nickname: 'Al' })).rejects.toThrow(NotFoundError);
+  });
+
   it('never renames: a username sent anyway is ignored, and guests are refused', async () => {
     const { service: users, patches } = service();
     await users.updateProfile(user, { username: 'someone', nickname: 'Al' } as never);
@@ -175,6 +180,11 @@ describe('UserService.changePassword', () => {
     const { service: users, passwordChanges } = await withPassword();
     await expect(users.changePassword(user, wrong, here)).rejects.toThrow(ForbiddenError);
     expect(passwordChanges).toEqual([]);
+  });
+
+  it('reports an account that disappeared before the change', async () => {
+    const { service: users } = await withPassword({ findById: async () => undefined });
+    await expect(users.changePassword(user, right, here)).rejects.toThrow(NotFoundError);
   });
 
   it('ends every session but the one changing the password', async () => {
