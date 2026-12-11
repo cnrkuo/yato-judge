@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LOCALES } from '@yato/contract';
 import { describe, expect, it } from 'vitest';
-import { compareLocale } from '../../scripts/i18n';
+import { compareLocale, usages } from '../../scripts/i18n';
 
 /**
  * The message catalogues (messages/<locale>.json), as the owner translates
@@ -17,7 +17,21 @@ const settings = JSON.parse(readFileSync(join(webDir, 'project.inlang', 'setting
   locales: string[];
 };
 
+const appDir = join(webDir, 'app');
 const raw = (locale: string) => readFileSync(join(messagesDir, `${locale}.json`), 'utf8');
+
+/** The source files under app/, with their text, as `usages` expects them. */
+function sources(dir: string, found = new Map<string, string>()): Map<string, string> {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (entry.name !== 'paraglide') sources(path, found);
+    } else if (/\.tsx?$/.test(entry.name) && !entry.name.includes('.test.') && !entry.name.endsWith('.d.ts')) {
+      found.set(path.slice(appDir.length + 1), readFileSync(path, 'utf8'));
+    }
+  }
+  return found;
+}
 const catalogue = (locale: string) => JSON.parse(raw(locale)) as Record<string, unknown>;
 
 describe('message catalogues', () => {
@@ -28,6 +42,13 @@ describe('message catalogues', () => {
 
   it('holds no Chinese yet: the owner translates, and every message shows in English until then', () => {
     expect(Object.keys(JSON.parse(raw('zh-TW')))).toEqual(['$schema']);
+  });
+
+  it('uses every English message, so translators translate nothing dead', () => {
+    const unused = Object.keys(catalogue(settings.baseLocale)).filter(
+      (key) => !key.startsWith('$') && !key.startsWith('error_') && usages(key, sources(appDir)).length === 0,
+    );
+    expect(unused).toEqual([]);
   });
 
   it('translates only English keys, and keeps every placeholder', () => {

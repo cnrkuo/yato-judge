@@ -29,7 +29,7 @@ export async function action({ request }: Route.ActionArgs) {
 
   if (form.get('intent') === 'password') {
     if (form.get('newPassword') !== form.get('repeat')) {
-      return { intent: 'password', ok: false as const, error: 'The two new passwords do not match' };
+      return { intent: 'password', ok: false as const, error: m.settings_password_mismatch() };
     }
     const result = await submit(request, (o) =>
       api.user.changePassword(
@@ -37,7 +37,7 @@ export async function action({ request }: Route.ActionArgs) {
         o,
       ),
     );
-    return { intent: 'password', ...result, message: 'Password changed. Your other sessions have been signed out.' };
+    return { intent: 'password', ...result, message: m.settings_password_changed() };
   }
 
   const result = await submit(request, (o) =>
@@ -50,10 +50,10 @@ export async function action({ request }: Route.ActionArgs) {
       o,
     ),
   );
-  return { intent: 'profile', ...result, message: 'Profile saved.' };
+  return { intent: 'profile', ...result, message: m.settings_profile_saved() };
 }
 
-export const meta: Route.MetaFunction = () => [{ title: 'Settings' }];
+export const meta: Route.MetaFunction = () => [{ title: m.settings_title() }];
 
 export default function Settings({ loaderData, actionData }: Route.ComponentProps) {
   const { me, profile } = loaderData;
@@ -62,7 +62,7 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
   return (
     <Measure size="page">
       <Stack gap="lg">
-        <h1>Settings</h1>
+        <h1>{m.settings_title()}</h1>
         <Card title={m.settings_preferences()}>
           <Form method="post" reloadDocument>
             <Stack>
@@ -80,64 +80,60 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
                 </select>
               </Field>
               <div>
-                <Button variant="secondary">Save preferences</Button>
+                <Button variant="secondary">{m.settings_save_preferences()}</Button>
               </div>
             </Stack>
           </Form>
         </Card>
-        <Card title="Profile">
+        <Card title={m.settings_profile()}>
           <Form method="post">
             <Stack>
               <input type="hidden" name="intent" value="profile" />
               {actionData?.intent === 'profile' && <Notice result={actionData} />}
-              <Field label="E-mail">
+              <Field label={m.settings_email()}>
                 <input value={me.email} disabled />
               </Field>
-              <Field label="Username" hint="Ask an administrator to change it.">
+              <Field label={m.settings_username()} hint={m.settings_username_hint()}>
                 <input value={profile.username} disabled />
               </Field>
-              <Field label="Nickname" hint="Optional.">
+              <Field label={m.settings_nickname()} hint={m.settings_nickname_hint()}>
                 <input name="nickname" defaultValue={profile.nickname ?? ''} maxLength={30} />
               </Field>
-              <Field
-                label="Avatar URL"
-                hint="Optional link to an image. Without one, your Gravatar (the picture linked to your e-mail) is shown.">
+              <Field label={m.settings_avatar()} hint={m.settings_avatar_hint()}>
                 <input name="avatarUrl" type="url" defaultValue={ownAvatar} maxLength={500} />
               </Field>
-              <Fieldset
-                label="Self-introduction"
-                hint="Shown on your profile. Markdown with TeX math, like problem statements.">
+              <Fieldset label={m.settings_introduction()} hint={m.settings_introduction_hint()}>
                 <MarkdownInput
                   name="introduction"
-                  label="Self-introduction"
+                  label={m.settings_introduction()}
                   rows={8}
                   defaultValue={profile.introduction ?? ''}
                   maxLength={INTRODUCTION_MAX_LENGTH}
                 />
               </Fieldset>
               <div>
-                <Button>Save profile</Button>
+                <Button>{m.settings_save_profile()}</Button>
               </div>
             </Stack>
           </Form>
         </Card>
 
-        <Card title="Password">
+        <Card title={m.settings_password()}>
           <Form method="post">
             <Stack>
               <input type="hidden" name="intent" value="password" />
               {actionData?.intent === 'password' && <Notice result={actionData} />}
-              <Field label="Current password">
+              <Field label={m.settings_current_password()}>
                 <input name="oldPassword" type="password" autoComplete="current-password" required />
               </Field>
-              <Field label="New password" hint="At least 6 characters.">
+              <Field label={m.settings_new_password()} hint={m.settings_password_hint()}>
                 <input name="newPassword" type="password" autoComplete="new-password" minLength={6} required />
               </Field>
-              <Field label="Repeat new password">
+              <Field label={m.settings_repeat_password()}>
                 <input name="repeat" type="password" autoComplete="new-password" minLength={6} required />
               </Field>
               <div>
-                <Button variant="secondary">Change password</Button>
+                <Button variant="secondary">{m.settings_change_password()}</Button>
               </div>
             </Stack>
           </Form>

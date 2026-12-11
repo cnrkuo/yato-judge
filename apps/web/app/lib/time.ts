@@ -72,6 +72,14 @@ export const formatDateTimeMinutes = (iso: string, timeZone: string): string =>
 /** A number as the interface language writes it: 1 234, 12,345. */
 export const formatNumber = (value: number): string => new Intl.NumberFormat(getLocale()).format(value);
 
+/** A fraction as a percentage, with one decimal: 0.5 → 50.0%. */
+export const formatPercent = (value: number): string =>
+  new Intl.NumberFormat(getLocale(), { style: 'percent', maximumFractionDigits: 1 }).format(value);
+
+/** A fraction as a whole percentage: 0.5 → 50%. */
+export const formatPercentWhole = (value: number): string =>
+  new Intl.NumberFormat(getLocale(), { style: 'percent', maximumFractionDigits: 0 }).format(value);
+
 /** The zone's offset at that instant: `UTC+08:00`, `UTC−05:00`, or `UTC`. */
 export function formatOffset(iso: string, timeZone: string): string {
   const offset = format(new TZDate(iso, timeZone), 'xxx');

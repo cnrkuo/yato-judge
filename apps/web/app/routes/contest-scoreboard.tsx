@@ -5,7 +5,8 @@ import { Link } from 'react-router';
 import { type api, prefetch } from '~/lib/api.server';
 import { orpc } from '~/lib/orpc';
 import { idParam } from '~/lib/params';
-import { formatDuration, formatElapsed } from '~/lib/time';
+import { formatDuration, formatElapsed, formatNumber } from '~/lib/time';
+import { m } from '~/paraglide/messages';
 import { Badge, Callout, Card, Cluster, css, Empty, Muted, PageHeader, Stack, UserLink, useRoot } from '~/ui';
 import { table } from '~/ui/classes';
 import { type Column, DataTable } from '~/ui/data-table';
@@ -21,7 +22,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   return { id, dehydrated };
 }
 
-export const meta: Route.MetaFunction = () => [{ title: 'Scoreboard' }];
+export const meta: Route.MetaFunction = () => [{ title: m.scoreboard_title() }];
 
 type Board = Awaited<ReturnType<typeof api.contest.scoreboard>>;
 type Row = Board['rows'][number];
@@ -43,9 +44,9 @@ function cellTone(cell: Cell | undefined): string | undefined {
  */
 function Result({ cell, value, contestId }: { cell: Cell; value: string; contestId: number }) {
   const seconds = cell.solvedSeconds ?? 0;
-  const when = `${formatElapsed(seconds, true)} after the start`;
+  const when = m.contest_after_start({ time: formatElapsed(seconds, true) });
   return (
-    <Tip label={cell.firstBlood ? `First to solve · ${when}` : when}>
+    <Tip label={cell.firstBlood ? m.contest_first_to_solve({ time: formatElapsed(seconds, true) }) : when}>
       <Link to={`/submissions/${cell.submissionId}?contest=${contestId}`} className={table.scoreLink}>
         <strong>{cell.firstBlood ? `[${value}]` : value}</strong>
         <span className={table.scoreCellSub}>{formatElapsed(seconds)}</span>
@@ -58,7 +59,7 @@ function IcpcCell({ cell, contestId }: { cell: Cell; contestId: number }) {
   if (cell.attempts === 0) return <Muted>·</Muted>;
   if (!cell.accepted || cell.submissionId === null) {
     return (
-      <Tip label={`${cell.attempts} rejected attempt${cell.attempts === 1 ? '' : 's'}`}>
+      <Tip label={m.contest_rejected_attempts({ count: formatNumber(cell.attempts) })}>
         <span>−{cell.attempts}</span>
       </Tip>
     );
@@ -70,12 +71,12 @@ function IoiCell({ cell, contestId }: { cell: Cell; contestId: number }) {
   if (cell.attempts === 0) return <Muted>·</Muted>;
   if (cell.submissionId === null) {
     return (
-      <Tip label={`${cell.attempts} submission${cell.attempts === 1 ? '' : 's'}, no points yet`}>
+      <Tip label={m.contest_attempts_no_points({ count: formatNumber(cell.attempts) })}>
         <strong>0</strong>
       </Tip>
     );
   }
-  return <Result cell={cell} value={String(round(cell.score))} contestId={contestId} />;
+  return <Result cell={cell} value={formatNumber(round(cell.score))} contestId={contestId} />;
 }
 
 export default function Scoreboard({ loaderData }: Route.ComponentProps) {
@@ -93,52 +94,52 @@ export default function Scoreboard({ loaderData }: Route.ComponentProps) {
   const columns = useMemo<Column<Row>[]>(() => {
     if (!board) return [];
     return [
-      { id: 'rank', header: 'Rank', fixed: true, sortValue: (r) => r.rank, cell: (r) => r.rank },
+      { id: 'rank', header: () => m.scoreboard_rank(), fixed: true, sortValue: (r) => r.rank, cell: (r) => r.rank },
       {
         id: 'user',
-        header: 'Participant',
+        header: () => m.scoreboard_participant(),
         fixed: true,
         sortValue: (r) => r.user.username.toLowerCase(),
         cell: (r) => (
           <Cluster>
             <UserLink user={r.user} />
-            {r.state === TeamState.UNOFFICIAL && <Badge>unofficial</Badge>}
-            {r.state === TeamState.HIDDEN && <Badge>hidden</Badge>}
+            {r.state === TeamState.UNOFFICIAL && <Badge>{m.scoreboard_unofficial()}</Badge>}
+            {r.state === TeamState.HIDDEN && <Badge>{m.scoreboard_hidden()}</Badge>}
           </Cluster>
         ),
       },
       ioi
         ? {
             id: 'score',
-            header: 'Score',
+            header: () => m.scoreboard_score(),
             align: 'right',
             descFirst: true,
             sortValue: (r) => r.score,
-            cell: (r) => <strong>{round(r.score)}</strong>,
+            cell: (r) => <strong>{formatNumber(round(r.score))}</strong>,
           }
         : {
             id: 'solved',
-            header: 'Solved',
+            header: () => m.scoreboard_solved(),
             align: 'right',
             descFirst: true,
             sortValue: (r) => r.solved,
-            cell: (r) => <strong>{r.solved}</strong>,
+            cell: (r) => <strong>{formatNumber(r.solved)}</strong>,
           },
       ...(ioi
         ? []
         : [
             {
               id: 'penalty',
-              header: 'Penalty',
+              header: () => m.scoreboard_penalty(),
               align: 'right',
               sortValue: (r) => r.penalty,
-              cell: (r) => r.penalty,
+              cell: (r) => formatNumber(r.penalty),
             } satisfies Column<Row>,
           ]),
       // The tie-breaks, in order; all but the solving time are in the column menu.
       {
         id: 'time',
-        header: 'Time',
+        header: () => m.scoreboard_time(),
         align: 'right',
         hidden: !ioi,
         sortValue: (r) => r.solveSeconds,
@@ -146,36 +147,36 @@ export default function Scoreboard({ loaderData }: Route.ComponentProps) {
       },
       {
         id: 'firstBloods',
-        header: 'First solves',
+        header: () => m.scoreboard_first_solves(),
         align: 'right',
         hidden: true,
         descFirst: true,
         sortValue: (r) => r.firstBloods,
-        cell: (r) => r.firstBloods,
+        cell: (r) => formatNumber(r.firstBloods),
       },
       {
         id: 'rejected',
-        header: 'Rejected',
+        header: () => m.scoreboard_rejected(),
         align: 'right',
         hidden: true,
         sortValue: (r) => r.rejected,
-        cell: (r) => r.rejected,
+        cell: (r) => formatNumber(r.rejected),
       },
       {
         id: 'runTime',
-        header: 'Run time',
+        header: () => m.scoreboard_run_time(),
         align: 'right',
         hidden: true,
         sortValue: (r) => r.runTimeMs,
-        cell: (r) => `${r.runTimeMs} ms`,
+        cell: (r) => m.submissions_time_ms({ count: formatNumber(r.runTimeMs) }),
       },
       {
         id: 'memory',
-        header: 'Memory',
+        header: () => m.scoreboard_memory(),
         align: 'right',
         hidden: true,
         sortValue: (r) => r.memoryKb,
-        cell: (r) => `${r.memoryKb} KB`,
+        cell: (r) => m.submissions_memory_kb({ count: formatNumber(r.memoryKb) }),
       },
       ...board.problems.map(
         (problem, index): Column<Row> => ({
@@ -183,9 +184,18 @@ export default function Scoreboard({ loaderData }: Route.ComponentProps) {
           header: problem.tag,
           headerNode: (
             <Tip
-              label={`${problem.accepted} solved / ${problem.attempts} attempts${
-                problem.problemIds.length > 1 ? ` · variants ${problem.problemIds.join(', ')}` : ''
-              }`}>
+              label={
+                problem.problemIds.length > 1
+                  ? m.contest_problem_tooltip_variants({
+                      accepted: formatNumber(problem.accepted),
+                      attempts: formatNumber(problem.attempts),
+                      ids: problem.problemIds.map(formatNumber).join(', '),
+                    })
+                  : m.contest_problem_tooltip({
+                      accepted: formatNumber(problem.accepted),
+                      attempts: formatNumber(problem.attempts),
+                    })
+              }>
               <Link to={`/problems/${problem.problemId}?contest=${id}`}>{problem.tag}</Link>
             </Tip>
           ),
@@ -207,35 +217,30 @@ export default function Scoreboard({ loaderData }: Route.ComponentProps) {
   return (
     <>
       <PageHeader
-        title="Scoreboard"
+        title={m.scoreboard_title()}
         meta={
           <>
             <Link to={`/contests/${id}`}>{contest.title}</Link>
-            {live && ' · updates automatically'}
+            {live && m.scoreboard_updates()}
           </>
         }
         actions={
           <a className={css.button({ variant: 'secondary' })} href="scoreboard.csv" download>
-            Download CSV
+            {m.scoreboard_download()}
           </a>
         }
       />
       <Stack>
-        {board.frozen && (
-          <Callout>
-            The scoreboard is frozen: submissions from the last {formatDuration(contest.freezeSec)} of the contest are
-            not shown until the organizers publish the final standings.
-          </Callout>
-        )}
+        {board.frozen && <Callout>{m.scoreboard_frozen({ duration: formatDuration(contest.freezeSec) })}</Callout>}
         <Card flush>
           <DataTable
-            caption="Scoreboard"
+            caption={m.scoreboard_caption()}
             data={board.rows}
             columns={columns}
             rowKey={(r) => r.user.id}
             columnMenu
             highlight={(r) => r.user.id === user?.id}
-            empty={<Empty>No participants yet.</Empty>}
+            empty={<Empty>{m.scoreboard_empty()}</Empty>}
           />
         </Card>
       </Stack>

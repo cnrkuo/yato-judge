@@ -1,12 +1,15 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { VERDICT_LABEL, Verdict } from '@yato/contract';
+import { Verdict } from '@yato/contract';
 import { Form, Link, useSearchParams } from 'react-router';
 import { ContestNav, inContest } from '~/components/contest-nav';
 import { type api, prefetch } from '~/lib/api.server';
 import { contestNav } from '~/lib/contest-nav.server';
+import { verdictLabel } from '~/lib/labels';
 import { orpc } from '~/lib/orpc';
 import { paging, positive } from '~/lib/params';
 import { unlessOnlySearchChanged } from '~/lib/revalidate';
+import { formatNumber } from '~/lib/time';
+import { m } from '~/paraglide/messages';
 import {
   Button,
   ButtonLink,
@@ -50,7 +53,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 
 export const shouldRevalidate = unlessOnlySearchChanged;
 
-export const meta: Route.MetaFunction = () => [{ title: 'Submissions' }];
+export const meta: Route.MetaFunction = () => [{ title: m.submissions_title() }];
 
 type Submission = Awaited<ReturnType<typeof api.submission.list>>['items'][number];
 
@@ -58,17 +61,17 @@ const columns: Column<Submission>[] = [
   { id: 'id', header: '#', fixed: true, cell: (s) => <Link to={`/submissions/${s.id}`}>{s.id}</Link> },
   {
     id: 'when',
-    header: 'When',
+    header: () => m.submissions_when(),
     cell: (s) => (
       <Muted>
         <Time value={s.createdAt} />
       </Muted>
     ),
   },
-  { id: 'user', header: 'User', cell: (s) => <UserLink user={s.user} /> },
+  { id: 'user', header: () => m.submissions_user(), cell: (s) => <UserLink user={s.user} /> },
   {
     id: 'problem',
-    header: 'Problem',
+    header: () => m.submissions_problem(),
     fixed: true,
     cell: (s) => (
       <Link to={`/problems/${s.problem.id}`}>
@@ -76,18 +79,35 @@ const columns: Column<Submission>[] = [
       </Link>
     ),
   },
-  { id: 'verdict', header: 'Verdict', fixed: true, cell: (s) => <VerdictBadge verdict={s.verdict} /> },
+  {
+    id: 'verdict',
+    header: () => m.submissions_verdict(),
+    fixed: true,
+    cell: (s) => <VerdictBadge verdict={s.verdict} />,
+  },
   {
     id: 'score',
-    header: 'Score',
+    header: () => m.submissions_score(),
     align: 'right',
     descFirst: true,
     sortValue: (s) => s.score,
-    cell: (s) => Math.round(s.score * 100) / 100,
+    cell: (s) => formatNumber(Math.round(s.score * 100) / 100),
   },
-  { id: 'time', header: 'Time', align: 'right', sortValue: (s) => s.timeMs, cell: (s) => `${s.timeMs} ms` },
-  { id: 'memory', header: 'Memory', align: 'right', sortValue: (s) => s.memoryKb, cell: (s) => `${s.memoryKb} KB` },
-  { id: 'language', header: 'Language', cell: (s) => <Muted>{languageName(s.language)}</Muted> },
+  {
+    id: 'time',
+    header: () => m.submissions_time(),
+    align: 'right',
+    sortValue: (s) => s.timeMs,
+    cell: (s) => m.submissions_time_ms({ count: formatNumber(s.timeMs) }),
+  },
+  {
+    id: 'memory',
+    header: () => m.submissions_memory(),
+    align: 'right',
+    sortValue: (s) => s.memoryKb,
+    cell: (s) => m.submissions_memory_kb({ count: formatNumber(s.memoryKb) }),
+  },
+  { id: 'language', header: () => m.submissions_language(), cell: (s) => <Muted>{languageName(s.language)}</Muted> },
 ];
 
 export default function Submissions({ loaderData }: Route.ComponentProps) {
@@ -108,10 +128,10 @@ export default function Submissions({ loaderData }: Route.ComponentProps) {
   return (
     <>
       {contest && <ContestNav contest={contest} />}
-      <PageHeader title={contest ? `Submissions in ${contest.title}` : 'Submissions'} />
+      <PageHeader title={contest ? m.submissions_in_contest({ contest: contest.title }) : m.submissions_title()} />
       <Card flush>
         <DataTable
-          caption="Submissions"
+          caption={m.submissions_caption()}
           data={list?.items ?? []}
           columns={columns}
           rowKey={(s) => s.id}
@@ -122,7 +142,7 @@ export default function Submissions({ loaderData }: Route.ComponentProps) {
             <Form method="get" key={params.toString()}>
               {input.contestId !== undefined && <input type="hidden" name="contest" value={input.contestId} />}
               <Cluster align="end" gap="md">
-                <Field label="Problem #">
+                <Field label={m.submissions_problem_number()}>
                   <input
                     className={css.inputWidth.xs}
                     name="problem"
@@ -130,25 +150,25 @@ export default function Submissions({ loaderData }: Route.ComponentProps) {
                     defaultValue={input.problemId ?? ''}
                   />
                 </Field>
-                <Field label="Username">
+                <Field label={m.submissions_username()}>
                   <input className={css.inputWidth.sm} name="user" defaultValue={input.username ?? ''} />
                 </Field>
-                <Field label="Verdict">
+                <Field label={m.submissions_verdict()}>
                   <select className={css.inputWidth.auto} name="verdict" defaultValue={input.verdict ?? ''}>
-                    <option value="">Any</option>
+                    <option value="">{m.ui_any()}</option>
                     {verdicts.map((verdict) => (
                       <option key={verdict} value={verdict}>
-                        {VERDICT_LABEL[verdict]}
+                        {verdictLabel(verdict)}
                       </option>
                     ))}
                   </select>
                 </Field>
-                <Button variant="secondary">Filter</Button>
-                {filtered && <ButtonLink to={clearTo}>Clear filters</ButtonLink>}
+                <Button variant="secondary">{m.submissions_filter()}</Button>
+                {filtered && <ButtonLink to={clearTo}>{m.submissions_clear_filters()}</ButtonLink>}
               </Cluster>
             </Form>
           }
-          empty={<Empty>{filtered ? 'No submissions match these filters.' : 'No submissions yet.'}</Empty>}
+          empty={<Empty>{filtered ? m.submissions_empty_filtered() : m.submissions_empty()}</Empty>}
           footer={list && <Pager page={list.page} pageSize={list.pageSize} total={list.total} sizes />}
         />
       </Card>

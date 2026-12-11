@@ -6,7 +6,9 @@ import { contestDetails } from '~/lib/details';
 import { renderMarkdown } from '~/lib/markdown.server';
 import { idParam } from '~/lib/params';
 import { useRefreshAt } from '~/lib/revalidate';
-import { formatDuration } from '~/lib/time';
+import { rich } from '~/lib/rich';
+import { formatDuration, formatNumber } from '~/lib/time';
+import { m } from '~/paraglide/messages';
 import {
   Badge,
   Button,
@@ -45,11 +47,11 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (!result.ok) return result;
   return {
     ok: true as const,
-    message: result.data.state === TeamState.PENDING ? 'Registered — waiting for approval.' : 'You are registered.',
+    message: result.data.state === TeamState.PENDING ? m.contest_registered_pending() : m.contest_registered(),
   };
 }
 
-export const meta: Route.MetaFunction = ({ loaderData }) => [{ title: loaderData?.title ?? 'Contest' }];
+export const meta: Route.MetaFunction = ({ loaderData }) => [{ title: loaderData?.title ?? m.contest_word() }];
 
 type Contest = Route.ComponentProps['loaderData'];
 
@@ -57,28 +59,37 @@ type Contest = Route.ComponentProps['loaderData'];
 function Registration({ contest, loggedIn }: { contest: Contest; loggedIn: boolean }) {
   switch (contest.myState) {
     case TeamState.PENDING:
-      return <Callout>Your registration is waiting for approval by an administrator.</Callout>;
+      return <Callout>{m.contest_registration_pending()}</Callout>;
     case TeamState.REJECTED:
-      return <Callout tone="danger">Your registration was rejected.</Callout>;
+      return <Callout tone="danger">{m.contest_registration_rejected()}</Callout>;
     case TeamState.DROPPED:
-      return <Callout tone="danger">You have been disqualified from this contest.</Callout>;
+      return <Callout tone="danger">{m.contest_disqualified()}</Callout>;
     case TeamState.NOT_REGISTERED:
       break;
-    default:
+    default: {
+      const unofficial = contest.myState === TeamState.UNOFFICIAL;
+      const preparing = contest.phase === ContestPhase.PREPARING;
       return (
         <Callout tone="success">
-          You are registered{contest.myState === TeamState.UNOFFICIAL ? ' as an unofficial participant' : ''}.
-          {contest.phase === ContestPhase.PREPARING && ' The problems appear here when the contest starts.'}
+          {preparing
+            ? unofficial
+              ? m.contest_registered_unofficial_preparing()
+              : m.contest_registered_preparing()
+            : unofficial
+              ? m.contest_registered_unofficial()
+              : m.contest_registered()}
         </Callout>
       );
+    }
   }
-  if (contest.phase === ContestPhase.ENDED) return <Muted>This contest has ended.</Muted>;
-  if (contest.registerType === RegisterType.CLOSED)
-    return <Muted>Registration is by invitation only. Ask an organizer to add you.</Muted>;
+  if (contest.phase === ContestPhase.ENDED) return <Muted>{m.contest_ended()}</Muted>;
+  if (contest.registerType === RegisterType.CLOSED) return <Muted>{m.contest_invitation()}</Muted>;
   if (!loggedIn) {
     return (
       <Muted>
-        <Link to={`/login?next=/contests/${contest.id}`}>Log in</Link> to register for this contest.
+        {rich((inputs) => m.contest_login_to_register(inputs), {
+          login: <Link to={`/login?next=/contests/${contest.id}`}>{m.nav_login()}</Link>,
+        })}
       </Muted>
     );
   }
@@ -86,14 +97,12 @@ function Registration({ contest, loggedIn }: { contest: Contest; loggedIn: boole
     <Form method="post">
       <Cluster align="end" gap="md">
         {contest.registerType === RegisterType.PASSWORD && (
-          <Field label="Contest password">
+          <Field label={m.contest_password()}>
             <input className={css.inputWidth.md} name="password" type="password" autoComplete="off" required />
           </Field>
         )}
-        <Button>Register</Button>
-        {contest.registerType === RegisterType.PERMIT_REQUIRED && (
-          <Muted small>An administrator has to approve your registration.</Muted>
-        )}
+        <Button>{m.contest_register()}</Button>
+        {contest.registerType === RegisterType.PERMIT_REQUIRED && <Muted small>{m.contest_needs_approval()}</Muted>}
       </Cluster>
     </Form>
   );
@@ -111,7 +120,7 @@ const problemColumns = (contestId: number): Column<Contest['problems'][number]>[
         {p.variants > 1 && (
           <Muted small>
             {' '}
-            · {p.variant} of {p.variants}
+            {m.contest_variant({ variant: formatNumber(p.variant), variants: formatNumber(p.variants) })}
           </Muted>
         )}
       </span>
@@ -119,26 +128,26 @@ const problemColumns = (contestId: number): Column<Contest['problems'][number]>[
   },
   {
     id: 'title',
-    header: 'Title',
+    header: () => m.ui_title(),
     // Once the contest has ended, a hidden problem is closed to participants.
     cell: (p) =>
       p.canOpen ? (
         <Link to={`/problems/${p.problemId}?contest=${contestId}`}>{p.title}</Link>
       ) : (
         <span>
-          {p.title} <Muted small>· no longer available</Muted>
+          {p.title} <Muted small>{m.contest_no_longer_available()}</Muted>
         </span>
       ),
   },
   {
     id: 'state',
-    header: 'Status',
+    header: () => m.contests_status(),
     align: 'right',
     cell: (p) =>
       p.state === ContestProblemState.READONLY ? (
-        <Badge>submissions closed</Badge>
+        <Badge>{m.contest_submissions_closed()}</Badge>
       ) : p.state === ContestProblemState.HIDDEN ? (
-        <Badge>hidden from participants</Badge>
+        <Badge>{m.contest_hidden_from_participants()}</Badge>
       ) : null,
   },
 ];
@@ -171,13 +180,13 @@ export default function Contest({ loaderData: contest, actionData }: Route.Compo
         }
         actions={
           <>
-            {boardVisible && <ButtonLink to="scoreboard">Scoreboard</ButtonLink>}
+            {boardVisible && <ButtonLink to="scoreboard">{m.nav_scoreboard()}</ButtonLink>}
             {user && contest.canEnter && (
               <ButtonLink to={`/submissions?contest=${contest.id}&user=${encodeURIComponent(user.username)}`}>
-                My submissions
+                {m.nav_my_submissions()}
               </ButtonLink>
             )}
-            {contest.canManage && <ButtonLink to="edit">Edit</ButtonLink>}
+            {contest.canManage && <ButtonLink to="edit">{m.contest_edit()}</ButtonLink>}
           </>
         }
       />
@@ -190,12 +199,12 @@ export default function Contest({ loaderData: contest, actionData }: Route.Compo
           </Stack>
 
           {contest.canEnter && (
-            <Card flush title="Problems">
+            <Card flush title={m.contest_problems_card()}>
               <DataTable
                 data={contest.problems}
                 columns={problemColumns(contest.id)}
                 rowKey={(p) => p.problemId}
-                empty={<Empty>This contest has no problems yet.</Empty>}
+                empty={<Empty>{m.contest_no_problems()}</Empty>}
               />
             </Card>
           )}
@@ -206,8 +215,10 @@ export default function Contest({ loaderData: contest, actionData }: Route.Compo
             </Card>
           )}
         </Stack>
-        <Card title="Details">
-          <Details items={[...contestDetails(contest), ['Organizer', <UserLink key="owner" user={contest.owner} />]]} />
+        <Card title={m.contest_details_card()}>
+          <Details
+            items={[...contestDetails(contest), [m.contest_organizer(), <UserLink key="owner" user={contest.owner} />]]}
+          />
         </Card>
       </Split>
     </>

@@ -115,11 +115,7 @@ describe('interface consistency', () => {
     expect(baseUi).toEqual(['ui/overlays.tsx']);
   });
 
-  it('writes no English into the UI kit, the components or the shared libraries', () => {
-    const guarded = sources.filter((path) => {
-      const name = rel(path);
-      return name.startsWith('ui/') || name.startsWith('components/') || name.startsWith('lib/');
-    });
+  it('writes no English into code: what a reader sees is a message in messages/en.json', () => {
     const attribute =
       /\b(?:label|title|placeholder|aria-label|hint|caption|confirmLabel|submitLabel|meta|alt)=["'`][^"'`]*[A-Za-z]{2}/;
     const property = /\b(?:header|label|title|message|error):\s*['"`](?!\$\{)[^'"`]*[A-Za-z]{2}/;
@@ -127,7 +123,7 @@ describe('interface consistency', () => {
     const textOnItsOwnLine = /^\s*[A-Z][a-z]*( [a-z]+)+[.!?]?\s*$/;
     // Class names, errors in the API's own English shape, and the language names as each calls itself.
     const exempt = new Set(['ui/classes.ts', 'lib/body-limit.server.ts', 'lib/locale.ts']);
-    const found = guarded
+    const found = sources
       .filter((path) => !exempt.has(rel(path)))
       .flatMap((path) => {
         const patterns = path.endsWith('.tsx') ? [attribute, property, textBetweenTags, textOnItsOwnLine] : [property];

@@ -33,13 +33,13 @@ Do not translate the name inside the braces, and do not add, rename or drop plac
 A message that changes with a count is a list of variants: one object with `declarations`, `selectors` and a `match` map from form to text. Traditional Chinese usually needs only the `other` form, but every form English has must be present, with the same placeholders.
 
 ```json
-"problems_count": [
+"contest_rejected_attempts": [
   {
     "declarations": ["input count", "local countPlural = count: plural"],
     "selectors": ["countPlural"],
     "match": {
-      "countPlural=one": "{count} problem",
-      "countPlural=other": "{count} problems"
+      "countPlural=one": "{count} rejected attempt",
+      "countPlural=other": "{count} rejected attempts"
     }
   }
 ]
