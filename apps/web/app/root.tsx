@@ -91,12 +91,8 @@ export function Layout({ children }: { children: ReactNode }) {
         <meta name="force-rendering" content="webkit" />
         <meta name="google" content="notranslate" />
         <meta name="color-scheme" content="light dark" />
-        {theme === 'auto' && (
-          <script
-            nonce={root?.nonce}
-            suppressHydrationWarning
-            dangerouslySetInnerHTML={{ __html: AUTO_THEME_SCRIPT }}
-          />
+        {theme === 'auto' && root?.nonce && (
+          <script nonce={root.nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: AUTO_THEME_SCRIPT }} />
         )}
         <Meta />
         <Links />
