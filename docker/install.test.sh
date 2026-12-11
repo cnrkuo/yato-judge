@@ -73,6 +73,7 @@ STUB
 cat > "$tmp/bin/docker" <<'STUB'
 #!/bin/sh
 echo "docker $*" >> "$CALLS"
+[ -z "${LOG:-}" ] || echo "docker $*" >> "$LOG"
 [ ! -f "$CASE/no-docker" ] || [ -f "$CASE/docker-installed" ] || exit 127
 if [ -f "$CASE/no-compose" ] && [ "$1 $2" = "compose version" ]; then exit 1; fi
 case "$1 $2" in
@@ -169,7 +170,7 @@ new_case() { # new_case <name>: a fresh install directory and fixtures
 run_at() { # run_at <case dir> <installer arguments…>
   d=$1; shift
   [ -f "$d/tty" ] && tty=$d/tty || tty=/nonexistent
-  env CALLS="$d/calls" CASE="$d" \
+  env CALLS="$d/calls" CASE="$d" LOG="$d/log" \
     YATO_OS_RELEASE="$d/os-release" \
     YATO_SYSCTL_DIR="$d/sysctl" YATO_SYSTEMD_DIR="$d/systemd" \
     YATO_RELEASES="https://releases.test/download" \
@@ -571,5 +572,75 @@ ok "units: plain files, mount their own directory" plain_units
 ok "units: the reload is forced" forced_reload
 ok "units: enabled with systemctl" enabled_units
 ok "units: leaving files mode, removes them" leaving_files
+
+# ------------------------------------------------------------------------- re-runs
+first_internet() {
+  install --yes --site-name Test --access internet --domain a.example --tls auto
+}
+
+rerun_defaults() {
+  new_case rerun-defaults
+  first_internet || return 1
+  printf '\n\n\n\n\n\n\n\n\n\n' > "$c/tty"
+  out=$(install 2>&1) || return 1
+  printf '%s\n' "$out" | grep -qF 'Domain name [a.example]:'
+}
+
+rerun_backup() {
+  new_case rerun-backup
+  first_internet || return 1
+  : > "$c/log"
+  install --yes 2>> "$c/log" || return 1
+  backup=$(grep -n 'Back up the database' "$c/log" | head -n 1 | cut -d: -f1)
+  up=$(grep -n ' up -d ' "$c/log" | head -n 1 | cut -d: -f1)
+  [ -n "$backup" ] && [ -n "$up" ] && [ "$backup" -lt "$up" ]
+}
+
+rerun_proxy_removes_caddy() {
+  new_case rerun-proxy
+  quiet || return 1
+  : > "$c/calls"
+  install --yes --site-name Test --access lan --tls proxy --proxy-address 10.0.0.2 &&
+    grep -q 'rm -sf caddy' "$c/calls"
+}
+
+ok "rerun: earlier answers, are the defaults" rerun_defaults
+ok "rerun: reminds to back up before upgrading" rerun_backup
+ok "rerun: switching to proxy, removes the Caddy container" rerun_proxy_removes_caddy
+
+# -------------------------------------------------------------------------- finish
+finish_internal() {
+  new_case finish-internal
+  out=$(quiet 2>&1) || return 1
+  printf '%s\n' "$out" | grep -qF 'http://192.168.10.5/yato-ca.crt' &&
+    printf '%s\n' "$out" | grep -qF 'Group Policy' &&
+    printf '%s\n' "$out" | grep -qF 'macOS' &&
+    printf '%s\n' "$out" | grep -qF 'Linux'
+}
+
+finish_owner_settings() {
+  new_case finish-owner
+  out=$(quiet 2>&1) || return 1
+  printf '%s\n' "$out" | grep -qF 'the first account becomes the site owner' &&
+    printf '%s\n' "$out" | grep -qF "$c/opt/yato/.env.production"
+}
+
+finish_lab_check() {
+  new_case finish-lab
+  out=$(install --yes --site-name Test --access lan --domain judge.example.edu.tw --tls internal 2>&1) || return 1
+  printf '%s\n' "$out" | grep -qF 'nslookup judge.example.edu.tw'
+}
+
+finish_proxy_warning() {
+  new_case finish-proxy
+  out=$(install --yes --site-name Test --access lan --tls proxy --proxy-address 10.0.0.2 2>&1) || return 1
+  printf '%s\n' "$out" | grep -qF '3000' &&
+    printf '%s\n' "$out" | grep -qF 'reachable from every network'
+}
+
+ok "finish: internal, explains the CA certificate" finish_internal
+ok "finish: every mode, says who becomes the owner and where the settings are" finish_owner_settings
+ok "finish: lan with a name, repeats the lab-machine check" finish_lab_check
+ok "finish: proxy on another machine, warns the port is open" finish_proxy_warning
 
 exit "$failed"

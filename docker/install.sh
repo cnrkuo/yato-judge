@@ -660,6 +660,9 @@ configure_tls() {
           set_env TRUSTED_PROXIES "$proxy_address"
           ;;
       esac
+      # Turning a profile off does not stop the container it started.
+      ( cd "$install_dir/yato" &&
+        $sudo docker compose -f compose.prod.yaml --env-file .env.production --profile caddy rm -sf caddy > /dev/null 2>&1 ) || true
       unset_env YATO_ACME_CA
       unset_env YATO_EAB_KID
       unset_env YATO_EAB_HMAC
@@ -682,6 +685,7 @@ configure_tls() {
   _tmp=$(mktemp)
   render_caddyfile > "$_tmp"
   $sudo cp "$_tmp" "$_dir/Caddyfile"
+  $sudo chmod 644 "$_dir/Caddyfile"
   rm -f "$_tmp"
 
   if ufw status 2> /dev/null | grep -q 'Status: active'; then
@@ -784,6 +788,7 @@ Type=oneshot
 ExecStart=/usr/bin/docker compose -f $install_dir/yato/compose.prod.yaml --env-file $install_dir/yato/.env.production exec -T caddy caddy reload --config /etc/caddy/Caddyfile --force
 EOF
     $sudo cp "$_tmp" "$YATO_SYSTEMD_DIR/yato-tls-reload.service"
+    $sudo chmod 644 "$YATO_SYSTEMD_DIR/yato-tls-reload.path" "$YATO_SYSTEMD_DIR/yato-tls-reload.service"
     rm -f "$_tmp"
     $sudo systemctl daemon-reload
     $sudo systemctl enable --now yato-tls-reload.path
@@ -795,7 +800,29 @@ EOF
     fi
   fi
 }
-finish() { :; }
+finish() {
+  _addr=$domain
+  [ -n "$_addr" ] || _addr=$lan_addr
+  say ''
+  say 'Register first: the first account becomes the site owner.'
+  say "Open https://$_addr/ and create it."
+  if [ "$access" = lan ] && [ -n "$domain" ]; then
+    say "From one lab machine, nslookup $domain must answer $lan_addr;"
+    say 'otherwise students reach the site through the router and IP restriction sees only the router.'
+  fi
+  if [ "$tls_mode" = internal ]; then
+    say ''
+    say "The site uses Caddy's own certificate authority. Install its certificate from http://$_addr/yato-ca.crt:"
+    say '  Windows: open it, Install Certificate -> Local Machine -> Trusted Root Certification Authorities. For a whole lab, deploy the same file with Group Policy.'
+    say '  macOS: open it in Keychain Access and set it to Always Trust.'
+    say '  Linux: copy it to /usr/local/share/ca-certificates/yato-ca.crt and run update-ca-certificates.'
+  fi
+  if [ "$tls_mode" = proxy ] && [ "$(get_env WEB_BIND)" = 0.0.0.0 ]; then
+    say "Port $(get_env WEB_PORT) is reachable from every network; keep it behind the proxy at $(get_env TRUSTED_PROXIES)."
+  fi
+  say ''
+  say "Settings live in $env_file; keep that file with your database backups."
+}
 
 start_stack() {
   ( cd "$install_dir/yato" && $sudo sh docker/prod.sh )
@@ -803,6 +830,8 @@ start_stack() {
 
 main() {
   parse_flags "$@"
+  _upgrade=
+  if [ -f "$env_file" ]; then _upgrade=1; fi
   set_sudo
   check_system
   fetch_bundle
@@ -815,6 +844,9 @@ main() {
   configure_access
   configure_tls
   write_units
+  if [ -n "$_upgrade" ]; then
+    say 'Back up the database first; migrations run when the new version starts.'
+  fi
   start_stack
   finish
 }

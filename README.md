@@ -19,13 +19,19 @@ A live demo site runs at <https://yato.cnrkuo.cc> on a 4C4G VPS in Los Angeles (
 
 ## Deployment
 
-Docker Compose is the simplest way to run YATO. Install [Git](https://git-scm.com/), [Docker](https://www.docker.com/) and [Docker Compose](https://docs.docker.com/compose/), then follow [Starting YATO on a server](docs/getting-started.md#starting-yato-on-a-server). Ubuntu 24.04 and later need [one kernel setting](docs/getting-started.md#ubuntu-2404-needs-one-kernel-setting-first) before installing. Finish by configuring a [reverse proxy](#reverse-proxy).
+On Ubuntu 22.04, 24.04 or 26.04, or Debian 12 or 13, on x86_64, one command installs YATO and asks for the site name, who reaches the site, and how HTTPS works:
 
-YATO should behave correctly in any Docker-compatible x86_64 environment, but we recommend **Debian 13** or **Ubuntu LTS**: we run our tests and our own instances mainly on those platforms. You can install YATO manually, but we do not yet recommend it this early in development. We will publish a detailed guide soon.
+```sh
+curl -fsSL https://github.com/cnrkuo/yato-judge/releases/latest/download/install.sh | sh
+```
 
-### From a release
+The installer installs Docker if needed, applies the [Ubuntu 24.04 kernel setting](docs/getting-started.md#ubuntu-2404-needs-one-kernel-setting-first) itself, unpacks the newest release into `/opt/yato`, prints the DNS records to create, and starts the stack with Caddy serving HTTPS. [Starting YATO on a server](docs/getting-started.md#starting-yato-on-a-server) walks through its questions, and [Operating the instance](docs/diving-deeper/operating.md) covers re-running it to upgrade or change answers.
 
-Once a version has been released, an x86_64 server needs only Docker: no clone and no build. The published images are `linux/amd64` only. Download `yato-vX.Y.Z.tar.gz` from the [Releases page](https://github.com/cnrkuo/yato-judge/releases), then [run the script from the bundle](docs/getting-started.md#running-the-script). In commands that name `compose.prod.yaml` or `.env.production`, run them inside `yato/`.
+Every question has a flag and `--yes` takes the defaults, so unattended installs work too; `sh install.sh --help` lists the flags. YATO should behave correctly in any Docker-compatible x86_64 environment, but we recommend **Debian 13** or **Ubuntu LTS**: we run our tests and our own instances mainly on those platforms.
+
+### From a release bundle
+
+The published images are `linux/amd64` only. To run a release by hand instead, download `yato-vX.Y.Z.tar.gz` from the [Releases page](https://github.com/cnrkuo/yato-judge/releases), then [run the script from the bundle](docs/getting-started.md#running-a-downloaded-bundle-by-hand). In commands that name `compose.prod.yaml` or `.env.production`, run them inside `yato/`.
 
 Before you upgrade, back up the database: migrations run at start-up. [Operating the instance](docs/diving-deeper/operating.md#design-decisions) covers the upgrade and what else to back up.
 
