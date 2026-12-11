@@ -55,6 +55,7 @@ describe('problemDetails', () => {
     hasChecker: false,
     strictOutput: true,
     contentAccess: AccessLevel.OPEN,
+    interactive: false,
   };
 
   it('lists the limits, scoring and checker', () => {
@@ -68,6 +69,13 @@ describe('problemDetails', () => {
 
   it('tells students when spaces and line breaks do not have to match', () => {
     expect(new Map(problemDetails({ ...problem, strictOutput: false })).get('Checker')).toBe('Standard');
+  });
+
+  it('calls an interactive problem interactive, whatever its output', () => {
+    const interactive = new Map(
+      problemDetails({ ...problem, interactive: true, hasChecker: true, strictOutput: true }),
+    );
+    expect(interactive.get('Checker')).toBe('Interactive');
   });
 
   it('names subtask scoring, a special judge, and a hidden statement', () => {
