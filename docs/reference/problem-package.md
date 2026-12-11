@@ -1,0 +1,94 @@
+# The problem package format (`yato/1`)
+
+## Intent
+
+A problem moves in and out of YATO as one zip file: its settings, statement, checker, attachments and testcases. Teachers can archive a problem, copy it to another site, or seed many problems from a set of packages (bulk import). The same file is what the API reads and writes, so an export always imports back.
+
+## The zip
+
+`problem.yaml` sits at the zip's root. The package may instead be nested in exactly one top-level folder (`a-plus-b/problem.yaml`, `a-plus-b/tests/…`), which is read as if the folder were the root. Every other file at the root is ignored, so notes and source-control leftovers do not hurt.
+
+| Path | Required | Meaning |
+|---|---|---|
+| `problem.yaml` | yes | The manifest below. |
+| `statement.md` | no | Markdown statement; empty when absent. |
+| `checker.cpp` | no | C++ checker with `testlib.h`; absent means compare with the expected output. |
+| `attachments/<name>` | no | Files the statement links to. `<name>` matches `^[a-zA-Z0-9._-]{1,64}$`. |
+| `tests/<name>.in` | yes | A testcase's input, paired with `tests/<name>.ans` (or `.out`). |
+
+Testcases are paired by basename, directories inside `tests/` are flattened, and unpaired files are ignored, exactly like a testdata upload. They run in natural order of their names (`2` before `10`), and that order gives their ordinals. Names are cut to 64 characters.
+
+The zip may be at most `MAX_UPLOAD_MB` (256 MB by default) and at most four times that once extracted; a package over either limit is refused.
+
+## `problem.yaml`
+
+```yaml
+format: yato/1
+title: A + B
+tags: []
+time_limit_ms: 1000
+memory_limit_mb: 256
+strict_output: true
+statement_pdf: null
+visibility:
+  statement: hidden
+  source_code: hidden
+submit_open: false
+scoring: per-testcase
+subtasks: []
+#  - name: Small inputs
+#    points: 30
+#    testcases: ["small-*", "sample"]
+```
+
+Every key except `format` and `title` may be omitted; the value shown is the default. Unknown keys are ignored.
+
+| Key | Values |
+|---|---|
+| `format` | Must be `yato/1`. Other values are refused by name. |
+| `title` | 1–200 characters, trimmed. |
+| `tags` | Administrator tags, normalised like the editor: trimmed, lowercased, sorted, at most 20 of 40 characters. |
+| `time_limit_ms` | Integer, 100–60000. |
+| `memory_limit_mb` | Integer, 4–4096. |
+| `strict_output` | Whether output must match exactly; ignored when `checker.cpp` is present. |
+| `statement_pdf` | `null`, or the name of a `.pdf` in `attachments/`. The package must carry that file. |
+| `visibility.statement` | `open`, `admin` or `hidden`. |
+| `visibility.source_code` | `open` or `hidden`. |
+| `submit_open` | Whether submissions are open outside contests. |
+| `scoring` | `per-testcase` or `subtasks`. |
+| `subtasks` | Required and non-empty when `scoring` is `subtasks`; may be omitted otherwise. |
+
+A subtask has a unique `name` (1–60 characters, trimmed), `points` (a number ≥ 0), and `testcases`: a list of patterns. A pattern is a testcase name in which `*` matches any run of characters; everything else, including `.`, matches literally. A testcase may belong to several subtasks; one in no subtask earns nothing. A subtask whose patterns match no testcase is kept, at import as in the editor (which marks it), because testdata may not be uploaded yet; it earns nothing until a testcase matches.
+
+The scoring rule is unchanged: a subtask earns `points × min(testcase score)` over the testcases it selects.
+
+## Errors
+
+An import validates the whole package before writing anything, so a failed import changes nothing. Errors are `BadRequestError`s naming the file and key:
+
+| Message | Cause |
+|---|---|
+| `The package has no problem.yaml at its root` | No manifest, at the root or in the one top-level folder. |
+| `problem.yaml: <YAML error>` | The YAML does not parse. |
+| `problem.yaml: <schema error>` | A key is missing or out of range, or subtask names repeat. |
+| `The package has no testcases (tests/<name>.in with tests/<name>.ans)` | No complete `.in`/answer pair. |
+| `statement_pdf names attachments/<x>, which the package doesn't have` | The manifest points at a missing PDF. |
+| `attachments/<x>: file names may only contain letters, digits, ".", "_" and "-" (max 64 characters)` | An invalid attachment name. |
+| `The package is too large when extracted` | The zip exceeds the extraction budget. |
+| `checker.cpp: the checker is longer than 100000 characters` | `checker.cpp` exceeds the checker limit. |
+
+An invalid zip names the upload rather than a key: `The uploaded file is not a valid zip archive`.
+
+## Importing and exporting
+
+**`problem.exportPackage`** returns the problem as `problem-<id>.zip`; only editors may export. The manifest carries every key, and the files are written deterministically, with fixed timestamps, so the same problem gives the same bytes.
+
+**`problem.importPackage`** takes `{ file, problemId? }`.
+- With `problemId`, the package replaces **everything** about that problem: settings, statement, checker, the whole set of testcases and the whole set of attachments. Re-importing the same package is then idempotent.
+- Without `problemId`, administrators create a new problem owned by themselves and fill it from the package. The response is `{ id }`.
+
+This differs from the editor's **Upload testcases**, which merges by name and keeps the testcases the archive does not mention. A package import is the "start over from this file" operation; the editor is the "fix one testcase" operation.
+
+If a write fails after a new problem was created (a storage error, say), the import reports `Problem <id> was created, but the import stopped: <reason>. Import the package into it again to finish.` Importing into that problem again repairs it, since an import replaces everything.
+
+On the site, administrators export from the problem editor's **Package** card and import from **Import a package** on the problems list, which opens `/problems/import`. Both are administrators' actions; the package size is limited by the same upload limit as testdata.

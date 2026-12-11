@@ -1,6 +1,7 @@
 import {
   AccessLevel,
   accepts,
+  matchesTestcase,
   ProblemTagsSchema,
   ScoreMode,
   splitTags,
@@ -12,7 +13,7 @@ import { Form, Link, useNavigation, useSubmit } from 'react-router';
 import { type ActionResult, api, load, submit } from '~/lib/api.server';
 import { formatBytes } from '~/lib/files';
 import { idParam } from '~/lib/params';
-import { ACCESS_OPTIONS, formatScoreGroups, parseAccess, parseScoreGroups } from '~/lib/problem-form';
+import { ACCESS_OPTIONS, formatSubtasks, parseAccess, parseSubtasks } from '~/lib/problem-form';
 import { rich } from '~/lib/rich';
 import { formatNumber } from '~/lib/time';
 import { m } from '~/paraglide/messages';
@@ -60,10 +61,11 @@ const Intent = {
   REJUDGE: 'rejudge',
   STATEMENT_PDF: 'statement-pdf',
   STATEMENT_MARKDOWN: 'statement-markdown',
+  REPLACE_PACKAGE: 'replace-package',
 } as const;
 
 /** Each card of the page shows the outcome of the forms inside it. */
-type Section = 'statement' | 'pdf' | 'testdata' | 'attachments' | 'rejudge';
+type Section = 'statement' | 'pdf' | 'testdata' | 'attachments' | 'package' | 'rejudge';
 
 type Feedback = { section: Section } & ({ ok: true; message: string } | { ok: false; error: string });
 
@@ -80,8 +82,8 @@ export async function action({ request, params }: Route.ActionArgs): Promise<Fee
 
   switch (form.get('intent')) {
     case Intent.SAVE: {
-      const scoreGroups = parseScoreGroups(String(form.get('scoreGroups') ?? ''));
-      if (!scoreGroups) {
+      const subtasks = parseSubtasks(String(form.get('subtasks') ?? ''));
+      if (!subtasks) {
         return failure('statement', m.problem_subtasks_error());
       }
       const tags = splitTags(String(form.get('tags') ?? ''));
@@ -107,7 +109,7 @@ export async function action({ request, params }: Route.ActionArgs): Promise<Fee
             timeLimitMs: Number(form.get('timeLimitMs')),
             memoryLimitKb: Math.round(Number(form.get('memoryLimitMb')) * 1024),
             scoreMode: form.get('scoreMode') === ScoreMode.GROUP_MIN ? ScoreMode.GROUP_MIN : ScoreMode.AVERAGE,
-            scoreGroups,
+            subtasks,
             // Browsers submit textareas with CRLF line breaks.
             checker: String(form.get('checker') ?? '').replaceAll('\r\n', '\n'),
             strictOutput: form.get('strictOutput') === 'on',
@@ -150,6 +152,11 @@ export async function action({ request, params }: Route.ActionArgs): Promise<Fee
     case Intent.STATEMENT_MARKDOWN: {
       const result = await submit(request, (o) => api.problem.update({ id: problemId, statementPdf: null }, o));
       return feedback('pdf', result, () => m.problem_markdown_back());
+    }
+    case Intent.REPLACE_PACKAGE: {
+      if (!(file instanceof File) || file.size === 0) return failure('package', m.problem_choose_package());
+      const result = await submit(request, (o) => api.problem.importPackage({ file, problemId }, o));
+      return feedback('package', result, () => m.problem_package_replaced());
     }
     case Intent.REJUDGE: {
       const result = await submit(request, (o) => api.submission.rejudgeProblem({ problemId }, o));
@@ -218,9 +225,10 @@ export default function ProblemEdit({ loaderData, actionData }: Route.ComponentP
         actions={<ButtonLink to={`/problems/${problem.id}`}>{m.problem_view()}</ButtonLink>}
       />
       <Split aside="wide">
-        <StatementCard problem={problem} notice={notice('statement')} pending={pending} />
+        <StatementCard problem={problem} testcases={testcases} notice={notice('statement')} pending={pending} />
         <Stack gap="lg">
           <StatementPdfCard problem={problem} notice={notice('pdf')} pending={pending} />
+          <PackageCard problemId={problem.id} notice={notice('package')} pending={pending} />
           <TestcasesCard problemId={problem.id} testcases={testcases} notice={notice('testdata')} pending={pending} />
           <AttachmentsCard
             problemId={problem.id}
@@ -244,7 +252,17 @@ interface SectionProps {
   pending: string;
 }
 
-function StatementCard({ problem, notice, pending }: SectionProps & { problem: Problem }) {
+function StatementCard({
+  problem,
+  testcases,
+  notice,
+  pending,
+}: SectionProps & { problem: Problem; testcases: Testcase[] }) {
+  // A pattern can match nothing because testdata is not uploaded yet; the editor still saves it.
+  const unmatched = problem.subtasks.filter(
+    (subtask) =>
+      !testcases.some((testcase) => subtask.testcases.some((pattern) => matchesTestcase(pattern, testcase.name))),
+  );
   return (
     <Card title={m.problem_statement_card()}>
       <Form method="post">
@@ -320,13 +338,24 @@ function StatementCard({ problem, notice, pending }: SectionProps & { problem: P
               </select>
             </Field>
             <Field label={m.problem_subtasks_field()} hint={m.problem_subtasks_hint()}>
-              <textarea
-                className={css.monoInput}
-                name="scoreGroups"
-                rows={3}
-                placeholder={'40 2\n60 3'}
-                defaultValue={formatScoreGroups(problem.scoreGroups)}
-              />
+              <Stack gap="sm">
+                <textarea
+                  className={css.monoInput}
+                  name="subtasks"
+                  rows={4}
+                  placeholder={'Small | 40 | small-* sample\nLarge | 60 | *'}
+                  defaultValue={formatSubtasks(problem.subtasks)}
+                />
+                {unmatched.length > 0 && (
+                  <ul>
+                    {unmatched.map((subtask) => (
+                      <li key={subtask.name}>
+                        <Muted small>{m.problem_subtasks_no_match({ name: subtask.name })}</Muted>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Stack>
             </Field>
           </Grid>
 
@@ -363,6 +392,40 @@ function StatementCard({ problem, notice, pending }: SectionProps & { problem: P
           </div>
         </Stack>
       </Form>
+    </Card>
+  );
+}
+
+/** Downloads the whole problem, or replaces everything in it with a package. */
+function PackageCard({ problemId, notice, pending }: SectionProps & { problemId: number }) {
+  return (
+    <Card title={m.problem_package_card()}>
+      <Stack gap="sm">
+        {notice}
+        <div>
+          <ButtonLink to={`/problems/${problemId}/package.zip`}>{m.problem_package_download()}</ButtonLink>
+        </div>
+        <Form method="post" encType="multipart/form-data">
+          <Stack gap="sm">
+            <input type="hidden" name="intent" value={Intent.REPLACE_PACKAGE} />
+            <Muted small>{m.problem_package_replace_notice()}</Muted>
+            <Control>
+              <input
+                type="file"
+                name="file"
+                accept=".zip,application/zip"
+                aria-label={m.problem_package_replace_label()}
+                required
+              />
+            </Control>
+            <div>
+              <Button variant="secondary" busy={pending === Intent.REPLACE_PACKAGE}>
+                {m.problem_package_replace()}
+              </Button>
+            </div>
+          </Stack>
+        </Form>
+      </Stack>
     </Card>
   );
 }

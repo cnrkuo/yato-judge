@@ -146,15 +146,17 @@ ArkType schemas; every one validates at runtime on both sides. A `valuesOf(Enum)
 
 | Schema | Shape |
 |---|---|
-| `ScoreGroupsSchema` | `[groupScore ≥ 0, testcaseCount ≥ 1][]` |
+| `SubtaskSchema` | `{ name 1..60 (trimmed), points ≥ 0, testcases: string[] }`; names unique across a problem's `SubtasksSchema` |
+| `SubtaskRow` | One subtask measured against results: `{ index, name, points, ordinals, done, earned, verdict }` |
+| `subtaskBreakdown(subtasks, results)` / `subtasksOf(subtasks, ordinal)` / `formatOrdinals(ordinals)` | Subtask rows, the names a testcase belongs to, and ordinals as `1–3, 7` |
 | `TagSchema` | Normalized (trimmed, whitespace collapsed, lowercased), 1–40 chars, no commas or control characters |
 | `ProblemTagsSchema` | Up to 20 tags, deduplicated and sorted |
 | `normalizeTag(text)` / `splitTags(text)` | String helpers behind the schemas |
 | `TagCountSchema` | `{ tag, problems }`; problems counted only among those the administrator may see |
 | `ProblemSummarySchema` | `{ id, title, contentAccess, tags (admin only), acceptedUsers, accepted, submissions, myVerdict }` |
-| `ProblemSchema` | Summary plus owner, content, submitOpen, codeviewAccess, timeLimitMs, memoryLimitKb, scoreMode, scoreGroups, hasChecker, strictOutput, languages, checker (editor only), testcaseCount, timestamps, canEdit, canSubmit |
+| `ProblemSchema` | Summary plus owner, content, submitOpen, codeviewAccess, timeLimitMs, memoryLimitKb, scoreMode, subtasks, hasChecker, strictOutput, languages, checker (editor only), testcaseCount, timestamps, canEdit, canSubmit |
 | `ProblemTitleSchema` | Trimmed, 1–200 chars |
-| `ProblemUpdateInputSchema` | `{ id, title?, content? ≤ 200000, contentAccess?, tags?, submitOpen?, codeviewAccess?, timeLimitMs? 100..60000, memoryLimitKb? 4096..4194304, scoreMode?, scoreGroups?, strictOutput?, checker? ≤ CODE_MAX_LENGTH }` |
+| `ProblemUpdateInputSchema` | `{ id, title?, content? ≤ 200000, contentAccess?, tags?, submitOpen?, codeviewAccess?, timeLimitMs? 100..60000, memoryLimitKb? 4096..4194304, scoreMode?, subtasks?, strictOutput?, checker? ≤ CODE_MAX_LENGTH }` |
 | `ProblemFindInputSchema` | `{ query? ≤ 100, like? IdSchema[] ≤ 50 }`; contest editor search |
 | `FoundProblemSchema` | `{ id, title, contentAccess, tags, shared }`; shared counts tags in common with `like` |
 | `TestcaseSchema` | `{ id, ordinal, name, inputSize, outputSize }`; ids change whenever testdata is uploaded |
@@ -164,6 +166,8 @@ ArkType schemas; every one validates at runtime on both sides. A `valuesOf(Enum)
 | `AttachmentSchema` | `{ name, size }` |
 | `AttachmentNameSchema` | `^[a-zA-Z0-9._-]{1,64}$` |
 | `ProblemStatsSchema` | `{ verdicts: [{ verdict, count }], fastest: [{ submissionId, user, timeMs, memoryKb, language }] }` |
+| `ProblemManifestSchema` | `problem.yaml` of a `yato/1` package, after defaults: `{ format, title, tags, time_limit_ms, memory_limit_mb, strict_output, statement_pdf, visibility: { statement, source_code }, submit_open, scoring, subtasks }` |
+| `PACKAGE_FORMAT` / `matchesTestcase(pattern, name)` / `resolveSubtasks(subtasks, testcases)` | `'yato/1'`; literal patterns with `*`; resolved `{ name, points, ordinals }[]` |
 
 ### Submission
 
@@ -171,7 +175,7 @@ ArkType schemas; every one validates at runtime on both sides. A `valuesOf(Enum)
 |---|---|
 | `SubmissionSummarySchema` | `{ id, problem: { id, title }, user: UserRef, language, verdict, score, timeMs, memoryKb, createdAt }` |
 | `TestResultSchema` | `{ testcaseId, ordinal, verdict, timeMs, memoryKb, score (0..1), message }` |
-| `SubmissionSchema` | Summary plus `code` (null when not viewable), compileMessage, comment, results, judgedAt, canRejudge, canInspectTestdata |
+| `SubmissionSchema` | Summary plus `code` (null when not viewable), compileMessage, comment, results, judgedAt, subtasks (resolved, or null), canRejudge, canInspectTestdata |
 | `SubmissionEventSchema` | `{ type: 'snapshot', submission }` or `{ type: 'progress', total, result }` |
 | `SubmitInputSchema` | `{ problemId, language, code 1..CODE_MAX_LENGTH }` |
 | `SubmissionListInputSchema` | Page plus `problemId?`, `username?`, `verdict?`, `contestId?` |
@@ -265,6 +269,8 @@ Every procedure may raise the shared errors `BAD_REQUEST`, `UNAUTHORIZED`, `FORB
 | `uploadAttachment` | `{ problemId, file: File }` | `AttachmentSchema`; editors |
 | `deleteAttachment` | `{ problemId, name }` | `OkSchema`; editors |
 | `getAttachment` | `{ problemId, name }` | `FileSchema` |
+| `exportPackage` | `{ problemId }` | `FileSchema`; editors; the problem as a `yato/1` zip |
+| `importPackage` | `{ file, problemId? }` | `{ id }`; without `problemId`, administrators create a new problem; with it, editors replace everything |
 
 ### `submission`
 

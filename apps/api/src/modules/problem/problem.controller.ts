@@ -5,6 +5,7 @@ import type { Actor } from '../../common/actor.js';
 import { CurrentActor } from '../../common/auth.guard.js';
 import { OK } from '../../common/orpc.js';
 import { AttachmentService } from './attachment.service.js';
+import { PackageService } from './package.service.js';
 import { ProblemService } from './problem.service.js';
 import { TestdataService } from './testdata.service.js';
 
@@ -16,6 +17,7 @@ export class ProblemController {
     private readonly problems: ProblemService,
     private readonly testdata: TestdataService,
     private readonly attachments: AttachmentService,
+    private readonly packages: PackageService,
   ) {}
 
   @Implement(contract.problem)
@@ -56,6 +58,11 @@ export class ProblemController {
         return OK;
       }),
       getAttachment: os.getAttachment.handler(({ input }) => this.attachments.get(actor, input.problemId, input.name)),
+
+      exportPackage: os.exportPackage.handler(({ input }) => this.packages.exportPackage(actor, input.problemId)),
+      importPackage: os.importPackage.handler(({ input }) =>
+        this.packages.importPackage(actor, input.file, input.problemId),
+      ),
     };
   }
 }

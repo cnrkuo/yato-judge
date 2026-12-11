@@ -36,6 +36,15 @@ export function readTestdataArchive(archive: Uint8Array, maxTotalBytes: number):
     throw new BadRequestError('The uploaded file is not a valid zip archive');
   }
 
+  return pairTestcases(entries);
+}
+
+/**
+ * Pairs `<name>.in` files with their `<name>.ans` (or `.out`) by basename,
+ * ignoring directories and unpaired files. Testcases are returned in natural
+ * order of their names (`2` before `10`), which becomes their judging order.
+ */
+export function pairTestcases(entries: Record<string, Uint8Array>): TestcaseFiles[] {
   const inputs = new Map<string, Uint8Array>();
   const outputs = new Map<string, Uint8Array>();
   for (const [path, data] of Object.entries(entries)) {

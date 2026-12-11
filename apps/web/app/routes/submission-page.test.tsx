@@ -69,7 +69,7 @@ const submission = (overrides: Record<string, unknown> = {}) => ({
   compileMessage: '',
   comment: '',
   results: [] as ReturnType<typeof result>[],
-  scoreGroups: null,
+  subtasks: null,
   code: 'print(3)',
   canRejudge: false,
   canInspectTestdata: false,
@@ -257,38 +257,41 @@ describe('submission page, once judged', () => {
 });
 
 describe('submission page, with subtasks', () => {
-  /** A judged submission to a problem with groups `[[30, 2], [70, 3]]`, earning 65 of 100. */
+  /** A judged submission to a problem with two subtasks, earning 65 of 100. */
   const grouped = (overrides: Record<string, unknown> = {}) =>
     submission({
       verdict: Verdict.AC,
       score: 65,
-      scoreGroups: [
-        [30, 2],
-        [70, 3],
+      subtasks: [
+        { name: 'Small', points: 30, ordinals: [0, 1] },
+        { name: 'Large', points: 70, ordinals: [2, 3, 4] },
       ],
       results: [result(0), result(1), result(2), result(3, Verdict.WA, 0.5), result(4)],
       ...overrides,
     });
 
-  it('opens on a tab of subtasks: their testcases, their verdict and their points', async () => {
+  it('opens on a tab of subtasks: their names, testcases, verdicts and points', async () => {
     api.submission.get.mockResolvedValue(grouped());
     await open();
     const tab = await screen.findByRole('tab', { name: 'Subtasks (2)' });
     expect(screen.getAllByRole('tab')[0]).toBe(tab);
-    expect(cells().map((row) => [row[0], row[1], row[3]])).toEqual([
-      ['1', '1–2', '30 / 30'],
-      ['2', '3–5', '35 / 70'],
+    expect(cells().map((row) => [row[0], row[1], row[2], row[4]])).toEqual([
+      ['1', 'Small', '1–2', '30 / 30'],
+      ['2', 'Large', '3–5', '35 / 70'],
     ]);
     expect(within(rowOf('1–2')).getByText('Accepted')).toBeTruthy();
     expect(within(rowOf('3–5')).getByText('Wrong Answer')).toBeTruthy();
   });
 
-  it('marks each testcase on the testcases tab with the subtask that scores it', async () => {
+  it('marks each testcase on the testcases tab with every subtask that scores it', async () => {
     api.submission.get.mockResolvedValue(
       submission({
         verdict: Verdict.AC,
         score: 100,
-        scoreGroups: [[100, 2]],
+        subtasks: [
+          { name: 'First', points: 50, ordinals: [0, 1] },
+          { name: 'Second', points: 50, ordinals: [1, 2] },
+        ],
         results: [result(0), result(1), result(2)],
       }),
     );
@@ -296,8 +299,26 @@ describe('submission page, with subtasks', () => {
     await userEvent.click(await screen.findByRole('tab', { name: /Testcases/ }));
     expect(columnHeaders()).toContain('Subtask');
     expect(cells().map((row) => row.slice(0, 2))).toEqual([
-      ['1', '1'],
-      ['2', '1'],
+      ['1', 'First'],
+      ['2', 'First, Second'],
+      ['3', 'Second'],
+    ]);
+  });
+
+  it('says a testcase is not scored when no subtask covers it', async () => {
+    api.submission.get.mockResolvedValue(
+      submission({
+        verdict: Verdict.AC,
+        score: 100,
+        subtasks: [{ name: 'Paired', points: 100, ordinals: [0, 1] }],
+        results: [result(0), result(1), result(2)],
+      }),
+    );
+    await open();
+    await userEvent.click(await screen.findByRole('tab', { name: /Testcases/ }));
+    expect(cells().map((row) => row.slice(0, 2))).toEqual([
+      ['1', 'Paired'],
+      ['2', 'Paired'],
       ['3', 'Not scored'],
     ]);
   });
@@ -314,13 +335,15 @@ describe('submission page, with subtasks', () => {
 
   it('shows no points for a subtask that is still being judged', async () => {
     const live = stream();
-    api.submission.get.mockResolvedValue(submission({ verdict: Verdict.JUDGING, scoreGroups: [[50, 2]] }));
+    api.submission.get.mockResolvedValue(
+      submission({ verdict: Verdict.JUDGING, subtasks: [{ name: 'Half', points: 50, ordinals: [0, 1] }] }),
+    );
     api.submission.watch.mockResolvedValue(live.events);
     await open();
     await live.send({ type: 'result', total: 2, result: result(0) });
     await screen.findByRole('tab', { name: 'Subtasks (1)' });
-    expect(cells()[0]?.slice(0, 2)).toEqual(['1', '1–2']);
-    expect(cells()[0]?.[3]).toBe('—');
+    expect(cells()[0]?.slice(0, 3)).toEqual(['1', 'Half', '1–2']);
+    expect(cells()[0]?.[4]).toBe('—');
   });
 
   it('shows the flat table of a problem scored per testcase', async () => {

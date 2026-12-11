@@ -73,9 +73,14 @@ export const meta: Route.MetaFunction = ({ loaderData }) => [
 
 type Stats = Route.ComponentProps['loaderData']['stats'];
 
-const subtaskColumns: Column<{ index: number; points: number; count: number }>[] = [
+const subtaskColumns: Column<{ index: number; name: string; points: number; testcases: string[] }>[] = [
   { id: 'n', header: '#', cell: (g) => g.index + 1 },
-  { id: 'count', header: () => m.submission_testcases(), align: 'right', cell: (g) => formatNumber(g.count) },
+  { id: 'name', header: () => m.problem_column_name(), cell: (g) => g.name },
+  {
+    id: 'testcases',
+    header: () => m.submission_testcases(),
+    cell: (g) => <code>{g.testcases.join(', ')}</code>,
+  },
   { id: 'points', header: () => m.submission_points(), align: 'right', cell: (g) => formatNumber(g.points) },
 ];
 
@@ -172,10 +177,10 @@ export default function Problem({ loaderData, actionData }: Route.ComponentProps
             />
           </Card>
 
-          {problem.scoreMode === ScoreMode.GROUP_MIN && problem.scoreGroups.length > 0 && (
+          {problem.scoreMode === ScoreMode.GROUP_MIN && problem.subtasks.length > 0 && (
             <Card flush title={m.problem_subtasks_card()}>
               <DataTable
-                data={problem.scoreGroups.map(([points, count], index) => ({ index, points, count }))}
+                data={problem.subtasks.map((subtask, index) => ({ ...subtask, index }))}
                 columns={subtaskColumns}
                 rowKey={(g) => g.index}
                 empty={null}

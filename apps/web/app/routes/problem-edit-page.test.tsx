@@ -20,7 +20,7 @@ const problem = {
   timeLimitMs: 1000,
   memoryLimitKb: 262144,
   scoreMode: ScoreMode.AVERAGE,
-  scoreGroups: [],
+  subtasks: [],
   checker: '',
   strictOutput: false,
   submitOpen: true,
@@ -68,6 +68,19 @@ describe('problem editor page', () => {
     expect(tags.value).toBe('dp, graph');
   });
 
+  it('marks a subtask whose patterns match no testcase', async () => {
+    await open({
+      problemOverrides: {
+        subtasks: [
+          { name: 'Big', points: 50, testcases: ['big-*'] },
+          { name: 'Sample', points: 50, testcases: ['sample'] },
+        ],
+      },
+    });
+    expect(screen.getByText(/Big.*matches no testcase/)).toBeTruthy();
+    expect(screen.queryByText(/Sample.*matches no testcase/)).toBeNull();
+  });
+
   it('removes all testcases once confirmed', async () => {
     const { posted, action } = formRecorder();
     await open({ action });
@@ -101,6 +114,24 @@ describe('problem editor page', () => {
     });
     await userEvent.click(screen.getByRole('button', { name: 'Delete b.png' }));
     await waitFor(() => expect(posted).toEqual([{ intent: 'detach', name: 'b.png' }]));
+  });
+});
+
+describe('problem editor package card', () => {
+  it('downloads the whole problem as a package', async () => {
+    await open();
+    expect(screen.getByRole('button', { name: 'Download as a package' }).getAttribute('href')).toBe(
+      '/problems/3/package.zip',
+    );
+  });
+
+  it('replaces the problem from a chosen package, saying what that replaces', async () => {
+    await open();
+    expect(screen.getByText(/every attachment and every testcase/)).toBeTruthy();
+    const form = screen.getByLabelText('Replacement package').closest('form');
+    expect(form?.querySelector('input[name=intent]')?.getAttribute('value')).toBe('replace-package');
+    expect(form?.querySelector('input[type=file]')?.getAttribute('accept')).toBe('.zip,application/zip');
+    expect(screen.getByRole('button', { name: 'Replace from a package' })).toBeTruthy();
   });
 });
 

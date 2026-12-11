@@ -1,27 +1,27 @@
 import { AccessLevel } from '@yato/contract';
 import { describe, expect, it } from 'vitest';
-import { formatScoreGroups, parseAccess, parseScoreGroups } from './problem-form';
+import { formatSubtasks, parseAccess, parseSubtasks } from './problem-form';
 
-describe('parseScoreGroups', () => {
-  it('reads one "<points> <count>" subtask per line, ignoring blank lines', () => {
-    expect(parseScoreGroups('40 2\n\n  60, 3  \n')).toEqual([
-      [40, 2],
-      [60, 3],
+describe('parseSubtasks', () => {
+  it('reads "<name> | <points> | <patterns>" one per line, ignoring blank lines', () => {
+    expect(parseSubtasks('Small | 30 | s* sample\n\n  All | 70 | *  \n')).toEqual([
+      { name: 'Small', points: 30, testcases: ['s*', 'sample'] },
+      { name: 'All', points: 70, testcases: ['*'] },
     ]);
-    expect(parseScoreGroups('')).toEqual([]);
+    expect(parseSubtasks('')).toEqual([]);
   });
 
-  it('allows fractional points but whole, positive testcase counts', () => {
-    expect(parseScoreGroups('12.5 1')).toEqual([[12.5, 1]]);
-    for (const text of ['10 0', '10 1.5', '-1 2', '10', '10 2 3', 'ten 2']) expect(parseScoreGroups(text)).toBeNull();
+  it('allows fractional points and keeps a subtask with no patterns, whose name and points are required', () => {
+    expect(parseSubtasks('Empty | 12.5 |')).toEqual([{ name: 'Empty', points: 12.5, testcases: [] }]);
+    for (const text of ['Small | x | s*', 'Small | -1 | s*', ' | 30 | s*', 'Small | 30', 'Small | 30 | s* | x']) {
+      expect(parseSubtasks(text)).toBeNull();
+    }
+    expect(parseSubtasks(` ${'n'.repeat(61)} | 30 | s*`)).toBeNull();
   });
 
   it('round-trips through the editor text', () => {
-    const groups: [number, number][] = [
-      [40, 2],
-      [60, 3],
-    ];
-    expect(parseScoreGroups(formatScoreGroups(groups))).toEqual(groups);
+    const text = 'Small | 30 | s* sample\nAll | 70 | *';
+    expect(formatSubtasks(parseSubtasks(text) ?? [])).toBe(text);
   });
 });
 

@@ -47,4 +47,5 @@ Selected by the user at the Phase 1 checkpoint (2026-12-09). Each gets its own f
 Selected by the user at the Phase 1 checkpoint (2026-12-09). Pure API spec, lookup-oriented.
 
 - `reference/contract.md` — `@yato/contract`: enums (verdicts, levels, languages, states), schemas, network parsing, the full oRPC procedure table (auth, user, problem, submission, contest, board, admin, judge).
+- `reference/problem-package.md` — the `yato/1` zip: `problem.yaml`, the file layout, defaults, errors, and what an import replaces.
 - `reference/configuration.md` — every environment variable (API, web, compose), `.env.production` keys, judge `config.json` keys, in one lookup table.

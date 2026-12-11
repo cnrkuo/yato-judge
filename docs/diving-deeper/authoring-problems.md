@@ -10,7 +10,7 @@ Everything a problem setter does before students see a problem: the statement, t
 
 **An upload merges by name instead of replacing everything.** Uploading a zip replaces the testcases whose names it carries and keeps the rest, the legacy uploader's behavior. You can fix one testcase without resending the whole set. The explicit clear operation exists for starting over.
 
-**Names order testcases the way people read them.** Names sort in natural order, so `2` runs before `10`, and that order becomes the judging order. Subtask scoring slices the testcases by this order, so the groups must tile the names as they sort.
+**Names order testcases the way people read them.** Names sort in natural order, so `2` runs before `10`, and that order becomes the judging order. Subtasks select testcases by name pattern, so moving a testcase to a different place in that order does not change which subtasks it belongs to.
 
 **Testdata is stored by content hash.** Inputs and outputs are stored under their SHA-256 and referenced by hash, so an upload never overwrites bytes a judge may still be downloading, and identical files cost one copy. Blobs nothing refers to anymore are removed after the swap.
 
@@ -23,6 +23,8 @@ Everything a problem setter does before students see a problem: the statement, t
 **A PDF can replace the Markdown statement.** The file is one of the problem's attachments, so it keeps the attachment route, the 32 MB limit and the statement's visibility. When it is set, the page shows its pages instead of the Markdown, which stays stored; clearing the setting or deleting the file brings the Markdown back.
 
 **Only known-safe types display attachments inline.** The web route shows png, jpg, gif, webp, pdf and txt inline and downloads everything else, so an upload can never run a script on the site's origin. Attachments follow the statement's visibility and hold at 32 MB each.
+
+**A package moves a whole problem in and out.** The `yato/1` zip holds `problem.yaml`, the statement, the checker, the attachments and the testcases; `docs/reference/problem-package.md` documents every key. An import validates the whole package before its first write, then replaces the problem's settings, statement, checker, testcases and attachments. That differs from the editor's testdata upload, which merges by name: a package import is the "start over from this file" operation, and re-importing the same package is idempotent.
 
 **A problem starts with submissions closed.** New problems begin hidden and closed, like a draft. The setter writes the statement, uploads testdata and tests with rejudge before raising the access levels and opening submissions.
 
@@ -44,11 +46,19 @@ Everything a problem setter does before students see a problem: the statement, t
 
 **`timeLimitMs` and `memoryLimitKb`** bound every testcase run in the sandbox, from 100 to 60000 ms and from 4096 to 4194304 KB. The defaults, 1000 ms and 256 MiB, suit most school problems. They are per testcase. The submission's total time is the sum over its testcases.
 
-**`scoreMode`** chooses how the testcases become a score. Average is 100 times accepted over total. Group-min walks the subtask groups, and each group earns `score × min(testcase score)`, so one weak testcase caps its whole group.
+**`scoreMode`** chooses how the testcases become a score. Average is 100 times accepted over total. Group-min walks the subtasks, and each subtask earns `points × min(testcase score)`, so one weak testcase caps its whole subtask.
 
-**`scoreGroups`** describes the subtasks as `[points, count]` pairs. Consecutive runs of `count` testcases form a group, in judging order, and testcases outside every group earn nothing. The groups must therefore match the natural order of the testcase names.
+**`subtasks`** describes the subtasks by name: `{ name, points, testcases }`, where each entry of `testcases` is a pattern matched against testcase names. `*` matches any run of characters and everything else matches literally, so `small-*` covers `small-01` and `small-big`, while `a.b` matches only `a.b`. Names are unique within the problem, 1–60 characters. A testcase may belong to several subtasks, and testcases in no subtask earn nothing. In the editor, one line is one subtask: `Small | 30 | small-* sample`. A pattern that matches no testcase is kept and marked in the editor, since testdata may not be uploaded yet; a package import keeps it too, so an exported problem always imports again.
 
 **`strictOutput`** chooses the comparison strictness. When true, the default, every space and line break must match, with CRLF read as LF. When false, trailing spaces and trailing blank lines stop counting. Either way, tokens that match with a different layout earn Presentation Error.
+
+### Moving problems as packages
+
+**`problem.exportPackage`** returns the problem as `problem-<id>.zip` for editors. `writeProblemPackage` writes `problem.yaml` with every key in a fixed order and the files with fixed timestamps, so the same problem gives the same bytes; a web download is `GET /problems/<id>/package.zip`.
+
+**`problem.importPackage`** reads and validates the package first (`readProblemPackage`), then writes in an order that repairs itself: settings and statement, checker, attachments, testcases, and the PDF statement last so its attachment already exists. Without a `problemId`, administrators create a new problem first; a failure after creation names the problem and tells them to import into it again, which replaces everything and finishes the job.
+
+**Subtasks travel by name and pattern**, not by ordinal: `{ name, points, testcases: ["small-*", "sample"] }`. A subtask that matches no testcase travels too: the editor keeps and marks it, since testdata may come later, and the importer keeps it, so export and import always agree. It earns nothing until a testcase matches.
 
 ### Uploading testdata
 
@@ -56,7 +66,7 @@ Everything a problem setter does before students see a problem: the statement, t
 
 **`readTestdataArchive`** extracts the `.in`, `.ans` and `.out` files from the zip. It matches on basenames, so directories flatten, dotfiles and extensionless files are skipped, and a file without its pair is ignored.
 
-**`mergeTestcases`** replaces known names and keeps the rest, then sorts everything in natural order and assigns the ordinals. The ordinal is the judging order, and it is what the subtask groups slice.
+**`mergeTestcases`** replaces known names and keeps the rest, then sorts everything in natural order and assigns the ordinals. The ordinal is the judging order; subtasks are resolved to ordinals by matching their patterns against the current names.
 
 **`problem.clearTestdata`** removes every testcase and its blobs, the explicit way to start over when merging is not what you want.
 

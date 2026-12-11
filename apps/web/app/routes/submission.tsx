@@ -1,5 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type SubtaskRow, subtaskBreakdown, subtaskOf, Verdict } from '@yato/contract';
+import {
+  formatOrdinals,
+  type ResolvedSubtask,
+  type SubtaskRow,
+  subtaskBreakdown,
+  subtasksOf,
+  Verdict,
+} from '@yato/contract';
 import { useEffect, useState } from 'react';
 import { Form, Link } from 'react-router';
 import { ContestNav, inContest } from '~/components/contest-nav';
@@ -125,23 +132,24 @@ function useLiveRun(id: number, pending: boolean, onSnapshot: (submission: Submi
   return { run: pending ? run : null, connected };
 }
 
-/** The subtask a testcase is scored by; nothing for testcases outside every group. */
-const subtaskColumn = (groups: readonly (readonly [number, number])[]): Column<Result> => ({
+/** The subtasks a testcase is scored by; nothing for testcases outside every subtask. */
+const subtaskColumn = (subtasks: readonly ResolvedSubtask[]): Column<Result> => ({
   id: 'subtask',
   header: () => m.submission_subtask(),
   cell: (r) => {
-    const index = subtaskOf(groups, r.ordinal);
-    return index === null ? <Muted>{m.submission_not_scored()}</Muted> : index;
+    const names = subtasksOf(subtasks, r.ordinal);
+    return names.length === 0 ? <Muted>{m.submission_not_scored()}</Muted> : names.join(', ');
   },
 });
 
 /** One row per subtask: its testcases, its verdict and the points it earned. */
 const subtaskColumns = (pending: boolean): Column<SubtaskRow>[] => [
   { id: 'index', header: '#', cell: (r) => r.index },
+  { id: 'name', header: () => m.problem_column_name(), cell: (r) => r.name },
   {
     id: 'testcases',
     header: () => m.submission_testcases(),
-    cell: (r) => (r.count === 1 ? `${r.first + 1}` : `${r.first + 1}–${r.first + r.count}`),
+    cell: (r) => formatOrdinals(r.ordinals),
   },
   {
     id: 'verdict',
@@ -158,7 +166,7 @@ const subtaskColumns = (pending: boolean): Column<SubtaskRow>[] => [
     header: () => m.submission_points(),
     align: 'right',
     cell: (r) =>
-      pending && r.done < r.count
+      pending && r.done < r.ordinals.length
         ? '—'
         : m.submission_points_of({
             earned: formatNumber(round(r.earned)),
@@ -170,12 +178,9 @@ const subtaskColumns = (pending: boolean): Column<SubtaskRow>[] => [
 /**
  * `testcaseBase`: where testcases of the problem are inspected, for those
  * who may; their numbers then link to the data each one was judged on.
- * `groups`: the problem's subtasks, when it is scored by them.
+ * `subtasks`: the problem's subtasks, when it is scored by them.
  */
-const resultColumns = (
-  testcaseBase: string | null,
-  groups: readonly (readonly [number, number])[] | null,
-): Column<Result>[] => [
+const resultColumns = (testcaseBase: string | null, subtasks: readonly ResolvedSubtask[] | null): Column<Result>[] => [
   {
     id: 'n',
     header: '#',
@@ -190,7 +195,7 @@ const resultColumns = (
         r.ordinal + 1
       ),
   },
-  ...(groups === null ? [] : [subtaskColumn(groups)]),
+  ...(subtasks === null ? [] : [subtaskColumn(subtasks)]),
   {
     id: 'verdict',
     header: () => m.submission_verdict_header(),
@@ -240,7 +245,7 @@ export default function Submission({ loaderData, actionData }: Route.ComponentPr
   const results = run?.results ?? submission.results;
   // The problem's current subtasks measured against these results; null when
   // it is scored per testcase.
-  const subtasks = submission.scoreGroups ? subtaskBreakdown(submission.scoreGroups, results) : null;
+  const subtasks = submission.subtasks ? subtaskBreakdown(submission.subtasks, results) : null;
 
   const tabs = [
     ...(submission.compileMessage
@@ -282,7 +287,7 @@ export default function Submission({ loaderData, actionData }: Route.ComponentPr
                 data={results}
                 columns={resultColumns(
                   submission.canInspectTestdata ? `/problems/${submission.problem.id}/testcases` : null,
-                  submission.scoreGroups,
+                  submission.subtasks,
                 )}
                 rowKey={(r) => r.testcaseId}
                 empty={null}

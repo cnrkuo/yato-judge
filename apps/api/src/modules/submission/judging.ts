@@ -1,4 +1,4 @@
-import { Verdict } from '@yato/contract';
+import { type ResolvedSubtask, Verdict } from '@yato/contract';
 import type { StoredTestResult } from '../../database/schema.js';
 import { computeScore, overallVerdict, ScoreError } from './scoring.js';
 import type { JudgedResult } from './submission.repository.js';
@@ -15,7 +15,8 @@ export interface JudgeReport {
 /** The parts of a problem that decide how its results are scored. */
 export interface ScoringRules {
   scoreMode: string;
-  scoreGroups: readonly (readonly [number, number])[];
+  /** Named subtasks with their testcase ordinals already resolved. */
+  subtasks: readonly ResolvedSubtask[];
 }
 
 const failed = (verdict: number, compileMessage: string): JudgedResult => ({
@@ -55,7 +56,7 @@ export function judgedResult(
     results,
   };
   try {
-    const score = computeScore(rules.scoreMode, rules.scoreGroups, results);
+    const score = computeScore(rules.scoreMode, rules.subtasks, results);
     return { ...usage, verdict: overallVerdict(results), score };
   } catch (error) {
     if (!(error instanceof ScoreError)) throw error;
