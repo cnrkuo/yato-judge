@@ -9,6 +9,8 @@
  */
 import { TZDate } from '@date-fns/tz';
 import { addDays, addHours, addYears, format, startOfHour } from 'date-fns';
+import { m } from '~/paraglide/messages';
+import { getLocale } from '~/paraglide/runtime';
 
 const LOCAL_INPUT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/;
 
@@ -24,7 +26,7 @@ export type LocalTime = { ok: true; iso: string } | { ok: false; error: string }
  */
 export function parseLocalInput(value: string, timeZone: string): LocalTime {
   const match = LOCAL_INPUT.exec(value);
-  if (!match) return { ok: false, error: 'Enter a date and a time' };
+  if (!match) return { ok: false, error: m.time_invalid_input() };
   const [y, mo, d, h, mi, s] = match.slice(1).map((part) => Number(part ?? 0)) as [
     number,
     number,
@@ -35,7 +37,7 @@ export function parseLocalInput(value: string, timeZone: string): LocalTime {
   ];
   const calendar = new Date(Date.UTC(y, mo - 1, d, h, mi, s));
   if (calendar.getUTCMonth() !== mo - 1 || calendar.getUTCDate() !== d || calendar.getUTCHours() !== h) {
-    return { ok: false, error: `${value.replace('T', ' ')} is not a valid date and time` };
+    return { ok: false, error: m.time_invalid_value({ value: value.replace('T', ' ') }) };
   }
   const zoned = TZDate.tz(timeZone, y, mo - 1, d, h, mi, s);
   // TZDate moves a skipped wall time forward; reading it back shows that.
@@ -43,7 +45,7 @@ export function parseLocalInput(value: string, timeZone: string): LocalTime {
   if (format(zoned, "yyyy-MM-dd'T'HH:mm:ss") !== written) {
     return {
       ok: false,
-      error: `${value.replace('T', ' ')} does not exist in ${timeZone}: the clocks skip it when daylight-saving time starts`,
+      error: m.time_skipped({ value: value.replace('T', ' '), timeZone }),
     };
   }
   return { ok: true, iso: toUtcIso(zoned) };
@@ -53,13 +55,22 @@ export function parseLocalInput(value: string, timeZone: string): LocalTime {
 export const isoToLocalInput = (iso: string, timeZone: string) =>
   format(new TZDate(iso, timeZone), "yyyy-MM-dd'T'HH:mm");
 
-/** `2026-11-12 17:30:05` in `timeZone`. */
-export const formatDateTime = (iso: string, timeZone: string) =>
-  format(new TZDate(iso, timeZone), 'yyyy-MM-dd HH:mm:ss');
+const DATE_TIME = { year: 'numeric', month: '2-digit', day: '2-digit', hourCycle: 'h23' } as const;
 
-/** `2026-11-23 12:00` in `timeZone`: to the minute, for schedules. */
-export const formatDateTimeMinutes = (iso: string, timeZone: string) =>
-  format(new TZDate(iso, timeZone), 'yyyy-MM-dd HH:mm');
+/** The instant in `timeZone`, in the interface language. */
+const formatZoned = (iso: string, timeZone: string, options: Intl.DateTimeFormatOptions): string =>
+  new Intl.DateTimeFormat(getLocale(), { timeZone, ...DATE_TIME, ...options }).format(new Date(iso));
+
+/** A date and time to the second, in `timeZone`. */
+export const formatDateTime = (iso: string, timeZone: string): string =>
+  formatZoned(iso, timeZone, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+/** A date and time to the minute, in `timeZone`: for schedules. */
+export const formatDateTimeMinutes = (iso: string, timeZone: string): string =>
+  formatZoned(iso, timeZone, { hour: '2-digit', minute: '2-digit' });
+
+/** A number as the interface language writes it: 1 234, 12,345. */
+export const formatNumber = (value: number): string => new Intl.NumberFormat(getLocale()).format(value);
 
 /** The zone's offset at that instant: `UTC+08:00`, `UTC−05:00`, or `UTC`. */
 export function formatOffset(iso: string, timeZone: string): string {
@@ -96,17 +107,22 @@ export function formatElapsed(totalSeconds: number, withSeconds = false): string
 
 /** A short wait in its largest whole unit: "45 s", "90 s", "2 min", "1 h". */
 export function formatSeconds(seconds: number): string {
-  if (seconds > 0 && seconds % 3600 === 0) return `${seconds / 3600} h`;
-  if (seconds > 0 && seconds % 60 === 0) return `${seconds / 60} min`;
-  return `${seconds} s`;
+  if (seconds > 0 && seconds % 3600 === 0) return m.time_hours({ count: formatNumber(seconds / 3600) });
+  if (seconds > 0 && seconds % 60 === 0) return m.time_minutes({ count: formatNumber(seconds / 60) });
+  return m.time_seconds({ count: formatNumber(seconds) });
 }
 
+/** A span in its significant units, each in the plural form its count takes: "2 days 1 minute". */
 export function formatDuration(totalSeconds: number): string {
   const seconds = Math.max(0, Math.round(totalSeconds));
   const days = Math.floor(seconds / 86400);
   const hours = Math.floor((seconds % 86400) / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
-  return [days ? `${days}d` : '', hours ? `${hours}h` : '', minutes || (!days && !hours) ? `${minutes}m` : '']
+  return [
+    days ? m.time_days({ count: formatNumber(days) }) : '',
+    hours ? m.time_hours_long({ count: formatNumber(hours) }) : '',
+    minutes || (!days && !hours) ? m.time_minutes_long({ count: formatNumber(minutes) }) : '',
+  ]
     .filter(Boolean)
     .join(' ');
 }

@@ -69,7 +69,7 @@ describe('contest list page', () => {
     const cells = within(row)
       .getAllByRole('cell')
       .map((cell) => cell.textContent);
-    expect(cells.slice(3, 5)).toEqual(['3h', rules]);
+    expect(cells.slice(3, 5)).toEqual(['3 hours', rules]);
   });
 });
 

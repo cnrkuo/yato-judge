@@ -1,6 +1,8 @@
 import { CODE_MAX_LENGTH, LANGUAGE_LABEL, LANGUAGES, Language, languageName } from '@yato/contract';
 import type { ChangeEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
+import { formatNumber } from '~/lib/time';
+import { m } from '~/paraglide/messages';
 import { code as css, css as kit } from './classes';
 import type { CodeEditor, EditorLanguage } from './code-editor.client';
 
@@ -26,7 +28,7 @@ export function LanguageSelect({
       className={`${kit.select} ${kit.inputWidth.auto}`}
       name="language"
       defaultValue={languages.includes(defaultValue) ? defaultValue : languages[0]}
-      aria-label="Language">
+      aria-label={m.ui_language()}>
       {languages.map((language) => (
         <option key={language} value={language}>
           {LANGUAGE_LABEL[language]}
@@ -169,13 +171,11 @@ function EditorInput({
       </div>
       {/* Always there, so screen readers announce it when it fills. */}
       <output className={atLimit ? `d-block ${kit.fieldHint}` : undefined}>
-        {atLimit &&
-          maxLength !== undefined &&
-          `Only the first ${maxLength.toLocaleString('en-US')} characters were kept.`}
+        {atLimit && maxLength !== undefined && m.ui_characters_kept({ count: formatNumber(maxLength) })}
       </output>
       {fromFile && (
         <label className={css.fileLink}>
-          or load it from a file
+          {m.ui_load_from_file()}
           <input type="file" className={kit.srOnly} onChange={loadFile} />
         </label>
       )}
@@ -191,11 +191,11 @@ function EditorInput({
  */
 export function CodeInput({
   name = 'code',
-  label = 'Source code',
+  label = m.ui_source_code(),
   maxLength = CODE_MAX_LENGTH,
   rows = 16,
   defaultValue,
-  placeholder = 'Paste your source code here',
+  placeholder = m.ui_code_placeholder(),
   required = true,
   language,
 }: {

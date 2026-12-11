@@ -7,9 +7,12 @@
  */
 import type { CompilerOptions } from '@inlang/paraglide-js';
 
-export const paraglide: Pick<CompilerOptions, 'project' | 'outdir' | 'strategy' | 'cookieName'> = {
-  project: './project.inlang',
-  outdir: './app/paraglide',
-  strategy: ['custom-page', 'cookie', 'custom-browser', 'baseLocale'],
-  cookieName: 'yato_locale',
-};
+export const paraglide: Pick<CompilerOptions, 'project' | 'outdir' | 'strategy' | 'cookieName' | 'emitTsDeclarations'> =
+  {
+    project: './project.inlang',
+    outdir: './app/paraglide',
+    strategy: ['custom-page', 'cookie', 'custom-browser', 'baseLocale'],
+    cookieName: 'yato_locale',
+    // Typed message functions and runtime, for typecheck and the editors.
+    emitTsDeclarations: true,
+  };

@@ -1,8 +1,252 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
+  "nav_main": "Main",
+  "nav_problems": "Problems",
+  "nav_submissions": "Submissions",
+  "nav_contests": "Contests",
+  "nav_scoreboards": "Scoreboards",
+  "nav_admin": "Admin",
+  "nav_settings": "Settings",
+  "nav_log_out": "Log out",
+  "nav_login": "Log in",
+  "nav_register": "Register",
+  "nav_scoreboard": "Scoreboard",
+  "nav_my_submissions": "My submissions",
+  "nav_contest": "Contest: {title}",
+  "ui_title": "Title",
+  "ui_columns": "Columns",
+  "ui_show_columns": "Show columns",
+  "ui_pagination": "Pagination",
+  "ui_rows_per_page": "Rows per page",
+  "ui_per_page": "{count} per page",
+  "ui_previous": "← Previous",
+  "ui_next": "Next →",
+  "ui_page_of": "Page {page} of {pages}",
+  "ui_rows_of": "{first}–{last} of {total}",
+  "ui_language": "Language",
+  "ui_source_code": "Source code",
+  "ui_code_placeholder": "Paste your source code here",
+  "ui_load_from_file": "or load it from a file",
+  "ui_characters_kept": "Only the first {count} characters were kept.",
+  "ui_pdf_failed": "The PDF could not be shown here.",
+  "ui_pdf_open": "Open the PDF",
+  "ui_cancel": "Cancel",
+  "ui_any": "Any",
+  "ui_none": "None",
+  "ui_not_found": "Not found",
+  "ui_times_in_zone": "Times are in {timeZone}.",
+  "ui_phase_running": "Running",
+  "ui_phase_upcoming": "Upcoming",
+  "ui_phase_ended": "Ended",
+  "ui_parse_start": "Start: {message}",
+  "ui_parse_end": "End: {message}",
+  "verdict_q": "In Queue",
+  "verdict_judging": "Judging",
+  "verdict_ac": "Accepted",
+  "verdict_pe": "Presentation Error",
+  "verdict_wa": "Wrong Answer",
+  "verdict_ole": "Output Limit Exceeded",
+  "verdict_re": "Runtime Error",
+  "verdict_tle": "Time Limit Exceeded",
+  "verdict_mle": "Memory Limit Exceeded",
+  "verdict_rf": "Restricted Function",
+  "verdict_ce": "Compile Error",
+  "verdict_je": "Judge Error",
+  "verdict_se": "Score Error",
+  "time_invalid_input": "Enter a date and a time",
+  "time_invalid_value": "{value} is not a valid date and time",
+  "time_skipped": "{value} does not exist in {timeZone}: the clocks skip it when daylight-saving time starts",
+  "time_seconds": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} s",
+        "countPlural=other": "{count} s"
+      }
+    }
+  ],
+  "time_minutes": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} min",
+        "countPlural=other": "{count} min"
+      }
+    }
+  ],
+  "time_hours": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} h",
+        "countPlural=other": "{count} h"
+      }
+    }
+  ],
+  "time_days": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} day",
+        "countPlural=other": "{count} days"
+      }
+    }
+  ],
+  "time_hours_long": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} hour",
+        "countPlural=other": "{count} hours"
+      }
+    }
+  ],
+  "time_minutes_long": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} minute",
+        "countPlural=other": "{count} minutes"
+      }
+    }
+  ],
+  "problem_solved": "Solved",
+  "problem_tried": "Tried, unsolved",
+  "problem_grid_label": "Problems",
+  "problem_aria_solved": "Problem {id}, solved",
+  "problem_aria_tried": "Problem {id}, tried",
+  "problem_hidden_badge": "hidden",
+  "problem_time_limit": "Time limit",
+  "problem_memory_limit": "Memory limit",
+  "problem_time_limit_ms": "{count} ms",
+  "problem_memory_limit_mb": "{count} MB",
+  "problem_scoring": "Scoring",
+  "problem_scoring_subtasks": "Subtasks",
+  "problem_scoring_per_testcase": "Per testcase",
+  "problem_checker": "Checker",
+  "problem_checker_special": "Special judge",
+  "problem_checker_exact": "Exact match",
+  "problem_checker_standard": "Standard",
+  "problem_visibility": "Visibility",
+  "problem_visibility_hidden": "Hidden",
+  "contest_description": "Description",
+  "contest_description_hint": "Markdown; shown on the contest page to everyone.",
+  "contest_starts": "Starts",
+  "contest_ends": "Ends",
+  "contest_rules": "Rules",
+  "contest_style_icpc": "ICPC — solved count, then penalty time",
+  "contest_style_ioi": "IOI — sum of best scores",
+  "contest_penalty": "Penalty per rejected attempt (minutes)",
+  "contest_penalty_hint": "ICPC only.",
+  "contest_registration": "Registration",
+  "contest_register_open": "Open to every user",
+  "contest_register_password": "Requires the contest password",
+  "contest_register_permit": "Requires approval by an administrator",
+  "contest_register_closed": "Closed — administrators add participants",
+  "contest_password": "Contest password",
+  "contest_password_hint": "Only used with password registration.",
+  "contest_freeze": "Scoreboard freeze (minutes before the end)",
+  "contest_freeze_hint": "0 leaves the board open until the contest ends. A frozen board stays frozen afterwards, and others cannot see results from the frozen period anywhere; set this to 0 to publish the final standings.",
+  "contest_cooldown": "Submission cooldown (seconds)",
+  "contest_cooldown_hint": "How long a participant must wait between two submissions while the contest runs. 0 for no wait; empty for the site's default. Administrators never wait.",
+  "contest_cooldown_default": "Site default",
+  "contest_languages": "Allowed languages",
+  "contest_languages_label": "Languages",
+  "contest_languages_hint": "While the contest runs, participants can submit only in the checked languages, from any page; other submissions do not count on the scoreboard. With every box checked, any language is allowed, including ones added later.",
+  "contest_problems": "Problems",
+  "contest_problems_hint": "One per line, in scoreboard order: {format}, or pick a slot and search above. Participants can read and submit these problems during the contest, even while they are hidden from the public list; once it ends, hidden ones close to them again. Writing one slot on several lines makes variants: each participant gets one, chosen by the last number of their allowed IP address (even and odd for two), so neighbours get different problems. With nothing typed, the search suggests problems sharing tags with this slot's.",
+  "contest_problems_aria": "Problems, one per line",
+  "contest_search_slot": "Slot to add the problem to",
+  "contest_search_label": "Find a problem to add",
+  "contest_search_empty": "Type a title, tag or problem number.",
+  "contest_search_searching": "Searching…",
+  "contest_search_all_listed": "Every match is already in the contest.",
+  "contest_search_none": "No problems match.",
+  "contest_search_no_tag": "No other problems share a tag with {slot}'s. Type to search.",
+  "contest_search_placeholder_similar": "Similar to {slot}, or type a title, tag or number",
+  "contest_search_placeholder": "Title, tag or number",
+  "contest_slot_new": "{slot} (new)",
+  "contest_shared_tags": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} shared tag",
+        "countPlural=other": "{count} shared tags"
+      }
+    }
+  ],
+  "contest_problems_error": "Problems must be written one per line as \"<slot> <problem id> [hidden|readonly]\"",
+  "contest_languages_error": "Allow at least one language",
+  "contest_cooldown_error": "Submission cooldown must be a whole number of seconds from 0 to {max}, or empty for the site's default",
+  "contest_ioi": "IOI",
+  "contest_icpc_penalty": "ICPC, {penalty} penalty",
+  "contest_icpc_no_penalty": "ICPC, no penalty",
+  "contest_cooldown_label": "Cooldown",
+  "contest_freeze_label": "Freeze",
+  "contest_freeze_last": "Last {duration}",
+  "contest_participants": "Participants",
+  "board_announcement": "Announcement",
+  "board_announcement_hint": "Markdown; shown above the table.",
+  "board_count_from": "Count submissions from",
+  "board_until": "Until",
+  "board_until_hint": "Submissions count up to, but not including, this moment.",
+  "board_problems": "Problems",
+  "board_problems_hint": "One per line: \"<problem id> [note]\". Columns appear in this order.",
+  "board_users": "Users",
+  "board_users_hint": "Numeric user ids, separated by spaces, commas or new lines.",
+  "board_allow_join": "Let users add themselves to this scoreboard",
+  "board_users_error": "Users must be listed by their numeric id",
+  "board_problems_error": "Problems must be written one per line as \"<problem id> [note]\"",
+  "admin_import_needs_fields": "needs a username, an e-mail and a password, separated by commas",
+  "admin_import_username": "the username must be 2–30 lowercase letters, digits, dots and underscores",
+  "admin_import_email": "the e-mail address is not valid",
+  "admin_import_password": "the password must be 6–128 characters",
   "settings_preferences": "Preferences",
   "settings_language": "Language",
   "settings_language_auto": "Automatic (your browser's language)",
   "settings_language_hint": "The language of this site's menus and pages.",
-  "settings_preferences_saved": "Preferences saved."
+  "settings_preferences_saved": "Preferences saved.",
+  "admin_import_network": "\"{address}\" is not an IP address or network"
 }

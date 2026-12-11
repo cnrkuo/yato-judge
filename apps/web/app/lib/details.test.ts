@@ -17,7 +17,7 @@ describe('contestDetails', () => {
       ['Rules', 'IOI'],
       ['Languages', 'Any'],
       ['Cooldown', '30 s'],
-      ['Freeze', 'Last 1h'],
+      ['Freeze', 'Last 1 hour'],
       ['Participants', '2'],
     ]);
   });
@@ -59,7 +59,7 @@ describe('problemDetails', () => {
 
   it('lists the limits, scoring and checker', () => {
     expect(problemDetails(problem)).toEqual([
-      ['Time limit', '1000 ms'],
+      ['Time limit', '1,000 ms'],
       ['Memory limit', '256 MB'],
       ['Scoring', 'Per testcase'],
       ['Checker', 'Exact match'],

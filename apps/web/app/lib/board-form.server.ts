@@ -1,3 +1,4 @@
+import { m } from '~/paraglide/messages';
 import { SITE_TIMEZONE } from './site.server';
 import { parseLocalInput } from './time';
 
@@ -5,9 +6,9 @@ import { parseLocalInput } from './time';
 export function parseBoardForm(form: FormData) {
   const text = (name: string) => String(form.get(name) ?? '');
   const start = parseLocalInput(text('startAt'), SITE_TIMEZONE);
-  if (!start.ok) return { ok: false as const, error: `Start: ${start.error}` };
+  if (!start.ok) return { ok: false as const, error: m.ui_parse_start({ message: start.error }) };
   const end = parseLocalInput(text('endAt'), SITE_TIMEZONE);
-  if (!end.ok) return { ok: false as const, error: `End: ${end.error}` };
+  if (!end.ok) return { ok: false as const, error: m.ui_parse_end({ message: end.error }) };
   const startAt = start.iso;
   const endAt = end.iso;
 
@@ -17,7 +18,7 @@ export function parseBoardForm(form: FormData) {
     .filter(Boolean)
     .map(Number);
   if (userIds.some((id) => !Number.isInteger(id) || id <= 0)) {
-    return { ok: false as const, error: 'Users must be listed by their numeric id' };
+    return { ok: false as const, error: m.board_users_error() };
   }
 
   // Problems: one per line, `<problem id> [note]`.
@@ -29,7 +30,7 @@ export function parseBoardForm(form: FormData) {
     const [id = '', ...note] = line.split(/\s+/);
     const problemId = Number(id);
     if (!Number.isInteger(problemId) || problemId <= 0) {
-      return { ok: false as const, error: 'Problems must be written one per line as "<problem id> [note]"' };
+      return { ok: false as const, error: m.board_problems_error() };
     }
     problems.push({ problemId, note: note.join(' ').slice(0, 100) });
   }

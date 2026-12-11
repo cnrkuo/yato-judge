@@ -1,4 +1,5 @@
 import { AdminUsernameSchema, accepts, EmailSchema, PasswordSchema, parseNetwork } from '@yato/contract';
+import { m } from '~/paraglide/messages';
 
 /**
  * The admin page's bulk import, one user per line:
@@ -64,7 +65,7 @@ export function parseImport(text: string): { users: ImportLine[]; errors: { line
     first = false;
     if (header) return;
     if (fields.length < 3 || !fields[0] || !fields[1] || !fields[2]) {
-      errors.push({ line, message: 'needs a username, an e-mail and a password, separated by commas' });
+      errors.push({ line, message: m.admin_import_needs_fields() });
       return;
     }
     const [username = '', email = ''] = fields;
@@ -75,7 +76,7 @@ export function parseImport(text: string): { users: ImportLine[]; errors: { line
     for (const address of addresses) {
       const network = parseNetwork(address);
       if (!network) {
-        errors.push({ line, message: `"${address}" is not an IP address or network` });
+        errors.push({ line, message: m.admin_import_network({ address }) });
         return;
       }
       if (!allowedNetworks.includes(network.cidr)) allowedNetworks.push(network.cidr);
@@ -92,10 +93,10 @@ export function parseImport(text: string): { users: ImportLine[]; errors: { line
 export function checkImport(users: readonly ImportLine[]): { line: number; message: string }[] {
   return users.flatMap(({ line, username, email, password }) => {
     if (!accepts(AdminUsernameSchema, username)) {
-      return [{ line, message: 'the username must be 2–30 lowercase letters, digits, dots and underscores' }];
+      return [{ line, message: m.admin_import_username() }];
     }
-    if (!accepts(EmailSchema, email)) return [{ line, message: 'the e-mail address is not valid' }];
-    if (!accepts(PasswordSchema, password)) return [{ line, message: 'the password must be 6–128 characters' }];
+    if (!accepts(EmailSchema, email)) return [{ line, message: m.admin_import_email() }];
+    if (!accepts(PasswordSchema, password)) return [{ line, message: m.admin_import_password() }];
     return [];
   });
 }

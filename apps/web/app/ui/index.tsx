@@ -2,7 +2,7 @@
  * The UI kit. Pages are composed from these components and write no class
  * names of their own; the Bootstrap classes behind them live in classes.ts.
  */
-import { ContestPhase, VERDICT_LABEL, VERDICT_SHORT, Verdict } from '@yato/contract';
+import { ContestPhase, VERDICT_SHORT, Verdict } from '@yato/contract';
 import {
   type ButtonHTMLAttributes,
   type ComponentProps,
@@ -12,8 +12,10 @@ import {
   type ReactNode,
 } from 'react';
 import { Link, useRouteLoaderData } from 'react-router';
+import { verdictLabel } from '~/lib/labels';
 import { userPath } from '~/lib/params';
 import { formatDateTime, formatDateTimeMinutes, formatOffset } from '~/lib/time';
+import { m } from '~/paraglide/messages';
 import type { loader as rootLoader } from '~/root';
 import { type ButtonVariant, css, type Tone, type VerdictKind } from './classes';
 import { Tip } from './overlays';
@@ -311,7 +313,7 @@ export const verdictKind = (verdict: Verdict): VerdictKind => VERDICT_KIND[verdi
 export function VerdictBadge({ verdict, long = false }: { verdict: Verdict; long?: boolean }) {
   const tone = cx(css.verdictText[verdictKind(verdict)], css.nowrap);
   const short = (
-    <Tip label={VERDICT_LABEL[verdict]}>
+    <Tip label={verdictLabel(verdict)}>
       <span className={long ? cx(tone, css.narrowOnly) : tone}>{VERDICT_SHORT[verdict]}</span>
     </Tip>
   );
@@ -319,16 +321,16 @@ export function VerdictBadge({ verdict, long = false }: { verdict: Verdict; long
   // The name may wrap: even on a wide screen it can be wider than a tile.
   return (
     <>
-      <span className={cx(css.verdictText[verdictKind(verdict)], css.wideOnly)}>{VERDICT_LABEL[verdict]}</span>
+      <span className={cx(css.verdictText[verdictKind(verdict)], css.wideOnly)}>{verdictLabel(verdict)}</span>
       {short}
     </>
   );
 }
 
 export function PhaseBadge({ phase }: { phase: ContestPhase }) {
-  if (phase === ContestPhase.RUNNING) return <Badge tone="success">Running</Badge>;
-  if (phase === ContestPhase.PREPARING) return <Badge tone="primary">Upcoming</Badge>;
-  return <Badge>Ended</Badge>;
+  if (phase === ContestPhase.RUNNING) return <Badge tone="success">{m.ui_phase_running()}</Badge>;
+  if (phase === ContestPhase.PREPARING) return <Badge tone="primary">{m.ui_phase_upcoming()}</Badge>;
+  return <Badge>{m.ui_phase_ended()}</Badge>;
 }
 
 /** A row of headline numbers. */

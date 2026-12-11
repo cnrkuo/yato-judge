@@ -1,6 +1,7 @@
 import { ContestProblemState, ContestStyle, LANGUAGES, RegisterType, SUBMIT_COOLDOWN_MAX_SEC } from '@yato/contract';
+import { m } from '~/paraglide/messages';
 import { SITE_TIMEZONE } from './site.server';
-import { parseLocalInput } from './time';
+import { formatNumber, parseLocalInput } from './time';
 
 const STATE_WORDS: Record<string, ContestProblemState> = {
   normal: ContestProblemState.NORMAL,
@@ -31,9 +32,9 @@ function parseProblems(text: string) {
 export function parseContestForm(form: FormData) {
   const text = (name: string) => String(form.get(name) ?? '');
   const start = parseLocalInput(text('startAt'), SITE_TIMEZONE);
-  if (!start.ok) return { ok: false as const, error: `Start: ${start.error}` };
+  if (!start.ok) return { ok: false as const, error: m.ui_parse_start({ message: start.error }) };
   const end = parseLocalInput(text('endAt'), SITE_TIMEZONE);
-  if (!end.ok) return { ok: false as const, error: `End: ${end.error}` };
+  if (!end.ok) return { ok: false as const, error: m.ui_parse_end({ message: end.error }) };
   const startAt = start.iso;
   const endAt = end.iso;
 
@@ -41,14 +42,14 @@ export function parseContestForm(form: FormData) {
   if (!problems) {
     return {
       ok: false as const,
-      error: 'Problems must be written one per line as "<slot> <problem id> [hidden|readonly]"',
+      error: m.contest_problems_error(),
     };
   }
   // One checkbox per language. Every one checked means any language, so
   // that new judge languages are allowed as well.
   const checked = form.getAll('languages');
   const languages = LANGUAGES.filter((language) => checked.includes(language));
-  if (languages.length === 0) return { ok: false as const, error: 'Allow at least one language' };
+  if (languages.length === 0) return { ok: false as const, error: m.contest_languages_error() };
 
   // Empty keeps the site's default; otherwise whole seconds.
   const cooldown = text('submitCooldownSec').trim();
@@ -59,7 +60,7 @@ export function parseContestForm(form: FormData) {
   ) {
     return {
       ok: false as const,
-      error: `Submission cooldown must be a whole number of seconds from 0 to ${SUBMIT_COOLDOWN_MAX_SEC}, or empty for the site's default`,
+      error: m.contest_cooldown_error({ max: formatNumber(SUBMIT_COOLDOWN_MAX_SEC) }),
     };
   }
 

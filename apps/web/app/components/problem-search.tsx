@@ -3,6 +3,8 @@ import { AccessLevel } from '@yato/contract';
 import { useEffect, useState } from 'react';
 import { nextSlot, readSlots, slotName } from '~/lib/contest-problems';
 import { type api, orpc } from '~/lib/orpc';
+import { formatNumber } from '~/lib/time';
+import { m } from '~/paraglide/messages';
 import { Badge, Cluster, Control, css, Muted } from '~/ui';
 import { Combobox } from '~/ui/overlays';
 
@@ -48,14 +50,14 @@ export function ProblemSearch({ text, onAdd }: { text: string; onAdd: (slot: str
   const items = input ? (result.data ?? []).filter(({ id }) => !listed.has(id)) : [];
 
   const empty = !input
-    ? 'Type a title, tag or problem number.'
+    ? m.contest_search_empty()
     : result.isPending
-      ? 'Searching…'
+      ? m.contest_search_searching()
       : query
         ? (result.data?.length ?? 0) > 0
-          ? 'Every match is already in the contest.'
-          : 'No problems match.'
-        : `No other problems share a tag with ${slotName(slot)}'s. Type to search.`;
+          ? m.contest_search_all_listed()
+          : m.contest_search_none()
+        : m.contest_search_no_tag({ slot: slotName(slot) });
 
   return (
     <Cluster>
@@ -64,20 +66,22 @@ export function ProblemSearch({ text, onAdd }: { text: string; onAdd: (slot: str
           className={css.inputWidth.auto}
           value={slot}
           onChange={(event) => setChosen(event.target.value)}
-          aria-label="Slot to add the problem to">
+          aria-label={m.contest_search_slot()}>
           {slots.map((entry) => (
             <option key={entry.slot} value={entry.slot}>
               {slotName(entry.slot)}
             </option>
           ))}
-          {free && <option value={free}>{slotName(free)} (new)</option>}
+          {free && <option value={free}>{m.contest_slot_new({ slot: slotName(free) })}</option>}
         </select>
       </Control>
       <div className={css.grow}>
         <Combobox<Found>
-          label="Find a problem to add"
+          label={m.contest_search_label()}
           placeholder={
-            like.length > 0 ? `Similar to ${slotName(slot)}, or type a title, tag or number` : 'Title, tag or number'
+            like.length > 0
+              ? m.contest_search_placeholder_similar({ slot: slotName(slot) })
+              : m.contest_search_placeholder()
           }
           items={items}
           itemKey={(problem) => problem.id}
@@ -86,16 +90,14 @@ export function ProblemSearch({ text, onAdd }: { text: string; onAdd: (slot: str
             <Cluster gap="xs">
               <Muted>#{problem.id}</Muted>
               <span>{problem.title}</span>
-              {problem.contentAccess !== AccessLevel.OPEN && <Badge>hidden</Badge>}
+              {problem.contentAccess !== AccessLevel.OPEN && <Badge>{m.problem_hidden_badge()}</Badge>}
               {problem.tags.map((tag) => (
                 <Badge key={tag} tone="info">
                   {tag}
                 </Badge>
               ))}
               {problem.shared > 0 && (
-                <Muted small>
-                  {problem.shared} shared tag{problem.shared === 1 ? '' : 's'}
-                </Muted>
+                <Muted small>{m.contest_shared_tags({ count: formatNumber(problem.shared) })}</Muted>
               )}
             </Cluster>
           )}

@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { m } from '~/paraglide/messages';
 import { ButtonLink, Card, Cluster, css, useRoot } from '~/ui';
 
 /** The contest a page belongs to, as `contestNav()` in `lib/contest-nav.server.ts` finds it. */
@@ -21,7 +22,7 @@ export const inContest = (contest: { id: number } | null | undefined) => (contes
 export function ContestNav({ contest, current }: { contest: ContestNavData; current?: number }) {
   const { user } = useRoot();
   return (
-    <nav aria-label={`Contest: ${contest.title}`} className={css.contextBar}>
+    <nav aria-label={m.nav_contest({ title: contest.title })} className={css.contextBar}>
       <Card>
         <Cluster justify="between">
           <Cluster gap="sm">
@@ -40,12 +41,12 @@ export function ContestNav({ contest, current }: { contest: ContestNavData; curr
           <Cluster gap="sm">
             {contest.scoreboard && (
               <ButtonLink size="sm" to={`/contests/${contest.id}/scoreboard`}>
-                Scoreboard
+                {m.nav_scoreboard()}
               </ButtonLink>
             )}
             {user && (
               <ButtonLink size="sm" to={`/submissions?contest=${contest.id}&user=${encodeURIComponent(user.username)}`}>
-                My submissions
+                {m.nav_my_submissions()}
               </ButtonLink>
             )}
           </Cluster>
