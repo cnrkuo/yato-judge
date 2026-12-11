@@ -1,4 +1,28 @@
+import { type, type Type } from 'arktype';
 import { Verdict } from './enums.js';
+
+/** A subtask in a problem's package or editor: named, worth points, and selecting testcases by pattern. */
+export const SubtaskSchema = type({
+  name: type('string.trim').to('1 <= string <= 60'),
+  points: 'number >= 0',
+  testcases: 'string[]',
+});
+
+/** Subtasks whose names are unique within the problem. */
+export const SubtasksSchema = SubtaskSchema.array().narrow(
+  (subtasks, ctx) =>
+    new Set(subtasks.map((subtask) => subtask.name)).size === subtasks.length ||
+    ctx.mustBe('subtasks with unique names'),
+) as unknown as Type<{ name: string; points: number; testcases: string[] }[]>;
+
+/** A subtask once its patterns name concrete testcases. */
+export const ResolvedSubtaskSchema = type({
+  name: 'string',
+  points: 'number',
+  /** Zero-based testcase ordinals, ascending and without duplicates. */
+  ordinals: 'number.integer[]',
+});
+export type ResolvedSubtask = typeof ResolvedSubtaskSchema.infer;
 
 /** One subtask of a problem: a run of consecutive testcases judged together. */
 export interface SubtaskRow {
