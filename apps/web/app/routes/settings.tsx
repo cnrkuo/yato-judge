@@ -1,6 +1,9 @@
-import { INTRODUCTION_MAX_LENGTH } from '@yato/contract';
+import { INTRODUCTION_MAX_LENGTH, LOCALES, type LocalePreference } from '@yato/contract';
 import { Form, redirect } from 'react-router';
 import { api, load, submit } from '~/lib/api.server';
+import { LOCALE_NAMES } from '~/lib/locale';
+import { localeCookie } from '~/lib/locale.server';
+import { m } from '~/paraglide/messages';
 import { Button, Card, Field, Fieldset, Measure, Notice, Stack } from '~/ui';
 import { MarkdownInput } from '~/ui/code';
 import type { Route } from './+types/settings';
@@ -8,12 +11,21 @@ import type { Route } from './+types/settings';
 export async function loader({ request }: Route.LoaderArgs) {
   const me = await load(request, (o) => api.auth.me(undefined, o));
   if (!me) throw redirect('/login?next=/settings');
-  return { me, profile: await load(request, (o) => api.user.get({ username: me.username }, o)) };
+  const saved = new URL(request.url).searchParams.get('saved') === 'preferences';
+  return { me, saved, profile: await load(request, (o) => api.user.get({ username: me.username }, o)) };
 }
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
   const text = (name: string) => String(form.get(name) ?? '').trim();
+
+  if (form.get('intent') === 'preferences') {
+    const locale = text('locale') as LocalePreference;
+    const result = await submit(request, (o) => api.user.updateProfile({ locale }, o));
+    if (!result.ok) return { intent: 'preferences', ...result };
+    // Reloaded as a document, so the whole page comes back in the new language.
+    return redirect('/settings?saved=preferences', { headers: { 'Set-Cookie': localeCookie(result.data.locale) } });
+  }
 
   if (form.get('intent') === 'password') {
     if (form.get('newPassword') !== form.get('repeat')) {
@@ -51,6 +63,28 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
     <Measure size="page">
       <Stack gap="lg">
         <h1>Settings</h1>
+        <Card title={m.settings_preferences()}>
+          <Form method="post" reloadDocument>
+            <Stack>
+              <input type="hidden" name="intent" value="preferences" />
+              {actionData?.intent === 'preferences' && <Notice result={actionData} />}
+              {loaderData.saved && <Notice result={{ ok: true, message: m.settings_preferences_saved() }} />}
+              <Field label={m.settings_language()} hint={m.settings_language_hint()}>
+                <select name="locale" defaultValue={me.locale}>
+                  <option value="auto">{m.settings_language_auto()}</option>
+                  {LOCALES.map((locale) => (
+                    <option key={locale} value={locale}>
+                      {LOCALE_NAMES[locale]}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <div>
+                <Button variant="secondary">Save preferences</Button>
+              </div>
+            </Stack>
+          </Form>
+        </Card>
         <Card title="Profile">
           <Form method="post">
             <Stack>

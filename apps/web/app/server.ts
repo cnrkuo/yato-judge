@@ -8,6 +8,7 @@ import { createHonoServer } from 'react-router-hono-server/node';
 import { api, as } from './lib/api.server';
 import { limitRequestBodies } from './lib/body-limit.server';
 import { clientAddress, trusted, withClientAddress } from './lib/client-address.server';
+import { withLocale } from './lib/locale.server';
 import { securityHeaders } from './lib/security-headers.server';
 
 const MiB = 1024 * 1024;
@@ -32,6 +33,8 @@ export default await createHonoServer({
     server.use((c, next) =>
       withClientAddress(clientAddress(getConnInfo(c).remote.address, c.req.header('X-Forwarded-For')), next),
     );
+    // Each request is served in one language, chosen by the user or the browser.
+    server.use((c, next) => withLocale(c.req.raw, next));
     // Around everything after it, so every page, file and redirect gets the
     // security headers.
     server.use(securityHeaders());

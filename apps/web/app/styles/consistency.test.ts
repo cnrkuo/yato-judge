@@ -73,6 +73,11 @@ describe('interface consistency', () => {
     expect(offenders(sources, /fonts\.(googleapis|gstatic)\.com|use\.typekit|fonts\.bunny/)).toEqual([]);
   });
 
+  it('falls back to the system fonts for Traditional Chinese', () => {
+    const stack = /--bs-font-sans-serif:\s*([^;]+);/.exec(read(join(appDir, 'styles/app.css')))?.[1] ?? '';
+    for (const font of ['"Noto Sans TC"', '"PingFang TC"', '"Microsoft JhengHei"']) expect(stack).toContain(font);
+  });
+
   it('keeps corners nearly square (at most 3 px)', () => {
     const radii = [...read(join(appDir, 'styles/app.css')).matchAll(/--bs-border-radius(?:-\w+)?:\s*([\d.]+)rem/g)].map(
       (m) => Number(m[1]),

@@ -1,5 +1,6 @@
 import { ORPCError } from '@orpc/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { localeCookie } from '~/lib/locale.server';
 import { getToken, startSession } from '~/lib/session.server';
 import { action, loader } from './login';
 
@@ -50,7 +51,7 @@ describe('login loader', () => {
 
 describe('login action', () => {
   it('starts a session with the new token and goes on to the destination', async () => {
-    api.auth.login.mockResolvedValue({ token: 'fresh' });
+    api.auth.login.mockResolvedValue({ token: 'fresh', user: { locale: 'auto' } });
     const response = (await logIn({ identifier: 'alice', password: 'pw', next: '/contests' })) as Response;
     const cookie = response.headers.get('Set-Cookie') ?? '';
     expect({
@@ -60,9 +61,15 @@ describe('login action', () => {
   });
 
   it('never redirects off the site, whatever the form says', async () => {
-    api.auth.login.mockResolvedValue({ token: 'fresh' });
+    api.auth.login.mockResolvedValue({ token: 'fresh', user: { locale: 'auto' } });
     const response = (await logIn({ identifier: 'alice', password: 'pw', next: '//evil.example' })) as Response;
     expect(response.headers.get('Location')).toBe('/');
+  });
+
+  it("sets the page's language from the user's choice", async () => {
+    api.auth.login.mockResolvedValue({ token: 'fresh', user: { locale: 'zh-TW' } });
+    const response = (await logIn({ identifier: 'alice', password: 'pw', next: '/' })) as Response;
+    expect(response.headers.get('Set-Cookie')).toContain(localeCookie('zh-TW'));
   });
 
   it('shows why the login failed', async () => {

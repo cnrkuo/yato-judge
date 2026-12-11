@@ -5,6 +5,11 @@ if (!secret && process.env.NODE_ENV === 'production') {
   throw new Error('SESSION_SECRET must be set in production');
 }
 
+/** HTTPS-only cookies wherever the site is served over HTTPS, as behind its TLS proxy. */
+export const cookieSecure = process.env.COOKIE_SECURE
+  ? process.env.COOKIE_SECURE === 'true'
+  : process.env.NODE_ENV === 'production';
+
 /**
  * Holds the API bearer token. It is http-only and signed, so page scripts
  * can neither read nor forge it; SameSite=Lax keeps cross-site POSTs out.
@@ -13,7 +18,7 @@ const sessionCookie = createCookie('yato_session', {
   httpOnly: true,
   sameSite: 'lax',
   path: '/',
-  secure: process.env.COOKIE_SECURE ? process.env.COOKIE_SECURE === 'true' : process.env.NODE_ENV === 'production',
+  secure: cookieSecure,
   maxAge: 60 * 60 * 24 * 30,
   secrets: [secret ?? 'dev-only-secret'],
 });

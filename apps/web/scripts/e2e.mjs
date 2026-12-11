@@ -164,6 +164,47 @@ async function judge(page, problemId, { language, code }) {
   return (await page.textContent('[aria-live]')) ?? '';
 }
 
+/**
+ * The language rules: guests follow their browser, and a user's choice
+ * survives the reload and is forgotten at logout, for the next visitor of a
+ * shared computer.
+ */
+async function checkLanguages(page, browser) {
+  const guestContext = await browser.newContext({ locale: 'zh-TW' });
+  const guest = await guestContext.newPage();
+  const hydrationWarnings = [];
+  guest.on('console', (message) => {
+    if (/hydration/i.test(message.text())) hydrationWarnings.push(message.text());
+  });
+  await guest.goto(`${BASE_URL}/`);
+  check((await guest.getAttribute('html', 'lang')) === 'zh-TW', 'a Traditional Chinese browser is served in it');
+  check(
+    hydrationWarnings.length === 0,
+    `the page hydrates in the server's language${hydrationWarnings.length ? `: ${hydrationWarnings.join('; ')}` : ''}`,
+  );
+  await guestContext.close();
+
+  const choose = async (locale) => {
+    await page.goto(`${BASE_URL}/settings`);
+    await page.selectOption('[name=locale]', locale);
+    await Promise.all([page.waitForNavigation(), page.click('button:has-text("Save preferences")')]);
+  };
+
+  await choose('zh-TW');
+  check((await page.getAttribute('html', 'lang')) === 'zh-TW', 'the chosen language renders after the reload');
+  // zh-TW.json has no translations yet, so the words stay English.
+  check(((await page.textContent('main')) ?? '').includes('Preferences'), 'an untranslated message stays English');
+
+  await choose('auto');
+  check((await page.getAttribute('html', 'lang')) === 'en', 'Automatic follows the English browser');
+
+  await choose('zh-TW');
+  await Promise.all([page.waitForNavigation(), page.click('button:has-text("Log out")')]);
+  const cookies = await page.context().cookies();
+  check(!cookies.some((cookie) => cookie.name === 'yato_locale'), 'logging out clears the language cookie');
+  check((await page.getAttribute('html', 'lang')) === 'en', 'the next visitor follows their own browser');
+}
+
 async function main() {
   const browser = await chromium.launch();
   const page = await browser.newPage();
@@ -228,6 +269,8 @@ async function main() {
     await page.goto(`${BASE_URL}/admin`);
     const judges = (await page.locator('table', { hasText: 'Languages' }).textContent()) ?? '';
     check(/Online/.test(judges), 'a judge is online and listed with its languages');
+
+    await checkLanguages(page, browser);
     check(
       pageErrors.length === 0,
       `no script errors in the browser${pageErrors.length ? `: ${pageErrors.join('; ')}` : ''}`,

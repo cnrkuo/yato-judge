@@ -1,7 +1,9 @@
+import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import { reactRouter } from '@react-router/dev/vite';
 import { reactRouterHonoServer } from 'react-router-hono-server/dev';
 import { defineConfig } from 'vite';
 import { viteStaticCopy } from 'vite-plugin-static-copy';
+import { paraglide } from './paraglide.options.ts';
 
 export default defineConfig({
   build: {
@@ -9,6 +11,8 @@ export default defineConfig({
     cssMinify: 'lightningcss',
   },
   plugins: [
+    // Messages (messages/<locale>.json) compile to typed functions in app/paraglide.
+    paraglideVitePlugin(paraglide),
     reactRouter(),
     reactRouterHonoServer(),
     // pdf.js fetches its character maps, standard fonts, wasm decoders and

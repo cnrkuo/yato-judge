@@ -1,5 +1,6 @@
 import { Form, Link, redirect, useNavigation } from 'react-router';
 import { api, as, submit } from '~/lib/api.server';
+import { localeCookie } from '~/lib/locale.server';
 import { getToken, startSession } from '~/lib/session.server';
 import { Button, Card, Field, Measure, Muted, Notice, Stack } from '~/ui';
 import type { Route } from './+types/login';
@@ -27,7 +28,11 @@ export async function action({ request }: Route.ActionArgs) {
     ),
   );
   if (!result.ok) return result;
-  return redirect(safeNext(form.get('next')), { headers: { 'Set-Cookie': await startSession(result.data.token) } });
+  const headers = new Headers();
+  headers.append('Set-Cookie', await startSession(result.data.token));
+  // This computer may have been used in another language: show this user theirs.
+  headers.append('Set-Cookie', localeCookie(result.data.user.locale));
+  return redirect(safeNext(form.get('next')), { headers });
 }
 
 export const meta: Route.MetaFunction = () => [{ title: 'Log in' }];

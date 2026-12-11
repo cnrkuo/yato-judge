@@ -1,0 +1,8 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "settings_preferences": "Preferences",
+  "settings_language": "Language",
+  "settings_language_auto": "Automatic (your browser's language)",
+  "settings_language_hint": "The language of this site's menus and pages.",
+  "settings_preferences_saved": "Preferences saved."
+}

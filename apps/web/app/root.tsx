@@ -2,6 +2,7 @@ import { type DehydratedState, HydrationBoundary, QueryClient, QueryClientProvid
 import { UserLevel } from '@yato/contract';
 import { type ReactNode, useState } from 'react';
 import {
+  data,
   Form,
   isRouteErrorResponse,
   Link,
@@ -16,9 +17,11 @@ import {
 import type { Route } from './+types/root';
 import { api, as } from './lib/api.server';
 import { BUILD } from './lib/build-info.server';
+import { useUserLocale } from './lib/locale.server';
 import { userPath } from './lib/params';
 import { SITE_NAME, SITE_TIMEZONE } from './lib/site.server';
 import { formatOffset } from './lib/time';
+import { getLocale } from './paraglide/runtime';
 import '@fontsource/jetbrains-mono/400.css';
 import '@fontsource/jetbrains-mono/400-italic.css';
 import '@fontsource/jetbrains-mono/600.css';
@@ -30,14 +33,25 @@ import { TooltipProvider } from './ui/overlays';
 
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await api.auth.me(undefined, await as(request));
-  return {
-    user,
-    siteName: SITE_NAME,
-    build: BUILD,
-    timeZone: SITE_TIMEZONE,
-    offset: formatOffset(new Date().toISOString(), SITE_TIMEZONE),
-  };
+  // The user's stored choice corrects the request, and the cookie mirrors it.
+  // biome-ignore lint/correctness/useHookAtTopLevel: not a React hook: it resolves this request's locale.
+  const setCookie = useUserLocale(request, user?.locale ?? 'auto');
+  const headers = new Headers();
+  if (setCookie) headers.append('Set-Cookie', setCookie);
+  return data(
+    {
+      user,
+      siteName: SITE_NAME,
+      build: BUILD,
+      timeZone: SITE_TIMEZONE,
+      offset: formatOffset(new Date().toISOString(), SITE_TIMEZONE),
+    },
+    { headers },
+  );
 }
+
+/** The language cookie a loader corrected reaches the browser. */
+export const headers: Route.HeadersFunction = ({ loaderHeaders }) => loaderHeaders;
 
 export const meta: Route.MetaFunction = ({ loaderData }) => [{ title: loaderData?.siteName ?? 'Online Judge' }];
 
@@ -58,7 +72,7 @@ export const links: Route.LinksFunction = () => [
 export function Layout({ children }: { children: ReactNode }) {
   return (
     // Dark mode only: Bootstrap's dark palette, fixed for every visitor.
-    <html lang="en" data-bs-theme="dark">
+    <html lang={getLocale()} data-bs-theme="dark">
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />

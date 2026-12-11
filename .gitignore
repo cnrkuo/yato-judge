@@ -9,6 +9,8 @@ judge/config.json
 .env
 .env.production
 compose.override.yaml
+# paraglide's compiled input cache
+apps/web/project.inlang/cache/
 
 .vscode/
 .idea/
