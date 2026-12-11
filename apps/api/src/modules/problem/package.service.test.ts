@@ -45,6 +45,7 @@ function harness() {
       scoreMode: ScoreMode.AVERAGE,
       subtasks: [],
       checker: '',
+      interactive: false,
       strictOutput: true,
       ...row,
     });
@@ -219,6 +220,7 @@ describe('PackageService.importPackage', () => {
       manifest: manifest(),
       statement: '',
       checker: '',
+      interactive: false,
       attachments: [
         { name: 'keep.png', data: kept },
         { name: 'new.txt', data: strToU8('new') },
@@ -249,6 +251,7 @@ describe('PackageService.importPackage', () => {
       manifest: manifest(),
       statement: '',
       checker: '',
+      interactive: false,
       attachments: [],
       testcases: [
         { name: 'a', input: strToU8('first input'), output: strToU8('A') },
@@ -270,6 +273,7 @@ describe('PackageService.importPackage', () => {
           manifest: manifest(),
           statement: '',
           checker: '',
+          interactive: false,
           attachments: [],
           testcases: [{ name: 'a', input: strToU8('a'), output: strToU8('A') }],
         }),
@@ -280,7 +284,14 @@ describe('PackageService.importPackage', () => {
 
   it('validates the package before writing anything', async () => {
     const h = harness();
-    const empty = fileOf({ manifest: manifest(), statement: '', checker: '', attachments: [], testcases: [] });
+    const empty = fileOf({
+      manifest: manifest(),
+      statement: '',
+      checker: '',
+      interactive: false,
+      attachments: [],
+      testcases: [],
+    });
     await expect(h.service.importPackage(admin, empty)).rejects.toThrow(
       'The package has no testcases (tests/<name>.in with tests/<name>.ans)',
     );
@@ -294,6 +305,7 @@ describe('PackageService.importPackage', () => {
       manifest: manifest(),
       statement: '',
       checker: '',
+      interactive: false,
       attachments: [{ name: 'figure.png', data: strToU8('png') }],
       testcases: [{ name: 'a', input: strToU8('a'), output: strToU8('A') }],
     };

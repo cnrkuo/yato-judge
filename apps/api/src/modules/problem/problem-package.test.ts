@@ -1,5 +1,5 @@
 import { type ProblemManifest, ProblemManifestSchema } from '@yato/contract';
-import { strToU8, zipSync } from 'fflate';
+import { strToU8, unzipSync, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { parse, stringify } from 'yaml';
 import { type ProblemPackage, readProblemPackage, writeProblemPackage } from './problem-package.js';
@@ -19,6 +19,7 @@ const packageWith = (overrides: Partial<ProblemPackage> = {}): ProblemPackage =>
   manifest: manifest(),
   statement: '',
   checker: '',
+  interactive: false,
   attachments: [],
   testcases: [{ name: 'sample', input: strToU8('1 2'), output: strToU8('3') }],
   ...overrides,
@@ -51,6 +52,42 @@ describe('problem packages', () => {
       ],
     });
     expect(readProblemPackage(writeProblemPackage(pkg), 1e8)).toEqual(pkg);
+  });
+
+  it('reads interactor.cpp as an interactive problem with the source as its checker', () => {
+    const pkg = readProblemPackage(
+      archive({
+        'problem.yaml': stringify(manifest()),
+        'interactor.cpp': 'int main() {}',
+        'tests/1.in': '1',
+        'tests/1.ans': '',
+      }),
+      1e8,
+    );
+    expect(pkg).toMatchObject({ interactive: true, checker: 'int main() {}' });
+  });
+
+  it('refuses a package with both checker.cpp and interactor.cpp', () => {
+    const both = archive({
+      'problem.yaml': stringify(manifest()),
+      'checker.cpp': 'checker',
+      'interactor.cpp': 'interactor',
+      'tests/1.in': '1',
+      'tests/1.ans': '2',
+    });
+    expect(() => readProblemPackage(both, 1e8)).toThrow('A package has either checker.cpp or interactor.cpp, not both');
+  });
+
+  it('writes an interactive problem as interactor.cpp, not checker.cpp', () => {
+    const entries = unzipSync(writeProblemPackage(packageWith({ interactive: true, checker: 'int main() {}' })));
+    expect(new TextDecoder().decode(entries['interactor.cpp'])).toBe('int main() {}');
+    expect(entries['checker.cpp']).toBeUndefined();
+  });
+
+  it('writes a checker as checker.cpp, not interactor.cpp', () => {
+    const entries = unzipSync(writeProblemPackage(packageWith({ checker: 'int main() {}' })));
+    expect(new TextDecoder().decode(entries['checker.cpp'])).toBe('int main() {}');
+    expect(entries['interactor.cpp']).toBeUndefined();
   });
 
   it('reads a package nested in one top-level folder like one at the root', () => {

@@ -331,6 +331,8 @@ export const ProblemSchema = type({
   subtasks: SubtasksSchema,
   /** Whether outputs are judged by the problem's own checker rather than compared. */
   hasChecker: 'boolean',
+  /** Whether the problem is interactive: its checker is an interactor that talks to the program. */
+  interactive: 'boolean',
   /** Without a checker: whether output must match exactly, including spaces and line breaks. */
   strictOutput: 'boolean',
   /**
@@ -364,6 +366,11 @@ export const ProblemUpdateInputSchema = type({
   'scoreMode?': ScoreModeSchema,
   'subtasks?': SubtasksSchema,
   'strictOutput?': 'boolean',
+  /**
+   * Whether the checker source is an interactor, which talks to the program
+   * through its standard streams. An interactive problem needs one.
+   */
+  'interactive?': 'boolean',
   /**
    * C++ source of a checker, normally with testlib.h, to run as
    * `checker <input> <output> <answer>`; empty to compare with the expected

@@ -95,6 +95,8 @@ export const problems = pgTable(
     subtasks: jsonb().$type<{ name: string; points: number; testcases: string[] }[]>().notNull().default([]),
     /** C++ source of the problem's own checker; empty to compare with the expected output. */
     checker: text().notNull().default(''),
+    /** The checker is an interactor, which talks to the program through its standard streams. */
+    interactive: boolean().notNull().default(false),
     /** Without a checker: whether output must match exactly, including spaces and line breaks. */
     strictOutput: boolean().notNull().default(true),
     /** Normalised, sorted tags: an administrators' index for finding similar problems (see `ProblemTagsSchema`). */

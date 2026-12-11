@@ -48,6 +48,7 @@ export function problemDetails(problem: {
   memoryLimitKb: number;
   scoreMode: string;
   hasChecker: boolean;
+  interactive: boolean;
   strictOutput: boolean;
   contentAccess: number;
 }): Fact[] {
@@ -64,11 +65,13 @@ export function problemDetails(problem: {
     // Students need to know whether stray spaces and line breaks count.
     [
       m.problem_checker(),
-      problem.hasChecker
-        ? m.problem_checker_special()
-        : problem.strictOutput
-          ? m.problem_checker_exact()
-          : m.problem_checker_standard(),
+      problem.interactive
+        ? m.problem_checker_interactive()
+        : problem.hasChecker
+          ? m.problem_checker_special()
+          : problem.strictOutput
+            ? m.problem_checker_exact()
+            : m.problem_checker_standard(),
     ],
     ...(problem.contentAccess === AccessLevel.OPEN
       ? []
