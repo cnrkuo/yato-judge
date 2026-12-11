@@ -744,6 +744,19 @@ export const JudgeMachineSchema = type({
 });
 
 /** A judge machine's unit of work. */
+/**
+ * What a judge asks `/judge/fetch` for. `features` are what it can run
+ * besides plain testcases: `interactive` for an interactive problem's
+ * interactor, without which such submissions are never handed out. Features
+ * this API does not know are ignored, not refused, so a newer judge still
+ * fetches from an older API.
+ */
+export const JudgeFetchInputSchema = type({
+  'languages?': LanguageSchema.array().atMostLength(64),
+  'features?': type('0 < string <= 32').array().atMostLength(16),
+  'waitSec?': 'number.integer >= 0',
+});
+
 export const JudgeTaskSchema = type({
   submissionId: 'number.integer',
   problemId: 'number.integer',

@@ -382,7 +382,6 @@ function StatementCard({
                     command: <code>./interactor input /tmp/tout answer</code>,
                     input: <code>input</code>,
                     answer: <code>answer</code>,
-                    output: <code>/tmp/tout</code>,
                     docs: <a href={INTERACTIVE_DOCS}>{m.problem_interactor_docs()}</a>,
                   })
                 : rich((inputs) => m.problem_checker_hint(inputs), {
