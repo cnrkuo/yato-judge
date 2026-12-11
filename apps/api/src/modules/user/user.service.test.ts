@@ -25,6 +25,7 @@ const stored = {
   nickname: null,
   introduction: '> Stay hungry.\n>\n> — Steve Jobs',
   avatarUrl: null,
+  locale: 'auto' as const,
   passwordHash: '',
   createdAt: new Date('2026-01-01T00:00:00Z'),
 };
@@ -120,6 +121,21 @@ describe('UserService.updateProfile', () => {
     const { service: users, patches } = service();
     await users.updateProfile(user, { introduction: 'I like graphs.' });
     expect(patches).toEqual([{ introduction: 'I like graphs.' }]);
+  });
+
+  it('saves the language the user chose and returns it', async () => {
+    const { service: users, patches } = service();
+    const updated = await users.updateProfile(user, { locale: 'zh-TW' });
+    expect(patches).toEqual([{ locale: 'zh-TW' }]);
+    expect(updated.locale).toBe('zh-TW');
+  });
+
+  it('leaves the language alone when only the nickname changes', async () => {
+    const { service: users } = service({
+      update: async (_id: number, patch: UserPatch) => ({ ...stored, locale: 'zh-TW' as const, ...patch }),
+    });
+    const updated = await users.updateProfile(user, { nickname: 'Al' });
+    expect(updated.locale).toBe('zh-TW');
   });
 
   it('never renames: a username sent anyway is ignored, and guests are refused', async () => {

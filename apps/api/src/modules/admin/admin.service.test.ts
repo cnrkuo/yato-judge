@@ -13,11 +13,12 @@ import type { UserRepository } from '../user/user.repository.js';
 import { AdminService } from './admin.service.js';
 import type { SiteSettingsRepository } from './site-settings.repository.js';
 
-const target: { id: number; username: string; email: string; level: number } = {
+const target: { id: number; username: string; email: string; level: number; locale: 'auto' } = {
   id: 50,
   username: 'target',
   email: 'target@example.com',
   level: UserLevel.USER,
+  locale: 'auto',
 };
 
 const HOME = '203.0.113.7';

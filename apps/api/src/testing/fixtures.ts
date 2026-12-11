@@ -12,6 +12,7 @@ export const actor = (id: number, level: UserLevel = UserLevel.USER): Actor => (
   level,
   username: `user${id}`,
   email: `user${id}@example.com`,
+  locale: 'auto',
 });
 
 export const guest = GUEST;

@@ -10,7 +10,10 @@ export type UserRow = typeof users.$inferSelect;
 export type NewUser = Pick<UserRow, 'email' | 'username' | 'passwordHash' | 'level'> &
   Partial<Pick<UserRow, 'allowedNetworks'>>;
 export type UserPatch = Partial<
-  Pick<UserRow, 'username' | 'nickname' | 'introduction' | 'avatarUrl' | 'passwordHash' | 'level' | 'allowedNetworks'>
+  Pick<
+    UserRow,
+    'username' | 'nickname' | 'introduction' | 'avatarUrl' | 'passwordHash' | 'level' | 'allowedNetworks' | 'locale'
+  >
 >;
 
 @Injectable()

@@ -8,6 +8,7 @@ import {
   ContestStyle,
   INTRODUCTION_MAX_LENGTH,
   Language,
+  LOCALE_PREFERENCES,
   RegisterType,
   ScoreMode,
   SUBMIT_COOLDOWN_MAX_SEC,
@@ -35,6 +36,7 @@ export const RegisterTypeSchema = valuesOf(RegisterType);
 export const TeamStateSchema = valuesOf(TeamState);
 export const ContestProblemStateSchema = valuesOf(ContestProblemState);
 export const ContestPhaseSchema = valuesOf(ContestPhase);
+export const LocalePreferenceSchema = type.enumerated(...LOCALE_PREFERENCES);
 
 // ---------------------------------------------------------------- primitives
 
@@ -157,6 +159,7 @@ export const UserRefSchema = type({
 export const SessionUserSchema = UserRefSchema.merge({
   email: 'string',
   level: UserLevelSchema,
+  locale: LocalePreferenceSchema,
 });
 
 export const UserProfileSchema = UserRefSchema.merge({
@@ -180,7 +183,11 @@ export const UserProfileSchema = UserRefSchema.merge({
   },
 });
 
-export const AdminUserSchema = SessionUserSchema.merge({
+export const AdminUserSchema = type({
+  id: 'number.integer',
+  username: 'string',
+  email: 'string',
+  level: UserLevelSchema,
   nickname: 'string | null',
   createdAt: TimestampSchema,
   allowedNetworks: 'string[]',
@@ -209,6 +216,7 @@ export const UpdateProfileInputSchema = type({
   'nickname?': NicknameSchema.or('null'),
   'introduction?': `string <= ${INTRODUCTION_MAX_LENGTH} | null`,
   'avatarUrl?': 'string.url <= 500 | null',
+  'locale?': LocalePreferenceSchema,
 });
 
 /** Administrators editing another user's account, without the old password. */
