@@ -10,9 +10,11 @@ RUN --mount=type=cache,id=yato-pnpm,target=/pnpm/store --mount=type=secret,id=ca
   pnpm install --frozen-lockfile --filter '@yato/web...'
 COPY packages/contract/tsconfig.json packages/contract/
 COPY packages/contract/src packages/contract/src
-COPY apps/web/tsconfig.json apps/web/react-router.config.ts apps/web/vite.config.ts apps/web/
+COPY apps/web/tsconfig.json apps/web/react-router.config.ts apps/web/vite.config.ts apps/web/paraglide.options.ts apps/web/
 COPY apps/web/app apps/web/app
 COPY apps/web/public apps/web/public
+COPY apps/web/project.inlang/settings.json apps/web/project.inlang/settings.json
+COPY apps/web/messages apps/web/messages
 RUN pnpm --filter @yato/contract run build && pnpm --filter @yato/web run build
 RUN --mount=type=cache,id=yato-pnpm,target=/pnpm/store --mount=type=secret,id=ca \
   if [ -s /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi && \

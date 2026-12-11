@@ -166,7 +166,7 @@ export default function App({ loaderData }: Route.ComponentProps) {
                     <NavLink to="/settings" className={navLinkClass}>
                       {m.nav_settings()}
                     </NavLink>
-                    <Form method="post" action="/logout">
+                    <Form method="post" action="/logout" reloadDocument>
                       <Button variant="secondary" size="sm">
                         {m.nav_log_out()}
                       </Button>

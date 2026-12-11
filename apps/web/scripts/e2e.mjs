@@ -199,7 +199,10 @@ async function checkLanguages(page, browser) {
   check((await page.getAttribute('html', 'lang')) === 'en', 'Automatic follows the English browser');
 
   await choose('zh-TW');
-  await Promise.all([page.waitForNavigation(), page.click('button:has-text("Log out")')]);
+  await page.click('button:has-text("Log out")');
+  await page.waitForURL(`${BASE_URL}/`);
+  // The action's data response carries the cookies; wait until it has landed.
+  await page.waitForFunction(() => !document.cookie.includes('yato_locale'));
   const cookies = await page.context().cookies();
   check(!cookies.some((cookie) => cookie.name === 'yato_locale'), 'logging out clears the language cookie');
   check((await page.getAttribute('html', 'lang')) === 'en', 'the next visitor follows their own browser');

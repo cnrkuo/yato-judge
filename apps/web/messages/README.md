@@ -66,7 +66,7 @@ Copy the prompt below into a chat, with the batch you want translated. Review ev
 ```text
 You are translating the user interface of YATO Judge, an online judge used in
 Taiwanese school computer labs, from English into Traditional Chinese as used
-in Taiwan (繁體中文，台灣用語). Use Traditional characters throughout and the
+in Taiwan, written in 繁體中文. Use Traditional characters throughout and the
 vocabulary of Taiwanese students and teachers; avoid Mainland terms.
 
 Input: a JSON object mapping message keys to English strings, or to the

@@ -32,7 +32,7 @@ describe('compareLocale', () => {
       a: [{ declarations: ['input count'], match: { one: '{count} problem', other: '{count} problems' } }],
     };
     const translated = {
-      a: [{ declarations: ['input count'], match: { one: '{cnt} 題', other: '{count} 題' } }],
+      a: [{ declarations: ['input count'], match: { one: '{cnt} item', other: '{count} items' } }],
     };
     expect(compareLocale(english, translated).mismatched).toEqual(['a']);
   });
