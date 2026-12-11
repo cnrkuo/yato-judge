@@ -129,13 +129,16 @@ export class PackageService {
       subtasks: manifest.subtasks,
       strictOutput: manifest.strict_output,
     });
-    await this.problems.update(actor, id, { checker: pkg.checker });
+    // The remaining writes go through the repository: the settings update
+    // above may have made the problem more private, and a peer administrator
+    // who could import it must still be able to finish.
+    await this.repository.update(id, { checker: pkg.checker });
 
     await this.replaceAttachments(id, pkg.attachments);
     await this.replaceTestcases(id, pkg.testcases);
 
-    // Last, so the PDF statement's check finds its attachment already there.
-    await this.problems.update(actor, id, { statementPdf: manifest.statement_pdf });
+    // Last, so the PDF statement's attachment is already there.
+    await this.repository.update(id, { statementPdf: manifest.statement_pdf });
   }
 
   private async replaceAttachments(id: number, attachments: readonly { name: string; data: Uint8Array }[]) {

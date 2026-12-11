@@ -27,6 +27,7 @@ function harness() {
   const testcases = new Map<number, Record<string, unknown>[]>();
   const attachments = new Map<number, { name: string; size: number }[]>();
   const blobs = new Map<string, Uint8Array>();
+  let updateCalls = 0;
 
   const addProblem = (id: number, row: Record<string, unknown> = {}) => {
     problems.set(id, {
@@ -92,6 +93,7 @@ function harness() {
         return { id };
       },
       update: async (_actor: unknown, id: number, patch: Record<string, unknown>) => {
+        updateCalls++;
         problems.set(id, { ...problems.get(id), ...patch });
       },
     }),
@@ -108,6 +110,9 @@ function harness() {
         return true;
       },
       replaceTestcases: async (id: number, rows: Record<string, unknown>[]) => void testcases.set(id, rows),
+      update: async (id: number, patch: Record<string, unknown>) => {
+        problems.set(id, { ...problems.get(id), ...patch });
+      },
     }),
     fake<StorageService>({
       put: async (key: string, data: Uint8Array) => {
@@ -128,6 +133,7 @@ function harness() {
     testcases,
     attachments,
     blobs,
+    updateCalls: () => updateCalls,
     failOn: (key: string) => {
       failingKey = key;
     },
@@ -228,6 +234,8 @@ describe('PackageService.importPackage', () => {
     expect(h.blobs.has(Storage.attachmentKey(2, 'old.txt'))).toBe(false);
     expect(h.blobs.get(Storage.attachmentKey(2, 'keep.png'))).toEqual(kept);
     expect((h.testcases.get(2) ?? []).map((row) => row.name)).toEqual(['z']);
+    // Edit rights are checked once: the rest of the write does not re-check them after the visibility changes.
+    expect(h.updateCalls()).toBe(1);
   });
 
   it('refuses a non-administrator importing without a problem', async () => {
