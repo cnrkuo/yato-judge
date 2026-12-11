@@ -31,16 +31,18 @@ const testcase = { id: 8, ordinal: 0, name: 'sample', inputSize: 4, outputSize: 
 function open({
   testcases = [testcase],
   attachments = [] as { name: string; size: number }[],
+  problemOverrides = {},
   actionData,
   action,
 }: {
   testcases?: (typeof testcase)[];
   attachments?: { name: string; size: number }[];
+  problemOverrides?: Record<string, unknown>;
   actionData?: object;
   action?: ReturnType<typeof formRecorder>['action'];
 } = {}) {
   const props = {
-    loaderData: { problem, testcases, attachments },
+    loaderData: { problem: { ...problem, ...problemOverrides }, testcases, attachments },
     actionData,
   } as unknown as ComponentProps<typeof ProblemEdit>;
   return renderPage(() => <ProblemEdit {...props} />, { action });
@@ -99,5 +101,35 @@ describe('problem editor page', () => {
     });
     await userEvent.click(screen.getByRole('button', { name: 'Delete b.png' }));
     await waitFor(() => expect(posted).toEqual([{ intent: 'detach', name: 'b.png' }]));
+  });
+});
+
+describe('problem editor PDF statement', () => {
+  it('offers to upload a PDF while the statement is Markdown', async () => {
+    await open();
+    expect(screen.getByLabelText('PDF statement')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Use this PDF' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Use the Markdown statement' })).toBeNull();
+  });
+
+  it('names the PDF in use and offers to return to the Markdown', async () => {
+    await open({ problemOverrides: { statementPdf: 's.pdf' } });
+    expect(screen.getByRole('link', { name: 's.pdf' }).getAttribute('href')).toBe('/problems/3/attachments/s.pdf');
+    expect(screen.getByRole('button', { name: 'Use the Markdown statement' })).toBeTruthy();
+    expect(screen.getByText(/Hidden while the PDF statement is in use/)).toBeTruthy();
+  });
+
+  it('wires the upload form to the PDF statement intent', async () => {
+    await open();
+    const form = screen.getByRole('button', { name: 'Use this PDF' }).closest('form');
+    expect(form?.querySelector('input[name=intent]')?.getAttribute('value')).toBe('statement-pdf');
+    expect(form?.querySelector('input[type=file]')?.getAttribute('accept')).toBe('application/pdf,.pdf');
+  });
+
+  it('posts the return to the Markdown statement', async () => {
+    const { posted, action } = formRecorder();
+    await open({ action, problemOverrides: { statementPdf: 's.pdf' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Use the Markdown statement' }));
+    await waitFor(() => expect(posted).toEqual([{ intent: 'statement-markdown' }]));
   });
 });

@@ -105,6 +105,7 @@ export class ProblemService {
       owner: { id: owner.id, username: owner.username },
       title: problem.title,
       content: problem.content,
+      statementPdf: problem.statementPdf,
       contentAccess: problem.contentAccess as AccessLevel,
       tags: isAdmin(actor) ? problem.tags : [],
       submitOpen: problem.submitOpen,
@@ -139,6 +140,12 @@ export class ProblemService {
 
   async update(actor: Actor, id: number, patch: ProblemPatch): Promise<void> {
     const { problem } = await this.editable(actor, id);
+    if (
+      patch.statementPdf &&
+      (!/\.pdf$/i.test(patch.statementPdf) || !(await this.problems.hasAttachment(id, patch.statementPdf)))
+    ) {
+      throw new BadRequestError("The PDF statement must be one of the problem's PDF attachments");
+    }
     const mode = patch.scoreMode ?? problem.scoreMode;
     const groups = patch.scoreGroups ?? problem.scoreGroups;
     if (mode === ScoreMode.GROUP_MIN && groups.length === 0) {

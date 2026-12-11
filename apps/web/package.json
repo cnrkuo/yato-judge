@@ -35,8 +35,10 @@
     "hono": "^4.13.23",
     "isbot": "^5.2.5",
     "monaco-editor": "0.58.0",
+    "pdfjs-dist": "6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-pdf": "11.1.0",
     "react-router": "^8.5.3",
     "react-router-hono-server": "^4.2.0",
     "rehype-sanitize": "^6.0.0",
@@ -67,6 +69,7 @@
     "typescript": "^6.0.3",
     "vfile": "^6.0.3",
     "vite": "^8.4.1",
+    "vite-plugin-static-copy": "4.1.1",
     "vitest": "^5.1.2"
   }
 }

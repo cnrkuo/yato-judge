@@ -272,3 +272,8 @@ export const shell = {
 };
 
 export const prose = 'oj-prose';
+
+export const pdf = {
+  viewer: 'oj-pdf',
+  page: 'oj-pdf-page',
+};

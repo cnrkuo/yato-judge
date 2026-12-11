@@ -39,7 +39,9 @@ export class AttachmentService {
   }
 
   async delete(actor: Actor, problemId: number, name: string): Promise<void> {
-    await this.problemService.editable(actor, problemId);
+    const { problem } = await this.problemService.editable(actor, problemId);
+    // The statement stops pointing at the file first, so a failure later never leaves it pointing at nothing.
+    if (problem.statementPdf === name) await this.problems.update(problemId, { statementPdf: null });
     if (!(await this.problems.deleteAttachment(problemId, name))) throw new NotFoundError('Attachment');
     await this.storage.delete(StorageService.attachmentKey(problemId, name));
   }

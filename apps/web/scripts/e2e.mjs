@@ -36,6 +36,30 @@ const TESTDATA = zipSync({
   '2.ans': strToU8('999999993\n'),
 });
 
+/** A one-page PDF showing `text` in Helvetica, which pdf.js draws with its standard fonts. */
+function minimalPdf(text) {
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 144] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    null, // content stream, below
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ];
+  const stream = `BT /F1 24 Tf 72 72 Td (${text}) Tj ET`;
+  objects[3] = `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`;
+  let body = '%PDF-1.4\n';
+  const offsets = objects.map((object, i) => {
+    const offset = body.length;
+    body += `${i + 1} 0 obj\n${object}\nendobj\n`;
+    return offset;
+  });
+  const xref = body.length;
+  body += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  body += offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('');
+  body += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(body, 'latin1');
+}
+
 const C_SUM =
   '#include <stdio.h>\nint main(void){long long a,b;scanf("%lld %lld",&a,&b);printf("%lld\\n",a+b);return 0;}';
 const CPP_SUM = '#include <iostream>\nint main(){long long a,b;std::cin>>a>>b;std::cout<<a+b<<"\\n";}';
@@ -145,6 +169,15 @@ async function main() {
   const page = await browser.newPage();
   const pageErrors = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
+  // pdf.js loads its worker, character maps, fonts, wasm decoders and ICC
+  // profiles from this site's /pdfjs/; a CJK statement fails without them.
+  const failedPdfjs = [];
+  page.on('response', (response) => {
+    if (response.url().includes('/pdfjs/') && !response.ok()) failedPdfjs.push(response.url());
+  });
+  page.on('requestfailed', (request) => {
+    if (request.url().includes('/pdfjs/')) failedPdfjs.push(request.url());
+  });
   try {
     await signIn(page);
     const problemId = await createProblem(page);
@@ -173,6 +206,24 @@ async function main() {
     await page.waitForSelector('text=Uploaded sample.txt.');
     const download = await page.request.get(`${BASE_URL}/problems/${problemId}/attachments/sample.txt`);
     check(download.ok() && (await download.text()) === '1 2\n', 'attachment uploaded and served');
+
+    await page.setInputFiles('input[aria-label="PDF statement"]', {
+      name: 'statement.pdf',
+      mimeType: 'application/pdf',
+      buffer: minimalPdf('A + B'),
+    });
+    await page.click('button:has-text("Use this PDF")');
+    await page.waitForSelector('text=it is now the statement');
+    check(true, 'PDF statement uploaded and made the statement');
+
+    await page.goto(`${BASE_URL}/problems/${problemId}`);
+    await page.waitForSelector('figure canvas', { timeout: 30_000 });
+    check(true, 'the PDF statement renders on the problem page');
+    check(((await page.textContent('main')) ?? '').includes('Print') === false, 'the Markdown statement is hidden');
+    check(
+      failedPdfjs.length === 0,
+      `every pdf.js resource loaded${failedPdfjs.length ? `: ${failedPdfjs.join('; ')}` : ''}`,
+    );
 
     await page.goto(`${BASE_URL}/admin`);
     const judges = (await page.locator('table', { hasText: 'Languages' }).textContent()) ?? '';
