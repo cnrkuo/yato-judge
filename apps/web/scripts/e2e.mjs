@@ -352,6 +352,30 @@ async function main() {
       `every pdf.js resource loaded${failedPdfjs.length ? `: ${failedPdfjs.join('; ')}` : ''}`,
     );
 
+    // The whole problem as a package, imported as a new problem.
+    const exported = await page.request.get(`${BASE_URL}/problems/${problemId}/package.zip`);
+    check(exported.ok(), 'the problem downloads as a package');
+    await page.goto(`${BASE_URL}/problems/import`);
+    await page.setInputFiles('input[aria-label="Problem package"]', {
+      name: 'problem.zip',
+      mimeType: 'application/zip',
+      buffer: await exported.body(),
+    });
+    await page.click('button:has-text("Import")');
+    await page.waitForURL(/\/problems\/\d+\/edit/);
+    await page.waitForSelector('[name=title]');
+    const importedId = Number(/problems\/(\d+)/.exec(page.url())?.[1]);
+    check(
+      (await page.inputValue('[name=title]')) === 'E2E: sum of two numbers',
+      'the imported package has the same title',
+    );
+    check(
+      ((await page.textContent('main')) ?? '').includes('Testcases (2)'),
+      'the imported package has the same testcases',
+    );
+    const importedOutcome = await judge(page, importedId, { language: 'py3', code: PY_SUM });
+    check(importedOutcome.includes('Accepted'), 'the imported package judges an accepted solution');
+
     await page.goto(`${BASE_URL}/admin`);
     const judges = (await page.locator('table', { hasText: 'Languages' }).textContent()) ?? '';
     check(/Online/.test(judges), 'a judge is online and listed with its languages');

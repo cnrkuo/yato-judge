@@ -166,6 +166,8 @@ ArkType schemas; every one validates at runtime on both sides. A `valuesOf(Enum)
 | `AttachmentSchema` | `{ name, size }` |
 | `AttachmentNameSchema` | `^[a-zA-Z0-9._-]{1,64}$` |
 | `ProblemStatsSchema` | `{ verdicts: [{ verdict, count }], fastest: [{ submissionId, user, timeMs, memoryKb, language }] }` |
+| `ProblemManifestSchema` | `problem.yaml` of a `yato/1` package, after defaults: `{ format, title, tags, time_limit_ms, memory_limit_mb, strict_output, statement_pdf, visibility: { statement, source_code }, submit_open, scoring, subtasks }` |
+| `PACKAGE_FORMAT` / `matchesTestcase(pattern, name)` / `resolveSubtasks(subtasks, testcases)` | `'yato/1'`; literal patterns with `*`; resolved `{ name, points, ordinals }[]` |
 
 ### Submission
 
@@ -267,6 +269,8 @@ Every procedure may raise the shared errors `BAD_REQUEST`, `UNAUTHORIZED`, `FORB
 | `uploadAttachment` | `{ problemId, file: File }` | `AttachmentSchema`; editors |
 | `deleteAttachment` | `{ problemId, name }` | `OkSchema`; editors |
 | `getAttachment` | `{ problemId, name }` | `FileSchema` |
+| `exportPackage` | `{ problemId }` | `FileSchema`; editors; the problem as a `yato/1` zip |
+| `importPackage` | `{ file, problemId? }` | `{ id }`; without `problemId`, administrators create a new problem; with it, editors replace everything |
 
 ### `submission`
 

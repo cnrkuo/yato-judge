@@ -72,6 +72,14 @@ const problem = {
   uploadAttachment: base.input(type({ problemId: s.IdSchema, file: s.FileSchema })).output(s.AttachmentSchema),
   deleteAttachment: base.input(type({ problemId: s.IdSchema, name: s.AttachmentNameSchema })).output(s.OkSchema),
   getAttachment: base.input(type({ problemId: s.IdSchema, name: s.AttachmentNameSchema })).output(s.FileSchema),
+
+  /** The whole problem as a `yato/1` zip package; editors only. */
+  exportPackage: base.input(byProblem).output(s.FileSchema),
+  /**
+   * Replaces everything of an existing problem with a package, or creates a
+   * new problem owned by the caller when `problemId` is absent (admins only).
+   */
+  importPackage: base.input(type({ file: s.FileSchema, 'problemId?': s.IdSchema })).output(type({ id: s.IdSchema })),
 };
 
 const submission = {

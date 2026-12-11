@@ -61,10 +61,11 @@ const Intent = {
   REJUDGE: 'rejudge',
   STATEMENT_PDF: 'statement-pdf',
   STATEMENT_MARKDOWN: 'statement-markdown',
+  REPLACE_PACKAGE: 'replace-package',
 } as const;
 
 /** Each card of the page shows the outcome of the forms inside it. */
-type Section = 'statement' | 'pdf' | 'testdata' | 'attachments' | 'rejudge';
+type Section = 'statement' | 'pdf' | 'testdata' | 'attachments' | 'package' | 'rejudge';
 
 type Feedback = { section: Section } & ({ ok: true; message: string } | { ok: false; error: string });
 
@@ -152,6 +153,11 @@ export async function action({ request, params }: Route.ActionArgs): Promise<Fee
       const result = await submit(request, (o) => api.problem.update({ id: problemId, statementPdf: null }, o));
       return feedback('pdf', result, () => m.problem_markdown_back());
     }
+    case Intent.REPLACE_PACKAGE: {
+      if (!(file instanceof File) || file.size === 0) return failure('package', m.problem_choose_package());
+      const result = await submit(request, (o) => api.problem.importPackage({ file, problemId }, o));
+      return feedback('package', result, () => m.problem_package_replaced());
+    }
     case Intent.REJUDGE: {
       const result = await submit(request, (o) => api.submission.rejudgeProblem({ problemId }, o));
       return feedback('rejudge', result, ({ count }) =>
@@ -222,6 +228,7 @@ export default function ProblemEdit({ loaderData, actionData }: Route.ComponentP
         <StatementCard problem={problem} testcases={testcases} notice={notice('statement')} pending={pending} />
         <Stack gap="lg">
           <StatementPdfCard problem={problem} notice={notice('pdf')} pending={pending} />
+          <PackageCard problemId={problem.id} notice={notice('package')} pending={pending} />
           <TestcasesCard problemId={problem.id} testcases={testcases} notice={notice('testdata')} pending={pending} />
           <AttachmentsCard
             problemId={problem.id}
@@ -385,6 +392,40 @@ function StatementCard({
           </div>
         </Stack>
       </Form>
+    </Card>
+  );
+}
+
+/** Downloads the whole problem, or replaces everything in it with a package. */
+function PackageCard({ problemId, notice, pending }: SectionProps & { problemId: number }) {
+  return (
+    <Card title={m.problem_package_card()}>
+      <Stack gap="sm">
+        {notice}
+        <div>
+          <ButtonLink to={`/problems/${problemId}/package.zip`}>{m.problem_package_download()}</ButtonLink>
+        </div>
+        <Form method="post" encType="multipart/form-data">
+          <Stack gap="sm">
+            <input type="hidden" name="intent" value={Intent.REPLACE_PACKAGE} />
+            <Muted small>{m.problem_package_replace_notice()}</Muted>
+            <Control>
+              <input
+                type="file"
+                name="file"
+                accept=".zip,application/zip"
+                aria-label={m.problem_package_replace_label()}
+                required
+              />
+            </Control>
+            <div>
+              <Button variant="secondary" busy={pending === Intent.REPLACE_PACKAGE}>
+                {m.problem_package_replace()}
+              </Button>
+            </div>
+          </Stack>
+        </Form>
+      </Stack>
     </Card>
   );
 }

@@ -2,11 +2,11 @@ import type { Context, MiddlewareHandler, Next } from 'hono';
 import { formatBytes } from './files';
 
 /**
- * The problem editor's form actions, the only requests that carry files.
- * React Router posts them to `<page>.data` when JavaScript runs, and to the
- * page itself when it does not.
+ * The problem editor's and package importer's form actions, the only requests
+ * that carry files. React Router posts them to `<page>.data` when JavaScript
+ * runs, and to the page itself when it does not.
  */
-const UPLOAD_PATH = /^\/problems\/\d+\/edit(\.data)?$/;
+const UPLOAD_PATH = /^\/problems\/(\d+\/edit|import)(\.data)?$/;
 
 export interface BodyLimits {
   /** Largest body any request may have. */

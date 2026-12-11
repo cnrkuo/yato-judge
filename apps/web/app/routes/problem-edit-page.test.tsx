@@ -117,6 +117,24 @@ describe('problem editor page', () => {
   });
 });
 
+describe('problem editor package card', () => {
+  it('downloads the whole problem as a package', async () => {
+    await open();
+    expect(screen.getByRole('button', { name: 'Download as a package' }).getAttribute('href')).toBe(
+      '/problems/3/package.zip',
+    );
+  });
+
+  it('replaces the problem from a chosen package, saying what that replaces', async () => {
+    await open();
+    expect(screen.getByText(/every attachment and every testcase/)).toBeTruthy();
+    const form = screen.getByLabelText('Replacement package').closest('form');
+    expect(form?.querySelector('input[name=intent]')?.getAttribute('value')).toBe('replace-package');
+    expect(form?.querySelector('input[type=file]')?.getAttribute('accept')).toBe('.zip,application/zip');
+    expect(screen.getByRole('button', { name: 'Replace from a package' })).toBeTruthy();
+  });
+});
+
 describe('problem editor PDF statement', () => {
   it('offers to upload a PDF while the statement is Markdown', async () => {
     await open();

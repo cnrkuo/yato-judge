@@ -6,6 +6,7 @@ const server = vi.hoisted(() => ({
     problem: {
       uploadAttachment: vi.fn(async ({ file }: { file: File }) => ({ name: file.name, size: file.size })),
       update: vi.fn(async (_input: { id: number; statementPdf: string | null }) => undefined),
+      importPackage: vi.fn(async (_input: { problemId?: number; file: File }) => ({ id: 3 })),
     },
   },
 }));
@@ -62,5 +63,26 @@ describe('problem editor PDF statement actions', () => {
       message: 'The Markdown statement is shown again.',
     });
     expect(server.api.problem.update.mock.calls[0]?.[0]).toMatchObject({ id: 3, statementPdf: null });
+  });
+});
+
+describe('problem editor package actions', () => {
+  it('asks for a package before replacing the problem', async () => {
+    expect(await post({ intent: 'replace-package' })).toEqual({
+      section: 'package',
+      ok: false,
+      error: 'Choose a problem package first',
+    });
+    expect(server.api.problem.importPackage).not.toHaveBeenCalled();
+  });
+
+  it('replaces the problem from the chosen package', async () => {
+    const file = new File(['PK'], 'problem.zip');
+    expect(await post({ intent: 'replace-package', file })).toEqual({
+      section: 'package',
+      ok: true,
+      message: 'The problem was replaced from the package.',
+    });
+    expect(server.api.problem.importPackage.mock.calls[0]?.[0]).toMatchObject({ file: expect.any(File), problemId: 3 });
   });
 });

@@ -10,6 +10,7 @@ import { m } from '~/paraglide/messages';
 import {
   Badge,
   Button,
+  ButtonLink,
   Card,
   Cluster,
   Control,
@@ -165,6 +166,11 @@ export default function Problems({ actionData }: Route.ComponentProps) {
                 </Cluster>
               </Stack>
             </Form>
+            <div>
+              <ButtonLink variant="secondary" to="/problems/import">
+                {m.problems_import_package()}
+              </ButtonLink>
+            </div>
           </Card>
         )}
 

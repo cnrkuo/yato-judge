@@ -95,6 +95,21 @@ describe('limitRequestBodies', () => {
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(body);
   });
 
+  it.each(['/problems/import', '/problems/import.data'])('lets administrators upload a package to %s', async (path) => {
+    const body = bytes(3072);
+    const response = await post(path, body, { admin: true }).response;
+    expect(response.status).toBe(200);
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(body);
+  });
+
+  it.each(['/problems/import', '/problems/import.data'])(
+    'refuses a package import from a guest at %s',
+    async (path) => {
+      const response = await post(path, bytes(3072)).response;
+      expect(response.status).toBe(413);
+    },
+  );
+
   it('holds everyone else to the default limit in the problem editor', async () => {
     const response = await post('/problems/7/edit.data', bytes(3072)).response;
     expect(response.status).toBe(413);

@@ -24,6 +24,8 @@ Everything a problem setter does before students see a problem: the statement, t
 
 **Only known-safe types display attachments inline.** The web route shows png, jpg, gif, webp, pdf and txt inline and downloads everything else, so an upload can never run a script on the site's origin. Attachments follow the statement's visibility and hold at 32 MB each.
 
+**A package moves a whole problem in and out.** The `yato/1` zip holds `problem.yaml`, the statement, the checker, the attachments and the testcases; `docs/reference/problem-package.md` documents every key. An import validates the whole package before its first write, then replaces the problem's settings, statement, checker, testcases and attachments. That differs from the editor's testdata upload, which merges by name: a package import is the "start over from this file" operation, and re-importing the same package is idempotent.
+
 **A problem starts with submissions closed.** New problems begin hidden and closed, like a draft. The setter writes the statement, uploads testdata and tests with rejudge before raising the access levels and opening submissions.
 
 ## API walkthrough
@@ -49,6 +51,14 @@ Everything a problem setter does before students see a problem: the statement, t
 **`subtasks`** describes the subtasks by name: `{ name, points, testcases }`, where each entry of `testcases` is a pattern matched against testcase names. `*` matches any run of characters and everything else matches literally, so `small-*` covers `small-01` and `small-big`, while `a.b` matches only `a.b`. Names are unique within the problem, 1–60 characters. A testcase may belong to several subtasks, and testcases in no subtask earn nothing. In the editor, one line is one subtask: `Small | 30 | small-* sample`. A pattern that matches no testcase is kept and marked in the editor — testdata may not be uploaded yet — but a package import refuses it.
 
 **`strictOutput`** chooses the comparison strictness. When true, the default, every space and line break must match, with CRLF read as LF. When false, trailing spaces and trailing blank lines stop counting. Either way, tokens that match with a different layout earn Presentation Error.
+
+### Moving problems as packages
+
+**`problem.exportPackage`** returns the problem as `problem-<id>.zip` for editors. `writeProblemPackage` writes `problem.yaml` with every key in a fixed order and the files with fixed timestamps, so the same problem gives the same bytes; a testbed download is `GET /problems/<id>/package.zip`.
+
+**`problem.importPackage`** reads and validates the package first (`readProblemPackage`), then writes in an order that repairs itself: settings and statement, checker, attachments, testcases, and the PDF statement last so its attachment already exists. Without a `problemId`, administrators create a new problem first; a failure after creation names the problem and tells them to import into it again, which replaces everything and finishes the job.
+
+**Subtasks travel by name and pattern**, not by ordinal: `{ name, points, testcases: ["small-*", "sample"] }`. The importer refuses a package whose subtask matches no testcase, because its score could never be earned; the editor keeps such a subtask and marks it, since testdata may come later.
 
 ### Uploading testdata
 

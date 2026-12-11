@@ -11,7 +11,9 @@ export default [
 
   ...prefix('problems', [
     index('routes/problems.tsx'),
+    route('import', 'routes/problem-import.tsx'),
     route(':id', 'routes/problem.tsx'),
+    route(':id/package.zip', 'routes/problem-package.ts'),
     route(':id/edit', 'routes/problem-edit.tsx'),
     route(':id/attachments/:name', 'routes/problem-attachment.ts'),
     route(':id/testcases/:testcaseId', 'routes/problem-testcase.tsx'),
