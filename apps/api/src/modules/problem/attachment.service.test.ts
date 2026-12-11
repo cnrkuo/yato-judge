@@ -8,7 +8,7 @@ import type { ProblemService } from './problem.service.js';
 
 function service(problems: Partial<Record<keyof ProblemRepository, unknown>> = {}) {
   return new AttachmentService(
-    fake<ProblemService>({ editable: async () => ({}), access: async () => ({}) }),
+    fake<ProblemService>({ editable: async () => ({ problem: { statementPdf: null } }), access: async () => ({}) }),
     fake<ProblemRepository>({ upsertAttachment: async () => undefined, ...problems }),
     fake<StorageService>({
       put: async () => undefined,
@@ -79,5 +79,24 @@ describe('AttachmentService PDF statement', () => {
     const { patches, service } = deleting('s.pdf');
     await service.delete(admin, 7, 'figure.png');
     expect(patches).toEqual([]);
+  });
+
+  it('deletes nothing when the statement reference cannot be cleared', async () => {
+    const deleted: string[] = [];
+    const service = new AttachmentService(
+      fake<ProblemService>({ editable: async () => ({ problem: { id: 7, statementPdf: 's.pdf' }, owner: {} }) }),
+      fake<ProblemRepository>({
+        deleteAttachment: async () => {
+          deleted.push('row');
+          return true;
+        },
+        update: async () => {
+          throw new Error('database down');
+        },
+      }),
+      fake<StorageService>({ delete: async () => void deleted.push('file') }),
+    );
+    await expect(service.delete(admin, 7, 's.pdf')).rejects.toThrow('database down');
+    expect(deleted).toEqual([]);
   });
 });
