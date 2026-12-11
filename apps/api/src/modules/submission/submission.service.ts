@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { AccessLevel, type Language, languageName, Verdict } from '@yato/contract';
+import { AccessLevel, type Language, languageName, ScoreMode, Verdict } from '@yato/contract';
 import { type Actor, isAdmin, requireAdmin, requireUser } from '../../common/actor.js';
 import { ForbiddenError, NotFoundError, TooManyRequestsError } from '../../common/errors.js';
 import { type PageInput, pageOf } from '../../common/pagination.js';
@@ -171,6 +171,7 @@ export class SubmissionService {
       compileMessage: own || admin ? row.compileMessage : '',
       comment: row.comment,
       results: row.results.map(asResult),
+      scoreGroups: found.problem.scoreMode === ScoreMode.GROUP_MIN ? found.problem.scoreGroups : null,
       judgedAt: row.judgedAt?.toISOString() ?? null,
       canRejudge: admin,
       canInspectTestdata: mayEdit(actor, found),
