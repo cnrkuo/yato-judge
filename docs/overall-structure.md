@@ -36,6 +36,7 @@ Selected by the user at the Phase 1 checkpoint (2026-12-09). Each gets its own f
 | `sandbox.md` | Keeping untrusted code inside its box | nsjail namespaces, seccomp policies, memory cgroups, yato-init, privilege dropping; where RE/TLE/MLE/RF come from | judge/internal/{sandbox,cgroup}, yato-init.c |
 | `scoring.md` | Turning results into scores and verdicts | Verdict codes and their ordering, average vs subtask scoring, strict vs lenient output comparison, Presentation Error | scoring.ts, checker comparison |
 | `checkers.md` | Writing a problem's own checker | testlib.h conventions, exit statuses, partial credit, how checkers are compiled and cached | judge/internal/checker, problem checker field |
+| `interactive-problems.md` | Writing an interactive problem | The interactor's streams and argv, the verdict rule, limits, flushing, a complete guessing game | judge/internal/runner, problem editor, checker field |
 | `authoring-problems.md` | Authoring problems and testdata | Statement Markdown and TeX, the testdata zip format and merge-on-upload semantics, attachments, tags, limits, previews | problem module, testdata services, web editor |
 | `running-contests.md` | Running an ICPC or IOI contest | Phases, registration types, team states, freeze, ranking and tie-breaks, slots with variants, cooldowns, language limits | contest module |
 | `lab-restriction.md` | Limiting accounts to lab machines | The IP-restriction switch, allowed networks, host numbers picking problem variants, bulk-import format | ip-gate, variants, admin import |

@@ -63,3 +63,7 @@ How a problem grades its own answers beyond file comparison: the checker's sourc
 **`CheckerTimeMs` and `CheckerMemoryKb`** bound one checker run, at 10 000 ms of CPU and 1 MiB by default, with the wall clock doubled as a backstop. Exceeding either fails the testcase as a Judge Error rather than hanging the run.
 
 **The checker's stderr** becomes the result's message once `Interpret` strips the label. A checker that says nothing on success leaves an empty message, and a checker whose verdict surprises the setter leaves its own words behind.
+
+## Interactive problems
+
+An interactive problem reuses the checker field: its source is an **interactor**, and the problem's `interactive` flag tells the judge so. The same compile step, cache key and jail apply. What changes is the run: the interactor reads the submission's output from its stdin and writes to the submission on its stdout, and no separate checker runs afterwards. Its exit status is still read by `Interpret`, and partial points still travel in its stderr. The [interactive problems](interactive-problems.md) topic covers the conversation, the two-jail setup and the combined verdict rule.

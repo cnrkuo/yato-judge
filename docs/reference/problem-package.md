@@ -13,10 +13,13 @@ A problem moves in and out of YATO as one zip file: its settings, statement, che
 | `problem.yaml` | yes | The manifest below. |
 | `statement.md` | no | Markdown statement; empty when absent. |
 | `checker.cpp` | no | C++ checker with `testlib.h`; absent means compare with the expected output. |
+| `interactor.cpp` | no | C++ **interactor** with `testlib.h`; its presence makes the problem interactive, and it takes the checker field. |
 | `attachments/<name>` | no | Files the statement links to. `<name>` matches `^[a-zA-Z0-9._-]{1,64}$`. |
 | `tests/<name>.in` | yes | A testcase's input, paired with `tests/<name>.ans` (or `.out`). |
 
 Testcases are paired by basename, directories inside `tests/` are flattened, and unpaired files are ignored, exactly like a testdata upload. They run in natural order of their names (`2` before `10`), and that order gives their ordinals. Names are cut to 64 characters.
+
+A package may hold `checker.cpp` or `interactor.cpp`, not both; a package with both is refused. An interactive problem's `.ans` files may be empty, since only the interactor decides.
 
 The zip may be at most `MAX_UPLOAD_MB` (256 MB by default) and at most four times that once extracted; a package over either limit is refused.
 
@@ -50,7 +53,7 @@ Every key except `format` and `title` may be omitted; the value shown is the def
 | `tags` | Administrator tags, normalised like the editor: trimmed, lowercased, sorted, at most 20 of 40 characters. |
 | `time_limit_ms` | Integer, 100–60000. |
 | `memory_limit_mb` | Integer, 4–4096. |
-| `strict_output` | Whether output must match exactly; ignored when `checker.cpp` is present. |
+| `strict_output` | Whether output must match exactly; ignored when `checker.cpp` or `interactor.cpp` is present. |
 | `statement_pdf` | `null`, or the name of a `.pdf` in `attachments/`. The package must carry that file. |
 | `visibility.statement` | `open`, `admin` or `hidden`. |
 | `visibility.source_code` | `open` or `hidden`. |
@@ -76,12 +79,14 @@ An import validates the whole package before writing anything, so a failed impor
 | `attachments/<x>: file names may only contain letters, digits, ".", "_" and "-" (max 64 characters)` | An invalid attachment name. |
 | `The package is too large when extracted` | The zip exceeds the extraction budget. |
 | `checker.cpp: the checker is longer than 100000 characters` | `checker.cpp` exceeds the checker limit. |
+| `A package has either checker.cpp or interactor.cpp, not both` | The package holds both kinds of source. |
+| `interactor.cpp: the interactor is longer than 100000 characters` | `interactor.cpp` exceeds the checker limit. |
 
 An invalid zip names the upload rather than a key: `The uploaded file is not a valid zip archive`.
 
 ## Importing and exporting
 
-**`problem.exportPackage`** returns the problem as `problem-<id>.zip`; only editors may export. The manifest carries every key, and the files are written deterministically, with fixed timestamps, so the same problem gives the same bytes.
+**`problem.exportPackage`** returns the problem as `problem-<id>.zip`; only editors may export. The manifest carries every key, and the files are written deterministically, with fixed timestamps, so the same problem gives the same bytes. An interactive problem's source is written as `interactor.cpp`; a non-interactive checker as `checker.cpp`.
 
 **`problem.importPackage`** takes `{ file, problemId? }`.
 - With `problemId`, the package replaces **everything** about that problem: settings, statement, checker, the whole set of testcases and the whole set of attachments. Re-importing the same package is then idempotent.
