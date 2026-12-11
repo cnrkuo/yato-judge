@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/cnrkuo/yato-judge/judge/internal/config"
 	"github.com/cnrkuo/yato-judge/judge/internal/jailtest"
@@ -482,6 +483,55 @@ print(2, 2)
 	cached := jailtest.ReadFile(filepath.Join(b.config.CacheDir, task.Testcases[0].InputSHA256))
 	if !slices.Equal(got, []judge.Verdict{judge.WrongAnswer}) || cached != "10\n" {
 		t.Errorf("verdicts %v, cached input %q", got, cached)
+	}
+}
+
+func sourceFile(t *testing.T, name string) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("testdata", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+func (b *bench) interactiveTask(solution string) judge.Task {
+	task := b.task("cpp", solution, []io{{"37\n", ""}})
+	task.Interactive = true
+	task.Checker = checkerSource(3, sourceFile(b.t, "guess.cpp"))
+	return task
+}
+
+func TestJudge_Interactive_CorrectSolutionIsAccepted(t *testing.T) {
+	b := jailBench(t)
+	if got := verdicts(b.judge(b.interactiveTask(sourceFile(t, "guess-ok.cpp")))); !slices.Equal(got, []judge.Verdict{judge.Accepted}) {
+		t.Errorf("verdicts %v", got)
+	}
+}
+
+func TestJudge_Interactive_ProgramThatForgetsToFlush_IsATimeLimit(t *testing.T) {
+	b := jailBench(t)
+	// Compile the interactor first, so the wait measured is the deadlock's.
+	b.judge(b.interactiveTask(sourceFile(t, "guess-wrong.cpp")))
+	started := time.Now()
+	report := b.judge(b.interactiveTask(sourceFile(t, "guess-noflush.cpp")))
+	if got := verdicts(report); !slices.Equal(got, []judge.Verdict{judge.TimeLimitExceeded}) {
+		t.Errorf("verdicts %v", got)
+	}
+	// The program's wall limit ends the deadlock, plus room for the jail to stop.
+	if waited := time.Since(started); waited > 3*time.Second+3*time.Second {
+		t.Errorf("judging took %v, past the program's wall limit by more than 3 s", waited)
+	}
+}
+
+func TestJudge_Interactive_UnaskedWrongAnswer_IsAWrongAnswer(t *testing.T) {
+	b := jailBench(t)
+	report := b.judge(b.interactiveTask(sourceFile(t, "guess-wrong.cpp")))
+	if got := verdicts(report); !slices.Equal(got, []judge.Verdict{judge.WrongAnswer}) {
+		t.Errorf("verdicts %v", got)
+	}
+	if len(report.Results) == 1 && report.Results[0].Message != "1 is not the number" {
+		t.Errorf("message %q", report.Results[0].Message)
 	}
 }
 

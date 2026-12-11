@@ -14,7 +14,7 @@ import (
 
 // API is the part of the API the loop uses; api.Client in production.
 type API interface {
-	Fetch(ctx context.Context, languages []string) (*judge.Task, error)
+	Fetch(ctx context.Context, languages, features []string) (*judge.Task, error)
 	Progress(ctx context.Context, submissionID, ordinal, total int, result judge.TestResult) error
 	Report(ctx context.Context, report judge.Report) error
 }
@@ -83,7 +83,7 @@ var errDone = errors.New("done")
 // step fetches and judges at most one submission.
 func step(ctx context.Context, api API, runner Runner, options Options, clock Clock) error {
 	asked := clock.Now()
-	task, err := api.Fetch(ctx, options.Languages)
+	task, err := api.Fetch(ctx, options.Languages, []string{"interactive"})
 	if err != nil {
 		return err
 	}

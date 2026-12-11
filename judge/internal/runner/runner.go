@@ -368,23 +368,32 @@ func (r *Runner) Judge(task judge.Task, progress func(judge.Testcase, judge.Test
 	io := filepath.Join(root, "io")
 
 	// <task>/checker/ is the checker's read-only cwd: its binary and, one
-	// testcase at a time, input, output and answer. Like the box it must be
-	// reachable by the jail's uid; submissions never see it.
+	// testcase at a time, input, output and answer. <task>/interactor/ is the
+	// same for an interactive problem's interactor. Like the box they must be
+	// reachable by the jail's uid; submissions never see them.
 	checkerBox := filepath.Join(root, "checker")
+	interactorBox := filepath.Join(root, "interactor")
+	if task.Interactive && task.Checker == nil {
+		return judge.Failed(task.SubmissionID, judge.JudgeError, "The interactive problem has no interactor"), nil
+	}
 	if task.Checker != nil {
 		compiled, failed := r.compiledChecker(*task.Checker)
 		if failed != nil {
 			return judge.Failed(task.SubmissionID, failed.verdict, failed.message), nil
 		}
-		err := os.Mkdir(checkerBox, 0o755)
+		box, name, kind := checkerBox, "checker", "checker"
+		if task.Interactive {
+			box, name, kind = interactorBox, "interactor", "interactor"
+		}
+		err := os.Mkdir(box, 0o755)
 		if err == nil {
-			err = os.Chmod(checkerBox, 0o755)
+			err = os.Chmod(box, 0o755)
 		}
 		if err == nil {
-			err = place(compiled, filepath.Join(checkerBox, "checker"))
+			err = place(compiled, filepath.Join(box, name))
 		}
 		if err != nil {
-			return judge.Failed(task.SubmissionID, judge.JudgeError, "Cannot prepare the checker directory: "+err.Error()), nil
+			return judge.Failed(task.SubmissionID, judge.JudgeError, "Cannot prepare the "+kind+" directory: "+err.Error()), nil
 		}
 	}
 
@@ -409,27 +418,35 @@ func (r *Runner) Judge(task judge.Task, progress func(judge.Testcase, judge.Test
 		// is the judge's own, which owns the cache: the program could rewrite
 		// the input the checker reads and every later run reads. A new file
 		// each time, so nothing a previous run did to its copy carries over.
-		if err := os.Remove(stdinPath); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return judge.Report{}, err
-		}
-		if err := copyFile(inputPath, stdinPath, 0o600); err != nil {
-			return judge.Report{}, fmt.Errorf("cannot copy the input: %w", err)
-		}
-		run := r.baseSpec(root)
-		run.Argv = spec.Run
-		run.Stdin, run.Stdout = stdinPath, outputPath
-		run.ReadonlyCwd = true
-		run.Limits.CPUMs = task.TimeLimitMs
-		run.Limits.WallMs = task.TimeLimitMs*2 + 1000
-		run.Limits.MemoryKb = task.MemoryLimitKb
-		run.Limits.OutputKb = r.config.OutputLimitKb
-
-		result := toResult(testcase, r.sandbox.Run(run), task.TimeLimitMs, func() checker.Outcome {
-			if task.Checker == nil {
-				return checker.CompareFiles(expectedPath, outputPath, comparison)
+		// An interaction needs no copy: the interactor reads the cached input.
+		if !task.Interactive {
+			if err := os.Remove(stdinPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return judge.Report{}, err
 			}
-			return r.runChecker(checkerBox, filepath.Join(io, "checker.log"), inputPath, outputPath, expectedPath)
-		})
+			if err := copyFile(inputPath, stdinPath, 0o600); err != nil {
+				return judge.Report{}, fmt.Errorf("cannot copy the input: %w", err)
+			}
+		}
+		var result judge.TestResult
+		if task.Interactive {
+			result = r.interact(task, spec, root, interactorBox, testcase, inputPath, expectedPath)
+		} else {
+			run := r.baseSpec(root)
+			run.Argv = spec.Run
+			run.Stdin, run.Stdout = stdinPath, outputPath
+			run.ReadonlyCwd = true
+			run.Limits.CPUMs = task.TimeLimitMs
+			run.Limits.WallMs = task.TimeLimitMs*2 + 1000
+			run.Limits.MemoryKb = task.MemoryLimitKb
+			run.Limits.OutputKb = r.config.OutputLimitKb
+
+			result = toResult(testcase, r.sandbox.Run(run), task.TimeLimitMs, func() checker.Outcome {
+				if task.Checker == nil {
+					return checker.CompareFiles(expectedPath, outputPath, comparison)
+				}
+				return r.runChecker(checkerBox, filepath.Join(io, "checker.log"), inputPath, outputPath, expectedPath)
+			})
+		}
 		report.Results = append(report.Results, result)
 		if progress != nil {
 			progress(testcase, result)
