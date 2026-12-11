@@ -781,15 +781,26 @@ write_units() {
     YATO_CERT_DIR=$(common_dir "$YATO_CERT_DIR" "$(dirname "$(resolved_path "$key")")")
     set_env YATO_CERT_DIR "$YATO_CERT_DIR"
 
+    # Directories, not the files: a renewal swaps a live/ symlink for another and writes
+    # new archive/ files, and a watch on the symlink keeps following the old target.
+    _watch=
+    for _f in "$cert" "$key"; do
+      for _d in "$(dirname "$_f")" "$(dirname "$(resolved_path "$_f")")"; do
+        case "
+$_watch
+" in *"
+PathChanged=$_d
+"*) ;; *) _watch="$_watch
+PathChanged=$_d" ;; esac
+      done
+    done
     $sudo mkdir -p "$YATO_SYSTEMD_DIR"
     _tmp=$(mktemp)
     cat > "$_tmp" <<EOF
 [Unit]
 Description=Reload Caddy when the YATO certificate files change
 
-[Path]
-PathChanged=$cert
-PathChanged=$key
+[Path]${_watch}
 
 [Install]
 WantedBy=multi-user.target

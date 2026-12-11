@@ -568,15 +568,20 @@ certbot_units() {
   install --yes --site-name Test --access internet --domain judge.example.edu.tw --tls files \
     --cert "$c/letsencrypt/live/x/fullchain.pem" --key "$c/letsencrypt/live/x/privkey.pem" &&
     grep -qx "YATO_CERT_DIR=\"$c/letsencrypt\"" "$c/opt/yato/.env.production" &&
-    grep -qx "PathChanged=$c/letsencrypt/live/x/fullchain.pem" "$c/systemd/yato-tls-reload.path" &&
-    grep -qx "PathChanged=$c/letsencrypt/live/x/privkey.pem" "$c/systemd/yato-tls-reload.path"
+    # A renewal swaps the live/ symlinks and writes new archive/ files; a watch on a symlink
+    # keeps following the old target, so the directories are watched instead.
+    grep -qx "PathChanged=$c/letsencrypt/live/x" "$c/systemd/yato-tls-reload.path" &&
+    grep -qx "PathChanged=$c/letsencrypt/archive/x" "$c/systemd/yato-tls-reload.path" &&
+    ! grep -q "PathChanged=.*\.pem" "$c/systemd/yato-tls-reload.path"
 }
 
 plain_units() {
   new_case units-plain
   install --yes --site-name Test --access lan --tls files \
     --cert /srv/tls/a.crt --key /srv/tls/a.key &&
-    grep -qx 'YATO_CERT_DIR="/srv/tls"' "$c/opt/yato/.env.production"
+    grep -qx 'YATO_CERT_DIR="/srv/tls"' "$c/opt/yato/.env.production" &&
+    [ "$(grep -c '^PathChanged=' "$c/systemd/yato-tls-reload.path")" = 1 ] &&
+    grep -qx 'PathChanged=/srv/tls' "$c/systemd/yato-tls-reload.path"
 }
 
 relative_units() {
