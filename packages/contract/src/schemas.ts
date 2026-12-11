@@ -770,6 +770,11 @@ export const JudgeTaskSchema = type({
    * trailing spaces on a line and trailing blank lines do not count.
    */
   strictOutput: 'boolean',
+  /**
+   * The problem is interactive: its checker is an interactor, which talks to
+   * the program through its standard streams; the expected output is unused.
+   */
+  interactive: 'boolean',
 });
 
 export const JudgeTestResultSchema = type({
