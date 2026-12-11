@@ -178,6 +178,12 @@ const judge = {
     .input(
       type({
         'languages?': s.LanguageSchema.array().atMostLength(64),
+        /**
+         * Features this judge can run. `interactive` says it can run an
+         * interactive problem's interactor; without it such submissions
+         * are never handed out.
+         */
+        'features?': type("'interactive'").array().atMostLength(8),
         'waitSec?': 'number.integer >= 0',
       }),
     )

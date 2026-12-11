@@ -33,6 +33,8 @@ export interface FetchOptions {
   waitSec?: number;
   /** Aborts when the judge hangs up; the fetch then stops and claims nothing. */
   signal?: AbortSignal;
+  /** Features the judge announces; interactive submissions need `interactive`. */
+  features?: readonly string[];
 }
 
 /**
@@ -70,7 +72,7 @@ export class JudgeService {
    *
    * A judge that lists its `languages` only gets submissions in those.
    */
-  async fetch(judge: JudgeRow, languages?: readonly string[], { waitSec = 0, signal }: FetchOptions = {}) {
+  async fetch(judge: JudgeRow, languages?: readonly string[], { waitSec = 0, signal, features }: FetchOptions = {}) {
     const deadline = Date.now() + Math.min(Math.max(waitSec, 0), MAX_FETCH_WAIT_SEC) * 1000;
     let touchedAt = Number.NEGATIVE_INFINITY;
     for (;;) {
@@ -82,7 +84,7 @@ export class JudgeService {
       // Listen before looking, so a task that arrives in between is not missed.
       const doorbell = this.queue.listen(languages);
       try {
-        const submission = await this.claimNext(judge, languages);
+        const submission = await this.claimNext(judge, languages, features);
         if (submission) {
           const task = await this.taskOf(submission);
           // The judge hung up while the claim was being made or its task put
@@ -112,15 +114,34 @@ export class JudgeService {
    *
    * A task in a language the judge cannot run goes back to the end of the
    * queue, announced for judges that have the toolchain, so a fleet can mix
-   * machines with different compilers.
+   * machines with different compilers. An interactive submission goes back the
+   * same way for a judge that does not announce the `interactive` feature: an
+   * older judge would run the interactor as a checker.
    */
-  private async claimNext(judge: JudgeRow, languages?: readonly string[]): Promise<SubmissionRow | undefined> {
+  private async claimNext(
+    judge: JudgeRow,
+    languages?: readonly string[],
+    features?: readonly string[],
+  ): Promise<SubmissionRow | undefined> {
     const deferred = new Set<number>();
+    const interactive = features?.includes('interactive') ?? false;
     for (let skipped = 0; skipped < MAX_SKIPPED_TASKS; skipped++) {
       const task = await this.queue.pull();
       if (!task) return undefined;
       const submission = await this.submissions.claim(task.submissionId, judge.id, languages);
-      if (submission) return submission;
+      if (submission) {
+        if (interactive || !(await this.problems.findById(submission.problemId))?.problem.interactive) {
+          return submission;
+        }
+        // Interactive, and this judge cannot run it: hand it back like a
+        // language it lacks, so it reaches a judge that can.
+        await this.submissions.release(submission.id, judge.id);
+        await this.queue.push(task.submissionId, submission.language);
+        // Seen it before: the queue has gone round once with nothing for us.
+        if (deferred.has(task.submissionId)) return undefined;
+        deferred.add(task.submissionId);
+        continue;
+      }
       if (!languages) continue;
       const language = await this.submissions.waitingLanguage(task.submissionId);
       if (language === undefined) continue;
@@ -160,6 +181,7 @@ export class JudgeService {
       })),
       checker: found.problem.checker ? { sha256: sha256(found.problem.checker), source: found.problem.checker } : null,
       strictOutput: found.problem.strictOutput,
+      interactive: found.problem.interactive,
     };
   }
 

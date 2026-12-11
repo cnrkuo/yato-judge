@@ -13,7 +13,7 @@ import type { JudgeRepository, JudgeRow } from './judge.repository.js';
 import { JudgeService } from './judge.service.js';
 
 /** In-memory stand-ins for the queue and the tables `fetch` touches. */
-function setup(waiting: { id: number; language: string }[], checker = '', strictOutput = true) {
+function setup(waiting: { id: number; language: string }[], checker = '', strictOutput = true, interactive = false) {
   const events = localEvents();
   const {
     queue: judgeQueue,
@@ -57,7 +57,7 @@ function setup(waiting: { id: number; language: string }[], checker = '', strict
   const problems = {
     findById: async () => {
       hooks.whileAssembling();
-      return { problem: { timeLimitMs: 1000, memoryLimitKb: 65536, checker, strictOutput } };
+      return { problem: { timeLimitMs: 1000, memoryLimitKb: 65536, checker, strictOutput, interactive } };
     },
     listTestcases: async () => [],
   } as unknown as ProblemRepository;
@@ -98,6 +98,27 @@ describe('JudgeService.fetch and checkers', () => {
   it("tells the judge whether the problem's output must match exactly", async () => {
     expect((await setup([{ id: 1, language: 'cpp' }]).service.fetch(judge)).task?.strictOutput).toBe(true);
     expect((await setup([{ id: 1, language: 'cpp' }], '', false).service.fetch(judge)).task?.strictOutput).toBe(false);
+  });
+});
+
+describe('JudgeService.fetch and interactive problems', () => {
+  it('keeps an interactive submission queued for a judge that cannot run it', async () => {
+    const { service, rows, queue } = setup([{ id: 1, language: 'cpp' }], '', true, true);
+    expect((await service.fetch(judge, ['cpp'])).task).toBeNull();
+    expect(rows.get(1)).toMatchObject({ verdict: Verdict.Q, judgeId: null });
+    expect(ids(queue)).toEqual([1]);
+  });
+
+  it('hands an interactive submission to a judge that announces the feature', async () => {
+    const { service } = setup([{ id: 1, language: 'cpp' }], '', true, true);
+    expect(await service.fetch(judge, ['cpp'], { features: ['interactive'] })).toMatchObject({
+      task: { submissionId: 1, interactive: true },
+    });
+  });
+
+  it('hands a non-interactive submission to a judge without the feature', async () => {
+    const { service } = setup([{ id: 1, language: 'cpp' }]);
+    expect((await service.fetch(judge, ['cpp'])).task).toMatchObject({ interactive: false });
   });
 });
 
