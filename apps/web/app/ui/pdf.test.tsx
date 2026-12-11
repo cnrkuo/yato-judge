@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { cleanup, render, screen } from '@testing-library/react';
@@ -46,9 +46,16 @@ describe('PdfViewer', () => {
 
 describe('pdfjs-dist', () => {
   it('is pinned to the version react-pdf uses', () => {
-    // jsdom has no file URL for import.meta, so resolve from the app's root.
-    const web = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8'));
-    const require = createRequire(join(process.cwd(), 'package.json'));
+    // jsdom has no file URL for import.meta, so find the app from the cwd,
+    // which is the app itself in its own run and the repository in coverage.
+    const appRoot = [join(process.cwd(), 'apps/web'), process.cwd()].find(
+      (dir) =>
+        existsSync(join(dir, 'package.json')) &&
+        JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).name === '@yato/web',
+    );
+    if (!appRoot) throw new Error('cannot find apps/web from the working directory');
+    const web = JSON.parse(readFileSync(join(appRoot, 'package.json'), 'utf8'));
+    const require = createRequire(join(appRoot, 'package.json'));
     const reactPdf = JSON.parse(readFileSync(require.resolve('react-pdf/package.json'), 'utf8'));
     expect(web.dependencies['pdfjs-dist']).toBe(reactPdf.dependencies['pdfjs-dist']);
   });

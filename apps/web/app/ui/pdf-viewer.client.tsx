@@ -32,9 +32,12 @@ export default function PdfPages({ src, onError }: { src: string; onError: () =>
     return () => observer.disconnect();
   }, []);
 
+  // Without Suspense, a corrupt file arrives through onLoadError instead of
+  // throwing past the card and into the route's error boundary.
   return (
     <div ref={host}>
       <Document
+        suspense={false}
         file={src}
         options={options}
         onLoadError={onError}

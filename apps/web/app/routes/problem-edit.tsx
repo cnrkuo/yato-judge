@@ -55,10 +55,12 @@ const Intent = {
   ATTACH: 'attach',
   DETACH: 'detach',
   REJUDGE: 'rejudge',
+  STATEMENT_PDF: 'statement-pdf',
+  STATEMENT_MARKDOWN: 'statement-markdown',
 } as const;
 
 /** Each card of the page shows the outcome of the forms inside it. */
-type Section = 'statement' | 'testdata' | 'attachments' | 'rejudge';
+type Section = 'statement' | 'pdf' | 'testdata' | 'attachments' | 'rejudge';
 
 type Feedback = { section: Section } & ({ ok: true; message: string } | { ok: false; error: string });
 
@@ -132,6 +134,19 @@ export async function action({ request, params }: Route.ActionArgs): Promise<Fee
       const result = await submit(request, (o) => api.problem.deleteAttachment({ problemId, name }, o));
       return feedback('attachments', result, () => `Deleted ${name}.`);
     }
+    case Intent.STATEMENT_PDF: {
+      if (!(file instanceof File) || file.size === 0) return failure('pdf', 'Choose a PDF first');
+      if (!/\.pdf$/i.test(file.name)) return failure('pdf', 'The statement must be a PDF');
+      const name = file.name;
+      const uploaded = await submit(request, (o) => api.problem.uploadAttachment({ problemId, file }, o));
+      if (!uploaded.ok) return feedback('pdf', uploaded, () => '');
+      const updated = await submit(request, (o) => api.problem.update({ id: problemId, statementPdf: name }, o));
+      return feedback('pdf', updated, () => `Uploaded ${name}; it is now the statement.`);
+    }
+    case Intent.STATEMENT_MARKDOWN: {
+      const result = await submit(request, (o) => api.problem.update({ id: problemId, statementPdf: null }, o));
+      return feedback('pdf', result, () => 'The Markdown statement is shown again.');
+    }
     case Intent.REJUDGE: {
       const result = await submit(request, (o) => api.submission.rejudgeProblem({ problemId }, o));
       return feedback('rejudge', result, ({ count }) =>
@@ -203,6 +218,7 @@ export default function ProblemEdit({ loaderData, actionData }: Route.ComponentP
       <Split aside="wide">
         <StatementCard problem={problem} notice={notice('statement')} pending={pending} />
         <Stack gap="lg">
+          <StatementPdfCard problem={problem} notice={notice('pdf')} pending={pending} />
           <TestcasesCard problemId={problem.id} testcases={testcases} notice={notice('testdata')} pending={pending} />
           <AttachmentsCard
             problemId={problem.id}
@@ -254,7 +270,8 @@ function StatementCard({ problem, notice, pending }: SectionProps & { problem: P
             hint={
               <>
                 Markdown with GitHub extensions, TeX math (<code>$x^2$</code>, <code>$$…$$</code>) and highlighted code
-                blocks. Reference attachments by file name, e.g. <code>![figure](figure.png)</code>.
+                blocks. Reference attachments by file name, e.g. <code>![figure](figure.png)</code>.{' '}
+                {problem.statementPdf && 'Hidden while the PDF statement is in use.'}
               </>
             }>
             <MarkdownInput name="content" label="Statement" rows={22} defaultValue={problem.content} />
@@ -357,6 +374,47 @@ function StatementCard({ problem, notice, pending }: SectionProps & { problem: P
           </div>
         </Stack>
       </Form>
+    </Card>
+  );
+}
+
+/** Upload a PDF as an attachment and make it the statement, or go back to the Markdown. */
+function StatementPdfCard({ problem, notice, pending }: SectionProps & { problem: Problem }) {
+  return (
+    <Card title="PDF statement">
+      <Stack gap="sm">
+        {notice}
+        {problem.statementPdf ? (
+          <>
+            <p>
+              <a href={`/problems/${problem.id}/attachments/${problem.statementPdf}`}>{problem.statementPdf}</a> is
+              shown instead of the Markdown statement.
+            </p>
+            <Form method="post">
+              <input type="hidden" name="intent" value={Intent.STATEMENT_MARKDOWN} />
+              <div>
+                <Button variant="secondary" busy={pending === Intent.STATEMENT_MARKDOWN}>
+                  Use the Markdown statement
+                </Button>
+              </div>
+            </Form>
+          </>
+        ) : (
+          <Form method="post" encType="multipart/form-data">
+            <Stack gap="sm">
+              <input type="hidden" name="intent" value={Intent.STATEMENT_PDF} />
+              <Control>
+                <input type="file" name="file" accept="application/pdf,.pdf" aria-label="PDF statement" required />
+              </Control>
+              <div>
+                <Button variant="secondary" busy={pending === Intent.STATEMENT_PDF}>
+                  Use this PDF
+                </Button>
+              </div>
+            </Stack>
+          </Form>
+        )}
+      </Stack>
     </Card>
   );
 }

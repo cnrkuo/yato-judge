@@ -1,13 +1,21 @@
 // @vitest-environment jsdom
 import { screen, within } from '@testing-library/react';
 import { AccessLevel, LANGUAGES, Language, ScoreMode, UserLevel, Verdict } from '@yato/contract';
-import type { ComponentProps } from 'react';
+import { type ComponentProps, useEffect } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderPage } from '~/testing/render';
 import Problem from './problem';
 
 // Monaco cannot run in jsdom; the source stays a plain text box.
 vi.mock('~/ui/code-editor.client', () => ({ mountCodeEditor: () => Promise.reject(new Error('no editor')) }));
+
+// pdf.js cannot run in jsdom; a page of the PDF stands in for the viewer.
+vi.mock('~/ui/pdf-viewer.client', () => ({
+  default: ({ onError }: { onError: () => void }) => {
+    useEffect(() => onError, [onError]);
+    return <canvas data-testid="pdf-page" />;
+  },
+}));
 
 const problem = (overrides: Record<string, unknown> = {}) => ({
   id: 3,
@@ -107,5 +115,20 @@ describe('problem page', () => {
       .slice(1)
       .map((row) => within(row).getAllByRole('cell').at(-1)?.textContent);
     expect(shares).toEqual(['33%', '67%']);
+  });
+});
+
+describe('problem page PDF statement', () => {
+  it('shows the PDF instead of the Markdown statement', async () => {
+    await open({ given: { statementPdf: 's.pdf' }, statement: '<p>Add two numbers.</p>' });
+    const link = await screen.findByRole('link', { name: 'Open the PDF' });
+    expect(link.getAttribute('href')).toBe('/problems/3/attachments/s.pdf');
+    expect(screen.queryByText('Add two numbers.')).toBeNull();
+  });
+
+  it('shows the Markdown statement when no PDF is set', async () => {
+    await open({ given: { statementPdf: null } });
+    expect(screen.getByText('Add two numbers.')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Open the PDF' })).toBeNull();
   });
 });

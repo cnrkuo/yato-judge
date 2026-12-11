@@ -20,6 +20,8 @@ Everything a problem setter does before students see a problem: the statement, t
 
 **Statements are sanitized before they render.** The Markdown pipeline parses GFM, renders TeX as MathML, strips raw HTML through a sanitizing whitelist, rewrites relative links to attachment URLs and highlights code, all server-side. The browser receives finished HTML and ships no rendering library.
 
+**A PDF can replace the Markdown statement.** The file is one of the problem's attachments, so it keeps the attachment route, the 32 MB limit and the statement's visibility. When it is set, the page shows its pages instead of the Markdown, which stays stored; clearing the setting or deleting the file brings the Markdown back.
+
 **Only known-safe types display attachments inline.** The web route shows png, jpg, gif, webp, pdf and txt inline and downloads everything else, so an upload can never run a script on the site's origin. Attachments follow the statement's visibility and hold at 32 MB each.
 
 **A problem starts with submissions closed.** New problems begin hidden and closed, like a draft. The setter writes the statement, uploads testdata and tests with rejudge before raising the access levels and opening submissions.
@@ -30,7 +32,7 @@ Everything a problem setter does before students see a problem: the statement, t
 
 **`problem.create`** makes an empty problem from a title and assigns it to the calling administrator. It starts hidden for both statement and code, and closed for submissions, so nothing shows students until the setter opens it.
 
-**`problem.update`** saves the statement, limits, access and scoring fields, each checked by the same schema the editor uses. Switching to subtask scoring with no subtasks defined refuses the update. The checker's source goes back only to editors, since contestants could read the expected answers' logic out of it.
+**`problem.update`** saves the statement, limits, access and scoring fields, each checked by the same schema the editor uses. A `statementPdf` must name one of the problem's own `.pdf` attachments; null returns to the Markdown statement. Switching to subtask scoring with no subtasks defined refuses the update. The checker's source goes back only to editors, since contestants could read the expected answers' logic out of it.
 
 **`problem.get`** serves one problem to whoever may read it, with per-viewer fields: `canEdit`, `canSubmit`, the languages this viewer may submit in, which a running contest can restrict, and tags for administrators alone.
 
@@ -70,7 +72,13 @@ Everything a problem setter does before students see a problem: the statement, t
 
 **`problem.getAttachment`** streams the file back. The web route displays only the known-safe types inline and downloads everything else, so an upload can never run a script on the origin.
 
-**`problem.deleteAttachment`** removes one attachment and its blob.
+**`problem.deleteAttachment`** removes one attachment and its blob. If that attachment was the PDF statement, the problem shows its Markdown statement again.
+
+### PDF statements
+
+A statement can be a PDF instead of Markdown. In the editor's **PDF statement** card, choose the file and press **Use this PDF**: it is uploaded as an attachment and becomes the statement in one step. The problem page draws every page in the page itself, with a link to open the file; the Markdown statement is hidden but kept. Press **Use the Markdown statement** to show it again — the PDF stays in the attachments list.
+
+Only an existing `.pdf` attachment can be the statement (the extension is checked without case), and the file goes through the same attachment route, 32 MB limit and visibility as any other attachment. Deleting the attachment clears the statement, so the problem never shows a broken viewer. pdf.js and its worker, character maps, standard fonts, wasm decoders and ICC profiles are served from this site under `/pdfjs/`, so the CSP needs no CDN and no `unsafe-eval`.
 
 ### Controlling visibility
 

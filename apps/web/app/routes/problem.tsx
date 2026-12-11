@@ -25,6 +25,7 @@ import {
 } from '~/ui';
 import { CodeInput, LanguageSelect, languageName, parseLanguage } from '~/ui/code';
 import { type Column, DataTable } from '~/ui/data-table';
+import { PdfViewer } from '~/ui/pdf';
 import type { Route } from './+types/problem';
 
 export async function loader({ request, params }: Route.LoaderArgs) {
@@ -37,7 +38,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   ]);
   // Only a contest that has this problem gets its bar on this page.
   const contest = nav?.problems.some((p) => p.problemId === id) ? nav : null;
-  const statement = await renderMarkdown(problem.content, { assetBase: `/problems/${problem.id}/attachments` });
+  // A PDF statement takes the Markdown's place; its source stays stored for when it returns.
+  const statement = problem.statementPdf
+    ? ''
+    : await renderMarkdown(problem.content, { assetBase: `/problems/${problem.id}/attachments` });
   // The Markdown source stays on the server; the page only needs the HTML.
   return { problem: { ...problem, content: undefined }, statement, stats, attachments, contest };
 }
@@ -118,7 +122,18 @@ export default function Problem({ loaderData, actionData }: Route.ComponentProps
 
       <Split>
         <Stack gap="lg">
-          <Card>{statement ? <Markdown html={statement} /> : <Muted>This problem has no statement yet.</Muted>}</Card>
+          <Card>
+            {problem.statementPdf ? (
+              <PdfViewer
+                src={`/problems/${problem.id}/attachments/${problem.statementPdf}`}
+                title={`${problem.title} (statement)`}
+              />
+            ) : statement ? (
+              <Markdown html={statement} />
+            ) : (
+              <Muted>This problem has no statement yet.</Muted>
+            )}
+          </Card>
 
           <Card title="Submit a solution">
             {problem.canSubmit ? (
