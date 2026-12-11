@@ -50,14 +50,15 @@ jobs:
           for name in api web judge; do
             docker tag "yato/$name:latest" "ghcr.io/cnrkuo/yato-judge/$name:$VERSION"
           done
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          tar -xzf "dist/yato-v$VERSION.tar.gz" -C "$RUNNER_TEMP"
-          cd "$RUNNER_TEMP/yato"
-          sh docker/prod.sh
+          sudo sh dist/install.sh --yes --bundle "dist/yato-v$VERSION.tar.gz" \
+            --dir "$RUNNER_TEMP" --site-name CI --access lan \
+            --domain "$(hostname -I | cut -d' ' -f1)" --tls internal
           sleep 15 # long enough for a crash loop to show
-          compose="docker compose -f compose.prod.yaml --env-file .env.production"
+          cd "$RUNNER_TEMP/yato"
+          # The installer ran as root, so .env.production is readable by root only.
+          compose="sudo docker compose -f compose.prod.yaml --env-file .env.production"
           running=$($compose ps --status running --services | wc -l)
-          if [ "$running" -ne 5 ]; then
+          if [ "$running" -ne 6 ]; then
             $compose ps -a
             $compose logs --no-color
             exit 1

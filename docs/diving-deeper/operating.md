@@ -6,7 +6,11 @@ The life of a running installation: deploying, upgrading, backing up, and the fi
 
 ## Design decisions
 
-**One script runs the whole deployment.** `docker/prod.sh` generates the secrets on a first run, builds or pulls the images, starts the stack with `--wait`, prints the port, and reminds you that the first account registered becomes the site owner. `--no-build` skips the build step for machines that only run released images.
+**One script runs the whole deployment.** `docker/prod.sh` generates the secrets on a first run, builds or pulls the images, starts the stack with `--wait`, prints the port, and reminds you that the first account registered becomes the site owner. `--no-build` skips the build step for machines that only run released images, and `--env-only` writes the secrets and exits, which the installer uses before it asks anything.
+
+**The installer is the front door.** `docker/install.sh` checks the system, installs Docker when it is missing, applies the kernel setting Ubuntu 24.04 needs, downloads and checks the newest bundle, unpacks it into `/opt/yato`, asks for the site name, who reaches the site and how HTTPS works, writes those answers into `.env.production` and `caddy/Caddyfile`, starts the stack and prints the last screen: the address, the first-owner reminder, the lab-machine check and, for `internal`, how to trust Caddy's authority. It edits only its own keys, so a re-run upgrades in place and keeps the generated secrets. With `--yes` and the question flags it runs unattended.
+
+**Certificate files reload Caddy on their own.** In `files` mode the installer mounts the directory holding both files and their resolved targets. Certbot's `live/` files are links into `archive/`, so the mounted directory is `/etc/letsencrypt` and the renewal tools' new files appear inside the container. It writes `yato-tls-reload.path` and `yato-tls-reload.service`; a change to either file runs `caddy reload --force` in the container, so any renewal tool works without hooks.
 
 **Secrets are generated once and kept.** The script writes `.env.production` with owner-only permissions from random bytes, and it refuses to write new secrets over an existing database volume, because a volume initialized with old passwords cannot be opened by new ones. Every later run reuses the file, and older files missing `PROXY_SECRET` get it backfilled.
 
@@ -36,7 +40,15 @@ The life of a running installation: deploying, upgrading, backing up, and the fi
 
 **`DatabaseModule`** waits for PostgreSQL, applies the migrations in `apps/api/migrations`, and hands the ready database to the rest of the API. The wait covers containers that start in order without being ready, up to `DATABASE_WAIT_SEC`, 60 seconds by default.
 
+**The installer upgrades in place.** Re-run the `curl … | sh` command on the server with the same `--dir`. It downloads the newest bundle, unpacks it over the old one, keeps `.env.production` and offers the earlier answers as the defaults at every prompt. Back up the database first; the reminder appears before the stack starts.
+
 **An upgrade reruns the script in place.** The bundle's compose file carries the new image tag, so the same directory moves from the old version to the new one with one command, secrets untouched.
+
+### Renewing certificates kept in files
+
+**The installer watches the two files it was given.** In `files` mode, `yato-tls-reload.path` fires when either the certificate chain or the key changes, and `yato-tls-reload.service` runs `caddy reload --force` in the Caddy container, so the renewed certificate is loaded even though the Caddyfile did not change. This works with certbot, acme.sh and any other tool that replaces or relinks the files.
+
+**Checking it.** `systemctl status yato-tls-reload.path` shows whether the watch is active, and `journalctl -u yato-tls-reload.service` shows the last reload. Switching away from `files` mode removes the unit and disables it on the next installer run.
 
 ### Backing up and restoring
 
@@ -62,6 +74,6 @@ The life of a running installation: deploying, upgrading, backing up, and the fi
 
 **Pushing a version tag starts the release workflow.** CI runs the linters, typechecks, unit tests, compose validation, judge coverage and a full-stack test on a fresh runner, and exports the images that passed.
 
-**The release job runs the bundle like a server.** It strips the build sections from the compose file, packs the bundle with `prod.sh` and the seccomp profile, unpacks it on a fresh runner, runs the deployment, and asserts that five services come up before anything is published.
+**The release job runs the bundle like a server.** It strips the build sections from the compose file, packs the bundle with `prod.sh`, the seccomp profile and an empty certificate mount, stamps `install.sh` with the version, runs the installer unattended on a fresh runner, and asserts that six services come up before anything is published. The release uploads `install.sh` next to the bundle, and its notes carry the one-line install command.
 
 **Only tested images get published.** The workflow pushes exactly the images CI stack-tested, tags them with the version, and moves `latest` only to the highest version. The GitHub release carries the bundle and the upgrade instructions.

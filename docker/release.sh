@@ -47,17 +47,21 @@ release_compose() {
 bundle() {
   stage=$(mktemp -d)
   trap 'rm -rf "$stage"' EXIT
-  mkdir -p "$stage/yato/docker" "$stage/yato/judge" "$2"
+  mkdir -p "$stage/yato/docker" "$stage/yato/judge" "$stage/yato/caddy/no-certs" "$2"
   release_compose "$1" > "$stage/yato/compose.prod.yaml"
   cp "$root/LICENSE" "$stage/yato/"
   cp "$root/docker/prod.sh" "$stage/yato/docker/"
   cp "$root/judge/seccomp.json" "$stage/yato/judge/"
+  : > "$stage/yato/caddy/no-certs/.keep"
   tar -czf "$2/yato-v$1.tar.gz" --owner=0 --group=0 -C "$stage" yato
+  sed "s/@VERSION@/$1/g" "$root/docker/install.sh" > "$2/install.sh"
+  chmod +x "$2/install.sh"
   echo "$2/yato-v$1.tar.gz"
 }
 
 publish() {
   [ "$1" != 0.0.0 ] || die "a dry run publishes nothing"
+  installer=$(dirname "$2")/install.sh
   # Everything that can refuse the release comes before the first push.
   docker image inspect --format '{{range .Config.Env}}{{println .}}{{end}}' yato/web:latest |
     grep -qxF "YATO_VERSION=$1" || die "yato/web:latest was not built as version $1"
@@ -70,12 +74,13 @@ publish() {
   if [ "$newest" = true ]; then push_images latest; fi
 
   if gh release view "v$1" > /dev/null 2>&1; then
-    gh release upload "v$1" "$2" --clobber
+    gh release upload "v$1" "$2" "$installer" --clobber
     # A job killed while creating the release leaves it as a draft.
     gh release edit "v$1" --draft=false --latest="$newest"
   else
-    gh release create "v$1" "$2" --verify-tag --generate-notes --latest="$newest" --notes \
-      "Install or upgrade: unpack the bundle where the previous one was, then run sh yato/docker/prod.sh. Back up the database first."
+    gh release create "v$1" "$2" "$installer" --verify-tag --generate-notes --latest="$newest" --notes \
+      "Install: curl -fsSL https://github.com/cnrkuo/yato-judge/releases/latest/download/install.sh | sh
+Back up the database first. To upgrade, run the installer again in the same directory; it keeps .env.production."
   fi
 }
 

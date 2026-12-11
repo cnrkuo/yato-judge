@@ -1,16 +1,36 @@
 # Getting started with YATO Judge
 
-This tutorial follows one contest from an empty server to a finished scoreboard. It assumes a Linux server with Docker and Docker Compose installed, and a domain name you can point at the server. Commands run on the server. Pages open in your browser.
+This tutorial follows one contest from an empty server to a finished scoreboard. The installer brings the server to a running site; a domain name is needed only for an internet-facing install. Commands run on the server. Pages open in your browser.
 
 ## Starting YATO on a server
 
-- You learn what `docker/prod.sh` sets up: five services and the secrets they share.
-- You learn how to check that the stack is running.
-- You learn where the secrets live and why you keep that file.
+- You learn one command that installs YATO and asks how the site should run.
+- You learn what each question means and how to answer it without a terminal.
+- You learn how to run a downloaded bundle by hand instead.
+- You learn where the secrets and the installer's answers live.
+
+### Running the installer
+
+The installer takes a fresh Ubuntu 22.04, 24.04 or 26.04, or Debian 12 or 13, x86_64 server to a running site. Run it over SSH:
+
+```sh
+curl -fsSL https://github.com/cnrkuo/yato-judge/releases/latest/download/install.sh | sh
+```
+
+It checks the system, installs Docker when it is missing (from Docker's apt repository), applies the kernel setting Ubuntu 24.04 needs, downloads the newest release bundle and unpacks it into `/opt/yato`. Then it asks four questions:
+
+1. **Site name** — the name shown across the site. The default is `YATO Judge`; any UTF-8 text works.
+2. **Who reaches the site** — `internet` for a public domain, `lan` for the school network only, or `both` for one name everywhere.
+3. **Domain** — the name in DNS. For `lan`, the detected LAN address is offered as the default, and taking it means the site has no name.
+4. **HTTPS** — `auto` for a certificate from Let's Encrypt or another ACME authority, `files` for a certificate pair something else keeps current, `proxy` when another proxy terminates TLS, or `internal` for Caddy's own authority (a `lan` install).
+
+For a domain behind a public address it prints the `A` (and `AAAA`) records and waits until a public resolver answers with the server's address; press Enter to skip, or re-run with `--yes`. When the public address is not on the machine, it explains the router's port forwarding to the LAN address. It also prints the record for the school's DNS and a `nslookup` check to run on one lab machine.
+
+The installer starts the stack, with Caddy in front for HTTPS unless you chose `proxy`, and opens ports 80 and 443 when `ufw` is active. Every question has a flag (`--site-name`, `--access`, `--domain`, `--tls`, …; `sh install.sh --help` lists them) and `--yes` takes the defaults, so unattended installs never need a terminal.
 
 ### Ubuntu 24.04 needs one kernel setting first
 
-Ubuntu 24.04 needs one kernel setting for the judge's sandbox. The judge runs every submission inside an isolated box built from Linux user namespaces. AppArmor on Ubuntu 24.04 and later blocks unprivileged ones by default, and the judge refuses to start without them. The commands below lift that block once, for the whole machine.
+Ubuntu 24.04 needs one kernel setting for the judge's sandbox. The judge runs every submission inside an isolated box built from Linux user namespaces. AppArmor on Ubuntu 24.04 and later blocks unprivileged ones by default, and the judge refuses to start without them. The installer applies the setting itself; a manual install runs these commands once, for the whole machine.
 
 ```sh
 # Ubuntu 24.04 or later only: the judge's sandboxes need unprivileged
@@ -19,25 +39,28 @@ echo 'kernel.apparmor_restrict_unprivileged_userns = 0' | sudo tee /etc/sysctl.d
 sudo sysctl --system
 ```
 
-### Running the script
+### Running a downloaded bundle by hand
 
-The script brings up the whole site on one machine. Five services come up together: `web` shows the pages, `api` handles every request, PostgreSQL stores problems and submissions, RabbitMQ carries work between them, and `judge` runs student code. The first run takes a few minutes while Docker downloads the images. From a published release, unpack the bundle and run its `docker/prod.sh` instead.
+The script brings up the whole site on one machine. Five services come up together: `web` shows the pages, `api` handles every request, PostgreSQL stores problems and submissions, RabbitMQ carries work between them, and `judge` runs student code; Caddy joins them when it serves HTTPS. The first run takes a few minutes while Docker downloads the images.
+
+From a published release, download `yato-vX.Y.Z.tar.gz` from the [Releases page](https://github.com/cnrkuo/yato-judge/releases) and run its script. The installer normally does this for you.
 
 ```sh
+# From a published release:
+tar -xzf yato-vX.Y.Z.tar.gz
+sh yato/docker/prod.sh
+```
+
+```sh
+# From a clone instead of a release:
 git clone https://github.com/cnrkuo/yato-judge.git
 cd yato-judge
 sh docker/prod.sh
 ```
 
-```sh
-# From a published release instead of a clone:
-tar -xzf yato-vX.Y.Z.tar.gz
-sh yato/docker/prod.sh
-```
-
 ### Keeping the secrets file
 
-The script writes every secret into one file on the first run. `.env.production` holds the database and queue passwords, the session secret, the proxy secret and the judge's token, generated from random bytes and written with owner-only permissions. An upgrade reuses the file, so keep a copy beside your database backups. The script refuses to write new secrets over a database that already exists, so a lost file forces a fresh start with an empty database.
+The script writes every secret into one file on the first run; the installer runs it before it asks anything, so the file is in place from the start. `.env.production` holds the database and queue passwords, the session secret, the proxy secret and the judge's token, generated from random bytes and written with owner-only permissions. In an installer install it is `/opt/yato/yato/.env.production` and also holds the installer's answers, such as `SITE_NAME`, the `YATO_*` keys and Caddy's settings. An upgrade reuses the file, so keep a copy beside your database backups. `docker/prod.sh` refuses to write new secrets over a database that already exists, so a lost file forces a fresh start with an empty database.
 
 ```dotenv
 # .env.production, generated on the first run. Keep it: it holds every
@@ -56,16 +79,18 @@ SITE_TIMEZONE=Asia/Taipei
 
 ### Checking that it runs
 
-One command lists the five services and their state. Wait until each shows `running`. The judge tests its own sandbox at startup and exits when the test fails, so check `docker compose -f compose.prod.yaml --env-file .env.production logs judge` when the judge is not up. A healthy judge prints its languages and its sandbox type in the first log lines.
+One command lists the services and their state. Wait until each shows `running`. The judge tests its own sandbox at startup and exits when the test fails, so check `docker compose -f compose.prod.yaml --env-file .env.production logs judge` when the judge is not up. A healthy judge prints its languages and its sandbox type in the first log lines.
 
 ```sh
-# The stack: web, api, judge, postgres, rabbitmq.
+# The stack: web, api, judge, postgres, rabbitmq, and caddy with HTTPS.
+# In an installer install, run this inside /opt/yato/yato.
 docker compose -f compose.prod.yaml --env-file .env.production ps
 ```
 
 ## Serving the site through TLS
 
 - You learn why the site must run behind a TLS reverse proxy.
+- You learn how the installer serves HTTPS, and when to run another proxy instead.
 - You learn what the proxy has to forward for IP restriction and login limits.
 - You learn when to set `TRUSTED_PROXIES`.
 
@@ -73,9 +98,11 @@ docker compose -f compose.prod.yaml --env-file .env.production ps
 
 Visitors must reach the site over HTTPS. Students log in with passwords and keep a session cookie, and neither should ever travel in the clear. YATO serves plain HTTP to the web server on `127.0.0.1:3000` and leaves encryption to the proxy in front. The generated `.env.production` already sets `COOKIE_SECURE=true`, which marks the session cookie HTTPS-only.
 
+The installer's Caddy service does this for you in `auto`, `files` and `internal` mode: it runs on the host's network, binds ports 80 and 443, and forwards to `127.0.0.1:3000`. Choose `proxy` when an existing proxy terminates TLS; the installer then publishes the web port and names that proxy in `TRUSTED_PROXIES`.
+
 ### Pointing a domain at the site
 
-Caddy forwards your domain to the web server. It fetches a certificate for the domain and renews it by itself, so the block below is the whole configuration. `max_size 256MB` lets large testdata archives through.
+Caddy forwards your domain to the web server. It fetches a certificate for the domain and renews it by itself, so the block below is the whole configuration for a manual install. The installer writes an equivalent Caddyfile into `/opt/yato/yato/caddy/Caddyfile`, with that mode's options; `files` adds the certificate paths and `internal` adds Caddy's own authority. `max_size 256MB` lets large testdata archives through.
 
 ```caddyfile
 # /etc/caddy/Caddyfile

@@ -56,7 +56,20 @@ config() { # config <compose file> <jq filter>: fails if Compose cannot read it
     jq -S "$2" "$tmp/config"
 }
 files() { [ "$(cd "$tmp/x" && find . -type f | LC_ALL=C sort | tr '\n' ' ')" = \
-  "./yato/LICENSE ./yato/compose.prod.yaml ./yato/docker/prod.sh ./yato/judge/seccomp.json " ]; }
+  "./yato/LICENSE ./yato/caddy/no-certs/.keep ./yato/compose.prod.yaml ./yato/docker/prod.sh ./yato/judge/seccomp.json " ]; }
+empty_cert_mount() { [ -f "$tmp/x/yato/caddy/no-certs/.keep" ] && [ ! -s "$tmp/x/yato/caddy/no-certs/.keep" ]; }
+installer_stamped() {
+  [ -x "$tmp/dist/install.sh" ] &&
+    grep -qx 'version=1.2.3' "$tmp/dist/install.sh" &&
+    ! grep -q '@VERSION@' "$tmp/dist/install.sh"
+}
+caddy_only_in_profile() {
+  { cat "$tmp/env"; echo COMPOSE_PROFILES=caddy; } > "$tmp/env-caddy"
+  with=$(docker compose -f "$tmp/x/yato/compose.prod.yaml" --env-file "$tmp/env-caddy" config --services) &&
+    without=$(docker compose -f "$tmp/x/yato/compose.prod.yaml" --env-file "$tmp/env" config --services) &&
+    printf '%s\n' "$with" | grep -qx caddy &&
+    ! printf '%s\n' "$without" | grep -qx caddy
+}
 published() {
   config "$tmp/x/yato/compose.prod.yaml" '[.services.api, .services.web, .services.judge] | map(.image) ==
     ["ghcr.io/cnrkuo/yato-judge/api:1.2.3","ghcr.io/cnrkuo/yato-judge/web:1.2.3","ghcr.io/cnrkuo/yato-judge/judge:1.2.3"]' |
@@ -68,7 +81,10 @@ otherwise_unchanged() {
     diff "$tmp/want" "$tmp/got"
 }
 
-ok "bundle: contents, are the four files a server needs" files
+ok "bundle: contents, are the five files a server needs" files
+ok "bundle: has an empty certificate mount" empty_cert_mount
+ok "bundle: writes install.sh for the version" installer_stamped
+ok "bundle: compose runs Caddy only in its profile" caddy_only_in_profile
 ok "bundle: its compose file, names the published images of that version" published
 ok "bundle: its compose file, differs from the checkout's only in images and builds" otherwise_unchanged
 
@@ -131,7 +147,14 @@ older_images() { publish 1.1.1 1.1.1 "v1.1.1 v1.2.0" && [ "$(pushed)" = "api:1.1
 newest_release() { publish 1.2.0 1.2.0 v1.2.0 && called "gh release create v1.2.0 $tmp/b.tar.gz .*--latest=true"; }
 older_release() { publish 1.1.1 1.1.1 "v1.1.1 v1.2.0" && called "gh release create v1.1.1 .*--latest=false"; }
 rerun() { EXISTS=yes publish 1.2.0 1.2.0 v1.2.0 &&
-  called "gh release upload v1.2.0 $tmp/b.tar.gz --clobber" && ! called "gh release create"; }
+  called "gh release upload v1.2.0 $tmp/b.tar.gz $tmp/install.sh --clobber" && ! called "gh release create"; }
+installer_uploaded() {
+  publish 1.2.0 1.2.0 v1.2.0 && called "gh release create v1.2.0 $tmp/b.tar.gz $tmp/install.sh"
+}
+install_line() {
+  publish 1.2.0 1.2.0 v1.2.0 &&
+    grep -qF 'curl -fsSL https://github.com/cnrkuo/yato-judge/releases/latest/download/install.sh | sh' "$tmp/calls"
+}
 left_as_draft() { EXISTS=yes publish 1.2.0 1.2.0 v1.2.0 && called "gh release edit v1.2.0 --draft=false --latest=true"; }
 nothing_pushed_saying() { # nothing_pushed_saying <message> <command…>
   message=$1; shift
@@ -144,6 +167,8 @@ ok "publish: a patch to an older line, pushes only its version" older_images
 ok "publish: the newest release, is marked latest on GitHub" newest_release
 ok "publish: a patch to an older line, is not marked latest" older_release
 ok "publish: a re-run after the release exists, replaces the bundle" rerun
+ok "publish: uploads install.sh with the bundle" installer_uploaded
+ok "publish: the notes, carry the one-line install" install_line
 ok "publish: a re-run over a draft left behind, publishes it" left_as_draft
 ok "publish: a web image of another version, pushes nothing" \
   nothing_pushed_saying "was not built as version 1.2.0" publish 1.2.0 0.0.0 v1.2.0

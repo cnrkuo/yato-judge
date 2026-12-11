@@ -78,6 +78,26 @@ services:
     depends_on:
       api: { condition: service_healthy }
 
+  # HTTPS for the installer's auto, files and internal modes. Off unless
+  # COMPOSE_PROFILES=caddy enables it. Host networking lets it bind 80/443
+  # itself and reach the site on loopback.
+  caddy:
+    <<: *restart
+    profiles: [caddy]
+    image: docker.io/library/caddy:2-alpine
+    network_mode: host
+    environment:
+      YATO_EAB_HMAC: ${YATO_EAB_HMAC:-}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+      # The certificate directory appears at its own host path, so the
+      # Caddyfile can name the files the way the host does.
+      - ${YATO_CERT_DIR:-./caddy/no-certs}:${YATO_CERT_DIR:-/no-certs}:ro
+    depends_on:
+      web: { condition: service_started }
+
   judge:
     <<: *restart
     cap_drop: [ALL]
@@ -116,3 +136,5 @@ volumes:
   rabbitmq:
   api_data:
   judge_work:
+  caddy_data:
+  caddy_config:
