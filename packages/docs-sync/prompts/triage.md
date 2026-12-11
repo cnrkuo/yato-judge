@@ -1,0 +1,1 @@
+Decide which documentation pages the changes affect, and why. Name only pages that need a correction or a new page the documentation plan calls for. Reply with JSON only: `{"pages":[{"path":"docs/page.md","reason":"what the changes make wrong or missing","new":false}]}`. Every path must be an existing or planned Markdown page under `docs/`; leave out anything else.
