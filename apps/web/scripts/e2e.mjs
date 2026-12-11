@@ -252,6 +252,45 @@ async function checkTheme(page, browser) {
   check(true, 'Automatic again follows the dark system');
 }
 
+/**
+ * The editor's colours come from JavaScript, not CSS: it must switch to the
+ * other palette's theme without a reload, like the page around it.
+ */
+async function checkEditorTheme(page, problemId) {
+  await page.goto(`${BASE_URL}/problems/${problemId}`);
+  await page.waitForSelector('.monaco-editor .monaco-editor-background', { timeout: 30_000 });
+  await page.setInputFiles('input[type=file]', {
+    name: 'main.cpp',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('int main() { return 0; }\n'),
+  });
+  await page.waitForSelector('.view-lines .view-line span[class^="mtk"]', { timeout: 30_000 });
+  const background = () =>
+    page.evaluate(
+      () => getComputedStyle(document.querySelector('.monaco-editor .monaco-editor-background')).backgroundColor,
+    );
+  const tokenColour = () =>
+    page.evaluate(() => {
+      const token = document.querySelector('.view-lines .view-line span[class^="mtk"]');
+      return token ? getComputedStyle(token).color : '';
+    });
+
+  const dark = await background();
+  const darkToken = await tokenColour();
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.waitForFunction(() => document.documentElement.dataset.bsTheme === 'light');
+  await page.waitForFunction((before) => {
+    const editor = document.querySelector('.monaco-editor .monaco-editor-background');
+    return editor ? getComputedStyle(editor).backgroundColor !== before : false;
+  }, dark);
+  const light = await background();
+  const frame = await page.evaluate(() => getComputedStyle(document.querySelector('.oj-editor-host')).backgroundColor);
+  check(light === frame, "the editor's background becomes the frame's, as the palette asks");
+  check(light !== dark, "the editor's background changes with the palette");
+  const lightToken = await tokenColour();
+  check(lightToken !== '' && lightToken !== darkToken, "the editor's syntax colours change with the palette");
+}
+
 async function main() {
   const browser = await chromium.launch();
   const page = await browser.newPage();
@@ -318,6 +357,7 @@ async function main() {
     check(/Online/.test(judges), 'a judge is online and listed with its languages');
 
     await checkTheme(page, browser);
+    await checkEditorTheme(page, problemId);
     await checkLanguages(page, browser);
     check(
       pageErrors.length === 0,
