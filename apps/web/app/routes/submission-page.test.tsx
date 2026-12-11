@@ -47,13 +47,13 @@ function stream() {
   };
 }
 
-const result = (ordinal: number, verdict: Verdict = Verdict.AC) => ({
+const result = (ordinal: number, verdict: Verdict = Verdict.AC, score = 1) => ({
   testcaseId: 100 + ordinal,
   ordinal,
   verdict,
   timeMs: 1,
   memoryKb: 1,
-  score: 100,
+  score,
   message: '',
 });
 
@@ -69,6 +69,7 @@ const submission = (overrides: Record<string, unknown> = {}) => ({
   compileMessage: '',
   comment: '',
   results: [] as ReturnType<typeof result>[],
+  scoreGroups: null,
   code: 'print(3)',
   canRejudge: false,
   canInspectTestdata: false,
@@ -91,6 +92,27 @@ const rows = () =>
     .getAllByRole('row')
     .slice(1)
     .map((row) => within(row).getAllByRole('cell')[0]?.textContent);
+
+/** The cells of the table on screen, row by row. */
+const cells = () =>
+  screen
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) =>
+      within(row)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent),
+    );
+
+/** The labels of the table header on screen. */
+const columnHeaders = () => screen.getAllByRole('columnheader').map((cell) => cell.textContent);
+
+/** The row whose Testcases cell reads `testcases`. */
+const rowOf = (testcases: string) => {
+  const found = screen.getAllByRole('row').find((row) => within(row).queryByText(testcases) !== null);
+  if (!found) throw new Error(`no row for testcases "${testcases}"`);
+  return found;
+};
 
 beforeEach(() => {
   for (const procedure of Object.values(api.submission)) procedure.mockReset();
@@ -231,5 +253,81 @@ describe('submission page, once judged', () => {
     await open();
     await userEvent.click(await screen.findByRole('button', { name: 'Rejudge' }));
     expect((await screen.findByRole('alert')).textContent).toBe('The queue is down.');
+  });
+});
+
+describe('submission page, with subtasks', () => {
+  /** A judged submission to a problem with groups `[[30, 2], [70, 3]]`, earning 65 of 100. */
+  const grouped = (overrides: Record<string, unknown> = {}) =>
+    submission({
+      verdict: Verdict.AC,
+      score: 65,
+      scoreGroups: [
+        [30, 2],
+        [70, 3],
+      ],
+      results: [result(0), result(1), result(2), result(3, Verdict.WA, 0.5), result(4)],
+      ...overrides,
+    });
+
+  it('opens on a tab of subtasks: their testcases, their verdict and their points', async () => {
+    api.submission.get.mockResolvedValue(grouped());
+    await open();
+    const tab = await screen.findByRole('tab', { name: 'Subtasks (2)' });
+    expect(screen.getAllByRole('tab')[0]).toBe(tab);
+    expect(cells().map((row) => [row[0], row[1], row[3]])).toEqual([
+      ['1', '1–2', '30 / 30'],
+      ['2', '3–5', '35 / 70'],
+    ]);
+    expect(within(rowOf('1–2')).getByText('Accepted')).toBeTruthy();
+    expect(within(rowOf('3–5')).getByText('Wrong Answer')).toBeTruthy();
+  });
+
+  it('marks each testcase on the testcases tab with the subtask that scores it', async () => {
+    api.submission.get.mockResolvedValue(
+      submission({
+        verdict: Verdict.AC,
+        score: 100,
+        scoreGroups: [[100, 2]],
+        results: [result(0), result(1), result(2)],
+      }),
+    );
+    await open();
+    await userEvent.click(await screen.findByRole('tab', { name: /Testcases/ }));
+    expect(columnHeaders()).toContain('Subtask');
+    expect(cells().map((row) => row.slice(0, 2))).toEqual([
+      ['1', '1'],
+      ['2', '1'],
+      ['3', 'Not scored'],
+    ]);
+  });
+
+  it('says the subtasks changed after judging when they no longer add up to the score', async () => {
+    api.submission.get.mockResolvedValue(grouped({ score: 100 }));
+    await open();
+    expect(
+      await screen.findByText(
+        'These subtasks changed after this submission was judged; rejudge it to score it by them.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('shows no points for a subtask that is still being judged', async () => {
+    const live = stream();
+    api.submission.get.mockResolvedValue(submission({ verdict: Verdict.JUDGING, scoreGroups: [[50, 2]] }));
+    api.submission.watch.mockResolvedValue(live.events);
+    await open();
+    await live.send({ type: 'result', total: 2, result: result(0) });
+    await screen.findByRole('tab', { name: 'Subtasks (1)' });
+    expect(cells()[0]?.slice(0, 2)).toEqual(['1', '1–2']);
+    expect(cells()[0]?.[3]).toBe('—');
+  });
+
+  it('shows the flat table of a problem scored per testcase', async () => {
+    api.submission.get.mockResolvedValue(submission({ verdict: Verdict.AC, score: 100, results: [result(0)] }));
+    await open();
+    await screen.findByRole('tab', { name: 'Testcases (1)' });
+    expect(screen.queryByRole('tab', { name: /Subtasks/ })).toBeNull();
+    expect(columnHeaders()).not.toContain('Subtask');
   });
 });

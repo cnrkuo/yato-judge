@@ -57,3 +57,13 @@ What the verdict codes mean, how outputs get compared, and how testcases become 
 **`judgedResult`** assembles the stored outcome. A report carrying its own verdict becomes that verdict with a zero score. Otherwise the results are filtered to the testcases the problem still has, re-sorted by ordinal, summed for time and peaked for memory, and passed to the score computation. The totals follow the sandbox: a testcase's time never exceeds its limit, and the submission's memory is the peak of any single testcase.
 
 **`JudgeTestResultSchema`** bounds what a judge may report: a testcase id, a verdict, non-negative time and memory, a score from 0 to 1, and a message of at most 4096 characters. A malformed report fails contract validation before it reaches any of the scoring code.
+
+## On the submission page
+
+A submission to a problem scored by subtasks opens on a **Subtasks** tab: one row per subtask, with the testcases it spans, its verdict and its points. A subtask's verdict is the worst verdict among its testcases, the same rule as the submission's. Its points read `earned / worth`, rounded to two decimals. A subtask still being judged shows "—" until every testcase in it has a result, so the page never shows a total made of half a subtask; a subtask with no results at all reads "No results".
+
+The **Testcases** tab gains a **Subtask** column once the problem is scored by subtasks: each testcase names the subtask that scores it, or says "Not scored" when it lies beyond the last subtask and so counts for nothing.
+
+The page computes these rows from the problem's subtasks as they are now, not as they were when the submission was judged; storing the groups per submission would double the data for a rare case. When the subtasks changed since — re-uploaded testdata, edited subtasks, or a switch between per-testcase and subtask scoring — the rows no longer add up to the stored score, and the page says so above the tabs instead of quietly showing two different totals: "These subtasks changed after this submission was judged; rejudge it to score it by them." Rejudging with the current subtasks makes them agree again.
+
+A problem scored per testcase has no Subtasks tab and no Subtask column: its submission page is the flat testcase table as before.
