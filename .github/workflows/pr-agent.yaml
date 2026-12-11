@@ -22,8 +22,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           openrouter__key: ${{ secrets.OPENROUTER_API_KEY }}
           # openrouter/{<https://openrouter.ai/models>}
-          config.model: "openrouter/openai/gpt-6.2-sol"
-          config.fallback_models: '["openrouter/google/gemini-4-neon"]'
+          config.model: "openrouter/openai/gpt-6-luna"
+          config.fallback_models: '["openrouter/anthropic/claude-haiku-5.5"]'
           config.custom_model_max_tokens: "256000"
           openrouter.reasoning_effort: "medium"
           config.response_language: "en"
