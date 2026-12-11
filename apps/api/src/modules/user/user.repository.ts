@@ -12,7 +12,15 @@ export type NewUser = Pick<UserRow, 'email' | 'username' | 'passwordHash' | 'lev
 export type UserPatch = Partial<
   Pick<
     UserRow,
-    'username' | 'nickname' | 'introduction' | 'avatarUrl' | 'passwordHash' | 'level' | 'allowedNetworks' | 'locale'
+    | 'username'
+    | 'nickname'
+    | 'introduction'
+    | 'avatarUrl'
+    | 'passwordHash'
+    | 'level'
+    | 'allowedNetworks'
+    | 'locale'
+    | 'theme'
   >
 >;
 

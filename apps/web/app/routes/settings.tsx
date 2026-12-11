@@ -1,4 +1,4 @@
-import { INTRODUCTION_MAX_LENGTH, LOCALES, type LocalePreference } from '@yato/contract';
+import { INTRODUCTION_MAX_LENGTH, LOCALES, type LocalePreference, type ThemePreference } from '@yato/contract';
 import { Form, redirect } from 'react-router';
 import { api, load, submit } from '~/lib/api.server';
 import { LOCALE_NAMES } from '~/lib/locale';
@@ -21,9 +21,10 @@ export async function action({ request }: Route.ActionArgs) {
 
   if (form.get('intent') === 'preferences') {
     const locale = text('locale') as LocalePreference;
-    const result = await submit(request, (o) => api.user.updateProfile({ locale }, o));
+    const theme = text('theme') as ThemePreference;
+    const result = await submit(request, (o) => api.user.updateProfile({ locale, theme }, o));
     if (!result.ok) return { intent: 'preferences', ...result };
-    // Reloaded as a document, so the whole page comes back in the new language.
+    // Reloaded as a document, so the whole page comes back in the new language and palette.
     return redirect('/settings?saved=preferences', { headers: { 'Set-Cookie': localeCookie(result.data.locale) } });
   }
 
@@ -77,6 +78,13 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
                       {LOCALE_NAMES[locale]}
                     </option>
                   ))}
+                </select>
+              </Field>
+              <Field label={m.settings_theme()} hint={m.settings_theme_hint()}>
+                <select name="theme" defaultValue={me.theme}>
+                  <option value="auto">{m.settings_theme_auto()}</option>
+                  <option value="light">{m.settings_theme_light()}</option>
+                  <option value="dark">{m.settings_theme_dark()}</option>
                 </select>
               </Field>
               <div>

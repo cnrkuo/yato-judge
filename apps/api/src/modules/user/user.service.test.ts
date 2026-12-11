@@ -26,6 +26,7 @@ const stored = {
   introduction: '> Stay hungry.\n>\n> — Steve Jobs',
   avatarUrl: null,
   locale: 'auto' as const,
+  theme: 'auto' as const,
   passwordHash: '',
   createdAt: new Date('2026-01-01T00:00:00Z'),
 };
@@ -138,6 +139,26 @@ describe('UserService.updateProfile', () => {
     expect(updated.locale).toBe('zh-TW');
   });
 
+  it('saves the theme the user chose and returns it', async () => {
+    const { service: users, patches } = service();
+    const updated = await users.updateProfile(user, { theme: 'light' });
+    expect(patches).toEqual([{ theme: 'light' }]);
+    expect(updated.theme).toBe('light');
+  });
+
+  it('leaves the theme alone when only the nickname changes', async () => {
+    const { service: users } = service({
+      update: async (_id: number, patch: UserPatch) => ({ ...stored, theme: 'dark' as const, ...patch }),
+    });
+    const updated = await users.updateProfile(user, { nickname: 'Al' });
+    expect(updated.theme).toBe('dark');
+  });
+
+  it('reports an account that disappeared before the change was saved', async () => {
+    const { service: users } = service({ update: async () => undefined });
+    await expect(users.updateProfile(user, { nickname: 'Al' })).rejects.toThrow(NotFoundError);
+  });
+
   it('never renames: a username sent anyway is ignored, and guests are refused', async () => {
     const { service: users, patches } = service();
     await users.updateProfile(user, { username: 'someone', nickname: 'Al' } as never);
@@ -159,6 +180,11 @@ describe('UserService.changePassword', () => {
     const { service: users, passwordChanges } = await withPassword();
     await expect(users.changePassword(user, wrong, here)).rejects.toThrow(ForbiddenError);
     expect(passwordChanges).toEqual([]);
+  });
+
+  it('reports an account that disappeared before the change', async () => {
+    const { service: users } = await withPassword({ findById: async () => undefined });
+    await expect(users.changePassword(user, right, here)).rejects.toThrow(NotFoundError);
   });
 
   it('ends every session but the one changing the password', async () => {

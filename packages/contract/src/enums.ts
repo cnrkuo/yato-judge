@@ -24,6 +24,10 @@ export type Locale = (typeof LOCALES)[number];
 export const LOCALE_PREFERENCES = ['auto', ...LOCALES] as const;
 export type LocalePreference = (typeof LOCALE_PREFERENCES)[number];
 
+/** A user's stored theme choice: Bootstrap's two palettes, or the system's. */
+export const THEME_PREFERENCES = ['auto', 'light', 'dark'] as const;
+export type ThemePreference = (typeof THEME_PREFERENCES)[number];
+
 /** Minimum level a viewer must exceed to access an object they do not own. */
 export const AccessLevel = {
   /** Everyone, including guests. */

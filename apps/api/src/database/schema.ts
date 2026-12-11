@@ -35,6 +35,8 @@ export const users = pgTable(
     level: integer().notNull(),
     /** The interface language the user chose: `auto`, `en` or `zh-TW`. */
     locale: varchar({ length: 8 }).notNull().default('auto'),
+    /** The palette the user chose: `auto` (the system's), `light` or `dark`. */
+    theme: varchar({ length: 8 }).notNull().default('auto'),
     /** Self-introduction in Markdown, shown on the profile. */
     introduction: text(),
     avatarUrl: text(),

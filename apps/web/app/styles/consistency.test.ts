@@ -62,11 +62,26 @@ describe('interface consistency', () => {
     expect(own.filter((name) => !name.startsWith('oj-') && !allowed.has(name))).toEqual([]);
   });
 
-  it('is dark mode only', () => {
-    expect(read(join(appDir, 'root.tsx'))).toMatch(/<html[^>]*data-bs-theme="dark"/);
-    const everything = [...sources.map(read), read(join(appDir, 'styles/app.css'))].map(code).join('\n');
-    // No colour-mode switching and no light palette anywhere.
-    expect(everything).not.toMatch(/prefers-color-scheme|data-bs-theme=['"]?light|setAttribute\(['"]data-bs-theme/);
+  it('has exactly two theme writers', () => {
+    const all = sources.map((path) => [rel(path), code(read(path))] as const);
+    const writers = (pattern: RegExp) => all.filter(([, text]) => pattern.test(text)).map(([path]) => path);
+    // The inline script, which also follows a change of the system setting.
+    expect(writers(/setAttribute\(\s*['"]data-bs-theme['"]/)).toEqual(['lib/theme.ts']);
+    expect(writers(/prefers-color-scheme/)).toEqual(['lib/theme.ts']);
+    // The server-rendered attribute on <html>, always an expression.
+    expect(writers(/data-bs-theme=/)).toEqual(['root.tsx']);
+    const root = read(join(appDir, 'root.tsx'));
+    expect(root).not.toMatch(/data-bs-theme="(light|dark)"/);
+    expect(root).toMatch(/content="light dark"/);
+  });
+
+  it('has no colour literal outside the palette blocks', () => {
+    const css = code(read(join(appDir, 'styles/app.css')))
+      .replace(/:root\[data-bs-theme="dark"\]\s*\{[\s\S]*?\n\}/, '')
+      .replace(/:root\[data-bs-theme="light"\]\s*\{[\s\S]*?\n\}/, '');
+    const literals = css.match(/#[0-9a-f]{3,8}\b|(?:rgba?|hsla?|oklch|oklab|lab|lch)\([^)]*\)/gi) ?? [];
+    // The dialog backdrop suits both palettes, and the editor focus ring is Bootstrap's own.
+    expect(literals).toEqual(['rgba(0, 0, 0, 0.5)', '#86b7fe', 'rgba(13, 110, 253, 0.25)']);
   });
 
   it('self-hosts JetBrains Mono and loads no font from a CDN', () => {

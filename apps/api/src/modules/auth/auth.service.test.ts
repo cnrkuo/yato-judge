@@ -29,6 +29,7 @@ const stored = (passwordHash: string, level: number = UserLevel.USER) => ({
   username: 'ann',
   level,
   locale: 'auto',
+  theme: 'auto',
   passwordHash,
 });
 
@@ -88,6 +89,12 @@ describe('AuthService.register', () => {
     const { auth } = service(creating());
     const { user } = await auth.register(input, HOME);
     expect(user.locale).toBe('auto');
+  });
+
+  it('opens a new account in the automatic theme', async () => {
+    const { auth } = service(creating());
+    const { user } = await auth.register(input, HOME);
+    expect(user.theme).toBe('auto');
   });
 
   it('names the identifier that is already taken', async () => {
@@ -343,6 +350,11 @@ describe('AuthService.resolve', () => {
   it('resolves the user with the language they chose', async () => {
     const { auth } = service({}, newLimits(), openGate, { ...stored('x'), locale: 'zh-TW' });
     await expect(auth.resolve('token', HOME)).resolves.toMatchObject({ locale: 'zh-TW' });
+  });
+
+  it('resolves the user with the theme they chose', async () => {
+    const { auth } = service({}, newLimits(), openGate, { ...stored('x'), theme: 'light' });
+    await expect(auth.resolve('token', HOME)).resolves.toMatchObject({ theme: 'light' });
   });
 
   it('treats a session away from its assigned computer as logged out, without deleting it', async () => {

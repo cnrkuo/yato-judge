@@ -208,6 +208,89 @@ async function checkLanguages(page, browser) {
   check((await page.getAttribute('html', 'lang')) === 'en', 'the next visitor follows their own browser');
 }
 
+/**
+ * Light, dark or automatic. Automatic follows the system before the first
+ * paint (no dark flash on a light page) and keeps following it live; a fixed
+ * choice is rendered by the server and sends no script.
+ */
+async function checkTheme(page, browser) {
+  const errors = [];
+  const guestContext = await browser.newContext({ colorScheme: 'light' });
+  const guest = await guestContext.newPage();
+  guest.on('console', (message) => {
+    if (/Content Security Policy|Refused to execute inline script/i.test(message.text())) {
+      errors.push(message.text());
+    }
+  });
+  await guest.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
+  check(
+    (await guest.getAttribute('html', 'data-bs-theme')) === 'light',
+    'a light system gets the light palette before first paint',
+  );
+  check(errors.length === 0, `the theme script is allowed by the CSP${errors.length ? `: ${errors.join('; ')}` : ''}`);
+  await guest.emulateMedia({ colorScheme: 'dark' });
+  await guest.waitForFunction(() => document.documentElement.dataset.bsTheme === 'dark');
+  check(true, 'Automatic follows the system to dark without a reload');
+  await guestContext.close();
+
+  const choose = async (theme) => {
+    await page.goto(`${BASE_URL}/settings`);
+    await page.selectOption('[name=theme]', theme);
+    await Promise.all([page.waitForNavigation(), page.click('button:has-text("Save preferences")')]);
+  };
+
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await choose('light');
+  check((await page.getAttribute('html', 'data-bs-theme')) === 'light', 'Light stays light on a dark system');
+  const scripts = await page.evaluate(() =>
+    [...document.querySelectorAll('script')].map((script) => script.textContent ?? '').join('\n'),
+  );
+  check(!scripts.includes('prefers-color-scheme'), 'a fixed choice sends no theme script');
+
+  await choose('auto');
+  await page.waitForFunction(() => document.documentElement.dataset.bsTheme === 'dark');
+  check(true, 'Automatic again follows the dark system');
+}
+
+/**
+ * The editor's colours come from JavaScript, not CSS: it must switch to the
+ * other palette's theme without a reload, like the page around it.
+ */
+async function checkEditorTheme(page, problemId) {
+  await page.goto(`${BASE_URL}/problems/${problemId}`);
+  await page.waitForSelector('.monaco-editor .monaco-editor-background', { timeout: 30_000 });
+  await page.setInputFiles('input[type=file]', {
+    name: 'main.cpp',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('int main() { return 0; }\n'),
+  });
+  await page.waitForSelector('.view-lines .view-line span[class^="mtk"]', { timeout: 30_000 });
+  const background = () =>
+    page.evaluate(
+      () => getComputedStyle(document.querySelector('.monaco-editor .monaco-editor-background')).backgroundColor,
+    );
+  const tokenColour = () =>
+    page.evaluate(() => {
+      const token = document.querySelector('.view-lines .view-line span[class^="mtk"]');
+      return token ? getComputedStyle(token).color : '';
+    });
+
+  const dark = await background();
+  const darkToken = await tokenColour();
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.waitForFunction(() => document.documentElement.dataset.bsTheme === 'light');
+  await page.waitForFunction((before) => {
+    const editor = document.querySelector('.monaco-editor .monaco-editor-background');
+    return editor ? getComputedStyle(editor).backgroundColor !== before : false;
+  }, dark);
+  const light = await background();
+  const frame = await page.evaluate(() => getComputedStyle(document.querySelector('.oj-editor-host')).backgroundColor);
+  check(light === frame, "the editor's background becomes the frame's, as the palette asks");
+  check(light !== dark, "the editor's background changes with the palette");
+  const lightToken = await tokenColour();
+  check(lightToken !== '' && lightToken !== darkToken, "the editor's syntax colours change with the palette");
+}
+
 async function main() {
   const browser = await chromium.launch();
   const page = await browser.newPage();
@@ -273,6 +356,8 @@ async function main() {
     const judges = (await page.locator('table', { hasText: 'Languages' }).textContent()) ?? '';
     check(/Online/.test(judges), 'a judge is online and listed with its languages');
 
+    await checkTheme(page, browser);
+    await checkEditorTheme(page, problemId);
     await checkLanguages(page, browser);
     check(
       pageErrors.length === 0,

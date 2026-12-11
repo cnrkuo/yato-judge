@@ -10,6 +10,7 @@ describe('the built contract', () => {
       email: 'ada@example.com',
       level: 0,
       locale: 'auto',
+      theme: 'auto',
       passwordHash: 'secret',
     };
     // The whole output: a rejected row has no passwordHash either.
@@ -19,6 +20,7 @@ describe('the built contract', () => {
       email: 'ada@example.com',
       level: 0,
       locale: 'auto',
+      theme: 'auto',
     });
   });
 });

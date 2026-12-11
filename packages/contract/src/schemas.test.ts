@@ -17,6 +17,7 @@ import {
   SubmitInputSchema,
   splitTags,
   TagSchema,
+  ThemePreferenceSchema,
   TimestampSchema,
   UpdateProfileInputSchema,
   UsernameSchema,
@@ -98,6 +99,23 @@ describe('UpdateProfileInputSchema', () => {
     expect(ok(UpdateProfileInputSchema({ locale: 'auto' }))).toEqual({ locale: 'auto' });
     rejects(UpdateProfileInputSchema({ locale: 'zh-CN' }));
   });
+
+  it('takes the theme the user chose, automatic included', () => {
+    expect(ok(UpdateProfileInputSchema({ theme: 'light' }))).toEqual({ theme: 'light' });
+    expect(ok(UpdateProfileInputSchema({ theme: 'dark' }))).toEqual({ theme: 'dark' });
+    expect(ok(UpdateProfileInputSchema({ theme: 'auto' }))).toEqual({ theme: 'auto' });
+    rejects(UpdateProfileInputSchema({ theme: 'sepia' }));
+  });
+});
+
+describe('ThemePreferenceSchema', () => {
+  it('accepts automatic, light or dark', () => {
+    for (const theme of ['auto', 'light', 'dark']) expect(ok(ThemePreferenceSchema(theme))).toBe(theme);
+  });
+
+  it('rejects other themes and values', () => {
+    for (const value of ['sepia', 'system', '', null]) rejects(ThemePreferenceSchema(value));
+  });
 });
 
 describe('LocalePreferenceSchema', () => {
@@ -111,10 +129,11 @@ describe('LocalePreferenceSchema', () => {
 });
 
 describe('SessionUserSchema', () => {
-  it("names the user's language, and insists on it", () => {
-    const user = { id: 1, username: 'ada', email: 'ada@example.com', level: 0, locale: 'auto' };
+  it("names the user's language and theme, and insists on both", () => {
+    const user = { id: 1, username: 'ada', email: 'ada@example.com', level: 0, locale: 'auto', theme: 'auto' };
     expect(ok(SessionUserSchema(user))).toEqual(user);
     rejects(SessionUserSchema({ ...user, locale: undefined }));
+    rejects(SessionUserSchema({ ...user, theme: undefined }));
   });
 });
 

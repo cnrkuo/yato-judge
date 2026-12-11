@@ -8,11 +8,15 @@
  * AUDIT_USER and AUDIT_PASSWORD are set — as that user, ideally an
  * administrator so every control appears), opens every tab and the
  * column menus, and runs axe's `color-contrast` rule on each state.
+ * Each crawl runs twice, in a context whose `colorScheme` is light and one
+ * whose is dark: guests follow the system, so both palettes are audited.
  * Exits with status 1 if anything falls below WCAG AA.
  *
  * Environment:
  *   BASE_URL        site to audit (default http://localhost:3000)
- *   AUDIT_USER      e-mail or username to log in with (optional)
+ *   AUDIT_USER      e-mail or username to log in with (optional); leave
+ *                   their theme on Automatic (Settings → Preferences), or
+ *                   both passes will audit the one they chose
  *   AUDIT_PASSWORD
  *   AUDIT_MAX_PAGES crawl limit per session (default 60)
  *
@@ -29,12 +33,22 @@ const MAX_PAGES = Number(process.env.AUDIT_MAX_PAGES ?? 60);
 const axeSource = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 
 /** Pages that are not HTML or that change state when visited. */
-const SKIP = [/^\/logout/, /^\/rpc\//, /\/attachments\//, /\.csv$/];
+const SKIP = [
+  /^\/logout/,
+  /^\/rpc\//,
+  /\/attachments\//,
+  // Testdata files, not pages.
+  /\/testcases\/\d+\/(?:input|answer)$/,
+  /\.csv$/,
+];
 
 const findings = new Map();
 
 async function audit(page, label) {
-  await page.addScriptTag({ content: axeSource });
+  // Through the DevTools protocol rather than a <script> tag: the production
+  // Content-Security-Policy only allows inline scripts that carry the page's
+  // nonce, which a tag added here cannot know.
+  await page.evaluate(axeSource);
   const nodes = await page.evaluate(async () => {
     // eslint-disable-next-line no-undef
     const result = await axe.run(document, { runOnly: { type: 'rule', values: ['color-contrast'] } });
@@ -61,7 +75,8 @@ async function audit(page, label) {
 
 /** Audits a page, then each of its tabs and its column menu. */
 async function auditPage(page, path, who) {
-  await page.goto(BASE_URL + path, { waitUntil: 'networkidle' });
+  // `load`, not `networkidle`: a submission page polls its verdict forever.
+  await page.goto(BASE_URL + path, { waitUntil: 'load' });
   await audit(page, `${who} ${path}`);
   for (const tab of await page.locator('[role="tab"]').all()) {
     await tab.click();
@@ -101,18 +116,24 @@ async function crawl(page, who) {
 
 const browser = await chromium.launch();
 try {
-  const guest = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
-  let pages = await crawl(guest, 'guest');
-  await auditPage(guest, '/login', 'guest');
-  await auditPage(guest, '/register', 'guest');
+  const viewport = { width: 1280, height: 900 };
+  let pages = 0;
+  for (const colorScheme of ['light', 'dark']) {
+    const guest = await (await browser.newContext({ viewport, colorScheme })).newPage();
+    pages += await crawl(guest, `${colorScheme} guest`);
+    await auditPage(guest, '/login', `${colorScheme} guest`);
+    await auditPage(guest, '/register', `${colorScheme} guest`);
+    await guest.context().close();
 
-  if (process.env.AUDIT_USER) {
-    const member = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
-    await member.goto(`${BASE_URL}/login`);
-    await member.fill('[name=identifier]', process.env.AUDIT_USER);
-    await member.fill('[name=password]', process.env.AUDIT_PASSWORD ?? '');
-    await Promise.all([member.waitForURL((url) => !url.pathname.startsWith('/login')), member.click('main button')]);
-    pages += await crawl(member, process.env.AUDIT_USER);
+    if (process.env.AUDIT_USER) {
+      const member = await (await browser.newContext({ viewport, colorScheme })).newPage();
+      await member.goto(`${BASE_URL}/login`);
+      await member.fill('[name=identifier]', process.env.AUDIT_USER);
+      await member.fill('[name=password]', process.env.AUDIT_PASSWORD ?? '');
+      await Promise.all([member.waitForURL((url) => !url.pathname.startsWith('/login')), member.click('main button')]);
+      pages += await crawl(member, `${colorScheme} ${process.env.AUDIT_USER}`);
+      await member.context().close();
+    }
   }
 
   const total = [...findings.values()].reduce((sum, where) => sum + where.length, 0);

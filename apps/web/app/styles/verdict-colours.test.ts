@@ -6,16 +6,35 @@ import { VERDICT_KINDS } from '../ui/classes';
 import { verdictKind } from '../ui/index';
 
 /**
- * The verdict palette: one colour per kind of verdict, all equally bright.
+ * The verdict palettes: one colour per kind of verdict, all equally bright.
  * "Equally bright" is measured as OKLCH lightness, which follows perceived
  * brightness across hues (unlike HSL lightness). Contrast against the
- * surfaces is checked with every other colour in contrast.test.ts.
+ * surfaces is checked with every other colour in contrast.test.ts, in both
+ * palettes and with the same thresholds.
  */
 
 const appCss = readFileSync(join(import.meta.dirname, 'app.css'), 'utf8');
-const colourOf = (kind: string) => {
-  const hex = new RegExp(`--oj-verdict-${kind}:\\s*(#[0-9a-f]{6})`, 'i').exec(appCss)?.[1];
-  if (!hex) throw new Error(`No colour for --oj-verdict-${kind}`);
+
+type Palette = 'dark' | 'light';
+
+/** The custom properties of one palette block. */
+function palette(palette: Palette): Record<string, string> {
+  const selector = new RegExp(`:root\\[data-bs-theme=["']${palette}["']\\]\\s*\\{`);
+  const match = selector.exec(appCss);
+  if (!match) throw new Error(`No block for the ${palette} palette`);
+  const body = appCss.slice(match.index + match[0].length, appCss.indexOf('}', match.index));
+  return Object.fromEntries(
+    [...body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map(([, name = '', value = '']) => [name, value.trim()]),
+  );
+}
+
+const PALETTE = { dark: palette('dark'), light: palette('light') } as const;
+
+const colourOf = (kind: string, palette: Palette) => {
+  const colour = PALETTE[palette][`--oj-verdict-${kind}`];
+  if (!colour) throw new Error(`No ${palette} colour for --oj-verdict-${kind}`);
+  const hex = /^#[0-9a-f]{6}$/i.exec(colour)?.[0];
+  if (!hex) throw new Error(`Not a hex colour: ${colour}`);
   return hex;
 };
 
@@ -31,17 +50,19 @@ function oklabLightness(hex: string): number {
   return 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
 }
 
-describe('verdict colours', () => {
+describe.each(['dark', 'light'] as const)('verdict colours (%s)', (palette) => {
   it('are equally bright', () => {
-    const lightness = VERDICT_KINDS.map((kind) => oklabLightness(colourOf(kind)));
+    const lightness = VERDICT_KINDS.map((kind) => oklabLightness(colourOf(kind, palette)));
     expect(Math.max(...lightness) - Math.min(...lightness)).toBeLessThan(0.01);
   });
 
   it('are distinct', () => {
-    const colours = VERDICT_KINDS.map(colourOf);
+    const colours = VERDICT_KINDS.map((kind) => colourOf(kind, palette));
     expect(new Set(colours).size).toBe(colours.length);
   });
+});
 
+describe('verdict colours', () => {
   it('give every verdict a kind, following the palette', () => {
     const kinds = Object.fromEntries(Object.entries(Verdict).map(([name, code]) => [name, verdictKind(code)]));
     expect(kinds).toEqual({

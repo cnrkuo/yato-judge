@@ -1,4 +1,9 @@
-:root[data-bs-theme="dark"] {
+/*
+ * One set of non-colour values for both palettes, and one colour block per
+ * palette. Bootstrap switches palettes on `data-bs-theme`; nothing outside
+ * the two palette blocks names a colour.
+ */
+:root {
   --bs-font-sans-serif:
     system-ui, -apple-system, "Sarasa UI TC", "Sarasa Gothic TC", "Source Han Sans TW VF",
     "Noto Sans TC VF", "Source Han Sans TC", "Noto Sans TC", "PingFang TC",
@@ -13,13 +18,24 @@
   --bs-border-radius-lg: 0.1875rem;
   --bs-border-radius-xl: 0.1875rem;
   --bs-border-radius-xxl: 0.1875rem;
+}
 
+:root[data-bs-theme="dark"] {
   --bs-body-bg: #0d1117;
   --bs-body-bg-rgb: 13, 17, 23;
   --bs-tertiary-bg: #161b22;
   --bs-tertiary-bg-rgb: 22, 27, 34;
   --bs-secondary-bg: #21262d;
   --bs-secondary-bg-rgb: 33, 38, 45;
+
+  --bs-link-color: #6ea8fe;
+  --bs-link-color-rgb: 110, 168, 254;
+  --bs-link-hover-color: #8bb9fe;
+  --bs-link-hover-color-rgb: 139, 185, 254;
+
+  --oj-primary-bg: #0b5ed7;
+  --oj-primary-hover-bg: #0a58ca;
+  --oj-primary-active-bg: #0a53be;
 
   --oj-verdict-accepted: #31d78c; /* emerald: AC */
   /* #9ac871 Partially Correct (reserved for a future verdict) */
@@ -31,6 +47,53 @@
   --oj-verdict-compile: #e5ae0d; /* gold: CE */
   --oj-verdict-restricted: #ff88d6; /* pink: RF */
   --oj-verdict-neutral: #b7b7b7; /* grey: waiting, judging, JE, SE */
+
+  --shiki-token-comment: #a3acb6;
+  --shiki-token-keyword: #d2a8ff;
+  --shiki-token-string: #7ee787;
+  --shiki-token-string-expression: #7ee787;
+  --shiki-token-constant: #f2cc60;
+  --shiki-token-function: #79c0ff;
+}
+
+/*
+ * Primer's light palette: the same names as the dark block, with values dark
+ * enough for the same contrast thresholds on the lighter surfaces.
+ */
+:root[data-bs-theme="light"] {
+  --bs-body-bg: #ffffff;
+  --bs-body-bg-rgb: 255, 255, 255;
+  --bs-tertiary-bg: #f6f8fa;
+  --bs-tertiary-bg-rgb: 246, 248, 250;
+  --bs-secondary-bg: #e9ecef;
+  --bs-secondary-bg-rgb: 233, 236, 239;
+
+  --bs-link-color: #0a58ca;
+  --bs-link-color-rgb: 10, 88, 202;
+  --bs-link-hover-color: #084298;
+  --bs-link-hover-color-rgb: 8, 66, 152;
+
+  --oj-primary-bg: #0b5ed7;
+  --oj-primary-hover-bg: #0a58ca;
+  --oj-primary-active-bg: #0a53be;
+
+  --oj-verdict-accepted: #1e7729; /* emerald: AC */
+  /* #4a7c17 Partially Correct (reserved for a future verdict) */
+  --oj-verdict-presentation: #a14206; /* orange: PE */
+  --oj-verdict-wrong: #a43a41; /* rose red: WA */
+  --oj-verdict-limit: #6a4fa9; /* violet: TLE, MLE */
+  --oj-verdict-output: #9b3b6e; /* bubblegum pink: OLE */
+  --oj-verdict-runtime: #0568a4; /* blue: RE */
+  --oj-verdict-compile: #855904; /* gold: CE */
+  --oj-verdict-restricted: #854494; /* pink: RF */
+  --oj-verdict-neutral: #636363; /* grey: waiting, judging, JE, SE */
+
+  --shiki-token-comment: #57606a;
+  --shiki-token-keyword: #cf222e;
+  --shiki-token-string: #0a3069;
+  --shiki-token-string-expression: #0a3069;
+  --shiki-token-constant: #953800;
+  --shiki-token-function: #8250df;
 }
 
 @media screen and (min-width: 1200px) {
@@ -184,12 +247,12 @@ a.oj-problem-cell:focus-visible {
 }
 
 .oj-btn-primary {
-  --bs-btn-bg: #0b5ed7;
-  --bs-btn-border-color: #0b5ed7;
-  --bs-btn-hover-bg: #0a58ca;
-  --bs-btn-hover-border-color: #0a58ca;
-  --bs-btn-active-bg: #0a53be;
-  --bs-btn-active-border-color: #0a53be;
+  --bs-btn-bg: var(--oj-primary-bg);
+  --bs-btn-border-color: var(--oj-primary-bg);
+  --bs-btn-hover-bg: var(--oj-primary-hover-bg);
+  --bs-btn-hover-border-color: var(--oj-primary-hover-bg);
+  --bs-btn-active-bg: var(--oj-primary-active-bg);
+  --bs-btn-active-border-color: var(--oj-primary-active-bg);
 }
 
 .oj-btn-secondary {
@@ -382,12 +445,6 @@ blockquote {
 .oj-code {
   --shiki-foreground: var(--bs-body-color);
   --shiki-background: transparent;
-  --shiki-token-comment: #a3acb6;
-  --shiki-token-keyword: #d2a8ff;
-  --shiki-token-string: #7ee787;
-  --shiki-token-string-expression: #7ee787;
-  --shiki-token-constant: #f2cc60;
-  --shiki-token-function: #79c0ff;
   --shiki-token-parameter: var(--bs-emphasis-color);
   --shiki-token-punctuation: var(--bs-body-color);
   --shiki-token-link: var(--bs-link-color);

@@ -1,13 +1,17 @@
+// @vitest-environment jsdom
 import { ORPCError } from '@orpc/client';
+import { createElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { localeCookie } from '~/lib/locale.server';
-import { action, loader } from './settings';
+import { renderPage } from '~/testing/render';
+import Settings, { action, loader } from './settings';
 
 const api = vi.hoisted(() => ({
   auth: { me: vi.fn() },
   user: { get: vi.fn(), changePassword: vi.fn(), updateProfile: vi.fn() },
 }));
 vi.mock('~/lib/orpc', () => ({ api }));
+vi.mock('~/ui/code-editor.client', () => ({ mountCodeEditor: () => Promise.reject(new Error('no editor')) }));
 
 const save = (fields: Record<string, string>) =>
   action({
@@ -61,10 +65,10 @@ describe('settings action', () => {
     expect(result).toMatchObject({ intent: 'password', ok: false, error: 'Wrong current password' });
   });
 
-  it('saves the language and reloads the page in it', async () => {
-    api.user.updateProfile.mockResolvedValue({ locale: 'zh-TW' });
-    const response = (await save({ intent: 'preferences', locale: 'zh-TW' })) as Response;
-    expect(api.user.updateProfile.mock.calls[0]?.[0]).toEqual({ locale: 'zh-TW' });
+  it('saves the language and theme, and reloads the page in them', async () => {
+    api.user.updateProfile.mockResolvedValue({ locale: 'zh-TW', theme: 'light' });
+    const response = (await save({ intent: 'preferences', locale: 'zh-TW', theme: 'light' })) as Response;
+    expect(api.user.updateProfile.mock.calls[0]?.[0]).toEqual({ locale: 'zh-TW', theme: 'light' });
     expect([response.headers.get('Location'), response.headers.get('Set-Cookie')]).toEqual([
       '/settings?saved=preferences',
       localeCookie('zh-TW'),
@@ -78,5 +82,49 @@ describe('settings action', () => {
       introduction: null,
       avatarUrl: null,
     });
+  });
+});
+
+describe('settings page', () => {
+  /** The page with a signed-in member, `loaderData` overridden per test. */
+  const page = (loaderData: Record<string, unknown> = {}, actionData?: Record<string, unknown>) =>
+    renderPage(() =>
+      createElement(Settings, {
+        loaderData: {
+          me: { email: 'ada@example.com', locale: 'auto', theme: 'auto' },
+          saved: false,
+          profile: { username: 'ada', nickname: null, avatarUrl: null, introduction: null },
+          ...loaderData,
+        },
+        actionData,
+      } as never),
+    );
+
+  it('offers Automatic, Light and Dark beside the language', async () => {
+    await page();
+    const select = document.querySelector('select[name=theme]') as HTMLSelectElement;
+    expect([...select.options].map((option) => [option.value, option.textContent])).toEqual([
+      ['auto', "Automatic (your device's setting)"],
+      ['light', 'Light'],
+      ['dark', 'Dark'],
+    ]);
+  });
+
+  it('confirms saved preferences and does not echo a Gravatar address', async () => {
+    await page(
+      {
+        saved: true,
+        profile: {
+          username: 'ada',
+          nickname: 'Ada',
+          avatarUrl: 'https://www.gravatar.com/avatar/abc?d=identicon&s=200',
+          introduction: 'Hello',
+        },
+      },
+      { intent: 'preferences', ok: true, message: 'Preferences saved.' },
+    );
+    expect((document.querySelector('[name=avatarUrl]') as HTMLInputElement).value).toBe('');
+    expect((document.querySelector('[name=nickname]') as HTMLInputElement).value).toBe('Ada');
+    expect(document.body.textContent).toContain('Preferences saved.');
   });
 });
