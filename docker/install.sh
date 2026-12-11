@@ -382,7 +382,7 @@ configure_access() {
   case $access in
     internet|both)
       _default=$(get_env YATO_PUBLIC_ADDRESS)
-      [ -n "$_default" ] || _default=$(public_address)
+      [ -n "$_default" ] || _default=$(public_address || true)
       ask public_addr 'Public address' "$_default" public-address
       ask domain 'Domain name' "$(get_env YATO_DOMAIN)" domain
       ;;

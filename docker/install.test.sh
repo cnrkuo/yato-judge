@@ -478,6 +478,16 @@ eab_prompt_hides_typing() {
     [ "$off" -lt "$on" ]
 }
 
+public_lookup_down_asks() {
+  new_case lookup-down
+  : > "$c/curl-fails"
+  printf '198.51.100.9\n' > "$c/tty"
+  # The fake terminal is a file read afresh each time, so the public address is the only prompt.
+  install --site-name Test --access internet --lan-address 10.0.0.5 --domain judge.example.edu.tw \
+    --tls files --cert /srv/tls/a.crt --key /srv/tls/a.key < /dev/null > /dev/null 2>&1 &&
+    grep -qx 'YATO_PUBLIC_ADDRESS="198.51.100.9"' "$c/opt/yato/.env.production"
+}
+
 eab_key() {
   new_case eab
   export YATO_EAB_HMAC=s3cret
@@ -497,6 +507,7 @@ ok "tls: lan without a domain, uses the LAN address" lan_uses_address
 ok "tls: proxy on another machine, publishes the site to it" proxy_remote
 ok "tls: proxy on this machine, keeps loopback" proxy_local
 ok "tls: an EAB key, never reaches the Caddyfile" eab_key
+ok "address: the public lookup is down, asks for it instead" public_lookup_down_asks
 ok "tls: the EAB HMAC prompt, does not echo the typing" eab_prompt_hides_typing
 
 # ------------------------------------------------------------------ DNS instructions
