@@ -17,9 +17,10 @@ import 'monaco-editor/languages/definitions/cpp/register';
 import 'monaco-editor/languages/definitions/markdown/register';
 import 'monaco-editor/languages/definitions/python/register';
 import EditorWorker from 'monaco-editor/editor/editor.worker?worker';
-import { createHighlighterCore } from 'shiki/core';
+import { createHighlighterCore, type HighlighterCore } from 'shiki/core';
 import { createOnigurumaEngine } from 'shiki/engine/oniguruma';
 import { highlightTheme, resolveTheme } from '~/lib/highlight-theme';
+import { currentPalette, type Palette, watchPalette } from '~/lib/theme';
 import { code as codeCss } from './classes';
 import { type ContentChange, overflow } from './max-length';
 
@@ -28,6 +29,12 @@ import { type ContentChange, overflow } from './max-length';
 self.MonacoEnvironment = { getWorker: () => new EditorWorker() };
 
 const THEME = highlightTheme.name ?? 'yato';
+
+let highlighter: HighlighterCore | undefined;
+/** One name per palette, so neither Shiki nor Monaco reuses colours cached under it. */
+const themeName = (palette: Palette) => `${THEME}-${palette}`;
+/** The palettes whose theme has been defined, or is being defined. */
+const themes = new Map<string, Promise<void>>();
 
 let canvas: HTMLCanvasElement | undefined;
 /**
@@ -51,9 +58,10 @@ function paint(color: string, under = '#000'): string | undefined {
 
 /**
  * The site's syntax theme with the colours the stylesheet gives it on
- * `.oj-code`, framed like the textarea the editor replaces.
+ * `.oj-code`, framed like the textarea the editor replaces. `name` is the
+ * palette's theme name.
  */
-function editorTheme(frame: HTMLElement) {
+function editorTheme(frame: HTMLElement, name: string) {
   const probe = document.createElement('div');
   probe.className = codeCss.code;
   probe.hidden = true;
@@ -61,11 +69,11 @@ function editorTheme(frame: HTMLElement) {
   const style = getComputedStyle(frame);
   const background = paint(style.backgroundColor) ?? '#000000';
   const variables = getComputedStyle(probe);
-  const theme = resolveTheme(highlightTheme, (name) => paint(variables.getPropertyValue(name), background));
+  const theme = resolveTheme(highlightTheme, (variable) => paint(variables.getPropertyValue(variable), background));
   probe.remove();
 
   const page = getComputedStyle(document.documentElement);
-  const colour = (name: string) => paint(page.getPropertyValue(name), background);
+  const colour = (variable: string) => paint(page.getPropertyValue(variable), background);
   const frameColours: Record<string, string | undefined> = {
     'editor.background': background,
     'editor.foreground': paint(style.color, background),
@@ -77,6 +85,7 @@ function editorTheme(frame: HTMLElement) {
   };
   return {
     ...theme,
+    name,
     colors: {
       ...theme.colors,
       ...Object.fromEntries(Object.entries(frameColours).filter((entry): entry is [string, string] => !!entry[1])),
@@ -84,18 +93,39 @@ function editorTheme(frame: HTMLElement) {
   };
 }
 
-let highlighting: Promise<void> | undefined;
+/**
+ * Builds the palette's theme the first time that palette is active, reading
+ * the stylesheet's computed colours, and defines it in both Shiki and
+ * Monaco. Idempotent, and one build per palette even if two changes race.
+ */
+function ensureTheme(palette: Palette, frame: HTMLElement): Promise<void> {
+  const name = themeName(palette);
+  const existing = themes.get(name);
+  if (existing) return existing;
+  const pending = (async () => {
+    if (!highlighter) throw new Error('The highlighter is not set up yet');
+    await highlighter.loadTheme(editorTheme(frame, name));
+    const tokens = textmateThemeToMonacoTheme(highlighter.getTheme(name)) as monaco.editor.IStandaloneThemeData;
+    monaco.editor.defineTheme(name, { ...tokens, inherit: true });
+  })();
+  themes.set(name, pending);
+  pending.catch(() => themes.delete(name));
+  return pending;
+}
+
+let highlighting: Promise<HighlighterCore> | undefined;
 /**
  * Loads Shiki's grammars for the judge's languages and Markdown, and hands
  * Monaco their tokens (code blocks in Markdown are coloured too, in those
  * languages). Done once, before the first editor exists: a language then never
- * reaches Monaco's own tokenizer.
+ * reaches Monaco's own tokenizer. The first palette's theme is built here,
+ * from the colours active now.
  */
-function setUpHighlighting(frame: HTMLElement): Promise<void> {
+function setUpHighlighting(frame: HTMLElement, palette: Palette): Promise<HighlighterCore> {
   highlighting ??= (async () => {
-    const theme = editorTheme(frame);
-    const highlighter = await createHighlighterCore({
-      themes: [theme],
+    const name = themeName(palette);
+    const created = await createHighlighterCore({
+      themes: [editorTheme(frame, name)],
       langs: [
         import('shiki/langs/c.mjs'),
         import('shiki/langs/cpp.mjs'),
@@ -106,14 +136,36 @@ function setUpHighlighting(frame: HTMLElement): Promise<void> {
       // cannot run every pattern of the C++ grammar.
       engine: createOnigurumaEngine(import('shiki/wasm')),
     });
-    shikiToMonaco(highlighter, monaco);
-    // The same token colours, over Monaco's dark theme for the rest
-    // (selection, cursor, indent guides). The cast: @shikijs/monaco types
-    // against monaco-editor-core, which this app does not install.
-    const tokens = textmateThemeToMonacoTheme(highlighter.getTheme(THEME)) as monaco.editor.IStandaloneThemeData;
-    monaco.editor.defineTheme(THEME, { ...tokens, inherit: true });
+    shikiToMonaco(created, monaco);
+    highlighter = created;
+    themes.set(name, Promise.resolve());
+    return created;
   })();
   return highlighting;
+}
+
+/**
+ * Editors currently mounted, so one `watchPalette` subscription re-colours
+ * them all. The first editor to arrive starts it; the last to leave stops it.
+ */
+const frames = new Set<HTMLElement>();
+let stopWatching: (() => void) | undefined;
+
+function followPalette(frame: HTMLElement) {
+  frames.add(frame);
+  stopWatching ??= watchPalette((palette) => {
+    // A live editor's frame reads the new palette's computed colours.
+    const live = frames.values().next().value;
+    if (!live) return;
+    void ensureTheme(palette, live).then(() => monaco.editor.setTheme(themeName(palette)));
+  });
+}
+
+function unfollowPalette(frame: HTMLElement) {
+  frames.delete(frame);
+  if (frames.size > 0) return;
+  stopWatching?.();
+  stopWatching = undefined;
 }
 
 /**
@@ -165,13 +217,16 @@ export async function mountCodeEditor(
   language: EditorLanguage,
   onLimit: (reached: boolean) => void = () => {},
 ): Promise<CodeEditor> {
-  await setUpHighlighting(source);
+  const palette = currentPalette();
+  await setUpHighlighting(source, palette);
+  await ensureTheme(palette, source);
+  followPalette(source);
   const style = getComputedStyle(source);
   const lineHeight = Number.parseFloat(style.lineHeight);
   const editor = monaco.editor.create(host, {
     value: source.value,
     language,
-    theme: THEME,
+    theme: themeName(palette),
     ariaLabel: source.getAttribute('aria-label') ?? 'Source code',
     placeholder: source.placeholder,
     fontFamily: style.fontFamily,
@@ -252,6 +307,7 @@ export async function mountCodeEditor(
     },
     dispose() {
       changes.dispose();
+      unfollowPalette(source);
       editor.dispose();
     },
   };

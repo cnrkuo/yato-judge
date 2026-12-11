@@ -61,10 +61,10 @@ describe('settings action', () => {
     expect(result).toMatchObject({ intent: 'password', ok: false, error: 'Wrong current password' });
   });
 
-  it('saves the language and reloads the page in it', async () => {
-    api.user.updateProfile.mockResolvedValue({ locale: 'zh-TW' });
-    const response = (await save({ intent: 'preferences', locale: 'zh-TW' })) as Response;
-    expect(api.user.updateProfile.mock.calls[0]?.[0]).toEqual({ locale: 'zh-TW' });
+  it('saves the language and theme, and reloads the page in them', async () => {
+    api.user.updateProfile.mockResolvedValue({ locale: 'zh-TW', theme: 'light' });
+    const response = (await save({ intent: 'preferences', locale: 'zh-TW', theme: 'light' })) as Response;
+    expect(api.user.updateProfile.mock.calls[0]?.[0]).toEqual({ locale: 'zh-TW', theme: 'light' });
     expect([response.headers.get('Location'), response.headers.get('Set-Cookie')]).toEqual([
       '/settings?saved=preferences',
       localeCookie('zh-TW'),

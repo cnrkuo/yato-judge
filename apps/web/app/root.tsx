@@ -13,14 +13,17 @@ import {
   Scripts,
   ScrollRestoration,
   useMatches,
+  useRouteLoaderData,
 } from 'react-router';
 import type { Route } from './+types/root';
 import { api, as } from './lib/api.server';
 import { BUILD } from './lib/build-info.server';
+import { currentNonce } from './lib/csp.server';
 import { useUserLocale } from './lib/locale.server';
 import { userPath } from './lib/params';
 import { rich } from './lib/rich';
 import { SITE_NAME, SITE_TIMEZONE } from './lib/site.server';
+import { AUTO_THEME_SCRIPT, initialPalette } from './lib/theme';
 import { formatOffset } from './lib/time';
 import { m } from './paraglide/messages';
 import { getLocale } from './paraglide/runtime';
@@ -43,6 +46,10 @@ export async function loader({ request }: Route.LoaderArgs) {
   return data(
     {
       user,
+      theme: user?.theme ?? 'auto',
+      // The same nonce the security headers put in the policy; React Router
+      // stamps its own scripts with it.
+      nonce: currentNonce(),
       siteName: SITE_NAME,
       build: BUILD,
       timeZone: SITE_TIMEZONE,
@@ -72,16 +79,25 @@ export const links: Route.LinksFunction = () => [
 ];
 
 export function Layout({ children }: { children: ReactNode }) {
+  // Error pages may render without the root loader; Automatic is the default.
+  const root = useRouteLoaderData<typeof loader>('root');
+  const theme = root?.theme ?? 'auto';
   return (
-    // Dark mode only: Bootstrap's dark palette, fixed for every visitor.
-    <html lang={getLocale()} data-bs-theme="dark">
+    <html lang={getLocale()} data-bs-theme={initialPalette(theme)} suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
         <meta name="renderer" content="webkit" />
         <meta name="force-rendering" content="webkit" />
         <meta name="google" content="notranslate" />
-        <meta name="color-scheme" content="dark" />
+        <meta name="color-scheme" content="light dark" />
+        {theme === 'auto' && (
+          <script
+            nonce={root?.nonce}
+            suppressHydrationWarning
+            dangerouslySetInnerHTML={{ __html: AUTO_THEME_SCRIPT }}
+          />
+        )}
         <Meta />
         <Links />
       </head>

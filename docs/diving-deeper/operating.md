@@ -52,6 +52,14 @@ The life of a running installation: deploying, upgrading, backing up, and the fi
 
 **Dates and numbers follow the chosen language** through `Intl`, while times stay in the site's time zone (`SITE_TIMEZONE`). The page states the language in `<html lang>`, and the font stack falls back to the system's Traditional Chinese fonts.
 
+### Light and dark
+
+**Each user chooses their colours under Settings → Preferences:** Automatic, Light or Dark. Automatic, and every visitor who is not signed in, follows the device's `prefers-color-scheme` and keeps following it while the page is open. The choice is stored per account, so it follows a student between computers; on a shared lab computer, logging out forgets it.
+
+**The server renders a fixed choice directly.** Only Automatic sends a small inline script, carrying the request's CSP nonce, that sets `data-bs-theme` before the body is drawn, so a light page never flashes dark. Both palettes meet the same contrast thresholds, and code blocks and the code editor follow the palette too.
+
+**Statement images and PDF pages are shown as uploaded**, with their own colours; only the page around them changes with the palette.
+
 ### Renewing certificates kept in files
 
 **The installer watches the two files it was given.** In `files` mode, `yato-tls-reload.path` fires when either the certificate chain or the key changes, and `yato-tls-reload.service` runs `caddy reload --force` in the Caddy container, so the renewed certificate is loaded even though the Caddyfile did not change. This works with certbot, acme.sh and any other tool that replaces or relinks the files.

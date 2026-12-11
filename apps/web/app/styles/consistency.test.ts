@@ -62,12 +62,17 @@ describe('interface consistency', () => {
     expect(own.filter((name) => !name.startsWith('oj-') && !allowed.has(name))).toEqual([]);
   });
 
-  it('is dark mode only', () => {
-    expect(read(join(appDir, 'root.tsx'))).toMatch(/<html[^>]*data-bs-theme="dark"/);
-    // No colour-mode switching in the code yet; the stylesheet gained its
-    // light block in the same change as this rule.
-    const sourcesOnly = sources.map(read).map(code).join('\n');
-    expect(sourcesOnly).not.toMatch(/prefers-color-scheme|data-bs-theme=['"]?light|setAttribute\(['"]data-bs-theme/);
+  it('has exactly two theme writers', () => {
+    const all = sources.map((path) => [rel(path), code(read(path))] as const);
+    const writers = (pattern: RegExp) => all.filter(([, text]) => pattern.test(text)).map(([path]) => path);
+    // The inline script, which also follows a change of the system setting.
+    expect(writers(/setAttribute\(\s*['"]data-bs-theme['"]/)).toEqual(['lib/theme.ts']);
+    expect(writers(/prefers-color-scheme/)).toEqual(['lib/theme.ts']);
+    // The server-rendered attribute on <html>, always an expression.
+    expect(writers(/data-bs-theme=/)).toEqual(['root.tsx']);
+    const root = read(join(appDir, 'root.tsx'));
+    expect(root).not.toMatch(/data-bs-theme="(light|dark)"/);
+    expect(root).toMatch(/content="light dark"/);
   });
 
   it('has no colour literal outside the palette blocks', () => {

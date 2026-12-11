@@ -208,6 +208,50 @@ async function checkLanguages(page, browser) {
   check((await page.getAttribute('html', 'lang')) === 'en', 'the next visitor follows their own browser');
 }
 
+/**
+ * Light, dark or automatic. Automatic follows the system before the first
+ * paint (no dark flash on a light page) and keeps following it live; a fixed
+ * choice is rendered by the server and sends no script.
+ */
+async function checkTheme(page, browser) {
+  const errors = [];
+  const guestContext = await browser.newContext({ colorScheme: 'light' });
+  const guest = await guestContext.newPage();
+  guest.on('console', (message) => {
+    if (/Content Security Policy|Refused to execute inline script/i.test(message.text())) {
+      errors.push(message.text());
+    }
+  });
+  await guest.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
+  check(
+    (await guest.getAttribute('html', 'data-bs-theme')) === 'light',
+    'a light system gets the light palette before first paint',
+  );
+  check(errors.length === 0, `the theme script is allowed by the CSP${errors.length ? `: ${errors.join('; ')}` : ''}`);
+  await guest.emulateMedia({ colorScheme: 'dark' });
+  await guest.waitForFunction(() => document.documentElement.dataset.bsTheme === 'dark');
+  check(true, 'Automatic follows the system to dark without a reload');
+  await guestContext.close();
+
+  const choose = async (theme) => {
+    await page.goto(`${BASE_URL}/settings`);
+    await page.selectOption('[name=theme]', theme);
+    await Promise.all([page.waitForNavigation(), page.click('button:has-text("Save preferences")')]);
+  };
+
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await choose('light');
+  check((await page.getAttribute('html', 'data-bs-theme')) === 'light', 'Light stays light on a dark system');
+  const scripts = await page.evaluate(() =>
+    [...document.querySelectorAll('script')].map((script) => script.textContent ?? '').join('\n'),
+  );
+  check(!scripts.includes('prefers-color-scheme'), 'a fixed choice sends no theme script');
+
+  await choose('auto');
+  await page.waitForFunction(() => document.documentElement.dataset.bsTheme === 'dark');
+  check(true, 'Automatic again follows the dark system');
+}
+
 async function main() {
   const browser = await chromium.launch();
   const page = await browser.newPage();
@@ -273,6 +317,7 @@ async function main() {
     const judges = (await page.locator('table', { hasText: 'Languages' }).textContent()) ?? '';
     check(/Online/.test(judges), 'a judge is online and listed with its languages');
 
+    await checkTheme(page, browser);
     await checkLanguages(page, browser);
     check(
       pageErrors.length === 0,
