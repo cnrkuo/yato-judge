@@ -12,6 +12,9 @@ import { SubmissionEvents } from '../submission/submission.events.js';
 import { SubmissionRepository, type SubmissionRow } from '../submission/submission.repository.js';
 import { JudgeRepository, type JudgeRow } from './judge.repository.js';
 
+/** Whether a judge announcing `features` can run interactive problems. */
+const canInteract = (features?: readonly string[]) => features?.includes('interactive') ?? false;
+
 /** Most outdated tasks one look at the queue may skip. */
 const MAX_SKIPPED_TASKS = 50;
 
@@ -82,7 +85,7 @@ export class JudgeService {
         touchedAt = Date.now();
       }
       // Listen before looking, so a task that arrives in between is not missed.
-      const doorbell = this.queue.listen(languages);
+      const doorbell = this.queue.listen(languages, { interactive: canInteract(features) });
       try {
         const submission = await this.claimNext(judge, languages, features);
         if (submission) {
@@ -124,7 +127,7 @@ export class JudgeService {
     features?: readonly string[],
   ): Promise<SubmissionRow | undefined> {
     const deferred = new Set<number>();
-    const interactive = features?.includes('interactive') ?? false;
+    const interactive = canInteract(features);
     for (let skipped = 0; skipped < MAX_SKIPPED_TASKS; skipped++) {
       const task = await this.queue.pull();
       if (!task) return undefined;
@@ -134,9 +137,10 @@ export class JudgeService {
           return submission;
         }
         // Interactive, and this judge cannot run it: hand it back like a
-        // language it lacks, so it reaches a judge that can.
+        // language it lacks, announced only to judges that can run it, so this
+        // one does not wake itself and claim it again at once.
         await this.submissions.release(submission.id, judge.id);
-        await this.queue.push(task.submissionId, submission.language);
+        await this.queue.push(task.submissionId, submission.language, { interactive: true });
         // Seen it before: the queue has gone round once with nothing for us.
         if (deferred.has(task.submissionId)) return undefined;
         deferred.add(task.submissionId);

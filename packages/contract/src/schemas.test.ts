@@ -7,6 +7,7 @@ import {
   accepts,
   IdSchema,
   ImportUsersInputSchema,
+  JudgeFetchInputSchema,
   LocalePreferenceSchema,
   normalizeTag,
   PageInputSchema,
@@ -247,5 +248,18 @@ describe('ProblemUpdateInputSchema PDF statement', () => {
 
   it('refuses a name that could escape the problem folder', () => {
     rejects(ProblemUpdateInputSchema({ id: 1, statementPdf: '../x.pdf' }));
+  });
+});
+
+describe('JudgeFetchInputSchema', () => {
+  it('accepts the features a judge announces, including ones this API does not know, so a newer judge still fetches', () => {
+    expect(accepts(JudgeFetchInputSchema, { languages: ['cpp'], features: ['interactive'] })).toBe(true);
+    expect(accepts(JudgeFetchInputSchema, { features: ['interactive', 'some-later-feature'] })).toBe(true);
+  });
+
+  it('rejects empty, overlong or too many features', () => {
+    expect(accepts(JudgeFetchInputSchema, { features: [''] })).toBe(false);
+    expect(accepts(JudgeFetchInputSchema, { features: ['x'.repeat(33)] })).toBe(false);
+    expect(accepts(JudgeFetchInputSchema, { features: Array.from({ length: 17 }, (_, i) => `f${i}`) })).toBe(false);
   });
 });
