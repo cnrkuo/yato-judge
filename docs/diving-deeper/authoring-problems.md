@@ -54,7 +54,7 @@ Everything a problem setter does before students see a problem: the statement, t
 
 ### Moving problems as packages
 
-**`problem.exportPackage`** returns the problem as `problem-<id>.zip` for editors. `writeProblemPackage` writes `problem.yaml` with every key in a fixed order and the files with fixed timestamps, so the same problem gives the same bytes; a testbed download is `GET /problems/<id>/package.zip`.
+**`problem.exportPackage`** returns the problem as `problem-<id>.zip` for editors. `writeProblemPackage` writes `problem.yaml` with every key in a fixed order and the files with fixed timestamps, so the same problem gives the same bytes; a web download is `GET /problems/<id>/package.zip`.
 
 **`problem.importPackage`** reads and validates the package first (`readProblemPackage`), then writes in an order that repairs itself: settings and statement, checker, attachments, testcases, and the PDF statement last so its attachment already exists. Without a `problemId`, administrators create a new problem first; a failure after creation names the problem and tells them to import into it again, which replaces everything and finishes the job.
 
