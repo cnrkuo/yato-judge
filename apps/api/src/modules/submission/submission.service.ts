@@ -36,8 +36,13 @@ export function submitIntervalSec(cooldowns: readonly (number | null)[], siteDef
   return Math.max(...cooldowns.map((cooldown) => cooldown ?? siteDefaultSec));
 }
 
+/** Whole seconds until the submission slot opens, never below one. */
+export function tooSoonWait(previous: Date, now: Date, intervalSec: number): number {
+  return Math.max(1, Math.ceil((previous.getTime() + intervalSec * 1000 - now.getTime()) / 1000));
+}
+
 export function tooSoonMessage(previous: Date, now: Date, intervalSec: number): string {
-  const wait = Math.max(1, Math.ceil((previous.getTime() + intervalSec * 1000 - now.getTime()) / 1000));
+  const wait = tooSoonWait(previous, now, intervalSec);
   const rate = intervalSec === 60 ? 'once a minute' : `once every ${intervalSec} seconds`;
   return `You can submit ${rate}. Try again in ${wait} second${wait === 1 ? '' : 's'}.`;
 }
@@ -81,10 +86,15 @@ export class SubmissionService {
   async create(actor: Actor, input: { problemId: number; language: Language; code: string }): Promise<{ id: number }> {
     requireUser(actor);
     const { canSubmit, languages, cooldowns } = await this.problemService.access(actor, input.problemId);
-    if (!canSubmit) throw new ForbiddenError('Submissions are closed for this problem');
+    if (!canSubmit)
+      throw new ForbiddenError('Submissions are closed for this problem', { key: 'submit_closed', params: {} });
     if (!languages.includes(input.language)) {
       throw new ForbiddenError(
         `Your contest does not allow ${languageName(input.language)} for this problem; use ${languages.map(languageName).join(', ')}`,
+        {
+          key: 'submit_language_not_allowed',
+          params: { language: languageName(input.language), allowed: languages.map(languageName).join(', ') },
+        },
       );
     }
     // Only a submission that would be accepted takes the user's slot. It is
@@ -92,7 +102,12 @@ export class SubmissionService {
     const now = new Date();
     const interval = submitIntervalSec(cooldowns, config.submitIntervalSec);
     const slot = isAdmin(actor) ? null : await this.submissions.takeSubmitSlot(actor.id, now, interval * 1000);
-    if (slot && !slot.taken) throw new TooManyRequestsError(tooSoonMessage(slot.previous, now, interval));
+    if (slot && !slot.taken) {
+      throw new TooManyRequestsError(tooSoonMessage(slot.previous, now, interval), {
+        key: 'submit_too_soon',
+        params: { interval, wait: tooSoonWait(slot.previous, now, interval) },
+      });
+    }
     try {
       // Reserve the id, queue the insert, answer. The row appears as soon as
       // the write-queue consumer gets to it (normally within milliseconds).
@@ -157,10 +172,15 @@ export class SubmissionService {
     // how others did on it (the scoreboard links here); the code has its own rule.
     if (!own && !admin) {
       await this.problemService.access(actor, row.problemId).catch((error: unknown) => {
-        throw error instanceof ForbiddenError ? new ForbiddenError('You may not view this submission') : error;
+        throw error instanceof ForbiddenError
+          ? new ForbiddenError('You may not view this submission', { key: 'submission_forbidden', params: {} })
+          : error;
       });
       if (await this.submissions.heldByFreeze(actor, id)) {
-        throw new ForbiddenError('This submission is hidden by a scoreboard freeze');
+        throw new ForbiddenError('This submission is hidden by a scoreboard freeze', {
+          key: 'submission_frozen',
+          params: {},
+        });
       }
     }
     const canReadCode = own || admin || found.problem.codeviewAccess === AccessLevel.OPEN;

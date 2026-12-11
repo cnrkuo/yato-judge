@@ -26,7 +26,14 @@ export class AuthService {
     let user: UserRow;
     try {
       const taken = await this.users.registrationClash(input.email, input.username);
-      if (taken) throw new ConflictError(`This ${taken} is already registered`);
+      if (taken) {
+        throw new ConflictError(
+          `This ${taken} is already registered`,
+          taken === 'email'
+            ? { key: 'register_email_taken', params: {} }
+            : { key: 'register_username_taken', params: {} },
+        );
+      }
 
       user = await this.users.register({
         email: input.email,
@@ -37,7 +44,12 @@ export class AuthService {
       // No account was made, so the registration does not count.
       await this.limits.registrationFailed(address, admitted);
       // Registered by another request since the check: the unique index refused it.
-      if (isUniqueViolation(error)) throw new ConflictError('This e-mail or username is already registered');
+      if (isUniqueViolation(error)) {
+        throw new ConflictError('This e-mail or username is already registered', {
+          key: 'register_taken',
+          params: {},
+        });
+      }
       throw error;
     }
     return this.openSession(user);
@@ -54,7 +66,10 @@ export class AuthService {
       // And under the account's id, whichever of its names was given.
       if (user) account = { id: user.id, admitted: await this.limits.admitAccount(address, user.id) };
       if (!user || !account || !(await verifyPassword(input.password, user.passwordHash))) {
-        throw new UnauthorizedError('Wrong e-mail, username or password');
+        throw new UnauthorizedError('Wrong e-mail, username or password', {
+          key: 'login_wrong_credentials',
+          params: {},
+        });
       }
     } catch (error) {
       // A server error says nothing about the password: the attempt is not a
@@ -65,10 +80,15 @@ export class AuthService {
       throw error;
     }
     await this.limits.loginSucceeded(address, input.identifier, login, account);
-    if (user.level <= UserLevel.BANNED) throw new ForbiddenError('This account has been banned');
+    if (user.level <= UserLevel.BANNED) {
+      throw new ForbiddenError('This account has been banned', { key: 'login_banned', params: {} });
+    }
     // The password was right; the IP restriction may still keep the account on its own machine.
     if (!(await this.gate.check(user, address))) {
-      throw new ForbiddenError('This account can only be used from its assigned computer.');
+      throw new ForbiddenError('This account can only be used from its assigned computer.', {
+        key: 'login_wrong_computer',
+        params: {},
+      });
     }
     return this.openSession(user);
   }
@@ -94,7 +114,10 @@ export class AuthService {
     const token = randomToken();
     const expiresAt = new Date(Date.now() + config.sessionTtlDays * MS_PER_DAY);
     if (!(await this.sessions.create(sha256(token), user, expiresAt))) {
-      throw new UnauthorizedError('Your password has just been changed; log in with the new one');
+      throw new UnauthorizedError('Your password has just been changed; log in with the new one', {
+        key: 'login_password_changed',
+        params: {},
+      });
     }
     void this.sessions.deleteExpired().catch(() => undefined);
     return { token, user: toActor(user) };

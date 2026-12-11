@@ -4,6 +4,8 @@ import { api, load } from '~/lib/api.server';
 import { formatBytes } from '~/lib/files';
 import { highlight } from '~/lib/highlight.server';
 import { idParam } from '~/lib/params';
+import { rich } from '~/lib/rich';
+import { m } from '~/paraglide/messages';
 import { ButtonLink, Card, Cluster, Grid, Muted, PageHeader, Stack } from '~/ui';
 import { CodeView } from '~/ui/code';
 import type { Route } from './+types/problem-testcase';
@@ -47,36 +49,45 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 }
 
 export const meta: Route.MetaFunction = ({ loaderData }) => [
-  { title: loaderData ? `Testcase ${loaderData.testcase.name} · ${loaderData.problem.title}` : 'Testcase' },
+  {
+    title: loaderData
+      ? `${m.problem_testcase_title({ name: loaderData.testcase.name })} · ${loaderData.problem.title}`
+      : m.problem_testcase_word(),
+  },
 ];
 
 type TestFile = Route.ComponentProps['loaderData']['files'][number];
 
-const LABEL: Record<TestFile['kind'], string> = { input: 'Input', answer: 'Answer' };
+const LABEL: Record<TestFile['kind'], () => string> = {
+  input: () => m.problem_testcase_input(),
+  answer: () => m.problem_testcase_answer(),
+};
 
 function FileCard({ file, href }: { file: TestFile; href: string }) {
   return (
     <Card
       title={
         <>
-          {LABEL[file.kind]} <Muted small>{formatBytes(file.size)}</Muted>
+          {LABEL[file.kind]()} <Muted small>{formatBytes(file.size)}</Muted>
         </>
       }
       actions={
         // A plain link: the file is a download, not a page.
-        <a href={href}>Download</a>
+        <a href={href}>{m.problem_download()}</a>
       }>
       {file.binary ? (
-        <Muted>This file is not text. Download it to inspect the bytes.</Muted>
+        <Muted>{m.problem_file_not_text()}</Muted>
       ) : file.html === null ? (
-        <Muted>Empty file.</Muted>
+        <Muted>{m.problem_file_empty()}</Muted>
       ) : (
         <Stack gap="sm">
           <CodeView html={file.html} scroll />
           {file.truncated && (
             <Muted small>
-              Showing the first {formatBytes(TESTDATA_PREVIEW_BYTES)} of {formatBytes(file.size)}. Download the file to
-              see all of it.
+              {m.problem_file_truncated({
+                shown: formatBytes(TESTDATA_PREVIEW_BYTES),
+                size: formatBytes(file.size),
+              })}
             </Muted>
           )}
         </Stack>
@@ -91,25 +102,25 @@ export default function ProblemTestcase({ loaderData }: Route.ComponentProps) {
   return (
     <>
       <PageHeader
-        title={`Testcase ${testcase.name}`}
+        title={m.problem_testcase_title({ name: testcase.name })}
         meta={
           <Cluster>
-            <span>
-              {testcase.ordinal + 1} of {count} in judging order
-            </span>
-            <span>
-              of{' '}
-              <Link to={`/problems/${problem.id}`}>
-                #{problem.id} {problem.title}
-              </Link>
-            </span>
+            {rich((inputs) => m.problem_testcase_position(inputs), {
+              number: String(testcase.ordinal + 1),
+              count: String(count),
+              problem: (
+                <Link to={`/problems/${problem.id}`}>
+                  #{problem.id} {problem.title}
+                </Link>
+              ),
+            })}
           </Cluster>
         }
         actions={
           <>
-            {previous !== null && <ButtonLink to={`${base}/${previous}`}>Previous</ButtonLink>}
-            {next !== null && <ButtonLink to={`${base}/${next}`}>Next</ButtonLink>}
-            <ButtonLink to={`/problems/${problem.id}/edit`}>All testcases</ButtonLink>
+            {previous !== null && <ButtonLink to={`${base}/${previous}`}>{m.problem_previous()}</ButtonLink>}
+            {next !== null && <ButtonLink to={`${base}/${next}`}>{m.problem_next()}</ButtonLink>}
+            <ButtonLink to={`/problems/${problem.id}/edit`}>{m.problem_all_testcases()}</ButtonLink>
           </>
         }
       />

@@ -1,5 +1,6 @@
 import { ORPCError } from '@orpc/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { localeCookie } from '~/lib/locale.server';
 import { action, loader } from './settings';
 
 const api = vi.hoisted(() => ({
@@ -58,6 +59,16 @@ describe('settings action', () => {
     api.user.changePassword.mockRejectedValue(new ORPCError('FORBIDDEN', { message: 'Wrong current password' }));
     const result = await save({ intent: 'password', oldPassword: 'guess', newPassword: 'new', repeat: 'new' });
     expect(result).toMatchObject({ intent: 'password', ok: false, error: 'Wrong current password' });
+  });
+
+  it('saves the language and reloads the page in it', async () => {
+    api.user.updateProfile.mockResolvedValue({ locale: 'zh-TW' });
+    const response = (await save({ intent: 'preferences', locale: 'zh-TW' })) as Response;
+    expect(api.user.updateProfile.mock.calls[0]?.[0]).toEqual({ locale: 'zh-TW' });
+    expect([response.headers.get('Location'), response.headers.get('Set-Cookie')]).toEqual([
+      '/settings?saved=preferences',
+      localeCookie('zh-TW'),
+    ]);
   });
 
   it('saves the profile with blank fields cleared and the rest trimmed', async () => {

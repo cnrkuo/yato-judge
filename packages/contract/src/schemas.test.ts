@@ -7,11 +7,13 @@ import {
   accepts,
   IdSchema,
   ImportUsersInputSchema,
+  LocalePreferenceSchema,
   normalizeTag,
   PageInputSchema,
   PasswordSchema,
   ProblemTagsSchema,
   ProblemUpdateInputSchema,
+  SessionUserSchema,
   SubmitInputSchema,
   splitTags,
   TagSchema,
@@ -89,6 +91,30 @@ describe('UpdateProfileInputSchema', () => {
     });
     expect(ok(UpdateProfileInputSchema({ introduction: null }))).toEqual({ introduction: null });
     rejects(UpdateProfileInputSchema({ introduction: 'x'.repeat(INTRODUCTION_MAX_LENGTH + 1) }));
+  });
+
+  it('takes the language the user chose, automatic included', () => {
+    expect(ok(UpdateProfileInputSchema({ locale: 'zh-TW' }))).toEqual({ locale: 'zh-TW' });
+    expect(ok(UpdateProfileInputSchema({ locale: 'auto' }))).toEqual({ locale: 'auto' });
+    rejects(UpdateProfileInputSchema({ locale: 'zh-CN' }));
+  });
+});
+
+describe('LocalePreferenceSchema', () => {
+  it('accepts automatic or one of the languages the site offers', () => {
+    for (const locale of ['auto', 'en', 'zh-TW']) expect(ok(LocalePreferenceSchema(locale))).toBe(locale);
+  });
+
+  it('rejects other languages and values', () => {
+    for (const value of ['zh-CN', 'zh', '', null]) rejects(LocalePreferenceSchema(value));
+  });
+});
+
+describe('SessionUserSchema', () => {
+  it("names the user's language, and insists on it", () => {
+    const user = { id: 1, username: 'ada', email: 'ada@example.com', level: 0, locale: 'auto' };
+    expect(ok(SessionUserSchema(user))).toEqual(user);
+    rejects(SessionUserSchema({ ...user, locale: undefined }));
   });
 });
 

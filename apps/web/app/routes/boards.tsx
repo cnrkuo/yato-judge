@@ -5,6 +5,8 @@ import { type api, prefetch } from '~/lib/api.server';
 import { orpc } from '~/lib/orpc';
 import { paging } from '~/lib/params';
 import { unlessOnlySearchChanged } from '~/lib/revalidate';
+import { formatNumber } from '~/lib/time';
+import { m } from '~/paraglide/messages';
 import { ButtonLink, Card, Empty, PageHeader, Time, useRoot } from '~/ui';
 import { type Column, DataTable, Pager } from '~/ui/data-table';
 import type { Route } from './+types/boards';
@@ -15,28 +17,35 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 
 export const shouldRevalidate = unlessOnlySearchChanged;
-export const meta: Route.MetaFunction = () => [{ title: 'Scoreboards' }];
+export const meta: Route.MetaFunction = () => [{ title: m.boards_title() }];
 
 type Board = Awaited<ReturnType<typeof api.board.list>>['items'][number];
 
 const columns: Column<Board>[] = [
   {
     id: 'title',
-    header: 'Scoreboard',
+    header: () => m.boards_column_scoreboard(),
     fixed: true,
     sortValue: (b) => b.title.toLowerCase(),
     cell: (b) => <Link to={`/scoreboards/${b.id}`}>{b.title}</Link>,
   },
-  { id: 'from', header: 'From', sortValue: (b) => b.startAt, cell: (b) => <Time value={b.startAt} /> },
-  { id: 'until', header: 'Until', sortValue: (b) => b.endAt, cell: (b) => <Time value={b.endAt} /> },
-  { id: 'users', header: 'Users', align: 'right', descFirst: true, sortValue: (b) => b.users, cell: (b) => b.users },
+  { id: 'from', header: () => m.boards_from(), sortValue: (b) => b.startAt, cell: (b) => <Time value={b.startAt} /> },
+  { id: 'until', header: () => m.boards_until(), sortValue: (b) => b.endAt, cell: (b) => <Time value={b.endAt} /> },
+  {
+    id: 'users',
+    header: () => m.boards_users(),
+    align: 'right',
+    descFirst: true,
+    sortValue: (b) => b.users,
+    cell: (b) => formatNumber(b.users),
+  },
   {
     id: 'problems',
-    header: 'Problems',
+    header: () => m.boards_problems(),
     align: 'right',
     descFirst: true,
     sortValue: (b) => b.problems,
-    cell: (b) => b.problems,
+    cell: (b) => formatNumber(b.problems),
   },
 ];
 
@@ -51,24 +60,24 @@ export default function Boards() {
   return (
     <>
       <PageHeader
-        title="Scoreboards"
-        meta="Progress of a group of users on a set of problems."
+        title={m.boards_title()}
+        meta={m.boards_meta()}
         actions={
           (user?.level ?? 0) >= UserLevel.ADMIN && (
             <ButtonLink to="/scoreboards/new" variant="primary">
-              New scoreboard
+              {m.boards_new()}
             </ButtonLink>
           )
         }
       />
       <Card flush>
         <DataTable
-          caption="Scoreboards"
+          caption={m.boards_caption()}
           data={list?.items ?? []}
           columns={columns}
           rowKey={(b) => b.id}
           stale={query.isPlaceholderData}
-          empty={<Empty>No scoreboards yet.</Empty>}
+          empty={<Empty>{m.boards_empty()}</Empty>}
           footer={list && <Pager page={list.page} pageSize={list.pageSize} total={list.total} />}
         />
       </Card>

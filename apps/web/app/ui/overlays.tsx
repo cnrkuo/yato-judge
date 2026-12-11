@@ -14,6 +14,7 @@ import { Select } from '@base-ui/react/select';
 import { Tabs as BaseTabs } from '@base-ui/react/tabs';
 import { Tooltip } from '@base-ui/react/tooltip';
 import { type ReactElement, type ReactNode, useId, useState } from 'react';
+import { m } from '~/paraglide/messages';
 import { overlay as css, css as kit } from './classes';
 
 // ---------------------------------------------------------------- tooltip
@@ -280,7 +281,7 @@ export function Confirm({
               <AlertDialog.Close className={kit.button({ variant: 'danger' })} onClick={onConfirm}>
                 {confirmLabel}
               </AlertDialog.Close>
-              <AlertDialog.Close className={kit.button({ variant: 'secondary' })}>Cancel</AlertDialog.Close>
+              <AlertDialog.Close className={kit.button({ variant: 'secondary' })}>{m.ui_cancel()}</AlertDialog.Close>
             </div>
           </div>
         </AlertDialog.Popup>

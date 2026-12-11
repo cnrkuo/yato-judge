@@ -44,9 +44,20 @@ describe('home page contests', () => {
     ]);
   });
 
+  const shown = (iso: string) =>
+    new Intl.DateTimeFormat('en', {
+      timeZone: 'Asia/Taipei',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23',
+    }).format(new Date(iso));
   it.each([
-    ['running', ContestPhase.RUNNING, 'Ends 2026-12-01 12:00:00'],
-    ['upcoming', ContestPhase.PREPARING, 'Starts 2026-12-01 09:00:00'],
+    ['running', ContestPhase.RUNNING, `Ends ${shown('2026-12-01T04:00:00.000Z')}`],
+    ['upcoming', ContestPhase.PREPARING, `Starts ${shown('2026-12-01T01:00:00.000Z')}`],
   ])('says when a %s contest changes', async (_, phase, when) => {
     api.contest.list.mockResolvedValue({ items: [contest(1, phase)] });
     await open();

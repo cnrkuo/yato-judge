@@ -1,6 +1,9 @@
 import { Form, Link, redirect, useNavigation } from 'react-router';
 import { api, as, submit } from '~/lib/api.server';
+import { localeCookie } from '~/lib/locale.server';
+import { rich } from '~/lib/rich';
 import { getToken, startSession } from '~/lib/session.server';
+import { m } from '~/paraglide/messages';
 import { Button, Card, Field, Measure, Muted, Notice, Stack } from '~/ui';
 import type { Route } from './+types/login';
 
@@ -27,36 +30,40 @@ export async function action({ request }: Route.ActionArgs) {
     ),
   );
   if (!result.ok) return result;
-  return redirect(safeNext(form.get('next')), { headers: { 'Set-Cookie': await startSession(result.data.token) } });
+  const headers = new Headers();
+  headers.append('Set-Cookie', await startSession(result.data.token));
+  // This computer may have been used in another language: show this user theirs.
+  headers.append('Set-Cookie', localeCookie(result.data.user.locale));
+  return redirect(safeNext(form.get('next')), { headers });
 }
 
-export const meta: Route.MetaFunction = () => [{ title: 'Log in' }];
+export const meta: Route.MetaFunction = () => [{ title: m.login_title() }];
 
 export default function Login({ loaderData, actionData }: Route.ComponentProps) {
   const busy = useNavigation().state !== 'idle';
   return (
     <Measure size="form">
       <Stack>
-        <h1>Log in</h1>
+        <h1>{m.login_title()}</h1>
         <Card>
           <Form method="post">
             <Stack>
               <input type="hidden" name="next" value={loaderData.next} />
               <Notice result={actionData} />
-              <Field label="E-mail or username">
+              <Field label={m.login_identifier()}>
                 <input name="identifier" autoComplete="username" required />
               </Field>
-              <Field label="Password">
+              <Field label={m.login_password()}>
                 <input name="password" type="password" autoComplete="current-password" required />
               </Field>
               <Button block busy={busy}>
-                Log in
+                {m.login_submit()}
               </Button>
             </Stack>
           </Form>
         </Card>
         <Muted small>
-          No account yet? <Link to="/register">Create an account</Link>
+          {rich((inputs) => m.login_no_account(inputs), { register: <Link to="/register">{m.register_title()}</Link> })}
         </Muted>
       </Stack>
     </Measure>

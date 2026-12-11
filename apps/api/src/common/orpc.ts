@@ -6,7 +6,7 @@ const logger = new Logger('oRPC');
 
 export const OK = { ok: true } as const;
 
-const typed = (error: DomainError) => new ORPCError(error.code, { message: error.message });
+const typed = (error: DomainError) => new ORPCError(error.code, { message: error.message, data: error.detail });
 
 /**
  * For procedures that stream: an event stream has already answered 200 when

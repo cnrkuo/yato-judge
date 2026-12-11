@@ -1,5 +1,6 @@
 import { ORPCError } from '@orpc/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { localeCookie } from '~/lib/locale.server';
 import { getToken, startSession } from '~/lib/session.server';
 import { action } from './logout';
 
@@ -30,6 +31,12 @@ describe('logout action', () => {
       revoked: 1,
       session: undefined,
     });
+  });
+
+  it("forgets the language, so the next visitor's browser decides", async () => {
+    api.auth.logout.mockResolvedValue({ ok: true });
+    const response = await logOut();
+    expect(response.headers.get('Set-Cookie')).toContain(localeCookie('auto'));
   });
 
   it('drops the cookie even when the API cannot revoke the token', async () => {

@@ -54,7 +54,9 @@ export class ProblemService {
     const needGrant = !direct || isUser(actor);
     const now = new Date();
     const grant = needGrant ? contestGrant(await this.contests.entriesFor(actor.id, id, now), now) : NO_GRANT;
-    if (!direct && !grant.read) throw new ForbiddenError('You may not view this problem');
+    if (!direct && !grant.read) {
+      throw new ForbiddenError('You may not view this problem', { key: 'problem_forbidden', params: {} });
+    }
 
     const { languages } = grant;
     const canSubmit =

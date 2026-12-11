@@ -231,9 +231,14 @@ export class ContestService {
     requireUser(actor);
     const { contest } = await this.load(id);
     if ((await this.contests.stateOf(id, actor.id)) !== undefined) {
-      throw new ConflictError('You have already registered for this contest');
+      throw new ConflictError('You have already registered for this contest', {
+        key: 'contest_already_registered',
+        params: {},
+      });
     }
-    if (phaseOf(contest, new Date()) === ContestPhase.ENDED) throw new ForbiddenError('This contest has ended');
+    if (phaseOf(contest, new Date()) === ContestPhase.ENDED) {
+      throw new ForbiddenError('This contest has ended', { key: 'contest_ended', params: {} });
+    }
 
     let state: TeamState;
     switch (contest.registerType) {
@@ -245,13 +250,18 @@ export class ContestService {
         break;
       case RegisterType.PASSWORD: {
         const admitted = await this.limits.admitContestPassword(address, actor.id, id);
-        if (password !== contest.registerPassword) throw new ForbiddenError('Wrong contest password');
+        if (password !== contest.registerPassword) {
+          throw new ForbiddenError('Wrong contest password', { key: 'contest_wrong_password', params: {} });
+        }
         await this.limits.contestPasswordSucceeded(address, actor.id, id, admitted);
         state = TeamState.ACCEPTED;
         break;
       }
       default:
-        throw new ForbiddenError('Registration is not open for this contest');
+        throw new ForbiddenError('Registration is not open for this contest', {
+          key: 'contest_registration_closed',
+          params: {},
+        });
     }
     await this.contests.setParticipant(id, actor.id, state);
     return { state };
@@ -295,7 +305,10 @@ export class ContestService {
     const { contest } = await this.load(id);
     const canManage = isAdmin(actor);
     if (!canManage && phaseOf(contest, now) === ContestPhase.PREPARING) {
-      throw new ForbiddenError('The scoreboard opens when the contest starts');
+      throw new ForbiddenError('The scoreboard opens when the contest starts', {
+        key: 'contest_scoreboard_closed',
+        params: {},
+      });
     }
 
     const freezeAt = new Date(Math.max(contest.startAt.getTime(), contest.endAt.getTime() - contest.freezeSec * 1000));

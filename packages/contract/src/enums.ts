@@ -16,6 +16,14 @@ export const UserLevel = {
 } as const;
 export type UserLevel = (typeof UserLevel)[keyof typeof UserLevel];
 
+/** The languages the web interface is offered in. English is the base. */
+export const LOCALES = ['en', 'zh-TW'] as const;
+export type Locale = (typeof LOCALES)[number];
+
+/** A user's stored choice: one of `LOCALES`, or their browser's. */
+export const LOCALE_PREFERENCES = ['auto', ...LOCALES] as const;
+export type LocalePreference = (typeof LOCALE_PREFERENCES)[number];
+
 /** Minimum level a viewer must exceed to access an object they do not own. */
 export const AccessLevel = {
   /** Everyone, including guests. */

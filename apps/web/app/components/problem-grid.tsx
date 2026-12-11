@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { m } from '~/paraglide/messages';
 import { Cluster, css, Stack } from '~/ui';
 
 type Standing = 'solved' | 'tried';
@@ -31,10 +32,10 @@ export function ProblemGrid({
   return (
     <Stack gap="sm">
       <Cluster gap="md">
-        <Swatch standing="solved" label="Solved" />
-        <Swatch standing="tried" label="Tried, unsolved" />
+        <Swatch standing="solved" label={m.problem_solved()} />
+        <Swatch standing="tried" label={m.problem_tried()} />
       </Cluster>
-      <ul className={css.problemGrid} aria-label="Problems">
+      <ul className={css.problemGrid} aria-label={m.problem_grid_label()}>
         {Array.from({ length: last }, (_, i) => {
           const id = i + 1;
           const status = standing(id);
@@ -44,8 +45,8 @@ export function ProblemGrid({
                 <Link
                   to={`/problems/${id}`}
                   className={css.problemCell[status]}
-                  aria-label={`Problem ${id}, ${status}`}
-                  title={`Problem ${id}, ${status}`}>
+                  aria-label={status === 'solved' ? m.problem_aria_solved({ id }) : m.problem_aria_tried({ id })}
+                  title={status === 'solved' ? m.problem_aria_solved({ id }) : m.problem_aria_tried({ id })}>
                   {id}
                 </Link>
               ) : (

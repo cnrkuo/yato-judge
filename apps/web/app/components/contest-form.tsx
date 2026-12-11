@@ -9,7 +9,9 @@ import {
 import { useState } from 'react';
 import { Form, useNavigation } from 'react-router';
 import { addProblemLine } from '~/lib/contest-problems';
+import { rich } from '~/lib/rich';
 import { isoToLocalInput } from '~/lib/time';
+import { m } from '~/paraglide/messages';
 import {
   Button,
   Card,
@@ -63,15 +65,20 @@ export function ContestForm({
       <Form method="post">
         <Stack>
           <Notice result={result} />
-          <Field label="Title">
+          <Field label={m.ui_title()}>
             <input name="title" defaultValue={values.title} maxLength={200} required />
           </Field>
-          <Fieldset label="Description" hint="Markdown; shown on the contest page to everyone.">
-            <MarkdownInput name="description" label="Description" rows={6} defaultValue={values.description} />
+          <Fieldset label={m.contest_description()} hint={m.contest_description_hint()}>
+            <MarkdownInput
+              name="description"
+              label={m.contest_description()}
+              rows={6}
+              defaultValue={values.description}
+            />
           </Fieldset>
 
           <Grid columns={2}>
-            <Field label="Starts" hint={`Times are in ${timeZone}.`}>
+            <Field label={m.contest_starts()} hint={m.ui_times_in_zone({ timeZone })}>
               <input
                 type="datetime-local"
                 name="startAt"
@@ -79,7 +86,7 @@ export function ContestForm({
                 required
               />
             </Field>
-            <Field label="Ends">
+            <Field label={m.contest_ends()}>
               <input
                 type="datetime-local"
                 name="endAt"
@@ -87,13 +94,13 @@ export function ContestForm({
                 required
               />
             </Field>
-            <Field label="Rules">
+            <Field label={m.contest_rules()}>
               <select name="style" defaultValue={values.style}>
-                <option value={ContestStyle.ICPC}>ICPC — solved count, then penalty time</option>
-                <option value={ContestStyle.IOI}>IOI — sum of best scores</option>
+                <option value={ContestStyle.ICPC}>{m.contest_style_icpc()}</option>
+                <option value={ContestStyle.IOI}>{m.contest_style_ioi()}</option>
               </select>
             </Field>
-            <Field label="Penalty per rejected attempt (minutes)" hint="ICPC only.">
+            <Field label={m.contest_penalty()} hint={m.contest_penalty_hint()}>
               <input
                 type="number"
                 name="penaltyMin"
@@ -102,15 +109,15 @@ export function ContestForm({
                 defaultValue={Math.round(values.penaltySec / 60)}
               />
             </Field>
-            <Field label="Registration">
+            <Field label={m.contest_registration()}>
               <select name="registerType" defaultValue={values.registerType}>
-                <option value={RegisterType.OPEN}>Open to every user</option>
-                <option value={RegisterType.PASSWORD}>Requires the contest password</option>
-                <option value={RegisterType.PERMIT_REQUIRED}>Requires approval by an administrator</option>
-                <option value={RegisterType.CLOSED}>Closed — administrators add participants</option>
+                <option value={RegisterType.OPEN}>{m.contest_register_open()}</option>
+                <option value={RegisterType.PASSWORD}>{m.contest_register_password()}</option>
+                <option value={RegisterType.PERMIT_REQUIRED}>{m.contest_register_permit()}</option>
+                <option value={RegisterType.CLOSED}>{m.contest_register_closed()}</option>
               </select>
             </Field>
-            <Field label="Contest password" hint="Only used with password registration.">
+            <Field label={m.contest_password()} hint={m.contest_password_hint()}>
               <input
                 name="registerPassword"
                 defaultValue={values.registerPassword}
@@ -118,28 +125,22 @@ export function ContestForm({
                 autoComplete="off"
               />
             </Field>
-            <Field
-              label="Scoreboard freeze (minutes before the end)"
-              hint="0 leaves the board open until the contest ends. A frozen board stays frozen afterwards, and others cannot see results from the frozen period anywhere; set this to 0 to publish the final standings.">
+            <Field label={m.contest_freeze()} hint={m.contest_freeze_hint()}>
               <input type="number" name="freezeMin" min={0} defaultValue={Math.round(values.freezeSec / 60)} />
             </Field>
-            <Field
-              label="Submission cooldown (seconds)"
-              hint="How long a participant must wait between two submissions while the contest runs. 0 for no wait; empty for the site's default. Administrators never wait.">
+            <Field label={m.contest_cooldown()} hint={m.contest_cooldown_hint()}>
               <input
                 type="number"
                 name="submitCooldownSec"
                 min={0}
                 max={SUBMIT_COOLDOWN_MAX_SEC}
-                placeholder="Site default"
+                placeholder={m.contest_cooldown_default()}
                 defaultValue={values.submitCooldownSec ?? ''}
               />
             </Field>
           </Grid>
 
-          <CheckGroup
-            label="Allowed languages"
-            hint="While the contest runs, participants can submit only in the checked languages, from any page; other submissions do not count on the scoreboard. With every box checked, any language is allowed, including ones added later.">
+          <CheckGroup label={m.contest_languages()} hint={m.contest_languages_hint()}>
             <Grid columns={2}>
               {LANGUAGES.map((language) => (
                 <CheckField
@@ -154,17 +155,10 @@ export function ContestForm({
           </CheckGroup>
 
           <Fieldset
-            label="Problems"
-            hint={
-              <>
-                One per line, in scoreboard order: <code>&lt;slot&gt; &lt;problem id&gt; [hidden|readonly]</code>, or
-                pick a slot and search above. Participants can read and submit these problems during the contest, even
-                while they are hidden from the public list; once it ends, hidden ones close to them again. Writing one
-                slot on several lines makes variants: each participant gets one, chosen by the last number of their
-                allowed IP address (even and odd for two), so neighbours get different problems. With nothing typed, the
-                search suggests problems sharing tags with this slot's.
-              </>
-            }>
+            label={m.contest_problems()}
+            hint={rich((inputs) => m.contest_problems_hint(inputs), {
+              format: <code>&lt;slot&gt; &lt;problem id&gt; [hidden|readonly]</code>,
+            })}>
             <Stack gap="sm">
               <ProblemSearch
                 text={problems}
@@ -174,7 +168,7 @@ export function ContestForm({
                 <textarea
                   className={css.monoInput}
                   name="problems"
-                  aria-label="Problems, one per line"
+                  aria-label={m.contest_problems_aria()}
                   rows={6}
                   placeholder={'A 12\nB 15\nC 9 readonly'}
                   value={problems}

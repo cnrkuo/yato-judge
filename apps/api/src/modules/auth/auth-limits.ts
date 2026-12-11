@@ -1,4 +1,5 @@
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import type { ErrorDetail, ErrorKey } from '@yato/contract';
 import { addressKey } from '../../common/client-address.js';
 import { sha256 } from '../../common/crypto.js';
 import { TooManyRequestsError } from '../../common/errors.js';
@@ -134,6 +135,7 @@ export class AuthLimits implements OnModuleInit, OnModuleDestroy {
       ],
       `a login to account ${JSON.stringify(login.name)} from ${login.client}`,
       loginRefused,
+      'login_too_many',
     );
   }
 
@@ -156,6 +158,7 @@ export class AuthLimits implements OnModuleInit, OnModuleDestroy {
       ],
       `a login to account #${accountId} from ${login.client}`,
       loginRefused,
+      'login_too_many',
     );
   }
 
@@ -199,6 +202,7 @@ export class AuthLimits implements OnModuleInit, OnModuleDestroy {
       [{ name: 'registrations per address', key: registrationsKey(client), rule: REGISTRATIONS_PER_ADDRESS }],
       `a registration from ${client}`,
       (wait) => `Too many accounts were registered from your network; try again in ${wait}.`,
+      'register_too_many',
     );
   }
 
@@ -229,6 +233,7 @@ export class AuthLimits implements OnModuleInit, OnModuleDestroy {
       ],
       `a password change of account #${accountId} from ${change.client}`,
       attemptRefused,
+      'too_many_attempts',
     );
   }
 
@@ -260,6 +265,7 @@ export class AuthLimits implements OnModuleInit, OnModuleDestroy {
       ],
       `a registration for contest #${contestId} by account #${accountId} from ${guess.client}`,
       attemptRefused,
+      'too_many_attempts',
     );
   }
 
@@ -365,7 +371,12 @@ export class AuthLimits implements OnModuleInit, OnModuleDestroy {
    * its window, the one that takes its count past the limit: refusals cost
    * nothing to send, and every line logged stays on disk.
    */
-  private async admit(counters: Counter[], attempt: string, message: (wait: string) => string): Promise<Admission> {
+  private async admit(
+    counters: Counter[],
+    attempt: string,
+    message: (wait: string) => string,
+    key: ErrorKey,
+  ): Promise<Admission> {
     const { refused: refusals, windows } = await this.store.admit(counters);
     if (refusals.length === 0) return { windows };
     const reached = refusals.flatMap((refusal) => {
@@ -375,7 +386,11 @@ export class AuthLimits implements OnModuleInit, OnModuleDestroy {
     if (reached.some(({ count, rule }) => count === rule.limit + 1)) {
       this.logger.warn(`Refused ${attempt} (limit reached: ${reached.map(({ name }) => name).join(', ')})`);
     }
-    throw new TooManyRequestsError(message(inMinutes(Math.max(...refusals.map(({ waitMs }) => waitMs)))));
+    const waitMs = Math.max(...refusals.map((refusal) => refusal.waitMs));
+    throw new TooManyRequestsError(message(inMinutes(waitMs)), {
+      key,
+      params: { minutes: Math.ceil(waitMs / MINUTE) },
+    } as ErrorDetail);
   }
 }
 

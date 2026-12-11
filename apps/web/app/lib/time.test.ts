@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { withLocale } from './locale.server';
 import {
   defaultBoardWindow,
   defaultContestWindow,
@@ -54,9 +55,26 @@ describe('site time zone conversion', () => {
     expect(parseLocalInput('yesterday', 'UTC')).toMatchObject({ ok: false });
   });
 
-  it('round-trips with the input format and formats for display', () => {
+  it('round-trips with the input format and formats for display', async () => {
     expect(isoToLocalInput(iso('2026-11-12T17:30', 'Asia/Taipei'), 'Asia/Taipei')).toBe('2026-11-12T17:30');
-    expect(formatDateTime('2026-11-12T09:30:05Z', 'Asia/Taipei')).toBe('2026-11-12 17:30:05');
+    const instant = new Date('2026-11-12T09:30:05Z');
+    const options = {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23',
+    } as const;
+    expect(formatDateTime('2026-11-12T09:30:05Z', 'Asia/Taipei')).toBe(
+      new Intl.DateTimeFormat('en', { ...options, timeZone: 'Asia/Taipei' }).format(instant),
+    );
+    const chinese = await withLocale(
+      new Request('http://judge.test/', { headers: { 'accept-language': 'zh-TW' } }),
+      async () => formatDateTime('2026-11-12T09:30:05Z', 'Asia/Taipei'),
+    );
+    expect(chinese).toBe(new Intl.DateTimeFormat('zh-TW', { ...options, timeZone: 'Asia/Taipei' }).format(instant));
   });
 });
 
@@ -98,12 +116,14 @@ describe('formatSeconds', () => {
 });
 
 describe('formatDuration', () => {
-  it('prints the significant units', () => {
-    expect(formatDuration(0)).toBe('0m');
-    expect(formatDuration(5 * 3600)).toBe('5h');
-    expect(formatDuration(90 * 60)).toBe('1h 30m');
-    expect(formatDuration(2 * 86400 + 60)).toBe('2d 1m');
-    expect(formatDuration(-30)).toBe('0m');
+  it('prints the significant units, each in its singular or plural form', () => {
+    expect(formatDuration(0)).toBe('0 minutes');
+    expect(formatDuration(60)).toBe('1 minute');
+    expect(formatDuration(120)).toBe('2 minutes');
+    expect(formatDuration(5 * 3600)).toBe('5 hours');
+    expect(formatDuration(90 * 60)).toBe('1 hour 30 minutes');
+    expect(formatDuration(2 * 86400 + 60)).toBe('2 days 1 minute');
+    expect(formatDuration(-30)).toBe('0 minutes');
   });
 });
 
@@ -118,6 +138,17 @@ describe('formatElapsed', () => {
 
 describe('formatDateTimeMinutes', () => {
   it('writes the wall-clock time in the zone, to the minute', () => {
-    expect(formatDateTimeMinutes('2026-11-23T04:00:59Z', 'Asia/Taipei')).toBe('2026-11-23 12:00');
+    const instant = new Date('2026-11-23T04:00:59Z');
+    const options = {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    } as const;
+    expect(formatDateTimeMinutes('2026-11-23T04:00:59Z', 'Asia/Taipei')).toBe(
+      new Intl.DateTimeFormat('en', { ...options, timeZone: 'Asia/Taipei' }).format(instant),
+    );
   });
 });

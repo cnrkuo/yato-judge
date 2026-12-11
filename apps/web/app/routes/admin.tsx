@@ -7,6 +7,8 @@ import { checkImport, parseImport } from '~/lib/import-users';
 import { orpc } from '~/lib/orpc';
 import { paging } from '~/lib/params';
 import { unlessOnlySearchChanged } from '~/lib/revalidate';
+import { formatNumber } from '~/lib/time';
+import { m } from '~/paraglide/messages';
 import {
   Badge,
   Button,
@@ -32,12 +34,12 @@ import { type Column, DataTable, Pager } from '~/ui/data-table';
 import { Confirm, SelectBox } from '~/ui/overlays';
 import type { Route } from './+types/admin';
 
-const LEVELS: { level: UserLevel; label: string }[] = [
-  { level: UserLevel.BANNED, label: 'Banned' },
-  { level: UserLevel.UNVERIFIED, label: 'Unverified' },
-  { level: UserLevel.USER, label: 'User' },
-  { level: UserLevel.ADMIN, label: 'Administrator' },
-  { level: UserLevel.ROOT, label: 'Site owner' },
+const LEVELS: { level: UserLevel; label: () => string }[] = [
+  { level: UserLevel.BANNED, label: () => m.admin_level_banned() },
+  { level: UserLevel.UNVERIFIED, label: () => m.admin_level_unverified() },
+  { level: UserLevel.USER, label: () => m.admin_level_user() },
+  { level: UserLevel.ADMIN, label: () => m.admin_level_admin() },
+  { level: UserLevel.ROOT, label: () => m.admin_level_owner() },
 ];
 
 const levelOf = (value: string) => LEVELS.find((l) => String(l.level) === value)?.level;
@@ -82,7 +84,7 @@ export async function action({ request }: Route.ActionArgs) {
 
   if (intent === 'limits') {
     const result = await submit(request, (o) => api.admin.resetAllRateLimits(undefined, o));
-    return { intent: 'limits' as const, ...result, message: 'Every rate limit has been cleared.' };
+    return { intent: 'limits' as const, ...result, message: m.admin_limits_cleared() };
   }
 
   if (intent === 'import') {
@@ -92,7 +94,7 @@ export async function action({ request }: Route.ActionArgs) {
       return {
         intent: 'import' as const,
         ok: false as const,
-        error: `The file is too large; the limit is ${Math.round(IMPORT_FILE_MAX_BYTES / 1024)} KB.`,
+        error: m.admin_file_too_large({ limit: formatNumber(Math.round(IMPORT_FILE_MAX_BYTES / 1024)) }),
         problems: [],
         text: '',
       };
@@ -107,9 +109,9 @@ export async function action({ request }: Route.ActionArgs) {
     });
     const parsed = parseImport(text);
     const problems = [...parsed.errors, ...checkImport(parsed.users)].sort((a, b) => a.line - b.line);
-    if (problems.length > 0) return refuse('Nothing was imported. Fix these lines and import again:', problems);
-    if (parsed.users.length === 0) return refuse('Choose a file or paste at least one line to import.');
-    if (parsed.users.length > IMPORT_MAX) return refuse(`Import at most ${IMPORT_MAX} users at a time.`);
+    if (problems.length > 0) return refuse(m.admin_nothing_imported(), problems);
+    if (parsed.users.length === 0) return refuse(m.admin_choose_lines());
+    if (parsed.users.length > IMPORT_MAX) return refuse(m.admin_import_max({ count: formatNumber(IMPORT_MAX) }));
     const result = await submit(request, (o) =>
       api.admin.importUsers({ users: parsed.users.map(({ line: _, ...user }) => user) }, o),
     );
@@ -119,13 +121,13 @@ export async function action({ request }: Route.ActionArgs) {
         line: parsed.users[index]?.line ?? 0,
         message: message.charAt(0).toLowerCase() + message.slice(1),
       }));
-      return refuse('Nothing was imported. Fix these lines and import again:', byLine);
+      return refuse(m.admin_nothing_imported(), byLine);
     }
     const created = result.data.created;
     return {
       intent: 'import' as const,
       ok: true as const,
-      message: `Created ${created} account${created === 1 ? '' : 's'}.`,
+      message: m.admin_created({ count: formatNumber(created) }),
       created,
     };
   }
@@ -135,12 +137,12 @@ export async function action({ request }: Route.ActionArgs) {
   return {
     intent: 'judge' as const,
     ok: true as const,
-    message: `Judge "${result.data.judge.name}" registered.`,
+    message: m.admin_judge_registered({ name: result.data.judge.name }),
     token: result.data.token,
   };
 }
 
-export const meta: Route.MetaFunction = () => [{ title: 'Administration' }];
+export const meta: Route.MetaFunction = () => [{ title: m.admin_title() }];
 
 type Judge = Awaited<ReturnType<typeof api.admin.listJudges>>[number];
 type ActionData = Route.ComponentProps['actionData'];
@@ -158,10 +160,10 @@ function IpRestriction() {
     <Form method="post">
       <input type="hidden" name="intent" value="restriction" />
       <input type="hidden" name="ipRestriction" value={on ? 'off' : 'on'} />
-      <Switch label="IP restriction" checked={on} onChange={(event) => submit(event.currentTarget.form)} />
+      <Switch label={m.admin_ip_restriction()} checked={on} onChange={(event) => submit(event.currentTarget.form)} />
       <noscript>
         <Button variant="secondary" size="sm">
-          {on ? 'Turn off' : 'Turn on'}
+          {on ? m.admin_turn_off() : m.admin_turn_on()}
         </Button>
       </noscript>
     </Form>
@@ -177,7 +179,7 @@ function RateLimitsReset() {
     <Form method="post">
       <input type="hidden" name="intent" value="limits" />
       <Button variant="secondary" size="sm" disabled={pending}>
-        Clear all rate limits
+        {m.admin_clear_all_limits()}
       </Button>
     </Form>
   );
@@ -188,7 +190,7 @@ function ImportUsers({ actionData }: { actionData: ActionData }) {
   const pending = useNavigation().formData?.get('intent') === 'import';
   const imported = actionData?.intent === 'import' ? actionData : null;
   return (
-    <Card title="Import users">
+    <Card title={m.admin_import_card()}>
       {/* A fresh, empty form after a successful import; a refused one keeps the lines to fix. */}
       <Form method="post" encType="multipart/form-data" key={imported?.ok ? `done-${imported.created}` : 'import'}>
         <Stack gap="sm">
@@ -198,30 +200,28 @@ function ImportUsers({ actionData }: { actionData: ActionData }) {
               <ul>
                 {imported.problems.map((problem) => (
                   <li key={`${problem.line}-${problem.message}`}>
-                    Line {problem.line}: {problem.message}
+                    {m.admin_line_problem({ line: formatNumber(problem.line), message: problem.message })}
                   </li>
                 ))}
               </ul>
             </Callout>
           )}
           <input type="hidden" name="intent" value="import" />
-          <Field
-            label="File"
-            hint="CSV or text, one user per line: username, e-mail, password, allowed IP (optional, several separated by spaces).">
+          <Field label={m.admin_file()} hint={m.admin_file_hint()}>
             <input type="file" name="file" accept=".csv,.txt,text/csv,text/plain" />
           </Field>
-          <Field label="Or paste the lines">
+          <Field label={m.admin_or_paste()}>
             <textarea
               className={css.monoInput}
               name="users"
               rows={6}
               spellCheck={false}
-              placeholder="ann, ann@example.com, k7#qP2x, 192.168.222.27"
+              placeholder={m.admin_paste_placeholder()}
               defaultValue={imported && !imported.ok ? imported.text : ''}
             />
           </Field>
           <div>
-            <Button busy={pending}>Import</Button>
+            <Button busy={pending}>{m.admin_import()}</Button>
           </div>
         </Stack>
       </Form>
@@ -240,29 +240,39 @@ function Judges({ actionData }: { actionData: ActionData }) {
   const failure = toggle.error ?? remove.error;
 
   const columns: Column<Judge>[] = [
-    { id: 'name', header: 'Name', sortValue: (j) => j.name.toLowerCase(), cell: (j) => <strong>{j.name}</strong> },
+    {
+      id: 'name',
+      header: () => m.admin_column_name(),
+      sortValue: (j) => j.name.toLowerCase(),
+      cell: (j) => <strong>{j.name}</strong>,
+    },
     {
       id: 'status',
-      header: 'Status',
+      header: () => m.admin_column_status(),
       cell: (j) => {
-        if (!j.enabled) return <Badge>Disabled</Badge>;
+        if (!j.enabled) return <Badge>{m.admin_disabled()}</Badge>;
         // Decided by the API, on its own clock: the browser's may be off.
-        return j.online ? <Badge tone="success">Online</Badge> : <Badge tone="warning">Offline</Badge>;
+        return j.online ? (
+          <Badge tone="success">{m.admin_online()}</Badge>
+        ) : (
+          <Badge tone="warning">{m.admin_offline()}</Badge>
+        );
       },
     },
     {
       id: 'languages',
-      header: 'Languages',
-      cell: (j) => (j.languages.length > 0 ? j.languages.map(languageName).join(', ') : <Muted>not reported</Muted>),
+      header: () => m.admin_column_languages(),
+      cell: (j) =>
+        j.languages.length > 0 ? j.languages.map(languageName).join(', ') : <Muted>{m.admin_not_reported()}</Muted>,
     },
     {
       id: 'seen',
-      header: 'Last seen',
-      cell: (j) => <Muted>{j.lastSeenAt ? <Time value={j.lastSeenAt} /> : 'never'}</Muted>,
+      header: () => m.admin_column_last_seen(),
+      cell: (j) => <Muted>{j.lastSeenAt ? <Time value={j.lastSeenAt} /> : m.admin_never()}</Muted>,
     },
     {
       id: 'actions',
-      header: 'Actions',
+      header: () => m.admin_column_actions(),
       align: 'right',
       cell: (j) => (
         <Cluster justify="end">
@@ -270,20 +280,20 @@ function Judges({ actionData }: { actionData: ActionData }) {
           <Button
             variant="secondary"
             size="sm"
-            aria-label={`${j.enabled ? 'Disable' : 'Enable'} ${j.name}`}
+            aria-label={j.enabled ? m.admin_disable_judge({ name: j.name }) : m.admin_enable_judge({ name: j.name })}
             onClick={() => toggle.mutate({ id: j.id, enabled: !j.enabled })}>
-            {j.enabled ? 'Disable' : 'Enable'}
+            {j.enabled ? m.admin_disable() : m.admin_enable()}
           </Button>
           <Confirm
             trigger={
-              <Button variant="danger" size="sm" aria-label={`Delete ${j.name}`}>
-                Delete
+              <Button variant="danger" size="sm" aria-label={m.admin_delete_judge_named({ name: j.name })}>
+                {m.problem_delete()}
               </Button>
             }
-            title={`Delete judge "${j.name}"?`}
-            confirmLabel="Delete judge"
+            title={m.admin_delete_judge_title({ name: j.name })}
+            confirmLabel={m.admin_delete_judge()}
             onConfirm={() => remove.mutate({ id: j.id })}>
-            Its token stops working immediately. Submissions it is judging are handed to another judge.
+            {m.admin_delete_judge_body()}
           </Confirm>
         </Cluster>
       ),
@@ -292,14 +302,14 @@ function Judges({ actionData }: { actionData: ActionData }) {
   const token = actionData && 'token' in actionData ? actionData.token : null;
 
   return (
-    <Card flush title="Judge machines">
+    <Card flush title={m.admin_judges_card()}>
       <CardBody>
         <Stack gap="sm">
           {actionData?.intent === 'judge' && <Notice result={actionData} />}
           {failure && <Notice result={{ ok: false, error: failure.message }} />}
           {token && (
             <div className={`${css.notice} ${css.toneFill.primary}`}>
-              <strong>Copy this token into the judge's config now — it will not be shown again.</strong>
+              <strong>{m.admin_token_warning()}</strong>
               <div>
                 <code className={css.preWrap}>{token}</code>
               </div>
@@ -307,20 +317,26 @@ function Judges({ actionData }: { actionData: ActionData }) {
           )}
           <Form method="post">
             <Cluster align="end" gap="md">
-              <Field label="New judge name">
-                <input className={css.inputWidth.md} name="name" placeholder="e.g. judge-01" maxLength={64} required />
+              <Field label={m.admin_new_judge()}>
+                <input
+                  className={css.inputWidth.md}
+                  name="name"
+                  placeholder={m.admin_judge_placeholder()}
+                  maxLength={64}
+                  required
+                />
               </Field>
-              <Button>Register judge</Button>
+              <Button>{m.admin_register_judge()}</Button>
             </Cluster>
           </Form>
         </Stack>
       </CardBody>
       <DataTable
-        caption="Judge machines"
+        caption={m.admin_judges_caption()}
         data={judges}
         columns={columns}
         rowKey={(j) => j.id}
-        empty={<Empty>No judges registered. Submissions stay in the queue until a judge connects.</Empty>}
+        empty={<Empty>{m.admin_no_judges()}</Empty>}
       />
     </Card>
   );
@@ -345,22 +361,27 @@ function Users() {
       { id: 'id', header: '#', fixed: true, sortValue: (u) => u.id, cell: (u) => <Muted>{u.id}</Muted> },
       {
         id: 'username',
-        header: 'Username',
+        header: () => m.admin_column_username(),
         fixed: true,
         sortValue: (u) => u.username.toLowerCase(),
         cell: (u) => <UserLink user={u} />,
       },
-      { id: 'email', header: 'E-mail', sortValue: (u) => u.email, cell: (u) => <Muted>{u.email}</Muted> },
-      { id: 'nickname', header: 'Nickname', hidden: true, cell: (u) => u.nickname },
+      {
+        id: 'email',
+        header: () => m.admin_column_email(),
+        sortValue: (u) => u.email,
+        cell: (u) => <Muted>{u.email}</Muted>,
+      },
+      { id: 'nickname', header: () => m.admin_column_nickname(), hidden: true, cell: (u) => u.nickname },
       {
         id: 'allowed',
-        header: 'Allowed IPs',
+        header: () => m.admin_column_allowed_ips(),
         hidden: true,
-        cell: (u) => (u.allowedNetworks.length > 0 ? u.allowedNetworks.join(' ') : <Muted>anywhere</Muted>),
+        cell: (u) => (u.allowedNetworks.length > 0 ? u.allowedNetworks.join(' ') : <Muted>{m.admin_anywhere()}</Muted>),
       },
       {
         id: 'joined',
-        header: 'Joined',
+        header: () => m.admin_column_joined(),
         sortValue: (u) => u.createdAt,
         cell: (u) => (
           <Muted>
@@ -370,19 +391,19 @@ function Users() {
       },
       {
         id: 'level',
-        header: 'Level',
+        header: () => m.admin_column_level(),
         sortValue: (u) => u.level,
         cell: (u) => {
           const editable = u.id !== me?.id && u.level < myLevel;
-          if (!editable) return LEVELS.find((l) => l.level === u.level)?.label;
+          if (!editable) return LEVELS.find((l) => l.level === u.level)?.label();
           return (
             <SelectBox
               size="sm"
-              label={`Level of ${u.username}`}
+              label={m.admin_level_of({ username: u.username })}
               value={String(u.level)}
               options={LEVELS.filter((l) => l.level < myLevel).map(({ level, label }) => ({
                 value: String(level),
-                label,
+                label: label(),
               }))}
               onChange={(value) => {
                 const level = levelOf(value);
@@ -394,12 +415,14 @@ function Users() {
       },
       {
         id: 'edit',
-        header: 'Account',
+        header: () => m.admin_column_account(),
         align: 'right',
         cell: (u) =>
           u.id === me?.id || u.level < myLevel ? (
-            <Link to={`/admin/users/${encodeURIComponent(u.username)}`} aria-label={`Edit ${u.username}`}>
-              Edit
+            <Link
+              to={`/admin/users/${encodeURIComponent(u.username)}`}
+              aria-label={m.admin_edit_user({ username: u.username })}>
+              {m.admin_edit()}
             </Link>
           ) : null,
       },
@@ -408,14 +431,14 @@ function Users() {
   );
 
   return (
-    <Card flush title={`Users${list ? ` (${list.total})` : ''}`}>
+    <Card flush title={list ? m.admin_users_card_count({ count: formatNumber(list.total) }) : m.admin_users_card()}>
       {setLevel.isError && (
         <CardBody>
           <Notice result={{ ok: false, error: setLevel.error.message }} />
         </CardBody>
       )}
       <DataTable
-        caption="Users"
+        caption={m.admin_users_caption()}
         data={list?.items ?? []}
         columns={columns}
         rowKey={(u) => u.id}
@@ -430,15 +453,15 @@ function Users() {
                   type="search"
                   name="q"
                   defaultValue={input.search ?? ''}
-                  placeholder="Username or e-mail"
-                  aria-label="Search users"
+                  placeholder={m.admin_search_placeholder()}
+                  aria-label={m.admin_search_label()}
                 />
               </Control>
-              <Button variant="secondary">Search</Button>
+              <Button variant="secondary">{m.admin_search()}</Button>
             </Cluster>
           </Form>
         }
-        empty={<Empty>No users match your search.</Empty>}
+        empty={<Empty>{m.admin_no_users()}</Empty>}
         footer={list && <Pager page={list.page} pageSize={list.pageSize} total={list.total} sizes />}
       />
     </Card>
@@ -449,8 +472,8 @@ export default function Admin({ actionData }: Route.ComponentProps) {
   return (
     <>
       <PageHeader
-        title="Administration"
-        meta="When IP restriction is on, an account with allowed IP addresses can only be used from those addresses."
+        title={m.admin_title()}
+        meta={m.admin_meta()}
         actions={
           <>
             <RateLimitsReset />

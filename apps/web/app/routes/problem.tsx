@@ -7,6 +7,9 @@ import { contestNav } from '~/lib/contest-nav.server';
 import { problemDetails } from '~/lib/details';
 import { renderMarkdown } from '~/lib/markdown.server';
 import { idParam, positive } from '~/lib/params';
+import { rich } from '~/lib/rich';
+import { formatNumber, formatPercentWhole } from '~/lib/time';
+import { m } from '~/paraglide/messages';
 import {
   Button,
   ButtonLink,
@@ -65,25 +68,27 @@ export async function action({ request, params }: Route.ActionArgs) {
 }
 
 export const meta: Route.MetaFunction = ({ loaderData }) => [
-  { title: loaderData ? `${loaderData.problem.id}. ${loaderData.problem.title}` : 'Problem' },
+  { title: loaderData ? `${loaderData.problem.id}. ${loaderData.problem.title}` : m.problem_word() },
 ];
 
 type Stats = Route.ComponentProps['loaderData']['stats'];
 
 const subtaskColumns: Column<{ index: number; points: number; count: number }>[] = [
   { id: 'n', header: '#', cell: (g) => g.index + 1 },
-  { id: 'count', header: 'Testcases', align: 'right', cell: (g) => g.count },
-  { id: 'points', header: 'Points', align: 'right', cell: (g) => g.points },
+  { id: 'count', header: () => m.submission_testcases(), align: 'right', cell: (g) => formatNumber(g.count) },
+  { id: 'points', header: () => m.submission_points(), align: 'right', cell: (g) => formatNumber(g.points) },
 ];
 
 const fastestColumns: Column<Stats['fastest'][number]>[] = [
-  { id: 'user', header: 'User', cell: (r) => <UserLink user={r.user} /> },
-  { id: 'language', header: 'Language', cell: (r) => <Muted>{languageName(r.language)}</Muted> },
+  { id: 'user', header: () => m.problem_user(), cell: (r) => <UserLink user={r.user} /> },
+  { id: 'language', header: () => m.ui_language(), cell: (r) => <Muted>{languageName(r.language)}</Muted> },
   {
     id: 'time',
-    header: 'Time',
+    header: () => m.scoreboard_time(),
     align: 'right',
-    cell: (r) => <Link to={`/submissions/${r.submissionId}`}>{r.timeMs} ms</Link>,
+    cell: (r) => (
+      <Link to={`/submissions/${r.submissionId}`}>{m.submissions_time_ms({ count: formatNumber(r.timeMs) })}</Link>
+    ),
   },
 ];
 
@@ -93,13 +98,13 @@ export default function Problem({ loaderData, actionData }: Route.ComponentProps
   const busy = useNavigation().state === 'submitting';
   const total = stats.verdicts.reduce((sum, row) => sum + row.count, 0);
   const verdictColumns: Column<Stats['verdicts'][number]>[] = [
-    { id: 'verdict', header: 'Verdict', cell: (r) => <VerdictBadge verdict={r.verdict} long /> },
-    { id: 'count', header: 'Count', align: 'right', cell: (r) => r.count },
+    { id: 'verdict', header: () => m.problem_verdict(), cell: (r) => <VerdictBadge verdict={r.verdict} long /> },
+    { id: 'count', header: () => m.problem_count(), align: 'right', cell: (r) => formatNumber(r.count) },
     {
       id: 'share',
-      header: 'Share',
+      header: () => m.problem_share(),
       align: 'right',
-      cell: (r) => <Muted>{Math.round((100 * r.count) / total)}%</Muted>,
+      cell: (r) => <Muted>{formatPercentWhole(total ? r.count / total : 0)}</Muted>,
     },
   ];
 
@@ -114,8 +119,8 @@ export default function Problem({ loaderData, actionData }: Route.ComponentProps
         }
         actions={
           <>
-            <ButtonLink to={`/submissions?problem=${problem.id}`}>Submissions</ButtonLink>
-            {problem.canEdit && <ButtonLink to="edit">Edit</ButtonLink>}
+            <ButtonLink to={`/submissions?problem=${problem.id}`}>{m.problem_submissions()}</ButtonLink>
+            {problem.canEdit && <ButtonLink to="edit">{m.problem_edit()}</ButtonLink>}
           </>
         }
       />
@@ -126,16 +131,16 @@ export default function Problem({ loaderData, actionData }: Route.ComponentProps
             {problem.statementPdf ? (
               <PdfViewer
                 src={`/problems/${problem.id}/attachments/${problem.statementPdf}`}
-                title={`${problem.title} (statement)`}
+                title={m.problem_statement_title({ title: problem.title })}
               />
             ) : statement ? (
               <Markdown html={statement} />
             ) : (
-              <Muted>This problem has no statement yet.</Muted>
+              <Muted>{m.problem_no_statement()}</Muted>
             )}
           </Card>
 
-          <Card title="Submit a solution">
+          <Card title={m.problem_submit_card()}>
             {problem.canSubmit ? (
               <Form method="post">
                 <Stack gap="sm">
@@ -143,30 +148,32 @@ export default function Problem({ loaderData, actionData }: Route.ComponentProps
                   <CodeInput />
                   <Cluster>
                     <LanguageSelect languages={problem.languages} />
-                    <Button busy={busy}>Submit</Button>
-                    {problem.languages.length < LANGUAGES.length && (
-                      <Muted small>Your contest allows only these languages.</Muted>
-                    )}
+                    <Button busy={busy}>{m.problem_submit()}</Button>
+                    {problem.languages.length < LANGUAGES.length && <Muted small>{m.problem_only_languages()}</Muted>}
                   </Cluster>
                 </Stack>
               </Form>
             ) : user ? (
-              <Muted>Submissions are closed for this problem.</Muted>
+              <Muted>{m.problem_closed()}</Muted>
             ) : (
               <Muted>
-                <Link to={`/login?next=/problems/${problem.id}`}>Log in</Link> to submit a solution.
+                {rich((inputs) => m.problem_login_to_submit(inputs), {
+                  login: <Link to={`/login?next=/problems/${problem.id}`}>{m.nav_login()}</Link>,
+                })}
               </Muted>
             )}
           </Card>
         </Stack>
 
         <Stack gap="lg">
-          <Card title="Details">
-            <Details items={[...problemDetails(problem), ['Author', <UserLink key="owner" user={problem.owner} />]]} />
+          <Card title={m.problem_details_card()}>
+            <Details
+              items={[...problemDetails(problem), [m.problem_author(), <UserLink key="owner" user={problem.owner} />]]}
+            />
           </Card>
 
           {problem.scoreMode === ScoreMode.GROUP_MIN && problem.scoreGroups.length > 0 && (
-            <Card flush title="Subtasks">
+            <Card flush title={m.problem_subtasks_card()}>
               <DataTable
                 data={problem.scoreGroups.map(([points, count], index) => ({ index, points, count }))}
                 columns={subtaskColumns}
@@ -177,33 +184,33 @@ export default function Problem({ loaderData, actionData }: Route.ComponentProps
           )}
 
           {attachments.length > 0 && (
-            <Card title="Attachments">
+            <Card title={m.problem_attachments_card()}>
               <Stack gap="xs">
                 {attachments.map((file) => (
                   <Cluster key={file.name} justify="between">
                     <a href={`/problems/${problem.id}/attachments/${file.name}`}>{file.name}</a>
-                    <Muted small>{Math.ceil(file.size / 1024)} KB</Muted>
+                    <Muted small>{m.submissions_memory_kb({ count: formatNumber(Math.ceil(file.size / 1024)) })}</Muted>
                   </Cluster>
                 ))}
               </Stack>
             </Card>
           )}
 
-          <Card flush title="Statistics">
+          <Card flush title={m.problem_statistics_card()}>
             <DataTable
               data={stats.verdicts}
               columns={verdictColumns}
               rowKey={(r) => r.verdict}
               empty={
                 <CardBody>
-                  <Muted>No submissions yet.</Muted>
+                  <Muted>{m.problem_no_submissions()}</Muted>
                 </CardBody>
               }
             />
           </Card>
 
           {stats.fastest.length > 0 && (
-            <Card flush title="Fastest solutions">
+            <Card flush title={m.problem_fastest_card()}>
               <DataTable data={stats.fastest} columns={fastestColumns} rowKey={(r) => r.submissionId} empty={null} />
             </Card>
           )}

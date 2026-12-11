@@ -210,6 +210,20 @@ ArkType schemas; every one validates at runtime on both sides. A `valuesOf(Enum)
 | `JudgeProgressInputSchema` | `{ submissionId, total ≥ 1, result }`; nothing is stored |
 | `JudgeReportInputSchema` | `{ submissionId, verdict?, compileMessage ≤ 65536 = '', results = [] }`; verdict set when the run never reached testcases |
 
+## Errors
+
+A failed procedure throws an oRPC error with its `code` (for example `FORBIDDEN`), an English `message`, and optionally a `data` detail the web can translate:
+
+```json
+{ "key": "login_too_many", "params": { "minutes": 3 } }
+```
+
+`ERROR_PARAMS` names every key and the parameters its message takes, and `errorDetail(data)` returns the detail only when both the key and the parameters belong to this version of the contract. The keys are the API's own names: the web reads the message `error_<key>` from its catalogues, and its placeholders are exactly that key's parameters.
+
+- **The English `message` is always present.** Clients that do not translate — the CLI, an older web, another API consumer — read it as before; `data` is only an addition.
+- **`data` is absent for a plain error.** Unexpected errors, and validation failures, keep their own shape: `data.issues` lists field messages.
+- **A newer API may send a key this web does not know, or parameters it cannot use.** The web then shows the English `message`; it never shows a blank or a placeholder left unfilled.
+
 ## Procedures
 
 Every procedure may raise the shared errors `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `TOO_MANY_REQUESTS`, `SERVICE_UNAVAILABLE`. Inputs are JSON, or multipart where a `FileSchema` field appears.

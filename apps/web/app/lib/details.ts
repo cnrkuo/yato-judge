@@ -1,5 +1,6 @@
 import { AccessLevel, ContestStyle, type Language, languageName, ScoreMode } from '@yato/contract';
-import { formatDuration, formatSeconds } from './time';
+import { m } from '~/paraglide/messages';
+import { formatDuration, formatNumber, formatSeconds } from './time';
 
 /**
  * The facts of the "Details" cards on the contest and problem pages, as
@@ -18,18 +19,27 @@ export function contestDetails(contest: {
 }): Fact[] {
   return [
     [
-      'Rules',
+      m.contest_rules(),
       contest.style === ContestStyle.IOI
-        ? 'IOI'
+        ? m.contest_ioi()
         : // Exactly as the scoreboard counts it: "20 min", or "90 s" when not whole minutes.
           contest.penaltySec > 0
-          ? `ICPC, ${formatSeconds(contest.penaltySec)} penalty`
-          : 'ICPC, no penalty',
+          ? m.contest_icpc_penalty({ penalty: formatSeconds(contest.penaltySec) })
+          : m.contest_icpc_no_penalty(),
     ],
-    ['Languages', contest.languages.length > 0 ? contest.languages.map(languageName).join(', ') : 'Any'],
-    ['Cooldown', contest.submitCooldownSec > 0 ? formatSeconds(contest.submitCooldownSec) : 'None'],
-    ['Freeze', contest.freezeSec > 0 ? `Last ${formatDuration(contest.freezeSec)}` : 'None'],
-    ['Participants', String(contest.participants)],
+    [
+      m.contest_languages_label(),
+      contest.languages.length > 0 ? contest.languages.map(languageName).join(', ') : m.ui_any(),
+    ],
+    [
+      m.contest_cooldown_label(),
+      contest.submitCooldownSec > 0 ? formatSeconds(contest.submitCooldownSec) : m.ui_none(),
+    ],
+    [
+      m.contest_freeze_label(),
+      contest.freezeSec > 0 ? m.contest_freeze_last({ duration: formatDuration(contest.freezeSec) }) : m.ui_none(),
+    ],
+    [m.contest_participants(), formatNumber(contest.participants)],
   ];
 }
 
@@ -42,11 +52,26 @@ export function problemDetails(problem: {
   contentAccess: number;
 }): Fact[] {
   return [
-    ['Time limit', `${problem.timeLimitMs} ms`],
-    ['Memory limit', `${Math.round(problem.memoryLimitKb / 1024)} MB`],
-    ['Scoring', problem.scoreMode === ScoreMode.GROUP_MIN ? 'Subtasks' : 'Per testcase'],
+    [m.problem_time_limit(), m.problem_time_limit_ms({ count: formatNumber(problem.timeLimitMs) })],
+    [
+      m.problem_memory_limit(),
+      m.problem_memory_limit_mb({ count: formatNumber(Math.round(problem.memoryLimitKb / 1024)) }),
+    ],
+    [
+      m.problem_scoring(),
+      problem.scoreMode === ScoreMode.GROUP_MIN ? m.problem_scoring_subtasks() : m.problem_scoring_per_testcase(),
+    ],
     // Students need to know whether stray spaces and line breaks count.
-    ['Checker', problem.hasChecker ? 'Special judge' : problem.strictOutput ? 'Exact match' : 'Standard'],
-    ...(problem.contentAccess === AccessLevel.OPEN ? [] : [['Visibility', 'Hidden'] satisfies Fact]),
+    [
+      m.problem_checker(),
+      problem.hasChecker
+        ? m.problem_checker_special()
+        : problem.strictOutput
+          ? m.problem_checker_exact()
+          : m.problem_checker_standard(),
+    ],
+    ...(problem.contentAccess === AccessLevel.OPEN
+      ? []
+      : [[m.problem_visibility(), m.problem_visibility_hidden()] satisfies Fact]),
   ];
 }

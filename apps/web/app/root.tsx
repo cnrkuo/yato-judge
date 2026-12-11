@@ -2,6 +2,7 @@ import { type DehydratedState, HydrationBoundary, QueryClient, QueryClientProvid
 import { UserLevel } from '@yato/contract';
 import { type ReactNode, useState } from 'react';
 import {
+  data,
   Form,
   isRouteErrorResponse,
   Link,
@@ -16,9 +17,13 @@ import {
 import type { Route } from './+types/root';
 import { api, as } from './lib/api.server';
 import { BUILD } from './lib/build-info.server';
+import { useUserLocale } from './lib/locale.server';
 import { userPath } from './lib/params';
+import { rich } from './lib/rich';
 import { SITE_NAME, SITE_TIMEZONE } from './lib/site.server';
 import { formatOffset } from './lib/time';
+import { m } from './paraglide/messages';
+import { getLocale } from './paraglide/runtime';
 import '@fontsource/jetbrains-mono/400.css';
 import '@fontsource/jetbrains-mono/400-italic.css';
 import '@fontsource/jetbrains-mono/600.css';
@@ -30,16 +35,27 @@ import { TooltipProvider } from './ui/overlays';
 
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await api.auth.me(undefined, await as(request));
-  return {
-    user,
-    siteName: SITE_NAME,
-    build: BUILD,
-    timeZone: SITE_TIMEZONE,
-    offset: formatOffset(new Date().toISOString(), SITE_TIMEZONE),
-  };
+  // The user's stored choice corrects the request, and the cookie mirrors it.
+  // biome-ignore lint/correctness/useHookAtTopLevel: not a React hook: it resolves this request's locale.
+  const setCookie = useUserLocale(request, user?.locale ?? 'auto');
+  const headers = new Headers();
+  if (setCookie) headers.append('Set-Cookie', setCookie);
+  return data(
+    {
+      user,
+      siteName: SITE_NAME,
+      build: BUILD,
+      timeZone: SITE_TIMEZONE,
+      offset: formatOffset(new Date().toISOString(), SITE_TIMEZONE),
+    },
+    { headers },
+  );
 }
 
-export const meta: Route.MetaFunction = ({ loaderData }) => [{ title: loaderData?.siteName ?? 'Online Judge' }];
+/** The language cookie a loader corrected reaches the browser. */
+export const headers: Route.HeadersFunction = ({ loaderHeaders }) => loaderHeaders;
+
+export const meta: Route.MetaFunction = ({ loaderData }) => [{ title: loaderData?.siteName ?? m.nav_site_fallback() }];
 
 /** Only refetch the session after a mutation, not on every navigation. */
 export function shouldRevalidate({ formMethod }: { formMethod?: string }) {
@@ -58,7 +74,7 @@ export const links: Route.LinksFunction = () => [
 export function Layout({ children }: { children: ReactNode }) {
   return (
     // Dark mode only: Bootstrap's dark palette, fixed for every visitor.
-    <html lang="en" data-bs-theme="dark">
+    <html lang={getLocale()} data-bs-theme="dark">
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
@@ -101,10 +117,10 @@ function Hydrated({ children }: { children: ReactNode }) {
 const navLinkClass = ({ isActive }: { isActive: boolean }) => (isActive ? shell.navLinkActive : shell.navLink);
 
 const navLinks = [
-  { to: '/problems', label: 'Problems' },
-  { to: '/submissions', label: 'Submissions' },
-  { to: '/contests', label: 'Contests' },
-  { to: '/scoreboards', label: 'Scoreboards' },
+  { to: '/problems', label: () => m.nav_problems() },
+  { to: '/submissions', label: () => m.nav_submissions() },
+  { to: '/contests', label: () => m.nav_contests() },
+  { to: '/scoreboards', label: () => m.nav_scoreboards() },
 ];
 
 export default function App({ loaderData }: Route.ComponentProps) {
@@ -125,19 +141,19 @@ export default function App({ loaderData }: Route.ComponentProps) {
       <TooltipProvider delay={200}>
         <div className={shell.page}>
           <header className={shell.header}>
-            <nav aria-label="Main" className={`${css.container} ${shell.nav}`}>
+            <nav aria-label={m.nav_main()} className={`${css.container} ${shell.nav}`}>
               <Link to="/" className={shell.brand}>
                 {siteName}
               </Link>
               <div className={shell.navLinks}>
                 {navLinks.map((link) => (
                   <NavLink key={link.to} to={link.to} className={navLinkClass}>
-                    {link.label}
+                    {link.label()}
                   </NavLink>
                 ))}
                 {user && user.level >= UserLevel.ADMIN && (
                   <NavLink to="/admin" className={navLinkClass}>
-                    Admin
+                    {m.nav_admin()}
                   </NavLink>
                 )}
               </div>
@@ -148,21 +164,21 @@ export default function App({ loaderData }: Route.ComponentProps) {
                       {user.username}
                     </NavLink>
                     <NavLink to="/settings" className={navLinkClass}>
-                      Settings
+                      {m.nav_settings()}
                     </NavLink>
-                    <Form method="post" action="/logout">
+                    <Form method="post" action="/logout" reloadDocument>
                       <Button variant="secondary" size="sm">
-                        Log out
+                        {m.nav_log_out()}
                       </Button>
                     </Form>
                   </>
                 ) : (
                   <>
                     <NavLink to="/login" className={navLinkClass}>
-                      Log in
+                      {m.nav_login()}
                     </NavLink>
                     <ButtonLink to="/register" size="sm">
-                      Register
+                      {m.nav_register()}
                     </ButtonLink>
                   </>
                 )}
@@ -176,23 +192,31 @@ export default function App({ loaderData }: Route.ComponentProps) {
           </main>
           <footer className={shell.footer}>
             {/* The software this site runs, not the site itself: that is SITE_NAME, in the header. */}
-            Powered by{' '}
-            <a href="https://yato.cnrkuo.com" target="_blank" rel="noreferrer noopener">
-              YATO Judge
-            </a>{' '}
-            v{build.version}
-            {build.commit && (
-              <>
-                {' ('}
-                <a
-                  href={`https://github.com/cnrkuo/yato-judge/commit/${build.commit}`}
-                  target="_blank"
-                  rel="noreferrer noopener">
-                  {build.commit}
-                </a>
-                {')'}
-              </>
-            )}
+            {build.commit
+              ? rich((inputs) => m.nav_footer_powered_commit(inputs), {
+                  software: (
+                    <a href="https://yato.cnrkuo.com" target="_blank" rel="noreferrer noopener">
+                      YATO Judge
+                    </a>
+                  ),
+                  version: build.version,
+                  commit: (
+                    <a
+                      href={`https://github.com/cnrkuo/yato-judge/commit/${build.commit}`}
+                      target="_blank"
+                      rel="noreferrer noopener">
+                      {build.commit}
+                    </a>
+                  ),
+                })
+              : rich((inputs) => m.nav_footer_powered(inputs), {
+                  software: (
+                    <a href="https://yato.cnrkuo.com" target="_blank" rel="noreferrer noopener">
+                      YATO Judge
+                    </a>
+                  ),
+                  version: build.version,
+                })}
           </footer>
         </div>
       </TooltipProvider>
@@ -201,18 +225,18 @@ export default function App({ loaderData }: Route.ComponentProps) {
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  let title = 'This page did not load';
-  let detail = 'An unexpected error stopped it. Try reloading the page.';
+  let title: string = m.error_page_title();
+  let detail: string = m.error_page_detail();
   if (isRouteErrorResponse(error)) {
     const { status } = error;
     // A status code means nothing to most people: name the problem instead.
-    if (status === 404) title = 'Not found';
-    else if (status === 403) title = 'Access denied';
-    else if (status >= 500) title = 'The server ran into a problem';
+    if (status === 404) title = m.error_page_not_found();
+    else if (status === 403) title = m.error_page_forbidden();
+    else if (status >= 500) title = m.error_page_server();
     const given = typeof error.data === 'string' ? error.data : '';
     // A bare "Not found" would only repeat the title.
-    if (given && given !== 'Not found') detail = given;
-    else if (status === 404) detail = 'There is nothing at this address. Check it, or start again from the home page.';
+    if (given && given !== m.error_page_not_found()) detail = given;
+    else if (status === 404) detail = m.error_page_not_found_detail();
     else if (error.statusText) detail = error.statusText;
   } else if (import.meta.env.DEV && error instanceof Error) {
     detail = error.message;
@@ -223,7 +247,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
       <p className={css.muted}>{detail}</p>
       <p>
         <a className={css.button({ variant: 'secondary' })} href="/">
-          Back to the home page
+          {m.nav_back_home()}
         </a>
       </p>
     </main>

@@ -5,13 +5,14 @@ import { api, load, submit } from '~/lib/api.server';
 import { parseBoardForm } from '~/lib/board-form.server';
 import { SITE_TIMEZONE } from '~/lib/site.server';
 import { defaultBoardWindow } from '~/lib/time';
+import { m } from '~/paraglide/messages';
 import { Measure, PageHeader } from '~/ui';
 import type { Route } from './+types/board-new';
 
 export async function loader({ request }: Route.LoaderArgs) {
   const me = await load(request, (o) => api.auth.me(undefined, o));
   if (!me) throw redirect('/login?next=/scoreboards/new');
-  if (me.level < UserLevel.ADMIN) throw new Response('Only administrators can create scoreboards.', { status: 403 });
+  if (me.level < UserLevel.ADMIN) throw new Response(m.board_forbidden_create(), { status: 403 });
   return defaultBoardWindow(SITE_TIMEZONE);
 }
 
@@ -22,14 +23,14 @@ export async function action({ request }: Route.ActionArgs) {
   return result.ok ? redirect(`/scoreboards/${result.data.id}`) : result;
 }
 
-export const meta: Route.MetaFunction = () => [{ title: 'New scoreboard' }];
+export const meta: Route.MetaFunction = () => [{ title: m.board_new_title() }];
 
 export default function BoardNew({ loaderData, actionData }: Route.ComponentProps) {
   return (
     <Measure size="page">
-      <PageHeader title="New scoreboard" />
+      <PageHeader title={m.board_new_title()} />
       <BoardForm
-        submitLabel="Create scoreboard"
+        submitLabel={m.board_create()}
         result={actionData}
         values={{ title: '', announce: '', ...loaderData, allowJoin: true, users: '', problems: '' }}
       />

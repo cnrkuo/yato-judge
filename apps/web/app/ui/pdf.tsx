@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { m } from '~/paraglide/messages';
 import { pdf as css } from './classes';
 
 const PdfPages = lazy(() => import('./pdf-viewer.client'));
@@ -27,10 +28,10 @@ function PdfCard({ src, title }: { src: string; title: string }) {
           <PdfPages src={src} onError={() => setFailed(true)} />
         </Suspense>
       )}
-      {failed && <p>The PDF could not be shown here.</p>}
+      {failed && <p>{m.ui_pdf_failed()}</p>}
       <figcaption>
         <a href={src} target="_blank" rel="noreferrer">
-          Open the PDF
+          {m.ui_pdf_open()}
         </a>
       </figcaption>
     </figure>

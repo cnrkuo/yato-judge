@@ -1,6 +1,8 @@
 import { ORPCError } from '@orpc/client';
 import { type DehydratedState, dehydrate, type FetchQueryOptions, QueryClient } from '@tanstack/react-query';
+import { errorDetail } from '@yato/contract';
 import { data, redirect } from 'react-router';
+import * as messages from '~/paraglide/messages';
 import { currentClientAddress } from './client-address.server';
 import { api, type ClientContext } from './orpc';
 import { getToken } from './session.server';
@@ -113,7 +115,14 @@ export async function submit<T>(
 
 function describe(error: ORPCError<string, unknown>): string {
   const issues = (error.data as { issues?: { message: string }[] } | undefined)?.issues;
-  if (!issues?.length) return error.message;
   // ArkType messages already name the field ("email must be an email address").
-  return issues.map((issue) => issue.message).join('; ');
+  if (issues?.length) return issues.map((issue) => issue.message).join('; ');
+  // An error the web knows: show it in the interface language. A newer API's
+  // key, or parameters that do not fit it, keep the English message.
+  const detail = errorDetail(error.data);
+  const message = detail
+    ? (messages as Record<string, unknown>)[`error_${detail.key}` as keyof typeof messages]
+    : undefined;
+  if (typeof message === 'function') return (message as (inputs: never) => string)(detail?.params as never);
+  return error.message;
 }

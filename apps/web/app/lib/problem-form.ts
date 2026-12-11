@@ -1,11 +1,12 @@
 import { AccessLevel } from '@yato/contract';
+import { m } from '~/paraglide/messages';
 
 /** The problem editor's options for who may read a statement. */
-export const ACCESS_OPTIONS = [
-  [AccessLevel.OPEN, 'Everyone'],
-  [AccessLevel.ADMIN, 'Administrators'],
-  [AccessLevel.HIDDEN, 'Only me and higher-ranked administrators'],
-] as const;
+export const ACCESS_OPTIONS: readonly (readonly [AccessLevel, () => string])[] = [
+  [AccessLevel.OPEN, () => m.problem_access_everyone()],
+  [AccessLevel.ADMIN, () => m.problem_access_admin()],
+  [AccessLevel.HIDDEN, () => m.problem_access_hidden()],
+];
 
 /** A submitted access level; an unexpected value falls back to the most private one. */
 export function parseAccess(value: FormDataEntryValue | null): AccessLevel {

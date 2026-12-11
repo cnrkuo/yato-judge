@@ -28,6 +28,7 @@ const stored = (passwordHash: string, level: number = UserLevel.USER) => ({
   email: 'ann@example.com',
   username: 'ann',
   level,
+  locale: 'auto',
   passwordHash,
 });
 
@@ -81,6 +82,12 @@ describe('AuthService.register', () => {
     const { auth, sessions } = service(creating());
     const { token } = await auth.register(input, HOME);
     expect(sessions).toEqual([sha256(token)]);
+  });
+
+  it('opens a new account in the automatic language', async () => {
+    const { auth } = service(creating());
+    const { user } = await auth.register(input, HOME);
+    expect(user.locale).toBe('auto');
   });
 
   it('names the identifier that is already taken', async () => {
@@ -168,6 +175,14 @@ describe('AuthService.register at the same moment as another', () => {
 });
 
 describe('AuthService.login', () => {
+  it('marks a wrong password for the web to translate', async () => {
+    const hash = await hashPassword('right');
+    const failure = await service({ findByIdentifier: async () => stored(hash) })
+      .auth.login({ identifier: 'ann', password: 'wrong' }, HOME)
+      .catch((error: unknown) => error);
+    expect(failure).toMatchObject({ detail: { key: 'login_wrong_credentials', params: {} } });
+  });
+
   it('rejects unknown accounts and wrong passwords alike', async () => {
     const hash = await hashPassword('right');
     await expect(
@@ -323,6 +338,11 @@ describe('AuthService.resolve', () => {
     const { auth } = service({});
     await expect(auth.resolve(undefined, HOME)).resolves.toBe(GUEST);
     await expect(auth.resolve('nope', HOME)).resolves.toBe(GUEST);
+  });
+
+  it('resolves the user with the language they chose', async () => {
+    const { auth } = service({}, newLimits(), openGate, { ...stored('x'), locale: 'zh-TW' });
+    await expect(auth.resolve('token', HOME)).resolves.toMatchObject({ locale: 'zh-TW' });
   });
 
   it('treats a session away from its assigned computer as logged out, without deleting it', async () => {

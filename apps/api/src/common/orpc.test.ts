@@ -47,6 +47,17 @@ describe('orpcConfig interceptor', () => {
     await expect(run(async () => 'answer')).resolves.toBe('answer');
   });
 
+  it("carries the error's translation key and parameters in the data", async () => {
+    const failure = await run(async () => {
+      throw new ForbiddenError('Wrong contest password', { key: 'contest_wrong_password', params: {} });
+    }).catch((error: unknown) => error);
+    expect(failure).toMatchObject({
+      code: 'FORBIDDEN',
+      message: 'Wrong contest password',
+      data: { key: 'contest_wrong_password', params: {} },
+    });
+  });
+
   it('turns a domain error into its contract error', async () => {
     const failure = await run(async () => {
       throw new ForbiddenError('Not yours');

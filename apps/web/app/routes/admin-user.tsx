@@ -1,6 +1,7 @@
 import { parseNetwork } from '@yato/contract';
 import { Form, redirect } from 'react-router';
 import { api, load, submit } from '~/lib/api.server';
+import { m } from '~/paraglide/messages';
 import { Button, ButtonLink, Card, Field, Measure, Notice, PageHeader, Stack } from '~/ui';
 import type { Route } from './+types/admin-user';
 
@@ -18,7 +19,7 @@ function readNetworks(text: string): { ok: true; networks: string[] } | { ok: fa
   const networks: string[] = [];
   for (const entry of text.split(/[\s,]+/).filter(Boolean)) {
     const network = parseNetwork(entry);
-    if (!network) return { ok: false, error: `"${entry}" is not an IP address or network, like 192.168.222.27` };
+    if (!network) return { ok: false, error: m.admin_network_invalid({ entry }) };
     if (!networks.includes(network.cidr)) networks.push(network.cidr);
   }
   return { ok: true, networks };
@@ -33,7 +34,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     return {
       intent: 'limits' as const,
       ...result,
-      message: "Account rate limits cleared. Limits on this user's address still apply.",
+      message: m.admin_limits_cleared_user(),
     };
   }
   const newPassword = String(form.get('newPassword') ?? '');
@@ -57,10 +58,15 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (result.ok && username.toLowerCase() !== user.username) {
     throw redirect(`/admin/users/${encodeURIComponent(username.toLowerCase())}`);
   }
-  return { ...result, message: newPassword ? 'Saved. The user has been logged out everywhere.' : 'Saved.' };
+  return {
+    ...result,
+    message: newPassword ? m.admin_saved_logged_out() : m.admin_saved(),
+  };
 }
 
-export const meta: Route.MetaFunction = ({ loaderData }) => [{ title: `Edit user ${loaderData?.username ?? ''}` }];
+export const meta: Route.MetaFunction = ({ loaderData }) => [
+  { title: m.admin_edit_user_title({ username: loaderData?.username ?? '' }) },
+];
 
 export default function AdminUser({ loaderData: user, actionData }: Route.ComponentProps) {
   const cleared = actionData && 'intent' in actionData ? actionData : null;
@@ -68,17 +74,15 @@ export default function AdminUser({ loaderData: user, actionData }: Route.Compon
   return (
     <Measure size="page">
       <PageHeader
-        title={`Edit ${user.username}`}
-        actions={<ButtonLink to="/admin">Back to administration</ButtonLink>}
+        title={m.admin_edit_user({ username: user.username })}
+        actions={<ButtonLink to="/admin">{m.admin_back()}</ButtonLink>}
       />
       <Stack gap="lg">
         <Card>
           <Form method="post">
             <Stack>
               <Notice result={saved} />
-              <Field
-                label="Username"
-                hint="2–30 lowercase letters, digits, dots and underscores, at most two dots in a row; digits alone are fine, such as a student number. Users cannot change their own username.">
+              <Field label={m.admin_column_username()} hint={m.admin_username_hint()}>
                 <input
                   name="username"
                   defaultValue={user.username}
@@ -89,12 +93,10 @@ export default function AdminUser({ loaderData: user, actionData }: Route.Compon
                   required
                 />
               </Field>
-              <Field label="Nickname">
+              <Field label={m.admin_nickname()}>
                 <input name="nickname" defaultValue={user.nickname ?? ''} maxLength={30} />
               </Field>
-              <Field
-                label="Allowed IP addresses"
-                hint="Separated by spaces, like 192.168.222.27. While the IP restriction is on, this account can only be used from these addresses. The last number of the first address picks the user's problem variants. Leave empty to allow any address.">
+              <Field label={m.admin_allowed_ips()} hint={m.admin_allowed_ips_hint()}>
                 <input
                   name="allowedNetworks"
                   defaultValue={user.allowedNetworks.join(' ')}
@@ -102,13 +104,11 @@ export default function AdminUser({ loaderData: user, actionData }: Route.Compon
                   autoComplete="off"
                 />
               </Field>
-              <Field
-                label="New password"
-                hint="At least 6 characters. Leave empty to keep the current one; the old password is not needed.">
+              <Field label={m.admin_new_password()} hint={m.admin_new_password_hint()}>
                 <input name="newPassword" type="password" autoComplete="new-password" minLength={6} />
               </Field>
               <div>
-                <Button>Save changes</Button>
+                <Button>{m.admin_save_changes()}</Button>
               </div>
             </Stack>
           </Form>
@@ -118,12 +118,9 @@ export default function AdminUser({ loaderData: user, actionData }: Route.Compon
             <input type="hidden" name="intent" value="limits" />
             <Stack>
               <Notice result={cleared} />
-              <p>
-                Clears this account's failed logins and wrong passwords. Limits on the address it logs in from, shared
-                with everyone there, still apply.
-              </p>
+              <p>{m.admin_clear_limits_body()}</p>
               <div>
-                <Button variant="secondary">Clear rate limits</Button>
+                <Button variant="secondary">{m.admin_clear_limits()}</Button>
               </div>
             </Stack>
           </Form>

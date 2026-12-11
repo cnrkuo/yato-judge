@@ -23,7 +23,10 @@ const read = (path: string) => readFileSync(path, 'utf8');
 /** Comments may mention anything; only code is checked. */
 const code = (source: string) => source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
-const sources = files(appDir, (name) => /\.tsx?$/.test(name) && !name.endsWith('.test.ts'));
+const sources = files(
+  appDir,
+  (name) => /\.tsx?$/.test(name) && !name.includes('.test.') && !name.endsWith('.d.ts'),
+).filter((path) => !relative(appDir, path).startsWith('paraglide/'));
 const components = sources.filter((path) => path.endsWith('.tsx'));
 /** Everything that is not the UI kit: routes, shared page components, root. */
 const pages = components.filter((path) => !rel(path).startsWith('ui/'));
@@ -73,6 +76,11 @@ describe('interface consistency', () => {
     expect(offenders(sources, /fonts\.(googleapis|gstatic)\.com|use\.typekit|fonts\.bunny/)).toEqual([]);
   });
 
+  it('falls back to the system fonts for Traditional Chinese', () => {
+    const stack = /--bs-font-sans-serif:\s*([^;]+);/.exec(read(join(appDir, 'styles/app.css')))?.[1] ?? '';
+    for (const font of ['"Noto Sans TC"', '"PingFang TC"', '"Microsoft JhengHei"']) expect(stack).toContain(font);
+  });
+
   it('keeps corners nearly square (at most 3 px)', () => {
     const radii = [...read(join(appDir, 'styles/app.css')).matchAll(/--bs-border-radius(?:-\w+)?:\s*([\d.]+)rem/g)].map(
       (m) => Number(m[1]),
@@ -105,6 +113,29 @@ describe('interface consistency', () => {
     expect(offenders(sources, /from ['"](radix-ui|@radix-ui\/)/)).toEqual([]);
     const baseUi = sources.filter((path) => /from ['"]@base-ui\/react/.test(code(read(path)))).map(rel);
     expect(baseUi).toEqual(['ui/overlays.tsx']);
+  });
+
+  it('writes no English into code: what a reader sees is a message in messages/en.json', () => {
+    const attribute =
+      /\b(?:label|title|placeholder|aria-label|hint|caption|confirmLabel|submitLabel|meta|alt)=["'`][^"'`]*[A-Za-z]{2}/;
+    const property = /\b(?:header|label|title|message|error):\s*['"`](?!\$\{)[^'"`]*[A-Za-z]{2}/;
+    const textBetweenTags = />[^<>{}()=;]*[A-Za-z]{2,}[^<>{}()=;]*<\//;
+    const textOnItsOwnLine = /^\s*[A-Z][a-z]*( [a-z]+)+[.!?]?\s*$/;
+    // Class names, errors in the API's own English shape, and the language names as each calls itself.
+    const exempt = new Set(['ui/classes.ts', 'lib/body-limit.server.ts', 'lib/locale.ts']);
+    const found = sources
+      .filter((path) => !exempt.has(rel(path)))
+      .flatMap((path) => {
+        const patterns = path.endsWith('.tsx') ? [attribute, property, textBetweenTags, textOnItsOwnLine] : [property];
+        // Code samples (`<code>testlib.h</code>`) are not English.
+        const lines = code(read(path))
+          .replace(/<code>[^<]*<\/code>/g, '<code />')
+          .split('\n');
+        return lines.flatMap((line, index) =>
+          patterns.some((pattern) => pattern.test(line)) ? [`${rel(path)}:${index + 1}: ${line.trim()}`] : [],
+        );
+      });
+    expect(found).toEqual([]);
   });
 
   it('uses the overlay wrappers instead of browser dialogs', () => {

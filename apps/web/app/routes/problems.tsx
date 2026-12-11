@@ -5,6 +5,8 @@ import { api, load, prefetch, submit } from '~/lib/api.server';
 import { orpc } from '~/lib/orpc';
 import { paging, tagsParam, withTags } from '~/lib/params';
 import { unlessOnlySearchChanged } from '~/lib/revalidate';
+import { formatNumber, formatPercent } from '~/lib/time';
+import { m } from '~/paraglide/messages';
 import {
   Badge,
   Button,
@@ -53,7 +55,7 @@ export async function action({ request }: Route.ActionArgs) {
   return result.ok ? redirect(`/problems/${result.data.id}/edit`) : result;
 }
 
-export const meta: Route.MetaFunction = () => [{ title: 'Problems' }];
+export const meta: Route.MetaFunction = () => [{ title: m.problems_title() }];
 
 type Problem = Awaited<ReturnType<typeof api.problem.list>>['items'][number];
 
@@ -67,44 +69,44 @@ const columns: Column<Problem>[] = [
   },
   {
     id: 'title',
-    header: 'Title',
+    header: () => m.ui_title(),
     fixed: true,
     sortValue: (p) => p.title.toLowerCase(),
     cell: (p) => (
       <Cluster>
         <Link to={`/problems/${p.id}`}>{p.title}</Link>
-        {p.contentAccess !== AccessLevel.OPEN && <Badge>hidden</Badge>}
+        {p.contentAccess !== AccessLevel.OPEN && <Badge>{m.problem_hidden_badge()}</Badge>}
       </Cluster>
     ),
   },
   {
     id: 'solved',
-    header: 'Solved by',
+    header: () => m.problems_solved_by(),
     align: 'right',
     descFirst: true,
     sortValue: (p) => p.acceptedUsers,
-    cell: (p) => p.acceptedUsers,
+    cell: (p) => formatNumber(p.acceptedUsers),
   },
   {
     id: 'rate',
-    header: 'Accepted %',
+    header: () => m.problems_accepted_rate(),
     align: 'right',
     descFirst: true,
     sortValue: (p) => (p.submissions ? p.accepted / p.submissions : -1),
-    cell: (p) => (p.submissions ? `${((100 * p.accepted) / p.submissions).toFixed(1)}%` : '—'),
+    cell: (p) => (p.submissions ? formatPercent(p.accepted / p.submissions) : '—'),
   },
   {
     id: 'submissions',
-    header: 'Submissions',
+    header: () => m.problems_submissions(),
     align: 'right',
     descFirst: true,
     hidden: true,
     sortValue: (p) => p.submissions,
-    cell: (p) => <Link to={`/submissions?problem=${p.id}`}>{p.submissions}</Link>,
+    cell: (p) => <Link to={`/submissions?problem=${p.id}`}>{formatNumber(p.submissions)}</Link>,
   },
   {
     id: 'mine',
-    header: 'You',
+    header: () => m.problems_you(),
     sortValue: (p) => p.myVerdict ?? 999,
     cell: (p) => p.myVerdict !== null && <VerdictBadge verdict={p.myVerdict} />,
   },
@@ -114,7 +116,7 @@ const columns: Column<Problem>[] = [
 function tagColumn(params: URLSearchParams, active: readonly string[]): Column<Problem> {
   return {
     id: 'tags',
-    header: 'Tags',
+    header: () => m.problems_tags(),
     sortValue: (p) => p.tags.join(', '),
     cell: (p) => (
       <Cluster gap="xs">
@@ -141,7 +143,7 @@ export default function Problems({ actionData }: Route.ComponentProps) {
 
   return (
     <>
-      <PageHeader title="Problems" meta={list && `${list.total} problem${list.total === 1 ? '' : 's'}`} />
+      <PageHeader title={m.problems_title()} meta={list && m.problems_count({ count: formatNumber(list.total) })} />
       <Stack>
         {isAdmin && (
           <Card>
@@ -153,13 +155,13 @@ export default function Problems({ actionData }: Route.ComponentProps) {
                     <input
                       className={css.grow}
                       name="title"
-                      placeholder="Title of a new problem"
-                      aria-label="New problem title"
+                      placeholder={m.problems_new_placeholder()}
+                      aria-label={m.problems_new_label()}
                       maxLength={200}
                       required
                     />
                   </Control>
-                  <Button>Create problem</Button>
+                  <Button>{m.problems_create()}</Button>
                 </Cluster>
               </Stack>
             </Form>
@@ -168,7 +170,7 @@ export default function Problems({ actionData }: Route.ComponentProps) {
 
         <Card flush>
           <DataTable
-            caption="Problems"
+            caption={m.problems_caption()}
             data={list?.items ?? []}
             columns={tableColumns}
             rowKey={(p) => p.id}
@@ -184,8 +186,8 @@ export default function Problems({ actionData }: Route.ComponentProps) {
                         type="search"
                         name="q"
                         defaultValue={input.search ?? ''}
-                        placeholder={isAdmin ? 'Search titles and tags' : 'Search titles'}
-                        aria-label="Search problems"
+                        placeholder={isAdmin ? m.problems_search_placeholder_admin() : m.problems_search_placeholder()}
+                        aria-label={m.problems_search_label()}
                       />
                     </Control>
                     {isAdmin && (
@@ -198,23 +200,23 @@ export default function Problems({ actionData }: Route.ComponentProps) {
                           className={`${css.select} ${css.inputWidth.auto}`}
                           name="tag"
                           defaultValue=""
-                          aria-label="Filter by tag">
-                          <option value="">{active.length > 0 ? 'Add tag…' : 'Any tag'}</option>
+                          aria-label={m.problems_filter_tag()}>
+                          <option value="">{active.length > 0 ? m.problems_add_tag() : m.problems_any_tag()}</option>
                           {tagCounts
                             .filter(({ tag }) => !active.includes(tag))
                             .map(({ tag, problems }) => (
                               <option key={tag} value={tag}>
-                                {tag} ({problems})
+                                {m.problems_tag_option({ tag, count: formatNumber(problems) })}
                               </option>
                             ))}
                         </select>
                       </>
                     )}
-                    <Button variant="secondary">Search</Button>
+                    <Button variant="secondary">{m.problems_search()}</Button>
                   </Cluster>
                   {active.length > 0 && (
                     <Cluster gap="xs">
-                      <Muted small>Tagged</Muted>
+                      <Muted small>{m.problems_tagged()}</Muted>
                       {active.map((tag) => (
                         <Link
                           key={tag}
@@ -222,7 +224,7 @@ export default function Problems({ actionData }: Route.ComponentProps) {
                             params,
                             active.filter((other) => other !== tag),
                           )}`}
-                          aria-label={`Remove the tag filter ${tag}`}>
+                          aria-label={m.problems_remove_tag({ tag })}>
                           <Badge tone="primary">{tag} ✕</Badge>
                         </Link>
                       ))}
@@ -231,13 +233,7 @@ export default function Problems({ actionData }: Route.ComponentProps) {
                 </Stack>
               </Form>
             }
-            empty={
-              <Empty>
-                {input.search || active.length > 0
-                  ? 'No problems match your search.'
-                  : 'No problems have been published yet.'}
-              </Empty>
-            }
+            empty={<Empty>{input.search || active.length > 0 ? m.problems_empty_search() : m.problems_empty()}</Empty>}
             footer={list && <Pager page={list.page} pageSize={list.pageSize} total={list.total} sizes />}
           />
         </Card>
