@@ -1,0 +1,166 @@
+import { type ProblemManifest, ProblemManifestSchema } from '@yato/contract';
+import { strToU8, zipSync } from 'fflate';
+import { describe, expect, it } from 'vitest';
+import { parse, stringify } from 'yaml';
+import { type ProblemPackage, readProblemPackage, writeProblemPackage } from './problem-package.js';
+
+const manifest = (overrides: Record<string, unknown> = {}) =>
+  ProblemManifestSchema({ format: 'yato/1', title: 'A + B', ...overrides }) as ProblemManifest;
+
+/** A zip from text or bytes, keyed by path. */
+const archive = (files: Record<string, string | Uint8Array>) =>
+  zipSync(
+    Object.fromEntries(
+      Object.entries(files).map(([path, data]) => [path, typeof data === 'string' ? strToU8(data) : data]),
+    ),
+  );
+
+const packageWith = (overrides: Partial<ProblemPackage> = {}): ProblemPackage => ({
+  manifest: manifest(),
+  statement: '',
+  checker: '',
+  attachments: [],
+  testcases: [{ name: 'sample', input: strToU8('1 2'), output: strToU8('3') }],
+  ...overrides,
+});
+
+describe('problem packages', () => {
+  it('round-trips a package with subtasks, an attachment, a checker and three testcases', () => {
+    const pkg = packageWith({
+      manifest: manifest({
+        tags: ['easy'],
+        time_limit_ms: 1500,
+        memory_limit_mb: 128,
+        strict_output: false,
+        statement_pdf: 'statement.pdf',
+        visibility: { statement: 'open', source_code: 'hidden' },
+        submit_open: true,
+        scoring: 'subtasks',
+        subtasks: [
+          { name: 'Small', points: 30, testcases: ['small-*', 'sample'] },
+          { name: 'All', points: 70, testcases: ['*'] },
+        ],
+      }),
+      statement: '# Sum',
+      checker: 'int main() {}',
+      attachments: [{ name: 'statement.pdf', data: strToU8('%PDF') }],
+      testcases: [
+        { name: 'big', input: strToU8('100'), output: strToU8('200') },
+        { name: 'sample', input: strToU8('1 2'), output: strToU8('3') },
+        { name: 'small-1', input: strToU8('1'), output: strToU8('2') },
+      ],
+    });
+    expect(readProblemPackage(writeProblemPackage(pkg), 1e8)).toEqual(pkg);
+  });
+
+  it('reads a package nested in one top-level folder like one at the root', () => {
+    const nested = archive({
+      'a-plus-b/problem.yaml': stringify(manifest({ title: 'Nested' })),
+      'a-plus-b/statement.md': '# Nested',
+      'a-plus-b/tests/1.in': '1',
+      'a-plus-b/tests/1.ans': '2',
+      'elsewhere.txt': 'ignored',
+    });
+    expect(readProblemPackage(nested, 1e8)).toMatchObject({
+      manifest: { title: 'Nested' },
+      statement: '# Nested',
+      testcases: [{ name: '1' }],
+    });
+  });
+
+  it('ignores files outside the format, such as unpaired testdata and nested attachments', () => {
+    const pkg = readProblemPackage(
+      archive({
+        'problem.yaml': stringify(manifest()),
+        'README.md': 'notes',
+        'attachments/nested/figure.png': 'png',
+        'tests/1.in': '1',
+        'tests/1.ans': '2',
+        'tests/orphan.in': 'no answer',
+      }),
+      1e8,
+    );
+    expect(pkg.attachments).toEqual([]);
+    expect(pkg.testcases.map((testcase) => testcase.name)).toEqual(['1']);
+  });
+
+  it('writes the same bytes for the same package, so equal packages compare equal', () => {
+    const pkg = packageWith();
+    expect(writeProblemPackage(pkg)).toEqual(writeProblemPackage(pkg));
+  });
+
+  it('refuses a zip without problem.yaml at its root', () => {
+    expect(() => readProblemPackage(archive({ 'tests/1.in': '1', 'tests/1.ans': '2' }), 1e8)).toThrow(
+      'The package has no problem.yaml at its root',
+    );
+  });
+
+  it('names problem.yaml when the YAML does not parse', () => {
+    let yamlMessage = '';
+    try {
+      parse('title: [');
+    } catch (error) {
+      yamlMessage = (error as Error).message;
+    }
+    expect(() => readProblemPackage(archive({ 'problem.yaml': 'title: [' }), 1e8)).toThrow(
+      `problem.yaml: ${yamlMessage}`,
+    );
+  });
+
+  it('names problem.yaml and the key when the manifest fails validation', () => {
+    const bad = archive({ 'problem.yaml': stringify({ format: 'yato/2', title: 'A' }) });
+    expect(() => readProblemPackage(bad, 1e8)).toThrow(/^problem\.yaml: .*format/);
+  });
+
+  it('refuses a package without testcases', () => {
+    expect(() => readProblemPackage(archive({ 'problem.yaml': stringify(manifest()) }), 1e8)).toThrow(
+      'The package has no testcases (tests/<name>.in with tests/<name>.ans)',
+    );
+  });
+
+  it('refuses a subtask whose patterns match no testcase', () => {
+    const bad = archive({
+      'problem.yaml': stringify(
+        manifest({
+          scoring: 'subtasks',
+          subtasks: [{ name: 'Missing', points: 10, testcases: ['gone-*'] }],
+        }),
+      ),
+      'tests/1.in': '1',
+      'tests/1.ans': '2',
+    });
+    expect(() => readProblemPackage(bad, 1e8)).toThrow('subtask "Missing" matches no testcase');
+  });
+
+  it('refuses a statement_pdf that the package does not carry', () => {
+    const bad = archive({
+      'problem.yaml': stringify(manifest({ statement_pdf: 'x.pdf' })),
+      'tests/1.in': '1',
+      'tests/1.ans': '2',
+    });
+    expect(() => readProblemPackage(bad, 1e8)).toThrow(
+      "statement_pdf names attachments/x.pdf, which the package doesn't have",
+    );
+  });
+
+  it('refuses an attachment whose name could escape its folder', () => {
+    const bad = archive({
+      'problem.yaml': stringify(manifest()),
+      'attachments/bad name.png': 'png',
+      'tests/1.in': '1',
+      'tests/1.ans': '2',
+    });
+    expect(() => readProblemPackage(bad, 1e8)).toThrow(
+      'attachments/bad name.png: file names may only contain letters, digits, ".", "_" and "-" (max 64 characters)',
+    );
+  });
+
+  it('refuses a package that unpacks beyond its budget', () => {
+    const bomb = archive({
+      'problem.yaml': stringify(manifest()),
+      'tests/1.in': new Uint8Array(4096),
+      'tests/1.ans': new Uint8Array(1),
+    });
+    expect(() => readProblemPackage(bomb, 1024)).toThrow('The package is too large when extracted');
+  });
+});
