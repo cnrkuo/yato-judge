@@ -154,9 +154,9 @@ ArkType schemas; every one validates at runtime on both sides. A `valuesOf(Enum)
 | `normalizeTag(text)` / `splitTags(text)` | String helpers behind the schemas |
 | `TagCountSchema` | `{ tag, problems }`; problems counted only among those the administrator may see |
 | `ProblemSummarySchema` | `{ id, title, contentAccess, tags (admin only), acceptedUsers, accepted, submissions, myVerdict }` |
-| `ProblemSchema` | Summary plus owner, content, submitOpen, codeviewAccess, timeLimitMs, memoryLimitKb, scoreMode, subtasks, hasChecker, strictOutput, languages, checker (editor only), testcaseCount, timestamps, canEdit, canSubmit |
+| `ProblemSchema` | Summary plus owner, content, submitOpen, codeviewAccess, timeLimitMs, memoryLimitKb, scoreMode, subtasks, hasChecker, interactive, strictOutput, languages, checker (editor only), testcaseCount, timestamps, canEdit, canSubmit |
 | `ProblemTitleSchema` | Trimmed, 1–200 chars |
-| `ProblemUpdateInputSchema` | `{ id, title?, content? ≤ 200000, contentAccess?, tags?, submitOpen?, codeviewAccess?, timeLimitMs? 100..60000, memoryLimitKb? 4096..4194304, scoreMode?, subtasks?, strictOutput?, checker? ≤ CODE_MAX_LENGTH }` |
+| `ProblemUpdateInputSchema` | `{ id, title?, content? ≤ 200000, contentAccess?, tags?, submitOpen?, codeviewAccess?, timeLimitMs? 100..60000, memoryLimitKb? 4096..4194304, scoreMode?, subtasks?, strictOutput?, interactive?, checker? ≤ CODE_MAX_LENGTH }` |
 | `ProblemFindInputSchema` | `{ query? ≤ 100, like? IdSchema[] ≤ 50 }`; contest editor search |
 | `FoundProblemSchema` | `{ id, title, contentAccess, tags, shared }`; shared counts tags in common with `like` |
 | `TestcaseSchema` | `{ id, ordinal, name, inputSize, outputSize }`; ids change whenever testdata is uploaded |
@@ -209,7 +209,7 @@ ArkType schemas; every one validates at runtime on both sides. A `valuesOf(Enum)
 | Schema | Shape |
 |---|---|
 | `JudgeMachineSchema` | `{ id, name, enabled, languages, online, lastSeenAt, createdAt }` |
-| `JudgeTaskSchema` | `{ submissionId, problemId, language, code, timeLimitMs, memoryLimitKb, testcases: [{ id, ordinal, inputSha256, outputSha256 }], checker: { sha256, source } \| null, strictOutput }` |
+| `JudgeTaskSchema` | `{ submissionId, problemId, language, code, timeLimitMs, memoryLimitKb, testcases: [{ id, ordinal, inputSha256, outputSha256 }], checker: { sha256, source } \| null, strictOutput, interactive }` |
 | `JudgeTestResultSchema` | `{ testcaseId, verdict, timeMs ≥ 0, memoryKb ≥ 0, score 0..1, message ≤ 4096 = '' }` |
 | `JudgeProgressInputSchema` | `{ submissionId, total ≥ 1, result }`; nothing is stored |
 | `JudgeReportInputSchema` | `{ submissionId, verdict?, compileMessage ≤ 65536 = '', results = [] }`; verdict set when the run never reached testcases |
@@ -334,7 +334,7 @@ Authenticated with a judge token (`Authorization: Bearer <token>`), not a user s
 
 | Procedure | Input | Output |
 |---|---|---|
-| `fetch` | `{ languages?, waitSec? }` | `{ task: JudgeTaskSchema \| null }`; long polling, held ≤ 30 s |
+| `fetch` | `{ languages?, features?, waitSec? }` | `{ task: JudgeTaskSchema \| null }`; long polling, held ≤ 30 s. `features: ["interactive"]` says the judge can run an interactive problem's interactor |
 | `testdata` | `{ testcaseId, kind }` | `FileSchema`; raw bytes of one testcase file |
 | `progress` | `JudgeProgressInputSchema` | `OkSchema`; best effort, watched pages only |
 | `report` | `JudgeReportInputSchema` | `OkSchema`; durable once returned |

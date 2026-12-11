@@ -22,6 +22,7 @@
  *   E2E_PASSWORD
  *   E2E_TIMEOUT_MS    longest wait for one verdict (default 60000)
  */
+import { readFileSync } from 'node:fs';
 import { strToU8, zipSync } from 'fflate';
 import { chromium } from 'playwright';
 
@@ -66,6 +67,12 @@ const CPP_SUM = '#include <iostream>\nint main(){long long a,b;std::cin>>a>>b;st
 const CPP23_SUM =
   '#include <iostream>\n#include <print>\nint main(){long long a,b;std::cin>>a>>b;std::println("{}",a+b);}';
 const PY_SUM = 'print(sum(map(int, input().split())))';
+
+// The guessing game's interactor and two solutions, shared with the judge's tests.
+const TESTDATA_DIR = new URL('../../../judge/internal/runner/testdata/', import.meta.url);
+const INTERACTOR = readFileSync(new URL('guess.cpp', TESTDATA_DIR), 'utf8');
+const GUESS_OK = readFileSync(new URL('guess-ok.cpp', TESTDATA_DIR), 'utf8');
+const GUESS_NOFLUSH = readFileSync(new URL('guess-noflush.cpp', TESTDATA_DIR), 'utf8');
 
 const CASES = [
   { language: 'c', code: C_SUM, verdict: 'Accepted' },
@@ -142,6 +149,42 @@ async function createProblem(page) {
   const answer = await page.request.get(`${page.url()}/answer`);
   check(input.ok() && (await input.text()) === '1 2\n', 'testcase input downloads whole');
   check(answer.ok() && (await answer.text()) === '3\n', 'testcase answer downloads whole');
+  return id;
+}
+
+async function createInteractiveProblem(page) {
+  await page.goto(`${BASE_URL}/problems`);
+  await page.fill('[name=title]', 'E2E: guess the number');
+  await page.click('button:has-text("Create problem")');
+  await page.waitForURL(/\/problems\/\d+\/edit/);
+  const id = Number(/problems\/(\d+)/.exec(page.url())?.[1]);
+
+  await page.check('[name=interactive]');
+  await page.waitForSelector('text=Interactor (C++ with testlib.h)');
+  check(true, 'the Interactive switch turns the checker field into an interactor field');
+  const interactorField = page.locator('fieldset', { hasText: 'Interactor (C++ with testlib.h)' });
+  await interactorField.locator('input[type=file]').setInputFiles({
+    name: 'guess.cpp',
+    mimeType: 'text/plain',
+    buffer: Buffer.from(INTERACTOR),
+  });
+  await page.click('button:has-text("Save")');
+  await page.getByRole('status').first().waitFor();
+  check((await page.getByRole('status').first().textContent())?.includes('saved'), 'interactive problem saved');
+
+  await page.setInputFiles('input[aria-label="Testdata archive"]', {
+    name: 'testdata.zip',
+    mimeType: 'application/zip',
+    buffer: Buffer.from(
+      zipSync({
+        '1.in': strToU8('37\n'),
+        '1.ans': strToU8(''),
+      }),
+    ),
+  });
+  await page.click('button:has-text("Upload testcases")');
+  await page.waitForSelector('text=now has 1 testcase');
+  check(true, 'interactive testdata uploaded');
   return id;
 }
 
@@ -375,6 +418,12 @@ async function main() {
     );
     const importedOutcome = await judge(page, importedId, { language: 'py3', code: PY_SUM });
     check(importedOutcome.includes('Accepted'), 'the imported package judges an accepted solution');
+
+    const interactiveId = await createInteractiveProblem(page);
+    const interactiveOutcome = await judge(page, interactiveId, { language: 'cpp', code: GUESS_OK });
+    check(interactiveOutcome.includes('Accepted'), 'an interactive solution that flushes is accepted');
+    const noflushOutcome = await judge(page, interactiveId, { language: 'cpp', code: GUESS_NOFLUSH });
+    check(noflushOutcome.includes('Time Limit Exceeded'), 'an interactive solution that never flushes times out');
 
     await page.goto(`${BASE_URL}/admin`);
     const judges = (await page.locator('table', { hasText: 'Languages' }).textContent()) ?? '';
