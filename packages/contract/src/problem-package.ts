@@ -1,6 +1,6 @@
 import { type } from 'arktype';
 import { ProblemTagsSchema } from './schemas.js';
-import { SubtasksSchema, type ResolvedSubtask } from './subtasks.js';
+import { type ResolvedSubtask, SubtasksSchema } from './subtasks.js';
 
 export { SubtaskSchema, SubtasksSchema } from './subtasks.js';
 

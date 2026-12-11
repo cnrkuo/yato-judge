@@ -1,4 +1,4 @@
-import { ScoreMode, subtaskBreakdown, Verdict } from '@yato/contract';
+import { type ResolvedSubtask, ScoreMode, subtaskBreakdown, Verdict } from '@yato/contract';
 
 export interface ScoredResult {
   /** Zero-based testcase position. */
@@ -18,26 +18,21 @@ function average(results: ScoredResult[]): number {
 }
 
 /**
- * Subtask scoring. `groups` is `[[score, count], ...]`: consecutive runs of
- * `count` testcases form a group worth `score` points, and a group earns
- * `score × min(testcase score)`. Testcases outside every group are ignored;
- * a group with no results earns nothing.
+ * Subtask scoring. Each subtask earns `points × min(testcase score)` over the
+ * testcases it selects; results outside every subtask are ignored, and a
+ * subtask with no results earns nothing.
  */
-function groupMin(groups: readonly (readonly [number, number])[], results: ScoredResult[]): number {
-  if (groups.length === 0) throw new ScoreError('Subtask scoring is on, but this problem has no subtasks');
-  return subtaskBreakdown(groups, results).reduce((total, row) => total + row.earned, 0);
+function groupMin(subtasks: readonly ResolvedSubtask[], results: ScoredResult[]): number {
+  if (subtasks.length === 0) throw new ScoreError('Subtask scoring is on, but this problem has no subtasks');
+  return subtaskBreakdown(subtasks, results).reduce((total, row) => total + row.earned, 0);
 }
 
-export function computeScore(
-  mode: string,
-  groups: readonly (readonly [number, number])[],
-  results: ScoredResult[],
-): number {
+export function computeScore(mode: string, subtasks: readonly ResolvedSubtask[], results: ScoredResult[]): number {
   switch (mode) {
     case ScoreMode.AVERAGE:
       return average(results);
     case ScoreMode.GROUP_MIN:
-      return groupMin(groups, results);
+      return groupMin(subtasks, results);
     default:
       throw new ScoreError(`Unknown score mode "${mode}"`);
   }

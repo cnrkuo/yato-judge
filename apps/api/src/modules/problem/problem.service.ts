@@ -115,7 +115,7 @@ export class ProblemService {
       timeLimitMs: problem.timeLimitMs,
       memoryLimitKb: problem.memoryLimitKb,
       scoreMode: problem.scoreMode as ScoreMode,
-      scoreGroups: problem.scoreGroups,
+      subtasks: problem.subtasks,
       hasChecker: problem.checker !== '',
       strictOutput: problem.strictOutput,
       languages: [...languages],
@@ -149,8 +149,8 @@ export class ProblemService {
       throw new BadRequestError("The PDF statement must be one of the problem's PDF attachments");
     }
     const mode = patch.scoreMode ?? problem.scoreMode;
-    const groups = patch.scoreGroups ?? problem.scoreGroups;
-    if (mode === ScoreMode.GROUP_MIN && groups.length === 0) {
+    const subtasks = patch.subtasks ?? problem.subtasks;
+    if (mode === ScoreMode.GROUP_MIN && subtasks.length === 0) {
       throw new BadRequestError('Subtask scoring needs at least one subtask');
     }
     await this.problems.update(id, patch);

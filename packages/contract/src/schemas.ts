@@ -18,6 +18,7 @@ import {
   Verdict,
 } from './enums.js';
 import { parseNetwork } from './networks.js';
+import { ResolvedSubtaskSchema, SubtasksSchema } from './subtasks.js';
 
 /** Builds a literal union from one of the `as const` enum objects. */
 function valuesOf<const T extends Record<string, string | number>>(obj: T): Type<T[keyof T]> {
@@ -263,9 +264,6 @@ export const ChangePasswordInputSchema = type({
 
 // ------------------------------------------------------------------- problem
 
-/** `[[groupScore, testcaseCount], ...]` — see ScoreMode.GROUP_MIN. */
-export const ScoreGroupsSchema = type(['number >= 0', 'number.integer >= 1']).array();
-
 // Tags are an administrators' index for finding similar problems (exam
 // variants); no one but administrators ever sees them, since a tag like "dp" gives away
 // the approach.
@@ -330,7 +328,7 @@ export const ProblemSchema = type({
   timeLimitMs: 'number.integer',
   memoryLimitKb: 'number.integer',
   scoreMode: ScoreModeSchema,
-  scoreGroups: ScoreGroupsSchema,
+  subtasks: SubtasksSchema,
   /** Whether outputs are judged by the problem's own checker rather than compared. */
   hasChecker: 'boolean',
   /** Without a checker: whether output must match exactly, including spaces and line breaks. */
@@ -364,7 +362,7 @@ export const ProblemUpdateInputSchema = type({
   'timeLimitMs?': '100 <= number.integer <= 60000',
   'memoryLimitKb?': '4096 <= number.integer <= 4194304',
   'scoreMode?': ScoreModeSchema,
-  'scoreGroups?': ScoreGroupsSchema,
+  'subtasks?': SubtasksSchema,
   'strictOutput?': 'boolean',
   /**
    * C++ source of a checker, normally with testlib.h, to run as
@@ -469,10 +467,10 @@ export const SubmissionSchema = SubmissionSummarySchema.merge({
   results: TestResultSchema.array(),
   judgedAt: TimestampSchema.or('null'),
   /**
-   * The problem's current subtasks, `[[points, testcases], ...]`, while it is
-   * scored by them; `null` when it is scored per testcase.
+   * The problem's current subtasks, with their testcase ordinals resolved,
+   * while it is scored by them; `null` when it is scored per testcase.
    */
-  scoreGroups: ScoreGroupsSchema.or('null'),
+  subtasks: ResolvedSubtaskSchema.array().or('null'),
   canRejudge: 'boolean',
   /** Whether the viewer may read the problem's testdata, so results can link to their testcases. */
   canInspectTestdata: 'boolean',

@@ -24,7 +24,7 @@ const problem = (overrides: Record<string, unknown> = {}) => ({
   canSubmit: true,
   languages: LANGUAGES,
   scoreMode: ScoreMode.AVERAGE,
-  scoreGroups: [] as [number, number][],
+  subtasks: [],
   timeLimitMs: 1000,
   memoryLimitKb: 262144,
   hasChecker: false,
@@ -90,7 +90,7 @@ describe('problem page', () => {
     [ScoreMode.GROUP_MIN, true],
     [ScoreMode.AVERAGE, false],
   ])('lists the subtasks under %s scoring: %s', async (scoreMode, listed) => {
-    await open({ given: { scoreMode, scoreGroups: [[40, 2]] } });
+    await open({ given: { scoreMode, subtasks: [{ name: 'Small', points: 40, testcases: ['small-*'] }] } });
     expect(screen.queryByRole('heading', { name: 'Subtasks' }) !== null).toBe(listed);
   });
 

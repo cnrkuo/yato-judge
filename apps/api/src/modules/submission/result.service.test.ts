@@ -25,8 +25,8 @@ function service(submission: { id: number; problemId: number } | undefined, stil
       },
     }),
     fake<ProblemRepository>({
-      findById: async () => ({ problem: { scoreMode: ScoreMode.AVERAGE, scoreGroups: [] } }),
-      listTestcases: async () => [{ id: 1, ordinal: 0 }],
+      findById: async () => ({ problem: { scoreMode: ScoreMode.AVERAGE, subtasks: [] } }),
+      listTestcases: async () => [{ id: 1, ordinal: 0, name: 'sample' }],
     }),
     events,
   );

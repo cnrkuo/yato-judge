@@ -10,7 +10,7 @@ Everything a problem setter does before students see a problem: the statement, t
 
 **An upload merges by name instead of replacing everything.** Uploading a zip replaces the testcases whose names it carries and keeps the rest, the legacy uploader's behavior. You can fix one testcase without resending the whole set. The explicit clear operation exists for starting over.
 
-**Names order testcases the way people read them.** Names sort in natural order, so `2` runs before `10`, and that order becomes the judging order. Subtask scoring slices the testcases by this order, so the groups must tile the names as they sort.
+**Names order testcases the way people read them.** Names sort in natural order, so `2` runs before `10`, and that order becomes the judging order. Subtasks select testcases by name pattern, so moving a testcase to a different place in that order does not change which subtasks it belongs to.
 
 **Testdata is stored by content hash.** Inputs and outputs are stored under their SHA-256 and referenced by hash, so an upload never overwrites bytes a judge may still be downloading, and identical files cost one copy. Blobs nothing refers to anymore are removed after the swap.
 
@@ -44,9 +44,9 @@ Everything a problem setter does before students see a problem: the statement, t
 
 **`timeLimitMs` and `memoryLimitKb`** bound every testcase run in the sandbox, from 100 to 60000 ms and from 4096 to 4194304 KB. The defaults, 1000 ms and 256 MiB, suit most school problems. They are per testcase. The submission's total time is the sum over its testcases.
 
-**`scoreMode`** chooses how the testcases become a score. Average is 100 times accepted over total. Group-min walks the subtask groups, and each group earns `score × min(testcase score)`, so one weak testcase caps its whole group.
+**`scoreMode`** chooses how the testcases become a score. Average is 100 times accepted over total. Group-min walks the subtasks, and each subtask earns `points × min(testcase score)`, so one weak testcase caps its whole subtask.
 
-**`scoreGroups`** describes the subtasks as `[points, count]` pairs. Consecutive runs of `count` testcases form a group, in judging order, and testcases outside every group earn nothing. The groups must therefore match the natural order of the testcase names.
+**`subtasks`** describes the subtasks by name: `{ name, points, testcases }`, where each entry of `testcases` is a pattern matched against testcase names. `*` matches any run of characters and everything else matches literally, so `small-*` covers `small-01` and `small-big`, while `a.b` matches only `a.b`. Names are unique within the problem, 1–60 characters. A testcase may belong to several subtasks, and testcases in no subtask earn nothing. In the editor, one line is one subtask: `Small | 30 | small-* sample`. A pattern that matches no testcase is kept and marked in the editor — testdata may not be uploaded yet — but a package import refuses it.
 
 **`strictOutput`** chooses the comparison strictness. When true, the default, every space and line break must match, with CRLF read as LF. When false, trailing spaces and trailing blank lines stop counting. Either way, tokens that match with a different layout earn Presentation Error.
 
@@ -56,7 +56,7 @@ Everything a problem setter does before students see a problem: the statement, t
 
 **`readTestdataArchive`** extracts the `.in`, `.ans` and `.out` files from the zip. It matches on basenames, so directories flatten, dotfiles and extensionless files are skipped, and a file without its pair is ignored.
 
-**`mergeTestcases`** replaces known names and keeps the rest, then sorts everything in natural order and assigns the ordinals. The ordinal is the judging order, and it is what the subtask groups slice.
+**`mergeTestcases`** replaces known names and keeps the rest, then sorts everything in natural order and assigns the ordinals. The ordinal is the judging order; subtasks are resolved to ordinals by matching their patterns against the current names.
 
 **`problem.clearTestdata`** removes every testcase and its blobs, the explicit way to start over when merging is not what you want.
 

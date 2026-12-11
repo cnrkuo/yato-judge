@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { resolveSubtasks } from '@yato/contract';
 import { ProblemRepository } from '../problem/problem.repository.js';
 import { type JudgeReport, judgedResult } from './judging.js';
 import { SubmissionEvents } from './submission.events.js';
@@ -25,7 +26,11 @@ export class SubmissionResultService {
       this.problems.findById(submission.problemId),
       this.problems.listTestcases(submission.problemId),
     ]);
-    const result = judgedResult(report, found?.problem, testcases);
+    const rules = found && {
+      scoreMode: found.problem.scoreMode,
+      subtasks: resolveSubtasks(found.problem.subtasks, testcases),
+    };
+    const result = judgedResult(report, rules, testcases);
     if (!(await this.submissions.saveResult(submission.id, judgeId, result))) {
       // Rejudged or reclaimed by another judge in the meantime; drop it.
       this.logger.warn(`Discarded stale result for submission ${submission.id} from judge #${judgeId}`);

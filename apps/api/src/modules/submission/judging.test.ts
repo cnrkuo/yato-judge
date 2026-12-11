@@ -2,7 +2,7 @@ import { ScoreMode, Verdict } from '@yato/contract';
 import { describe, expect, it } from 'vitest';
 import { type JudgeReport, judgedResult } from './judging.js';
 
-const average = { scoreMode: ScoreMode.AVERAGE, scoreGroups: [] };
+const average = { scoreMode: ScoreMode.AVERAGE, subtasks: [] };
 const testcases = [
   { id: 11, ordinal: 0 },
   { id: 12, ordinal: 1 },
@@ -59,7 +59,7 @@ describe('judgedResult', () => {
   });
 
   it('reports a misconfigured problem as a score error instead of failing', () => {
-    const broken = { scoreMode: ScoreMode.GROUP_MIN, scoreGroups: [] };
+    const broken = { scoreMode: ScoreMode.GROUP_MIN, subtasks: [] };
     const judged = judgedResult(report([result(11, Verdict.AC, 1, 1)]), broken, testcases);
     expect(judged.verdict).toBe(Verdict.SE);
     expect(judged.compileMessage).toMatch(/^Score error:/);

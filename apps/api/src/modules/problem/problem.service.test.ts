@@ -248,7 +248,10 @@ describe('ProblemService.create', () => {
 });
 
 describe('ProblemService.update', () => {
-  const editing = (stored: { scoreMode: string; scoreGroups: [number, number][] }) => {
+  const editing = (stored: {
+    scoreMode: string;
+    subtasks: { name: string; points: number; testcases: string[] }[];
+  }) => {
     const patches: unknown[] = [];
     const problems = fake<ProblemRepository>({
       findById: async () => ({ problem: { ...problem(AccessLevel.HIDDEN, false), ...stored }, owner }),
@@ -261,18 +264,24 @@ describe('ProblemService.update', () => {
   };
 
   it('refuses subtask scoring without subtasks', async () => {
-    const { service: problemService } = editing({ scoreMode: ScoreMode.AVERAGE, scoreGroups: [] });
+    const { service: problemService } = editing({ scoreMode: ScoreMode.AVERAGE, subtasks: [] });
     await expect(problemService.update(admin, 7, { scoreMode: ScoreMode.GROUP_MIN })).rejects.toThrow(BadRequestError);
   });
 
   it('refuses to remove the last subtask while subtask scoring is on', async () => {
-    const { service: problemService } = editing({ scoreMode: ScoreMode.GROUP_MIN, scoreGroups: [[3, 100]] });
-    await expect(problemService.update(admin, 7, { scoreGroups: [] })).rejects.toThrow(BadRequestError);
+    const { service: problemService } = editing({
+      scoreMode: ScoreMode.GROUP_MIN,
+      subtasks: [{ name: 'All', points: 100, testcases: ['*'] }],
+    });
+    await expect(problemService.update(admin, 7, { subtasks: [] })).rejects.toThrow(BadRequestError);
   });
 
   it('accepts subtask scoring together with its subtasks', async () => {
-    const { service: problemService, patches } = editing({ scoreMode: ScoreMode.AVERAGE, scoreGroups: [] });
-    const patch = { scoreMode: ScoreMode.GROUP_MIN, scoreGroups: [[3, 100]] as [number, number][] };
+    const { service: problemService, patches } = editing({ scoreMode: ScoreMode.AVERAGE, subtasks: [] });
+    const patch = {
+      scoreMode: ScoreMode.GROUP_MIN,
+      subtasks: [{ name: 'All', points: 100, testcases: ['*'] }],
+    };
     await problemService.update(admin, 7, patch);
     expect(patches).toEqual([patch]);
   });
@@ -283,7 +292,7 @@ describe('ProblemService PDF statement', () => {
     ...problem(AccessLevel.HIDDEN, false),
     statementPdf,
     scoreMode: ScoreMode.AVERAGE,
-    scoreGroups: [] as [number, number][],
+    subtasks: [],
     checker: '',
     strictOutput: true,
     createdAt: new Date(),

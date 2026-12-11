@@ -31,9 +31,9 @@ describe('ProblemManifestSchema', () => {
 
   it('refuses another format, an empty subtask list, duplicate names, and values out of range', () => {
     expect(ProblemManifestSchema({ format: 'yato/2', title: 'A' })).toBeInstanceOf(type.errors);
-    expect(
-      ProblemManifestSchema({ format: 'yato/1', title: 'A', scoring: 'subtasks', subtasks: [] }),
-    ).toBeInstanceOf(type.errors);
+    expect(ProblemManifestSchema({ format: 'yato/1', title: 'A', scoring: 'subtasks', subtasks: [] })).toBeInstanceOf(
+      type.errors,
+    );
     expect(
       ProblemManifestSchema({
         format: 'yato/1',
@@ -46,9 +46,7 @@ describe('ProblemManifestSchema', () => {
       }),
     ).toBeInstanceOf(type.errors);
     expect(ProblemManifestSchema({ format: 'yato/1', title: 'A', time_limit_ms: 50 })).toBeInstanceOf(type.errors);
-    expect(ProblemManifestSchema({ format: 'yato/1', title: 'A', statement_pdf: 'x.png' })).toBeInstanceOf(
-      type.errors,
-    );
+    expect(ProblemManifestSchema({ format: 'yato/1', title: 'A', statement_pdf: 'x.png' })).toBeInstanceOf(type.errors);
   });
 
   it('accepts subtask scoring together with named patterns, trimmed names and no negative points', () => {
@@ -85,11 +83,14 @@ describe('matchesTestcase', () => {
 describe('resolveSubtasks', () => {
   it('turns patterns into ascending, unique testcase ordinals', () => {
     expect(
-      resolveSubtasks([{ name: 'S', points: 30, testcases: ['s*', 'sample'] }], [
-        { name: 'sample', ordinal: 0 },
-        { name: 's1', ordinal: 1 },
-        { name: 'big', ordinal: 2 },
-      ]),
+      resolveSubtasks(
+        [{ name: 'S', points: 30, testcases: ['s*', 'sample'] }],
+        [
+          { name: 'sample', ordinal: 0 },
+          { name: 's1', ordinal: 1 },
+          { name: 'big', ordinal: 2 },
+        ],
+      ),
     ).toEqual([{ name: 'S', points: 30, ordinals: [0, 1] }]);
   });
 

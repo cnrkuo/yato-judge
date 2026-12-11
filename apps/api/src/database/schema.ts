@@ -91,7 +91,8 @@ export const problems = pgTable(
     timeLimitMs: integer().notNull().default(1000),
     memoryLimitKb: integer().notNull().default(262144),
     scoreMode: varchar({ length: 16 }).notNull().default('average'),
-    scoreGroups: jsonb().$type<[number, number][]>().notNull().default([]),
+    /** Named subtasks selecting testcases by name pattern (`*`); see `ScoreMode.GROUP_MIN`. */
+    subtasks: jsonb().$type<{ name: string; points: number; testcases: string[] }[]>().notNull().default([]),
     /** C++ source of the problem's own checker; empty to compare with the expected output. */
     checker: text().notNull().default(''),
     /** Without a checker: whether output must match exactly, including spaces and line breaks. */

@@ -1,4 +1,4 @@
-import { type, type Type } from 'arktype';
+import { type Type, type } from 'arktype';
 import { Verdict } from './enums.js';
 
 /** A subtask in a problem's package or editor: named, worth points, and selecting testcases by pattern. */
@@ -24,15 +24,14 @@ export const ResolvedSubtaskSchema = type({
 });
 export type ResolvedSubtask = typeof ResolvedSubtaskSchema.infer;
 
-/** One subtask of a problem: a run of consecutive testcases judged together. */
+/** One subtask of a problem, measured against a submission's results. */
 export interface SubtaskRow {
-  /** 1-based, in group order. */
+  /** 1-based, in subtask order. */
   index: number;
+  name: string;
   points: number;
-  /** Zero-based ordinal of its first testcase. */
-  first: number;
-  /** Testcases the group spans. */
-  count: number;
+  /** Zero-based testcase ordinals it selects, ascending. */
+  ordinals: number[];
   /** Results present for its testcases. */
   done: number;
   /** points × min(score) over the present results; 0 when there are none. */
@@ -42,39 +41,48 @@ export interface SubtaskRow {
 }
 
 /**
- * One row per group of `[[points, count], ...]`: consecutive runs of `count`
- * testcases, as `ScoreMode.GROUP_MIN` groups them. A group earns
- * `points × min(testcase score)`; results outside every group are ignored.
+ * One row per resolved subtask. A subtask earns `points × min(testcase
+ * score)`; results outside every subtask are ignored, and a subtask with no
+ * testcases or no results earns nothing.
  */
 export function subtaskBreakdown(
-  groups: readonly (readonly [number, number])[],
+  subtasks: readonly ResolvedSubtask[],
   results: readonly { ordinal: number; verdict: number; score: number }[],
 ): SubtaskRow[] {
-  const rows: SubtaskRow[] = [];
-  let first = 0;
-  for (const [points, count] of groups) {
-    const members = results.filter((r) => r.ordinal >= first && r.ordinal < first + count);
-    rows.push({
-      index: rows.length + 1,
+  return subtasks.map(({ name, points, ordinals }, index) => {
+    const wanted = new Set(ordinals);
+    const members = results.filter((result) => wanted.has(result.ordinal));
+    return {
+      index: index + 1,
+      name,
       points,
-      first,
-      count,
+      ordinals: [...ordinals],
       done: members.length,
-      earned: members.length === 0 ? 0 : points * Math.min(...members.map((r) => r.score)),
+      earned: members.length === 0 ? 0 : points * Math.min(...members.map((member) => member.score)),
       verdict:
-        members.length === 0 ? null : members.reduce((worst, r) => Math.max(worst, r.verdict), Verdict.AC as number),
-    });
-    first += count;
-  }
-  return rows;
+        members.length === 0
+          ? null
+          : members.reduce((worst, member) => Math.max(worst, member.verdict), Verdict.AC as number),
+    };
+  });
 }
 
-/** The 1-based subtask a testcase ordinal belongs to, or null when no group covers it. */
-export function subtaskOf(groups: readonly (readonly [number, number])[], ordinal: number): number | null {
-  let first = 0;
-  for (const [index, [, count]] of groups.entries()) {
-    if (ordinal >= first && ordinal < first + count) return index + 1;
-    first += count;
+/** Every subtask a testcase ordinal belongs to, by name, in subtask order. */
+export function subtasksOf(subtasks: readonly ResolvedSubtask[], ordinal: number): string[] {
+  return subtasks.filter((subtask) => subtask.ordinals.includes(ordinal)).map((subtask) => subtask.name);
+}
+
+/** Zero-based ordinals as 1-based numbers, runs of consecutive ones as ranges: `1–3, 7`. */
+export function formatOrdinals(ordinals: readonly number[]): string {
+  const sorted = [...ordinals].sort((a, b) => a - b);
+  const parts: string[] = [];
+  for (let start = 0; start < sorted.length; ) {
+    let end = start;
+    while (end + 1 < sorted.length && sorted[end + 1] === (sorted[end] as number) + 1) end++;
+    const first = (sorted[start] as number) + 1;
+    const last = (sorted[end] as number) + 1;
+    parts.push(first === last ? String(first) : `${first}–${last}`);
+    start = end + 1;
   }
-  return null;
+  return parts.join(', ');
 }

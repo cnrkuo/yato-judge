@@ -1,88 +1,52 @@
 import { describe, expect, it } from 'vitest';
 import { Verdict } from './enums.js';
-import { subtaskBreakdown, subtaskOf } from './subtasks.js';
+import { formatOrdinals, type ResolvedSubtask, subtaskBreakdown, subtasksOf } from './subtasks.js';
 
 const result = (ordinal: number, score: number, verdict: Verdict = Verdict.AC) => ({ ordinal, verdict, score });
+const subtask = (name: string, points: number, ordinals: number[]): ResolvedSubtask => ({ name, points, ordinals });
 
 describe('subtaskBreakdown', () => {
-  it('gives one row per group: its testcases, its worst verdict, and what it earned', () => {
+  it('gives one row per subtask: its name, its testcases, its worst verdict, and what it earned', () => {
     const results = [result(0, 1), result(1, 1), result(2, 1), result(3, 0.5, Verdict.WA), result(4, 1)];
-    expect(
-      subtaskBreakdown(
-        [
-          [30, 2],
-          [70, 3],
-        ],
-        results,
-      ),
-    ).toEqual([
-      { index: 1, points: 30, first: 0, count: 2, done: 2, earned: 30, verdict: Verdict.AC },
-      { index: 2, points: 70, first: 2, count: 3, done: 3, earned: 35, verdict: Verdict.WA },
+    expect(subtaskBreakdown([subtask('Small', 30, [0, 1]), subtask('Large', 70, [2, 3, 4])], results)).toEqual([
+      { index: 1, name: 'Small', points: 30, ordinals: [0, 1], done: 2, earned: 30, verdict: Verdict.AC },
+      { index: 2, name: 'Large', points: 70, ordinals: [2, 3, 4], done: 3, earned: 35, verdict: Verdict.WA },
     ]);
   });
 
-  it('earns nothing for a group with no results yet', () => {
-    const rows = subtaskBreakdown(
-      [
-        [50, 2],
-        [50, 2],
-      ],
-      [result(0, 1), result(1, 1)],
-    );
+  it('earns nothing for a subtask with no results yet, or with no testcases', () => {
+    const rows = subtaskBreakdown([subtask('A', 50, [0, 1]), subtask('Empty', 50, [])], [result(0, 1), result(1, 1)]);
     expect(rows[1]).toMatchObject({ done: 0, earned: 0, verdict: null });
   });
 
-  it('ignores results outside every group', () => {
+  it('ignores results outside every subtask', () => {
     const results = [result(0, 1), result(1, 1)];
-    expect(subtaskBreakdown([[100, 2]], [...results, result(5, 0)])).toEqual(subtaskBreakdown([[100, 2]], results));
+    expect(subtaskBreakdown([subtask('All', 100, [0, 1])], [...results, result(5, 0)])).toEqual(
+      subtaskBreakdown([subtask('All', 100, [0, 1])], results),
+    );
   });
 
-  it('has no rows without groups', () => {
+  it('has no rows without subtasks', () => {
     expect(subtaskBreakdown([], [result(0, 1)])).toEqual([]);
   });
 });
 
-describe('subtaskOf', () => {
-  it('numbers the groups from one, by the testcases they span', () => {
-    expect(
-      subtaskOf(
-        [
-          [30, 2],
-          [70, 3],
-        ],
-        0,
-      ),
-    ).toBe(1);
-    expect(
-      subtaskOf(
-        [
-          [30, 2],
-          [70, 3],
-        ],
-        1,
-      ),
-    ).toBe(1);
-    expect(
-      subtaskOf(
-        [
-          [30, 2],
-          [70, 3],
-        ],
-        4,
-      ),
-    ).toBe(2);
+describe('subtasksOf', () => {
+  it('names every subtask a testcase belongs to, in order', () => {
+    const subtasks = [subtask('A', 50, [0, 1]), subtask('B', 50, [1, 2]), subtask('C', 50, [])];
+    expect([
+      subtasksOf(subtasks, 0),
+      subtasksOf(subtasks, 1),
+      subtasksOf(subtasks, 2),
+      subtasksOf(subtasks, 3),
+    ]).toEqual([['A'], ['A', 'B'], ['B'], []]);
   });
+});
 
-  it('is null for a testcase no group covers', () => {
-    expect(
-      subtaskOf(
-        [
-          [30, 2],
-          [70, 3],
-        ],
-        5,
-      ),
-    ).toBeNull();
-    expect(subtaskOf([], 0)).toBeNull();
+describe('formatOrdinals', () => {
+  it('writes runs of consecutive testcases as ranges, and the rest on their own', () => {
+    expect(formatOrdinals([0, 1, 2, 6])).toBe('1–3, 7');
+    expect(formatOrdinals([3])).toBe('4');
+    expect(formatOrdinals([])).toBe('');
   });
 });

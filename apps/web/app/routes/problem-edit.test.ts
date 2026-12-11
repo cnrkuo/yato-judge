@@ -38,7 +38,7 @@ const saveForm = (fields: Record<string, string> = {}) => ({
   timeLimitMs: '1000',
   memoryLimitMb: '256',
   scoreMode: ScoreMode.AVERAGE,
-  scoreGroups: '',
+  subtasks: '',
   checker: '',
   ...fields,
 });
@@ -75,24 +75,30 @@ describe('problem editor action: save', () => {
 
   it('sends the subtasks and tags as parsed from their text boxes', async () => {
     api.problem.update.mockResolvedValue({ ok: true });
-    await post(saveForm({ scoreMode: ScoreMode.GROUP_MIN, scoreGroups: '40 3\n60, 7', tags: 'Graph, dp' }));
+    await post(
+      saveForm({
+        scoreMode: ScoreMode.GROUP_MIN,
+        subtasks: 'Small | 40 | small-* sample\nLarge | 60 | *',
+        tags: 'Graph, dp',
+      }),
+    );
     expect(api.problem.update.mock.calls[0]?.[0]).toMatchObject({
       scoreMode: ScoreMode.GROUP_MIN,
-      scoreGroups: [
-        [40, 3],
-        [60, 7],
+      subtasks: [
+        { name: 'Small', points: 40, testcases: ['small-*', 'sample'] },
+        { name: 'Large', points: 60, testcases: ['*'] },
       ],
       tags: ['dp', 'graph'],
     });
   });
 
   it('refuses malformed subtasks without saving', async () => {
-    const result = await post(saveForm({ scoreGroups: '40' }));
+    const result = await post(saveForm({ subtasks: 'Small | x | s*' }));
     expect([result, api.problem.update.mock.calls.length]).toEqual([
       {
         section: 'statement',
         ok: false,
-        error: 'Subtasks must be written one per line as "<points> <testcase count>"',
+        error: 'Subtasks must be written one line each as "<name> | <points> | <patterns>"',
       },
       0,
     ]);

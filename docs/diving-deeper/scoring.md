@@ -14,7 +14,7 @@ What the verdict codes mean, how outputs get compared, and how testcases become 
 
 **Average scoring counts accepted testcases.** Average mode is 100 times the accepted count over the total. Accepted means the verdict AC, so a testcase with a partial-credit checker still counts as fully accepted only when the checker awarded a full mark.
 
-**Subtask scoring caps a group at its weakest testcase.** Group-min mode walks the groups in judging order, and each group earns `score × min(testcase score)`. One weak testcase pulls its whole group down to what it earned, and testcases outside every group earn nothing. This models the classic subtask: a group's points arrive together.
+**Subtask scoring caps a subtask at its weakest testcase.** Group-min mode walks the subtasks, and each earns `points × min(testcase score)` over the testcases it selects. One weak testcase pulls its whole subtask down to what it earned, and testcases outside every subtask earn nothing. Subtasks may overlap: a testcase that fails takes every subtask containing it down with it. This models the classic subtask: a subtask's points arrive together.
 
 **A broken score configuration becomes a Score Error.** An unknown score mode, or subtask mode that lost its groups, throws `ScoreError`, and `judgedResult` stores verdict SE with the reason in the message. The service refuses the broken configuration at edit time, but a row that reaches scoring broken becomes one SE submission instead of a crash inside the write consumer.
 
@@ -46,7 +46,7 @@ What the verdict codes mean, how outputs get compared, and how testcases become 
 
 ### Awarding a score
 
-**`computeScore`** turns the per-testcase results into the submission's score. Average mode is 100 times accepted over total. Group-min mode sums each group's `score × min(fraction)`, walking the groups in judging order and ignoring testcases outside every group.
+**`computeScore`** turns the per-testcase results into the submission's score. Average mode is 100 times accepted over total. Group-min mode flattens each subtask's patterns into testcase ordinals (`resolveSubtasks`), then sums each subtask's `points × min(fraction)` over the results it selects, ignoring testcases outside every subtask.
 
 **`ScoreError`** carries a broken configuration out of scoring. The write consumer lets it escape to `judgedResult`, which stores the SE verdict and keeps processing the queue.
 
@@ -60,10 +60,10 @@ What the verdict codes mean, how outputs get compared, and how testcases become 
 
 ## On the submission page
 
-A submission to a problem scored by subtasks opens on a **Subtasks** tab: one row per subtask, with the testcases it spans, its verdict and its points. A subtask's verdict is the worst verdict among its testcases, the same rule as the submission's. Its points read `earned / worth`, rounded to two decimals. A subtask still being judged shows "—" until every testcase in it has a result, so the page never shows a total made of half a subtask; a subtask with no results at all reads "No results".
+A submission to a problem scored by subtasks opens on a **Subtasks** tab: one row per subtask, with its name, the testcases it selects (as ranges, e.g. `1–3, 7`), its verdict and its points. A testcase may appear in several rows when subtasks overlap. A subtask's verdict is the worst verdict among its testcases, the same rule as the submission's. Its points read `earned / worth`, rounded to two decimals. A subtask still being judged shows "—" until every testcase in it has a result, so the page never shows a total made of half a subtask; a subtask with no results at all reads "No results".
 
-The **Testcases** tab gains a **Subtask** column once the problem is scored by subtasks: each testcase names the subtask that scores it, or says "Not scored" when it lies beyond the last subtask and so counts for nothing.
+The **Testcases** tab gains a **Subtask** column once the problem is scored by subtasks: each testcase lists every subtask that scores it, comma-separated, or says "Not scored" when no subtask selects it.
 
-The page computes these rows from the problem's subtasks as they are now, not as they were when the submission was judged; storing the groups per submission would double the data for a rare case. When the subtasks changed since — re-uploaded testdata, edited subtasks, or a switch between per-testcase and subtask scoring — the rows no longer add up to the stored score, and the page says so above the tabs instead of quietly showing two different totals: "These subtasks changed after this submission was judged; rejudge it to score it by them." Rejudging with the current subtasks makes them agree again.
+The page computes these rows from the problem's subtasks as they are now, not as they were when the submission was judged; storing the resolved subtasks per submission would double the data for a rare case. When the subtasks changed since — re-uploaded testdata, edited subtasks, or a switch between per-testcase and subtask scoring — the rows no longer add up to the stored score, and the page says so above the tabs instead of quietly showing two different totals: "These subtasks changed after this submission was judged; rejudge it to score it by them." Rejudging with the current subtasks makes them agree again.
 
 A problem scored per testcase has no Subtasks tab and no Subtask column: its submission page is the flat testcase table as before.

@@ -64,7 +64,7 @@ function service(
     contentAccess: number;
     codeviewAccess: number;
     scoreMode?: ScoreMode;
-    scoreGroups?: [number, number][];
+    subtasks?: { name: string; points: number; testcases: string[] }[];
   },
   canSubmit = true,
   readable = problem.contentAccess === AccessLevel.OPEN,
@@ -119,9 +119,14 @@ function service(
     }),
     fake<ProblemRepository>({
       findById: async () => ({
-        problem: { scoreMode: ScoreMode.AVERAGE, scoreGroups: [], ...problem },
+        problem: { scoreMode: ScoreMode.AVERAGE, subtasks: [], ...problem },
         owner,
       }),
+      listTestcases: async () => [
+        { name: 'sample', ordinal: 0 },
+        { name: 's1', ordinal: 1 },
+        { name: 'big', ordinal: 2 },
+      ],
     }),
     fake<ProblemService>({
       access: async () => {
@@ -419,22 +424,30 @@ describe('SubmissionService.get', () => {
     expect(seen).toMatchObject({ verdict: summary.verdict, code: null, compileMessage: '' });
   });
 
-  it("carries the problem's subtasks, so the page can show them", async () => {
-    const scoreGroups: [number, number][] = [
-      [40, 1],
-      [60, 2],
-    ];
-    const subtaskScored = { ...publicCode, scoreMode: ScoreMode.GROUP_MIN, scoreGroups };
-    expect(await service(subtaskScored).submissions.get(user, 5)).toMatchObject({ scoreGroups });
+  it("carries the problem's subtasks resolved to testcase ordinals, so the page can show them", async () => {
+    const subtaskScored = {
+      ...publicCode,
+      scoreMode: ScoreMode.GROUP_MIN,
+      subtasks: [
+        { name: 'Small', points: 40, testcases: ['s*'] },
+        { name: 'Rest', points: 60, testcases: ['big'] },
+      ],
+    };
+    expect(await service(subtaskScored).submissions.get(user, 5)).toMatchObject({
+      subtasks: [
+        { name: 'Small', points: 40, ordinals: [0, 1] },
+        { name: 'Rest', points: 60, ordinals: [2] },
+      ],
+    });
   });
 
   it('carries no subtasks for a problem scored per testcase', async () => {
     const averageScored = {
       ...publicCode,
       scoreMode: ScoreMode.AVERAGE,
-      scoreGroups: [[100, 5]] as [number, number][],
+      subtasks: [{ name: 'Ignored', points: 100, testcases: ['*'] }],
     };
-    expect(await service(averageScored).submissions.get(user, 5)).toMatchObject({ scoreGroups: null });
+    expect(await service(averageScored).submissions.get(user, 5)).toMatchObject({ subtasks: null });
   });
 });
 

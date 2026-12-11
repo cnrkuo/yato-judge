@@ -13,32 +13,39 @@ export function parseAccess(value: FormDataEntryValue | null): AccessLevel {
   return ACCESS_OPTIONS.find(([level]) => String(level) === value)?.[0] ?? AccessLevel.HIDDEN;
 }
 
-/** A subtask: `[points, testcase count]`. */
-export type ScoreGroup = [points: number, count: number];
+/** A subtask: a name, its points, and testcase-name patterns (`*` matches anything). */
+export interface Subtask {
+  name: string;
+  points: number;
+  testcases: string[];
+}
 
 /**
- * Subtasks written one per line as `<points> <testcase count>` (a comma also
- * separates). Blank lines are ignored. `null` when any line is malformed.
+ * Subtasks written one per line as `<name> | <points> | <pattern> <pattern>…`.
+ * Blank lines are ignored; a subtask may have no patterns. `null` when any
+ * line is malformed.
  */
-export function parseScoreGroups(text: string): ScoreGroup[] | null {
-  const groups: ScoreGroup[] = [];
+export function parseSubtasks(text: string): Subtask[] | null {
+  const subtasks: Subtask[] = [];
   for (const line of text.split('\n')) {
     if (line.trim() === '') continue;
-    const group = parseScoreGroup(line);
-    if (!group) return null;
-    groups.push(group);
+    const fields = line.split('|');
+    if (fields.length !== 3) return null;
+    const name = (fields[0] ?? '').trim();
+    const pointsText = (fields[1] ?? '').trim();
+    const points = Number(pointsText);
+    const testcases = (fields[2] ?? '').trim().split(/\s+/).filter(Boolean);
+    if (name.length < 1 || name.length > 60) return null;
+    if (pointsText === '' || !Number.isFinite(points) || points < 0) return null;
+    subtasks.push({ name, points, testcases });
   }
-  return groups;
+  return subtasks;
 }
 
-function parseScoreGroup(line: string): ScoreGroup | null {
-  const fields = line.trim().split(/[\s,]+/);
-  if (fields.length !== 2) return null;
-  const [points, count] = fields.map(Number) as [number, number];
-  const valid = points >= 0 && Number.isInteger(count) && count >= 1;
-  return valid ? [points, count] : null;
-}
-
-/** The editor's text form of `parseScoreGroups`. */
-export const formatScoreGroups = (groups: readonly (readonly [number, number])[]) =>
-  groups.map(([points, count]) => `${points} ${count}`).join('\n');
+/** The editor's text form of `parseSubtasks`, one subtask per line. */
+export const formatSubtasks = (subtasks: readonly Subtask[]) =>
+  subtasks
+    .map(
+      ({ name, points, testcases }) => `${name} | ${points} |${testcases.length > 0 ? ` ${testcases.join(' ')}` : ''}`,
+    )
+    .join('\n');
