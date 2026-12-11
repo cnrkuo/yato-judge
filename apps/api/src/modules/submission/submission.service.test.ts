@@ -408,13 +408,20 @@ describe('SubmissionService.get', () => {
   });
 
   it("carries the problem's subtasks, so the page can show them", async () => {
-    const scoreGroups: [number, number][] = [[40, 1], [60, 2]];
+    const scoreGroups: [number, number][] = [
+      [40, 1],
+      [60, 2],
+    ];
     const subtaskScored = { ...publicCode, scoreMode: ScoreMode.GROUP_MIN, scoreGroups };
     expect(await service(subtaskScored).submissions.get(user, 5)).toMatchObject({ scoreGroups });
   });
 
   it('carries no subtasks for a problem scored per testcase', async () => {
-    const averageScored = { ...publicCode, scoreMode: ScoreMode.AVERAGE, scoreGroups: [[100, 5]] as [number, number][] };
+    const averageScored = {
+      ...publicCode,
+      scoreMode: ScoreMode.AVERAGE,
+      scoreGroups: [[100, 5]] as [number, number][],
+    };
     expect(await service(averageScored).submissions.get(user, 5)).toMatchObject({ scoreGroups: null });
   });
 });
