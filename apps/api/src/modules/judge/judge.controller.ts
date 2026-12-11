@@ -16,7 +16,11 @@ export class JudgeController {
     return {
       // `signal` aborts when the judge hangs up, so a held fetch stops waiting.
       fetch: os.fetch.handler(async ({ input, signal }) =>
-        this.judge.fetch(await this.judge.authenticate(token), input.languages, { waitSec: input.waitSec, signal }),
+        this.judge.fetch(await this.judge.authenticate(token), input.languages, {
+          waitSec: input.waitSec,
+          signal,
+          features: input.features,
+        }),
       ),
       testdata: os.testdata.handler(async ({ input }) => {
         await this.judge.authenticate(token);

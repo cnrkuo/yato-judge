@@ -13,7 +13,7 @@ import type { JudgeRepository, JudgeRow } from './judge.repository.js';
 import { JudgeService } from './judge.service.js';
 
 /** In-memory stand-ins for the queue and the tables `fetch` touches. */
-function setup(waiting: { id: number; language: string }[], checker = '', strictOutput = true) {
+function setup(waiting: { id: number; language: string }[], checker = '', strictOutput = true, interactive = false) {
   const events = localEvents();
   const {
     queue: judgeQueue,
@@ -57,7 +57,7 @@ function setup(waiting: { id: number; language: string }[], checker = '', strict
   const problems = {
     findById: async () => {
       hooks.whileAssembling();
-      return { problem: { timeLimitMs: 1000, memoryLimitKb: 65536, checker, strictOutput } };
+      return { problem: { timeLimitMs: 1000, memoryLimitKb: 65536, checker, strictOutput, interactive } };
     },
     listTestcases: async () => [],
   } as unknown as ProblemRepository;
@@ -98,6 +98,27 @@ describe('JudgeService.fetch and checkers', () => {
   it("tells the judge whether the problem's output must match exactly", async () => {
     expect((await setup([{ id: 1, language: 'cpp' }]).service.fetch(judge)).task?.strictOutput).toBe(true);
     expect((await setup([{ id: 1, language: 'cpp' }], '', false).service.fetch(judge)).task?.strictOutput).toBe(false);
+  });
+});
+
+describe('JudgeService.fetch and interactive problems', () => {
+  it('keeps an interactive submission queued for a judge that cannot run it', async () => {
+    const { service, rows, queue } = setup([{ id: 1, language: 'cpp' }], '', true, true);
+    expect((await service.fetch(judge, ['cpp'])).task).toBeNull();
+    expect(rows.get(1)).toMatchObject({ verdict: Verdict.Q, judgeId: null });
+    expect(ids(queue)).toEqual([1]);
+  });
+
+  it('hands an interactive submission to a judge that announces the feature', async () => {
+    const { service } = setup([{ id: 1, language: 'cpp' }], '', true, true);
+    expect(await service.fetch(judge, ['cpp'], { features: ['interactive'] })).toMatchObject({
+      task: { submissionId: 1, interactive: true },
+    });
+  });
+
+  it('hands a non-interactive submission to a judge without the feature', async () => {
+    const { service } = setup([{ id: 1, language: 'cpp' }]);
+    expect((await service.fetch(judge, ['cpp'])).task).toMatchObject({ interactive: false });
   });
 });
 
@@ -206,6 +227,40 @@ describe('JudgeService.fetch, waiting (long polling)', () => {
     await submit(6, 'py3');
     expect((await service.fetch(judge, ['cpp'])).task).toBeNull();
     expect(announced.every((key) => key === 'judge.queued.py3')).toBe(true);
+  });
+
+  it('does not wake itself by handing back an interactive submission it cannot run', async () => {
+    const { service, hooks } = setup([{ id: 1, language: 'cpp' }], '', true, true);
+    const hangUp = new AbortController();
+    let claims = 0;
+    hooks.afterClaim = () => {
+      // A judge that woke itself would claim again at once, forever: stop it.
+      if (++claims > 10) hangUp.abort();
+    };
+    const fetch = start(service.fetch(judge, ['cpp'], { waitSec: 20, signal: hangUp.signal }));
+    // One look claims it twice: once, and again when it comes round the queue.
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(claims).toBe(2);
+    expect(fetch.state.answered).toBe(false);
+    // It looks at the queue again only at its next regular look.
+    await vi.advanceTimersByTimeAsync(1);
+    expect(claims).toBe(4);
+    hangUp.abort();
+    await fetch.done;
+  });
+
+  it('wakes a judge that can run an interactive submission when another hands it back', async () => {
+    const { service, submit } = setup([], '', true, true);
+    const old = start(service.fetch({ id: 8 } as JudgeRow, ['cpp'], { waitSec: 20 }));
+    const able = start(service.fetch(judge, ['cpp'], { waitSec: 20, features: ['interactive'] }));
+    await vi.advanceTimersByTimeAsync(1000);
+    await submit(1, 'cpp');
+    await vi.advanceTimersByTimeAsync(0);
+    expect((await able.done).task?.submissionId).toBe(1);
+    expect(able.state.afterMs).toBe(1000);
+    expect(old.state.answered).toBe(false);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(await old.done).toEqual({ task: null });
   });
 
   it('still finds a submission whose announcement was lost, at its next look', async () => {

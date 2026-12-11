@@ -63,9 +63,9 @@ export function localJudgeQueue(tasks: JudgeTaskMessage[] = []) {
       publish: async (_queue: string, task: JudgeTaskMessage) => void tasks.push(task),
       pull: async () => tasks.shift(),
       depth: async () => tasks.length,
-      announce: (key: string) => {
+      announce: (key: string, payload: unknown) => {
         announced.push(key);
-        hear(key, {});
+        hear(key, payload);
       },
       subscribe: (_pattern: string, handler: EventHandler) => {
         hear = handler;

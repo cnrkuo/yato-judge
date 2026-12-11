@@ -331,6 +331,8 @@ export const ProblemSchema = type({
   subtasks: SubtasksSchema,
   /** Whether outputs are judged by the problem's own checker rather than compared. */
   hasChecker: 'boolean',
+  /** Whether the problem is interactive: its checker is an interactor that talks to the program. */
+  interactive: 'boolean',
   /** Without a checker: whether output must match exactly, including spaces and line breaks. */
   strictOutput: 'boolean',
   /**
@@ -364,6 +366,11 @@ export const ProblemUpdateInputSchema = type({
   'scoreMode?': ScoreModeSchema,
   'subtasks?': SubtasksSchema,
   'strictOutput?': 'boolean',
+  /**
+   * Whether the checker source is an interactor, which talks to the program
+   * through its standard streams. An interactive problem needs one.
+   */
+  'interactive?': 'boolean',
   /**
    * C++ source of a checker, normally with testlib.h, to run as
    * `checker <input> <output> <answer>`; empty to compare with the expected
@@ -737,6 +744,19 @@ export const JudgeMachineSchema = type({
 });
 
 /** A judge machine's unit of work. */
+/**
+ * What a judge asks `/judge/fetch` for. `features` are what it can run
+ * besides plain testcases: `interactive` for an interactive problem's
+ * interactor, without which such submissions are never handed out. Features
+ * this API does not know are ignored, not refused, so a newer judge still
+ * fetches from an older API.
+ */
+export const JudgeFetchInputSchema = type({
+  'languages?': LanguageSchema.array().atMostLength(64),
+  'features?': type('0 < string <= 32').array().atMostLength(16),
+  'waitSec?': 'number.integer >= 0',
+});
+
 export const JudgeTaskSchema = type({
   submissionId: 'number.integer',
   problemId: 'number.integer',
@@ -763,6 +783,11 @@ export const JudgeTaskSchema = type({
    * trailing spaces on a line and trailing blank lines do not count.
    */
   strictOutput: 'boolean',
+  /**
+   * The problem is interactive: its checker is an interactor, which talks to
+   * the program through its standard streams; the expected output is unused.
+   */
+  interactive: 'boolean',
 });
 
 export const JudgeTestResultSchema = type({

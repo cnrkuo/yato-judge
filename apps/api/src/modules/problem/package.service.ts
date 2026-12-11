@@ -74,6 +74,7 @@ export class PackageService {
       manifest,
       statement: problem.content,
       checker: problem.checker,
+      interactive: problem.interactive,
       attachments: files,
       testcases: cases,
     });
@@ -128,11 +129,12 @@ export class PackageService {
       scoreMode: manifest.scoring === 'subtasks' ? ScoreMode.GROUP_MIN : ScoreMode.AVERAGE,
       subtasks: manifest.subtasks,
       strictOutput: manifest.strict_output,
+      checker: pkg.checker,
+      interactive: pkg.interactive,
     });
     // The remaining writes go through the repository: the settings update
     // above may have made the problem more private, and a peer administrator
     // who could import it must still be able to finish.
-    await this.repository.update(id, { checker: pkg.checker });
 
     await this.replaceAttachments(id, pkg.attachments);
     await this.replaceTestcases(id, pkg.testcases);

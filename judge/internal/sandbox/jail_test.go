@@ -3,6 +3,7 @@ package sandbox_test
 // Integration tests: real jails, run with nsjail and yato-init (see jailtest).
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -90,6 +91,56 @@ func TestRun_Stdin_IsFedFromAFile(t *testing.T) {
 	spec.Stdin = filepath.Join(j.box, "in")
 	if result := j.run(spec); result.Status != sandbox.Exited || j.out() != "440\n" {
 		t.Errorf("result %+v, output %q", result, j.out())
+	}
+}
+
+func TestRun_TwoJailsConnectedByAPipe_TalkAndTheParentClosesItsEnds(t *testing.T) {
+	j := newJail(t)
+	jailtest.WriteFile(t, filepath.Join(j.box, "in"), "hello world\n")
+	toHead, fromCat, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cat := j.shell("cat in")
+	cat.StdoutFile = fromCat
+	head := j.shell("head -c 5")
+	head.StdinFile = toHead
+
+	results := make([]sandbox.Result, 2)
+	var runs sync.WaitGroup
+	runs.Add(2)
+	go func() {
+		defer runs.Done()
+		results[0] = j.run(cat)
+	}()
+	go func() {
+		defer runs.Done()
+		results[1] = j.run(head)
+	}()
+
+	finished := make(chan struct{})
+	go func() {
+		runs.Wait()
+		close(finished)
+	}()
+	select {
+	case <-finished:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the two jails did not end; the parent kept a pipe end open")
+	}
+	if j.out() != "hello" {
+		t.Errorf("head printed %q", j.out())
+	}
+	for _, result := range results {
+		if result.Status != sandbox.Exited || result.ExitCode != 0 {
+			t.Errorf("result %+v", result)
+		}
+	}
+	// Run closed its copies of the given ends once the jails started.
+	for _, file := range []*os.File{toHead, fromCat} {
+		if err := file.Close(); !errors.Is(err, os.ErrClosed) {
+			t.Errorf("the given pipe end is not closed: %v", err)
+		}
 	}
 }
 

@@ -14,8 +14,10 @@ export interface ProblemPackage {
   manifest: ProblemManifest;
   /** `statement.md`, or '' when the package has none. */
   statement: string;
-  /** `checker.cpp`, or '' when the package has none. */
+  /** `checker.cpp`, or `interactor.cpp` for an interactive problem; '' when the package has none. */
   checker: string;
+  /** The checker is an interactor: the source comes from `interactor.cpp`. */
+  interactive: boolean;
   attachments: { name: string; data: Uint8Array }[];
   /** `tests/`, paired and ordered as `readTestdataArchive` does. */
   testcases: TestcaseFiles[];
@@ -85,9 +87,19 @@ export function readProblemPackage(zip: Uint8Array, maxExtractedBytes: number): 
   }
   const manifest = parsed as ProblemManifest;
 
-  const checker = files['checker.cpp'] ? decode(files['checker.cpp']) : '';
+  const checkerData = files['checker.cpp'];
+  const interactorData = files['interactor.cpp'];
+  if (checkerData !== undefined && interactorData !== undefined) {
+    throw new BadRequestError('A package has either checker.cpp or interactor.cpp, not both');
+  }
+  const interactive = interactorData !== undefined;
+  const sourceFile = interactive ? 'interactor.cpp' : 'checker.cpp';
+  const source = interactive ? interactorData : checkerData;
+  const checker = source === undefined ? '' : decode(source);
   if (checker.length > CODE_MAX_LENGTH) {
-    throw new BadRequestError(`checker.cpp: the checker is longer than ${CODE_MAX_LENGTH} characters`);
+    throw new BadRequestError(
+      `${sourceFile}: the ${interactive ? 'interactor' : 'checker'} is longer than ${CODE_MAX_LENGTH} characters`,
+    );
   }
 
   const attachments: { name: string; data: Uint8Array }[] = [];
@@ -127,6 +139,7 @@ export function readProblemPackage(zip: Uint8Array, maxExtractedBytes: number): 
     manifest,
     statement: files['statement.md'] ? decode(files['statement.md']) : '',
     checker,
+    interactive,
     attachments,
     testcases,
   };
@@ -158,7 +171,11 @@ export function writeProblemPackage(pkg: ProblemPackage): Uint8Array {
 
   const entries: Record<string, Uint8Array> = { [MANIFEST]: strToU8(stringify(canonical)) };
   if (pkg.statement !== '') entries['statement.md'] = strToU8(pkg.statement);
-  if (pkg.checker !== '') entries['checker.cpp'] = strToU8(pkg.checker);
+  if (pkg.interactive) {
+    if (pkg.checker !== '') entries['interactor.cpp'] = strToU8(pkg.checker);
+  } else if (pkg.checker !== '') {
+    entries['checker.cpp'] = strToU8(pkg.checker);
+  }
   for (const attachment of [...pkg.attachments].sort((a, b) => a.name.localeCompare(b.name))) {
     entries[`${ATTACHMENTS}${attachment.name}`] = attachment.data;
   }

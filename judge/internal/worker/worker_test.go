@@ -39,20 +39,22 @@ type announcement struct{ submission, ordinal, total int }
 // scriptedAPI answers fetches from a script. Past its end it acts as a stop
 // would: it cancels the loop's context and the held fetch fails.
 type scriptedAPI struct {
-	stop          context.CancelFunc
-	answers       []answer
-	fetched       [][]string
-	announced     []announcement
-	reported      []judge.Report
-	progressError error
+	stop            context.CancelFunc
+	answers         []answer
+	fetched         [][]string
+	fetchedFeatures [][]string
+	announced       []announcement
+	reported        []judge.Report
+	progressError   error
 	// reportErrors are returned by the next report calls, one each.
 	reportErrors []error
 	// reportContextAlive records, per report, whether its context was still live.
 	reportContextAlive []bool
 }
 
-func (a *scriptedAPI) Fetch(ctx context.Context, languages []string) (*judge.Task, error) {
+func (a *scriptedAPI) Fetch(ctx context.Context, languages, features []string) (*judge.Task, error) {
 	a.fetched = append(a.fetched, languages)
+	a.fetchedFeatures = append(a.fetchedFeatures, features)
 	if len(a.fetched) > len(a.answers) {
 		a.stop()
 		return nil, ctx.Err()
@@ -142,12 +144,15 @@ func TestWork_FetchedTask_IsReportedAsTheRunnerJudgedIt(t *testing.T) {
 	}
 }
 
-func TestWork_Fetch_AsksForTheGivenLanguagesOnly(t *testing.T) {
+func TestWork_Fetch_AsksForTheGivenLanguagesAndTheInteractiveFeature(t *testing.T) {
 	b := newBench(t)
 	b.options.Languages = []string{"py3"}
 	b.run()
 	if !slices.Equal(b.api.fetched[0], []string{"py3"}) {
 		t.Errorf("fetched %v, want [py3]", b.api.fetched[0])
+	}
+	if !slices.Equal(b.api.fetchedFeatures[0], []string{"interactive"}) {
+		t.Errorf("fetched features %v, want [interactive]", b.api.fetchedFeatures[0])
 	}
 }
 

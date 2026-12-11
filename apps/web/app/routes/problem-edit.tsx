@@ -9,6 +9,7 @@ import {
   TAGS_PER_PROBLEM,
 } from '@yato/contract';
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { Form, Link, useNavigation, useSubmit } from 'react-router';
 import { type ActionResult, api, load, submit } from '~/lib/api.server';
 import { formatBytes } from '~/lib/files';
@@ -35,6 +36,7 @@ import {
   PageHeader,
   Split,
   Stack,
+  Switch,
 } from '~/ui';
 import { CodeInput, MarkdownInput } from '~/ui/code';
 import { type Column, DataTable } from '~/ui/data-table';
@@ -112,6 +114,7 @@ export async function action({ request, params }: Route.ActionArgs): Promise<Fee
             subtasks,
             // Browsers submit textareas with CRLF line breaks.
             checker: String(form.get('checker') ?? '').replaceAll('\r\n', '\n'),
+            interactive: form.get('interactive') === 'on',
             strictOutput: form.get('strictOutput') === 'on',
           },
           o,
@@ -246,6 +249,9 @@ export default function ProblemEdit({ loaderData, actionData }: Route.ComponentP
 type Problem = Route.ComponentProps['loaderData']['problem'];
 type Attachment = Route.ComponentProps['loaderData']['attachments'][number];
 
+/** The published guide to interactive problems. */
+const INTERACTIVE_DOCS = 'https://github.com/cnrkuo/yato-judge/blob/master/docs/diving-deeper/interactive-problems.md';
+
 /** What every card gets: the notice for its forms, and the intent being submitted. */
 interface SectionProps {
   notice: ReactNode;
@@ -263,6 +269,7 @@ function StatementCard({
     (subtask) =>
       !testcases.some((testcase) => subtask.testcases.some((pattern) => matchesTestcase(pattern, testcase.name))),
   );
+  const [interactive, setInteractive] = useState(problem.interactive);
   return (
     <Card title={m.problem_statement_card()}>
       <Form method="post">
@@ -359,21 +366,40 @@ function StatementCard({
             </Field>
           </Grid>
 
+          <Switch
+            name="interactive"
+            defaultChecked={problem.interactive}
+            label={m.problem_interactive()}
+            onChange={(event) => setInteractive(event.currentTarget.checked)}
+          />
+
           <Fieldset
-            label={m.problem_checker_field()}
-            hint={rich((inputs) => m.problem_checker_hint(inputs), {
-              testlib: <code>testlib.h</code>,
-              command: <code>checker &lt;input&gt; &lt;output&gt; &lt;answer&gt;</code>,
-              quitp: <code>quitp</code>,
-            })}>
+            label={interactive ? m.problem_interactor_field() : m.problem_checker_field()}
+            hint={
+              interactive
+                ? rich((inputs) => m.problem_interactor_hint(inputs), {
+                    testlib: <code>testlib.h</code>,
+                    command: <code>./interactor input /tmp/tout answer</code>,
+                    input: <code>input</code>,
+                    answer: <code>answer</code>,
+                    docs: <a href={INTERACTIVE_DOCS}>{m.problem_interactor_docs()}</a>,
+                  })
+                : rich((inputs) => m.problem_checker_hint(inputs), {
+                    testlib: <code>testlib.h</code>,
+                    command: <code>checker &lt;input&gt; &lt;output&gt; &lt;answer&gt;</code>,
+                    quitp: <code>quitp</code>,
+                  })
+            }>
             <CodeInput
               name="checker"
-              label={m.problem_checker_field()}
+              label={interactive ? m.problem_interactor_field() : m.problem_checker_field()}
               language="cpp"
               required={false}
               rows={problem.checker ? 16 : 8}
               placeholder={
-                '#include "testlib.h"\n\nint main(int argc, char* argv[]) {\n  registerTestlibCmd(argc, argv);\n  …\n}'
+                interactive
+                  ? '#include "testlib.h"\n\nint main(int argc, char* argv[]) {\n  registerInteraction(argc, argv);\n  …\n}'
+                  : '#include "testlib.h"\n\nint main(int argc, char* argv[]) {\n  registerTestlibCmd(argc, argv);\n  …\n}'
               }
               defaultValue={problem.checker}
             />
