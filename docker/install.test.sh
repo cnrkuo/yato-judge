@@ -517,4 +517,59 @@ firewall_open() {
 
 ok "firewall: active ufw, opens 80 and 443" firewall_open
 
+# -------------------------------------------------------------------------- units
+certbot_units() {
+  new_case units-certbot
+  mkdir -p "$c/letsencrypt/archive/x" "$c/letsencrypt/live/x"
+  : > "$c/letsencrypt/archive/x/fullchain1.pem"
+  : > "$c/letsencrypt/archive/x/privkey1.pem"
+  ln -s ../../archive/x/fullchain1.pem "$c/letsencrypt/live/x/fullchain.pem"
+  ln -s ../../archive/x/privkey1.pem "$c/letsencrypt/live/x/privkey.pem"
+  install --yes --site-name Test --access internet --domain judge.example.edu.tw --tls files \
+    --cert "$c/letsencrypt/live/x/fullchain.pem" --key "$c/letsencrypt/live/x/privkey.pem" &&
+    grep -qx "YATO_CERT_DIR=\"$c/letsencrypt\"" "$c/opt/yato/.env.production" &&
+    grep -qx "PathChanged=$c/letsencrypt/live/x/fullchain.pem" "$c/systemd/yato-tls-reload.path" &&
+    grep -qx "PathChanged=$c/letsencrypt/live/x/privkey.pem" "$c/systemd/yato-tls-reload.path"
+}
+
+plain_units() {
+  new_case units-plain
+  install --yes --site-name Test --access lan --tls files \
+    --cert /srv/tls/a.crt --key /srv/tls/a.key &&
+    grep -qx 'YATO_CERT_DIR="/srv/tls"' "$c/opt/yato/.env.production"
+}
+
+forced_reload() {
+  new_case units-force
+  install --yes --site-name Test --access lan --tls files \
+    --cert /srv/tls/a.crt --key /srv/tls/a.key &&
+    grep -q '^ExecStart=.*caddy reload --config /etc/caddy/Caddyfile --force$' \
+      "$c/systemd/yato-tls-reload.service"
+}
+
+enabled_units() {
+  new_case units-enable
+  install --yes --site-name Test --access lan --tls files \
+    --cert /srv/tls/a.crt --key /srv/tls/a.key &&
+    grep -q 'systemctl daemon-reload' "$c/calls" &&
+    grep -q 'systemctl enable --now yato-tls-reload.path' "$c/calls"
+}
+
+leaving_files() {
+  new_case units-leave
+  install --yes --site-name Test --access lan --tls files \
+    --cert /srv/tls/a.crt --key /srv/tls/a.key || return 1
+  : > "$c/calls"
+  install --yes --site-name Test --access lan --tls internal &&
+    [ ! -e "$c/systemd/yato-tls-reload.path" ] &&
+    [ ! -e "$c/systemd/yato-tls-reload.service" ] &&
+    grep -q 'systemctl disable --now yato-tls-reload.path' "$c/calls"
+}
+
+ok "units: certbot paths, mount the directory holding the archive" certbot_units
+ok "units: plain files, mount their own directory" plain_units
+ok "units: the reload is forced" forced_reload
+ok "units: enabled with systemctl" enabled_units
+ok "units: leaving files mode, removes them" leaving_files
+
 exit "$failed"

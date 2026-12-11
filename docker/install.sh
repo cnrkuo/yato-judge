@@ -595,9 +595,7 @@ ask_secret() { # ask_secret <var> <prompt>: never a flag, only YATO_EAB_HMAC or 
 configure_tls() {
   case $access in
     internet|both) _options='auto files proxy' ;;
-    lan)
-      if [ -n "$domain" ]; then _options='files proxy internal'; else _options='proxy internal'; fi
-      ;;
+    lan) _options='files proxy internal' ;;
   esac
   if [ "$f_tls" = internal ] && [ "$access" != lan ]; then
     die '--tls internal is only for a lan install; use --tls auto or --tls files'
@@ -739,7 +737,64 @@ http://$_site {
 EOF
   fi
 }
-write_units() { :; }
+resolved_path() {
+  _resolved=$(readlink -f "$1" 2> /dev/null || true)
+  [ -n "$_resolved" ] || _resolved=$1
+  printf '%s\n' "$_resolved"
+}
+
+common_dir() { # common_dir <dir> <dir>: the deepest directory holding both
+  _a=$1 _b=$2
+  while :; do
+    case $_b in
+      "$_a"|"$_a"/*) printf '%s\n' "$_a"; return 0 ;;
+    esac
+    [ "$_a" != / ] || { printf '/\n'; return 0; }
+    _a=$(dirname "$_a")
+  done
+}
+
+write_units() {
+  if [ "$tls_mode" = files ]; then
+    YATO_CERT_DIR=$(common_dir "$(dirname "$cert")" "$(dirname "$(resolved_path "$cert")")")
+    YATO_CERT_DIR=$(common_dir "$YATO_CERT_DIR" "$(dirname "$key")")
+    YATO_CERT_DIR=$(common_dir "$YATO_CERT_DIR" "$(dirname "$(resolved_path "$key")")")
+    set_env YATO_CERT_DIR "$YATO_CERT_DIR"
+
+    $sudo mkdir -p "$YATO_SYSTEMD_DIR"
+    _tmp=$(mktemp)
+    cat > "$_tmp" <<EOF
+[Unit]
+Description=Reload Caddy when the YATO certificate files change
+
+[Path]
+PathChanged=$cert
+PathChanged=$key
+
+[Install]
+WantedBy=multi-user.target
+EOF
+    $sudo cp "$_tmp" "$YATO_SYSTEMD_DIR/yato-tls-reload.path"
+    cat > "$_tmp" <<EOF
+[Unit]
+Description=Reload Caddy with the renewed YATO certificate
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/docker compose -f $install_dir/yato/compose.prod.yaml --env-file $install_dir/yato/.env.production exec -T caddy caddy reload --config /etc/caddy/Caddyfile --force
+EOF
+    $sudo cp "$_tmp" "$YATO_SYSTEMD_DIR/yato-tls-reload.service"
+    rm -f "$_tmp"
+    $sudo systemctl daemon-reload
+    $sudo systemctl enable --now yato-tls-reload.path
+  else
+    unset_env YATO_CERT_DIR
+    if $sudo test -f "$YATO_SYSTEMD_DIR/yato-tls-reload.path"; then
+      $sudo systemctl disable --now yato-tls-reload.path
+      $sudo rm -f "$YATO_SYSTEMD_DIR/yato-tls-reload.path" "$YATO_SYSTEMD_DIR/yato-tls-reload.service"
+    fi
+  fi
+}
 finish() { :; }
 
 start_stack() {
