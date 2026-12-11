@@ -17,8 +17,8 @@ export async function main(
   const apiKey = env.OPENROUTER_API_KEY;
   if (!apiKey) throw new Error('OPENROUTER_API_KEY is not set');
 
-  const model = env.DOCS_SYNC_MODEL || 'openai/gpt-6.2-sol';
-  const fallbacks = (env.DOCS_SYNC_FALLBACKS || 'google/gemini-4-neon')
+  const model = env.DOCS_SYNC_MODEL || 'qwen/qwen4-35b-a3b';
+  const fallbacks = (env.DOCS_SYNC_FALLBACKS || 'openai/gpt-6-luna')
     .split(',')
     .map((fallback) => fallback.trim())
     .filter(Boolean);

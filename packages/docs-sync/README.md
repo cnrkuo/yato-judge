@@ -39,10 +39,10 @@ Secrets:
 
 Variables (optional):
 
-- `DOCS_SYNC_MODEL` — default `openai/gpt-6.2-sol`.
-- `DOCS_SYNC_FALLBACKS` — comma-separated fallbacks, default `google/gemini-4-neon`.
+- `DOCS_SYNC_MODEL` — default `qwen/qwen4-35b-a3b`.
+- `DOCS_SYNC_FALLBACKS` — comma-separated fallbacks, default `openai/gpt-6-luna`.
 
-In the repository settings, turn on **Allow GitHub Actions to create and approve pull requests**; the workflow cannot open its pull request otherwise. The workflow runs weekly (Monday 03:17 UTC) and on demand, pushes only to the `docs-sync` branch, and opens one pull request or updates the one already open. A run that leaves `docs/` unchanged opens nothing.
+In the repository settings, turn on **Allow GitHub Actions to create and approve pull requests**; the workflow cannot open its pull request otherwise. The workflow runs weekly (Monday 05:13 UTC) and on demand, pushes only to the `docs-sync` branch, and opens one pull request or updates the one already open. A run that leaves `docs/` unchanged opens nothing.
 
 ## Resetting the sync point
 

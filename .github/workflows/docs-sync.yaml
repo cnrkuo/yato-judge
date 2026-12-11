@@ -1,7 +1,7 @@
 name: Docs sync
 on:
   schedule:
-    - cron: '17 3 * * 1'
+    - cron: '13 5 * * 1'
   workflow_dispatch:
 concurrency:
   group: docs-sync
@@ -22,8 +22,8 @@ jobs:
       - run: pnpm --filter @yato/docs-sync start
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          DOCS_SYNC_MODEL: ${{ vars.DOCS_SYNC_MODEL || 'openai/gpt-6.2-sol' }}
-          DOCS_SYNC_FALLBACKS: ${{ vars.DOCS_SYNC_FALLBACKS || 'google/gemini-4-neon' }}
+          DOCS_SYNC_MODEL: ${{ vars.DOCS_SYNC_MODEL || 'qwen/qwen4-35b-a3b' }}
+          DOCS_SYNC_FALLBACKS: ${{ vars.DOCS_SYNC_FALLBACKS || 'openai/gpt-6-luna' }}
           DOCS_SYNC_REPORT: ${{ runner.temp }}/docs-sync-report.md
       - uses: peter-evans/create-pull-request@v8
         with:
