@@ -109,4 +109,22 @@ describe('complete', () => {
 
     expect(calls[0]?.url).toBe('https://example.test/v1/chat/completions');
   });
+
+  it('rejects a non-retryable HTTP error without sleeping', async () => {
+    const sleeps: number[] = [];
+    const { fetch } = scripted([() => failure(400)]);
+
+    await expect(complete(config, request, { fetch, sleep: async (ms) => void sleeps.push(ms) })).rejects.toThrow(
+      'OpenRouter answered 400',
+    );
+    expect(sleeps).toEqual([]);
+  });
+
+  it('rejects a reply without message content', async () => {
+    const { fetch } = scripted([() => new Response(JSON.stringify({ choices: [] }), { status: 200 })]);
+
+    await expect(complete(config, request, { fetch, sleep: async () => {} })).rejects.toThrow(
+      'OpenRouter reply had no message content',
+    );
+  });
 });

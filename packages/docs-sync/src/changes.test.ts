@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -33,6 +33,10 @@ describe('budget', () => {
 
     expect(budgeted?.patch).toHaveLength(12_000);
     expect(budgeted?.patch?.endsWith('\n[… patch cut]')).toBe(true);
+  });
+
+  it('leaves a patch that was already omitted omitted', () => {
+    expect(budget([{ path: 'a.ts', status: 'M', added: 1, removed: 1, patch: null }])[0]?.patch).toBeNull();
   });
 
   it('keeps the total within the budget by dropping patches from the largest down', () => {
@@ -73,5 +77,31 @@ describe('collectChanges', () => {
     expect(changes).toHaveLength(1);
     expect(changes[0]).toMatchObject({ path: 'a.txt', status: 'M', added: 1, removed: 0 });
     expect(changes[0]?.patch).toContain('+two');
+  });
+});
+
+describe('collectChanges with several statuses', () => {
+  it('reports additions, modifications and deletions', async () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'docs-sync-statuses-'));
+    const git = (...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' });
+
+    git('init', '-q');
+    git('config', 'user.email', 'test@example.com');
+    git('config', 'user.name', 'Test');
+    writeFileSync(join(cwd, 'gone.ts'), 'gone\n');
+    writeFileSync(join(cwd, 'kept.ts'), 'one\n');
+    git('add', '.');
+    git('commit', '-q', '-m', 'first');
+
+    unlinkSync(join(cwd, 'gone.ts'));
+    writeFileSync(join(cwd, 'kept.ts'), 'one\ntwo\n');
+    writeFileSync(join(cwd, 'added.ts'), 'added\n');
+    git('add', '.');
+    git('commit', '-q', '-m', 'second');
+
+    const changes = await collectChanges(cwd, 'HEAD~1', 'HEAD');
+    const statuses = Object.fromEntries(changes.map((item) => [item.path, item.status]));
+
+    expect(statuses).toEqual({ 'added.ts': 'A', 'gone.ts': 'D', 'kept.ts': 'M' });
   });
 });

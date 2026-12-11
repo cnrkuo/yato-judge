@@ -22,6 +22,12 @@ describe('readState', () => {
       },
     });
   });
+
+  it('rejects a state file without the sync point', () => {
+    expect(() => readState('audience:\n  primary: P\n  secondary: []\n')).toThrow(
+      'expected last_synced_sha, last_synced_date and an audience',
+    );
+  });
 });
 
 describe('writeState', () => {

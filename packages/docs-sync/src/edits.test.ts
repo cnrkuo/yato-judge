@@ -24,4 +24,11 @@ describe('applyEdits', () => {
       ]).text,
     ).toBe('three');
   });
+
+  it('rejects an empty find as ambiguous', () => {
+    const result = applyEdits('a', [{ find: '', replace: 'x' }]);
+
+    expect(result.text).toBe('a');
+    expect(result.rejected).toEqual([{ edit: { find: '', replace: 'x' }, reason: 'ambiguous' }]);
+  });
 });

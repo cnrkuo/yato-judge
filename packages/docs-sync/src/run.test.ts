@@ -197,4 +197,19 @@ describe('run', () => {
     expect(result.report).toContain('## Edits not applied');
     expect(result.report).toContain('not-here');
   });
+
+  it('prints the triage and writes nothing on a dry run', async () => {
+    const { cwd, head } = makeRepo();
+    const { ask, requests } = scriptedAsk({
+      Triage: { pages: [{ path: 'docs/a.md', reason: 'The value changed.' }] },
+    });
+
+    const result = await run({ cwd, to: head, today: '2027-01-04', ask, dryRun: true });
+
+    expect(result.changedFiles).toEqual([]);
+    expect(result.report).toContain('docs/a.md');
+    expect(result.report).toContain('The value changed.');
+    expect(git(cwd, 'status', '--porcelain')).toBe('');
+    expect(requests.map((request) => request.schemaName)).toEqual(['Triage']);
+  });
 });
