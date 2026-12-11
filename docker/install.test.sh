@@ -401,7 +401,26 @@ caa_self_allows() {
 
 ok "caa: a parent's record forbids Let's Encrypt, names it" caa_parent_refused
 ok "caa: the same record in RFC 3597 hex, is read the same" caa_hex_refused
+caa_issuewild_ignored() {
+  new_case caa-wild
+  mkdir -p "$c/doh"
+  printf '%s\n' '{"Status":0,"Answer":[{"name":"judge.example.edu.tw.","type":257,"TTL":300,"data":"0 issue \"digicert.com\""},{"name":"judge.example.edu.tw.","type":257,"TTL":300,"data":"0 issuewild \"letsencrypt.org\""}]}' \
+    > "$c/doh/judge.example.edu.tw.CAA.json"
+  # issuewild covers wildcard certificates only; this one is not.
+  if out=$(caa_call judge.example.edu.tw letsencrypt.org); then return 1; fi
+  case $out in *digicert.com*) ;; *) return 1 ;; esac
+}
+
+caa_issuewild_only() {
+  new_case caa-wild-only
+  caa_fixture "$c" judge.example.edu.tw '"0 issuewild \"digicert.com\""'
+  # With no issue record, any authority may issue a certificate for the name itself.
+  caa_call judge.example.edu.tw letsencrypt.org
+}
+
 ok "caa: no record anywhere, allows any authority" caa_none
+ok "caa: issuewild does not allow a non-wildcard certificate" caa_issuewild_ignored
+ok "caa: only issuewild records, still allow a non-wildcard certificate" caa_issuewild_only
 ok "caa: allowed on the name itself, allows it" caa_self_allows
 
 # ----------------------------------------------------------------------- TLS choices
@@ -440,6 +459,25 @@ proxy_local() {
     ! grep -q '^TRUSTED_PROXIES=' "$c/opt/yato/.env.production"
 }
 
+# A stty that records its use, so the test can see echo go off and come back.
+cat > "$tmp/bin/stty" <<'STUB'
+#!/bin/sh
+echo "stty $*" >> "$CALLS"
+STUB
+chmod +x "$tmp/bin/stty"
+
+eab_prompt_hides_typing() {
+  new_case eab-hide
+  printf 's3cret\n' > "$c/tty"
+  # The fake terminal is a file read afresh each time, so the HMAC is the only prompt.
+  install --site-name Test --access internet --domain judge.example.edu.tw --tls auto \
+    --acme-ca https://acme.test/directory --eab-kid kid1 < /dev/null > /dev/null 2>&1 || return 1
+  grep -qx 'YATO_EAB_HMAC="s3cret"' "$c/opt/yato/.env.production" &&
+    off=$(grep -n '^stty -echo' "$c/calls" | cut -d: -f1 | head -1) &&
+    on=$(grep -n '^stty echo' "$c/calls" | cut -d: -f1 | head -1) &&
+    [ "$off" -lt "$on" ]
+}
+
 eab_key() {
   new_case eab
   export YATO_EAB_HMAC=s3cret
@@ -459,6 +497,7 @@ ok "tls: lan without a domain, uses the LAN address" lan_uses_address
 ok "tls: proxy on another machine, publishes the site to it" proxy_remote
 ok "tls: proxy on this machine, keeps loopback" proxy_local
 ok "tls: an EAB key, never reaches the Caddyfile" eab_key
+ok "tls: the EAB HMAC prompt, does not echo the typing" eab_prompt_hides_typing
 
 # ------------------------------------------------------------------ DNS instructions
 dns_both() {
@@ -540,6 +579,23 @@ plain_units() {
     grep -qx 'YATO_CERT_DIR="/srv/tls"' "$c/opt/yato/.env.production"
 }
 
+relative_units() {
+  new_case units-relative
+  mkdir -p "$c/tls"
+  : > "$c/tls/a.crt"
+  : > "$c/tls/a.key"
+  ( cd "$c/tls" && install --yes --site-name Test --access lan --tls files --cert a.crt --key ./a.key ) &
+  pid=$!
+  ( sleep 20; kill "$pid" 2> /dev/null ) &
+  dog=$!
+  wait "$pid" && st=0 || st=1
+  kill "$dog" 2> /dev/null
+  [ "$st" = 0 ] &&
+    grep -qx "YATO_CERT_DIR=\"$c/tls\"" "$c/opt/yato/.env.production" &&
+    grep -qx "YATO_CERT=\"$c/tls/a.crt\"" "$c/opt/yato/.env.production" &&
+    grep -qx "YATO_KEY=\"$c/tls/a.key\"" "$c/opt/yato/.env.production"
+}
+
 forced_reload() {
   new_case units-force
   install --yes --site-name Test --access lan --tls files \
@@ -569,6 +625,7 @@ leaving_files() {
 
 ok "units: certbot paths, mount the directory holding the archive" certbot_units
 ok "units: plain files, mount their own directory" plain_units
+ok "units: relative certificate paths, are made absolute" relative_units
 ok "units: the reload is forced" forced_reload
 ok "units: enabled with systemctl" enabled_units
 ok "units: leaving files mode, removes them" leaving_files

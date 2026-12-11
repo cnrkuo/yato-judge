@@ -541,11 +541,14 @@ caa_allows() {
     if [ -n "$_set" ]; then
       _allowed=
       _issuers=
+      _constrained=
       while IFS= read -r _rec; do
         [ -n "$_rec" ] || continue
         _tag=${_rec#* }
         _tag=${_tag%% *}
-        case $_tag in issue|issuewild) ;; *) continue ;; esac
+        # issuewild covers wildcard certificates only; this installer asks for none.
+        case $_tag in issue) ;; *) continue ;; esac
+        _constrained=1
         _value=${_rec#*\"}
         _value=${_value%\"}
         _value=${_value%%;*}
@@ -556,7 +559,8 @@ caa_allows() {
       done <<EOF
 $_set
 EOF
-      if [ -n "$_allowed" ]; then return 0; fi
+      # A set with no issue record leaves every authority free to issue.
+      if [ -n "$_allowed" ] || [ -z "$_constrained" ]; then return 0; fi
       printf '%s%s\n' "$_name" "$_issuers"
       return 1
     fi
@@ -588,7 +592,10 @@ ask_secret() { # ask_secret <var> <prompt>: never a flag, only YATO_EAB_HMAC or 
   if [ -n "${YATO_EAB_HMAC:-}" ]; then eval "$_var=\$YATO_EAB_HMAC"; return 0; fi
   [ -z "$yes" ] && [ -r "$YATO_TTY" ] || die 'no terminal to ask; set YATO_EAB_HMAC'
   printf '%s: ' "$_prompt" >&2
-  IFS= read -r _answer < "$YATO_TTY" || die 'no terminal to ask; set YATO_EAB_HMAC'
+  stty -echo < "$YATO_TTY" 2> /dev/null || true
+  IFS= read -r _answer < "$YATO_TTY" || { stty echo < "$YATO_TTY" 2> /dev/null || true; die 'no terminal to ask; set YATO_EAB_HMAC'; }
+  stty echo < "$YATO_TTY" 2> /dev/null || true
+  printf '\n' >&2
   eval "$_var=\$_answer"
 }
 
@@ -633,6 +640,8 @@ configure_tls() {
     files)
       ask cert 'Certificate chain file' "$(get_env YATO_CERT)" cert
       ask key 'Certificate key file' "$(get_env YATO_KEY)" key
+      cert=$(absolute_path "$cert")
+      key=$(absolute_path "$key")
       set_env YATO_CERT "$cert"
       set_env YATO_KEY "$key"
       unset_env YATO_ACME_CA
@@ -741,6 +750,13 @@ http://$_site {
 EOF
   fi
 }
+absolute_path() { # absolute_path <path>: relative to where the installer was started
+  case $1 in
+    /*) printf '%s\n' "$1" ;;
+    *) printf '%s/%s\n' "$PWD" "${1#./}" ;;
+  esac
+}
+
 resolved_path() {
   _resolved=$(readlink -f "$1" 2> /dev/null || true)
   [ -n "$_resolved" ] || _resolved=$1
