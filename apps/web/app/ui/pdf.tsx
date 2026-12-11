@@ -10,7 +10,12 @@ const PdfPages = lazy(() => import('./pdf-viewer.client'));
  * Until the renderer loads, and if it fails, the card keeps a link to the
  * file, so the statement is never blank.
  */
-export function PdfViewer({ src, title }: { src: string; title: string }) {
+export function PdfViewer(props: { src: string; title: string }) {
+  // A new file starts with a clean slate: an earlier file's failure must not hide it.
+  return <PdfCard key={props.src} {...props} />;
+}
+
+function PdfCard({ src, title }: { src: string; title: string }) {
   const [mounted, setMounted] = useState(false);
   const [failed, setFailed] = useState(false);
   useEffect(() => setMounted(true), []);

@@ -42,6 +42,14 @@ describe('PdfViewer', () => {
     expect(await screen.findByText('The PDF could not be shown here.')).toBeDefined();
     expect(screen.getByRole('link', { name: 'Open the PDF' }).getAttribute('href')).toBe('/x/broken.pdf');
   });
+
+  it('tries the next PDF afresh after one that could not be shown', async () => {
+    const { rerender } = render(<PdfViewer src="/x/broken.pdf" title="A" />);
+    await screen.findByText('The PDF could not be shown here.');
+    rerender(<PdfViewer src={source} title="B" />);
+    expect(await screen.findByTestId('pdf-page')).toBeInstanceOf(HTMLCanvasElement);
+    expect(screen.queryByText('The PDF could not be shown here.')).toBeNull();
+  });
 });
 
 describe('pdfjs-dist', () => {
