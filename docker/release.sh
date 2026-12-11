@@ -47,11 +47,12 @@ release_compose() {
 bundle() {
   stage=$(mktemp -d)
   trap 'rm -rf "$stage"' EXIT
-  mkdir -p "$stage/yato/docker" "$stage/yato/judge" "$2"
+  mkdir -p "$stage/yato/docker" "$stage/yato/judge" "$stage/yato/caddy/no-certs" "$2"
   release_compose "$1" > "$stage/yato/compose.prod.yaml"
   cp "$root/LICENSE" "$stage/yato/"
   cp "$root/docker/prod.sh" "$stage/yato/docker/"
   cp "$root/judge/seccomp.json" "$stage/yato/judge/"
+  : > "$stage/yato/caddy/no-certs/.keep"
   tar -czf "$2/yato-v$1.tar.gz" --owner=0 --group=0 -C "$stage" yato
   echo "$2/yato-v$1.tar.gz"
 }

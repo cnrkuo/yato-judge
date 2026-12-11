@@ -56,7 +56,15 @@ config() { # config <compose file> <jq filter>: fails if Compose cannot read it
     jq -S "$2" "$tmp/config"
 }
 files() { [ "$(cd "$tmp/x" && find . -type f | LC_ALL=C sort | tr '\n' ' ')" = \
-  "./yato/LICENSE ./yato/compose.prod.yaml ./yato/docker/prod.sh ./yato/judge/seccomp.json " ]; }
+  "./yato/LICENSE ./yato/caddy/no-certs/.keep ./yato/compose.prod.yaml ./yato/docker/prod.sh ./yato/judge/seccomp.json " ]; }
+empty_cert_mount() { [ -f "$tmp/x/yato/caddy/no-certs/.keep" ] && [ ! -s "$tmp/x/yato/caddy/no-certs/.keep" ]; }
+caddy_only_in_profile() {
+  { cat "$tmp/env"; echo COMPOSE_PROFILES=caddy; } > "$tmp/env-caddy"
+  with=$(docker compose -f "$tmp/x/yato/compose.prod.yaml" --env-file "$tmp/env-caddy" config --services) &&
+    without=$(docker compose -f "$tmp/x/yato/compose.prod.yaml" --env-file "$tmp/env" config --services) &&
+    printf '%s\n' "$with" | grep -qx caddy &&
+    ! printf '%s\n' "$without" | grep -qx caddy
+}
 published() {
   config "$tmp/x/yato/compose.prod.yaml" '[.services.api, .services.web, .services.judge] | map(.image) ==
     ["ghcr.io/cnrkuo/yato-judge/api:1.2.3","ghcr.io/cnrkuo/yato-judge/web:1.2.3","ghcr.io/cnrkuo/yato-judge/judge:1.2.3"]' |
@@ -68,7 +76,9 @@ otherwise_unchanged() {
     diff "$tmp/want" "$tmp/got"
 }
 
-ok "bundle: contents, are the four files a server needs" files
+ok "bundle: contents, are the five files a server needs" files
+ok "bundle: has an empty certificate mount" empty_cert_mount
+ok "bundle: compose runs Caddy only in its profile" caddy_only_in_profile
 ok "bundle: its compose file, names the published images of that version" published
 ok "bundle: its compose file, differs from the checkout's only in images and builds" otherwise_unchanged
 
