@@ -33,12 +33,22 @@ const MAX_PAGES = Number(process.env.AUDIT_MAX_PAGES ?? 60);
 const axeSource = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 
 /** Pages that are not HTML or that change state when visited. */
-const SKIP = [/^\/logout/, /^\/rpc\//, /\/attachments\//, /\.csv$/];
+const SKIP = [
+  /^\/logout/,
+  /^\/rpc\//,
+  /\/attachments\//,
+  // Testdata files, not pages.
+  /\/testcases\/\d+\/(?:input|answer)$/,
+  /\.csv$/,
+];
 
 const findings = new Map();
 
 async function audit(page, label) {
-  await page.addScriptTag({ content: axeSource });
+  // Through the DevTools protocol rather than a <script> tag: the production
+  // Content-Security-Policy only allows inline scripts that carry the page's
+  // nonce, which a tag added here cannot know.
+  await page.evaluate(axeSource);
   const nodes = await page.evaluate(async () => {
     // eslint-disable-next-line no-undef
     const result = await axe.run(document, { runOnly: { type: 'rule', values: ['color-contrast'] } });
@@ -65,7 +75,8 @@ async function audit(page, label) {
 
 /** Audits a page, then each of its tabs and its column menu. */
 async function auditPage(page, path, who) {
-  await page.goto(BASE_URL + path, { waitUntil: 'networkidle' });
+  // `load`, not `networkidle`: a submission page polls its verdict forever.
+  await page.goto(BASE_URL + path, { waitUntil: 'load' });
   await audit(page, `${who} ${path}`);
   for (const tab of await page.locator('[role="tab"]').all()) {
     await tab.click();
