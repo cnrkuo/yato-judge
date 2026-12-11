@@ -1,4 +1,4 @@
-import { ScoreMode, Verdict } from '@yato/contract';
+import { ScoreMode, subtaskBreakdown, Verdict } from '@yato/contract';
 
 export interface ScoredResult {
   /** Zero-based testcase position. */
@@ -25,14 +25,7 @@ function average(results: ScoredResult[]): number {
  */
 function groupMin(groups: readonly (readonly [number, number])[], results: ScoredResult[]): number {
   if (groups.length === 0) throw new ScoreError('Subtask scoring is on, but this problem has no subtasks');
-  let total = 0;
-  let first = 0;
-  for (const [groupScore, size] of groups) {
-    const members = results.filter((r) => r.ordinal >= first && r.ordinal < first + size);
-    if (members.length > 0) total += groupScore * Math.min(...members.map((r) => r.score));
-    first += size;
-  }
-  return total;
+  return subtaskBreakdown(groups, results).reduce((total, row) => total + row.earned, 0);
 }
 
 export function computeScore(
