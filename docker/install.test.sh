@@ -1,0 +1,351 @@
+#!/bin/sh
+# Tests docker/install.sh, the installer's helpers, and prod.sh --env-only.
+#   sh docker/install.test.sh
+# Names read "subject: scenario, result". Fake commands on PATH record their
+# arguments in $calls; the bundle under test is the real release bundle.
+set -eu
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+failed=0
+
+pass() { echo "ok   $1"; }
+fail() { echo "FAIL $1"; cat "$tmp/out"; failed=1; }
+ok() { # ok <name> <command…>: the command succeeds
+  name=$1; shift
+  if "$@" > "$tmp/out" 2>&1; then pass "$name"; else fail "$name"; fi
+}
+exits() { # exits <name> <status> <command…>: exactly this status
+  name=$1 want=$2 got=0; shift 2
+  "$@" > "$tmp/out" 2>&1 || got=$?
+  if [ "$got" = "$want" ]; then pass "$name"; else fail "$name (status $got)"; fi
+}
+refused() { # refused <name> <message> <command…>: fails, and says why
+  name=$1 message=$2; shift 2
+  if ! "$@" > "$tmp/out" 2>&1 && grep -qF -- "$message" "$tmp/out"; then pass "$name"; else fail "$name"; fi
+}
+refused_and() { # refused_and <name> <message> <check> <command…>: fails, says why, and passes <check>
+  name=$1 message=$2 check=$3; shift 3
+  if ! "$@" > "$tmp/out" 2>&1 && grep -qF -- "$message" "$tmp/out" && "$check"; then pass "$name"; else fail "$name"; fi
+}
+
+# ---------------------------------------------------------- the script and bundle
+bundle=$tmp/dist/yato-v1.2.3.tar.gz
+sh docker/release.sh bundle 1.2.3 "$tmp/dist" > /dev/null
+sed 's/@VERSION@/1.2.3/' docker/install.sh > "$tmp/install.sh"
+load_installer() { sed '$d' "$tmp/install.sh" > "$tmp/lib.sh"; }
+
+# ------------------------------------------------------------------ fake commands
+mkdir -p "$tmp/bin"
+cat > "$tmp/bin/id" <<'STUB'
+#!/bin/sh
+[ "$1" = -u ] && { echo 1000; exit 0; }
+echo 1000
+STUB
+cat > "$tmp/bin/uname" <<'STUB'
+#!/bin/sh
+if [ -f "$CASE/arch" ]; then cat "$CASE/arch"; else echo x86_64; fi
+STUB
+cat > "$tmp/bin/sudo" <<'STUB'
+#!/bin/sh
+# Logs what it was asked to do. Writes under /etc stay in the case directory,
+# so the tests never touch the machine; everything else runs for real.
+echo "sudo $*" >> "$CALLS"
+case "$1" in
+  tee|chmod)
+    case " $* " in *" /etc/"*)
+      if [ "$1" = tee ]; then cat >> "$CASE/etc-tee"; fi
+      exit 0
+    esac ;;
+  install|mkdir)
+    case " $* " in *" /etc/"*) exit 0 ;; esac ;;
+esac
+exec "$@"
+STUB
+cat > "$tmp/bin/docker" <<'STUB'
+#!/bin/sh
+echo "docker $*" >> "$CALLS"
+[ ! -f "$CASE/no-docker" ] || [ -f "$CASE/docker-installed" ] || exit 127
+if [ -f "$CASE/no-compose" ] && [ "$1 $2" = "compose version" ]; then exit 1; fi
+case "$1 $2" in
+  "volume ls") [ -z "${DOCKER_FAILS:-}" ] || exit 1; echo "${VOLUME:-}" ;;
+  "image inspect") echo "YATO_VERSION=${STAMP:-}" ;;
+esac
+STUB
+cat > "$tmp/bin/apt-get" <<'STUB'
+#!/bin/sh
+echo "apt-get $*" >> "$CALLS"
+case "$*" in *docker-ce*) : > "$CASE/docker-installed" ;; esac
+STUB
+cat > "$tmp/bin/git" <<'STUB'
+#!/bin/sh
+exit 1
+STUB
+cat > "$tmp/bin/sysctl" <<'STUB'
+#!/bin/sh
+echo "sysctl $*" >> "$CALLS"
+STUB
+cat > "$tmp/bin/ufw" <<'STUB'
+#!/bin/sh
+echo "ufw $*" >> "$CALLS"
+if [ "$1" = status ]; then
+  if [ -f "$CASE/ufw-active" ]; then echo "Status: active"; else echo "Status: inactive"; fi
+fi
+STUB
+cat > "$tmp/bin/systemctl" <<'STUB'
+#!/bin/sh
+echo "systemctl $*" >> "$CALLS"
+STUB
+cat > "$tmp/bin/sleep" <<'STUB'
+#!/bin/sh
+echo "sleep $*" >> "$CALLS"
+STUB
+cat > "$tmp/bin/ip" <<'STUB'
+#!/bin/sh
+echo "ip $*" >> "$CALLS"
+case "$*" in
+  "-6 "*)
+    [ -f "$CASE/ip6" ] && cat "$CASE/ip6" ;;
+  "route get "*)
+    echo "1.1.1.1 via 192.168.1.1 dev eth0 src 192.168.10.5 uid 0" ;;
+  "-o addr"*|-o\ addr*)
+    if [ -f "$CASE/ipaddr" ]; then cat "$CASE/ipaddr"; else
+      echo "1: lo    inet 127.0.0.1/8 scope host lo"
+      echo "2: eth0    inet 192.168.10.5/24 brd 192.168.10.255 scope global eth0"
+    fi ;;
+esac
+STUB
+cat > "$tmp/bin/curl" <<'STUB'
+#!/bin/sh
+echo "curl $*" >> "$CALLS"
+[ -f "$CASE/curl-fails" ] && exit 22
+url=
+while [ $# -gt 0 ]; do
+  case $1 in
+    -o|-H) shift 2 ;;
+    -*) shift ;;
+    *) url=$1; shift ;;
+  esac
+done
+case "$url" in
+  *"$YATO_MYIP"*) echo 203.0.113.7 ;;
+  *"$YATO_DOH"*)
+    q=${url#*\?}
+    name=$(printf '%s' "$q" | sed -n 's/^name=\([^&]*\).*/\1/p')
+    type=$(printf '%s' "$q" | sed -n 's/.*&type=\([^&]*\).*/\1/p')
+    f="$CASE/doh/$name.$type.json"
+    qf="$CASE/doh/$name.$type.queue"
+    if [ -f "$f" ]; then cat "$f"
+    elif [ -f "$qf" ]; then head -n 1 "$qf"; sed -i '1d' "$qf"
+    else printf '{"Status":0}' ; fi ;;
+  *) printf 'fake-answer' ;;
+esac
+STUB
+chmod +x "$tmp/bin"/*
+
+# ------------------------------------------------------------------ test setup
+os_release() { # os_release <dir> <id> <version> <codename> [arch]
+  d=$1
+  mkdir -p "$d"
+  printf 'ID=%s\nVERSION_ID="%s"\nVERSION_CODENAME=%s\n' "$2" "$3" "$4" > "$d/os-release"
+}
+
+new_case() { # new_case <name>: a fresh install directory and fixtures
+  c=$tmp/cases/$1
+  rm -rf "$c"
+  mkdir -p "$c/doh" "$c/sysctl" "$c/systemd"
+  : > "$c/calls"
+  os_release "$c" ubuntu 24.04 noble
+}
+
+run_at() { # run_at <case dir> <installer arguments…>
+  d=$1; shift
+  [ -f "$d/tty" ] && tty=$d/tty || tty=/nonexistent
+  env CALLS="$d/calls" CASE="$d" \
+    YATO_OS_RELEASE="$d/os-release" \
+    YATO_SYSCTL_DIR="$d/sysctl" YATO_SYSTEMD_DIR="$d/systemd" \
+    YATO_RELEASES="https://releases.test/download" \
+    YATO_DOH="https://doh.test/dns-query" YATO_MYIP="https://ip.test" \
+    YATO_TTY="$tty" PATH="$tmp/bin:/usr/bin:/bin" \
+    sh "$tmp/install.sh" "$@"
+}
+
+install() { run_at "$c" --dir "$c/opt" --bundle "$bundle" "$@"; }
+quiet() { install --yes --site-name Test --access lan --tls internal "$@"; }
+
+# ---------------------------------------------------------------- supported systems
+system_passes() {
+  for spec in "ubuntu 22.04 jammy" "ubuntu 24.04 noble" "ubuntu 26.04 resolute" \
+              "debian 12 bookworm" "debian 13 trixie"; do
+    # shellcheck disable=SC2086
+    set -- $spec
+    new_case "os-$1-$2"
+    os_release "$c" "$1" "$2" "$3"
+    quiet || return 1
+  done
+}
+
+fedora_refused() {
+  new_case fedora
+  os_release "$c" fedora 41 ""
+  quiet
+}
+
+aarch64_refused() {
+  new_case aarch64
+  load_installer
+  YATO_OS_RELEASE="$c/os-release"
+  export YATO_OS_RELEASE
+  (
+    . "$tmp/lib.sh"
+    machine() { echo aarch64; }
+    check_system
+  )
+}
+
+privilege_refused() {
+  new_case privilege
+  mkdir -p "$c/min"
+  printf '#!/bin/sh\necho 1000\n' > "$c/min/id"
+  chmod +x "$c/min/id"
+  env PATH="$c/min" /bin/sh "$tmp/install.sh" --dir "$c/opt" --bundle "$bundle" \
+    --yes --site-name Test --access lan --tls internal
+}
+
+ok "system: Ubuntu 22.04, 24.04, 26.04 and Debian 12, 13 pass" system_passes
+refused "system: Fedora 41, lists the supported systems" "supported: Ubuntu 22.04" fedora_refused
+refused "system: aarch64, says x86_64" "on aarch64" aarch64_refused
+refused "privileges: a user without sudo, says how" "run it as root or install sudo" privilege_refused
+
+# ------------------------------------------------------------------------- kernel
+kernel_written() {
+  new_case kernel
+  quiet
+  [ "$(cat "$c/sysctl/99-yato.conf")" = 'kernel.apparmor_restrict_unprivileged_userns = 0' ] &&
+    grep -q 'sysctl --system' "$c/calls"
+}
+
+kernel_untouched() {
+  for spec in "ubuntu 22.04 jammy" "debian 12 bookworm"; do
+    # shellcheck disable=SC2086
+    set -- $spec
+    new_case "kernel-$1-$2"
+    os_release "$c" "$1" "$2" "$3"
+    quiet || return 1
+    [ ! -e "$c/sysctl/99-yato.conf" ] || return 1
+    ! grep -q 'sysctl --system' "$c/calls" || return 1
+  done
+}
+
+ok "kernel: Ubuntu 24.04, writes the setting" kernel_written
+ok "kernel: Ubuntu 22.04 and Debian 12, write nothing" kernel_untouched
+
+# ------------------------------------------------------------------------- docker
+docker_installed() {
+  new_case docker-install
+  : > "$c/no-docker"
+  quiet
+}
+
+docker_from_repo() {
+  docker_installed &&
+    grep -q '/etc/apt/keyrings/docker.asc' "$c/calls" &&
+    grep -q 'https://download.docker.com/linux/ubuntu noble stable' "$c/etc-tee" &&
+    grep -q 'apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin' "$c/calls"
+}
+
+compose_missing_refused() {
+  new_case compose-missing
+  : > "$c/no-compose"
+  quiet
+}
+
+ok "docker: missing, installs from Docker's repository" docker_from_repo
+refused "docker: without Compose, names the plugin" "docker-compose-plugin" compose_missing_refused
+
+# ----------------------------------------------------------------------- download
+download_refused() {
+  new_case download
+  : > "$c/curl-fails"
+  run_at "$c" --dir "$c/opt" --yes --site-name Test --access lan --tls internal
+}
+
+download_touches_nothing() { [ ! -e "$c/opt" ]; }
+
+refused_and "download: fails, touches nothing" "cannot download" download_touches_nothing download_refused
+
+# ------------------------------------------------------------------------ prompts
+no_terminal_refused() {
+  new_case no-terminal
+  run_at "$c" --dir "$c/opt" --bundle "$bundle" --access lan --tls internal
+}
+
+yes_takes_defaults() {
+  new_case yes-defaults
+  install --yes --access lan --tls internal &&
+    grep -qx 'SITE_NAME="YATO Judge"' "$c/opt/yato/.env.production"
+}
+
+refused "prompts: no terminal, names the flag" "pass --site-name" no_terminal_refused
+ok "prompts: --yes, takes the defaults" yes_takes_defaults
+
+# ------------------------------------------------------------------------ set_env
+odd_site_name() {
+  load_installer
+  printf 'services:\n  web:\n    image: busybox\n' > "$tmp/base.yaml"
+  (
+    . "$tmp/lib.sh"
+    sudo=
+    env_file=$tmp/odd.env
+    rm -f "$env_file"
+    printf 'POSTGRES_PASSWORD=t\n' > "$env_file"
+    set_env SITE_NAME '北一女 "Judge" $1 it'"'"'s # \x'
+  ) &&
+    docker compose -f "$tmp/base.yaml" --env-file "$tmp/odd.env" config --environment |
+      grep -qxF 'SITE_NAME=北一女 "Judge" $1 it'"'"'s # \x'
+}
+
+secrets_untouched() {
+  load_installer
+  printf '%s\n' POSTGRES_PASSWORD=a RABBITMQ_PASSWORD=b SESSION_SECRET=c \
+    PROXY_SECRET=d JUDGE_TOKEN=e > "$tmp/secret.env"
+  sed -n '/^POSTGRES_PASSWORD=\|^RABBITMQ_PASSWORD=\|^SESSION_SECRET=\|^PROXY_SECRET=\|^JUDGE_TOKEN=/p' \
+    "$tmp/secret.env" > "$tmp/secret.before"
+  (
+    . "$tmp/lib.sh"
+    sudo=
+    env_file=$tmp/secret.env
+    set_env SITE_NAME x
+    set_env YATO_ACCESS lan
+    unset_env SESSION_SECRET
+  ) || return 1
+  sed -n '/^POSTGRES_PASSWORD=\|^RABBITMQ_PASSWORD=\|^SESSION_SECRET=\|^PROXY_SECRET=\|^JUDGE_TOKEN=/p' \
+    "$tmp/secret.env" | grep -v '^SESSION_SECRET=' > "$tmp/secret.after"
+  grep -v '^SESSION_SECRET=' "$tmp/secret.before" | diff - "$tmp/secret.after"
+}
+
+ok "set_env: an odd site name, reaches Compose exactly" odd_site_name
+ok "set_env: leaves the secrets alone" secrets_untouched
+
+# ------------------------------------------------------------------ prod.sh --env-only
+prod_env_only() {
+  new_case env-only
+  env CALLS="$c/calls" CASE="$c" ENV_FILE="$c/env" PATH="$tmp/bin:/usr/bin:/bin" \
+    sh docker/prod.sh --env-only &&
+    [ -s "$c/env" ] && grep -q 'docker volume ls' "$c/calls" && ! grep -q 'compose' "$c/calls"
+}
+
+ok "prod.sh: --env-only, writes the file and starts nothing" prod_env_only
+
+# ------------------------------------------------------------------- half the script
+half_runs_nothing() {
+  new_case half
+  half=$(( $(wc -l < docker/install.sh) / 2 ))
+  head -n "$half" docker/install.sh |
+    env CALLS="$c/calls" CASE="$c" PATH="$tmp/bin:/usr/bin:/bin" sh > /dev/null 2>&1 || true
+  [ ! -s "$c/calls" ]
+}
+
+ok "load: half the script, runs nothing" half_runs_nothing
+
+exit "$failed"

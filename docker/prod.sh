@@ -75,6 +75,10 @@ elif ! grep -q '^PROXY_SECRET=' "$env_file"; then
   echo "Added PROXY_SECRET to $env_file."
 fi
 
+# The installer needs the secrets before it asks anything, and it starts the
+# stack itself only after writing its answers.
+case " $* " in *" --env-only "*) exit 0 ;; esac
+
 # The footer shows the version and commit: a commit tagged vX.Y.Z is that
 # release, anything else (master) is 0.0.0.
 tag=$(git describe --tags --exact-match 2>/dev/null || true)
