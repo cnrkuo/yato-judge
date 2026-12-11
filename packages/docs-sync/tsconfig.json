@@ -4,7 +4,6 @@
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,
-    "lib": ["ES2023"],
     "types": ["node"]
   },
   "include": ["src"]
