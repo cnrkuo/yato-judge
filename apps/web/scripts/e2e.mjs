@@ -187,19 +187,19 @@ async function checkLanguages(page, browser) {
   const choose = async (locale) => {
     await page.goto(`${BASE_URL}/settings`);
     await page.selectOption('[name=locale]', locale);
-    await Promise.all([page.waitForNavigation(), page.click('button:has-text("Save preferences")')]);
+    // By its form, not its label: the page is in Traditional Chinese while this runs.
+    await Promise.all([page.waitForNavigation(), page.click('form:has(select[name=locale]) button')]);
   };
 
   await choose('zh-TW');
   check((await page.getAttribute('html', 'lang')) === 'zh-TW', 'the chosen language renders after the reload');
-  // zh-TW.json has no translations yet, so the words stay English.
-  check(((await page.textContent('main')) ?? '').includes('Preferences'), 'an untranslated message stays English');
+  check(((await page.textContent('main')) ?? '').includes('偏好設定'), 'a translated message renders in Chinese');
 
   await choose('auto');
   check((await page.getAttribute('html', 'lang')) === 'en', 'Automatic follows the English browser');
 
   await choose('zh-TW');
-  await page.click('button:has-text("Log out")');
+  await page.click('form[action="/logout"] button');
   await page.waitForURL(`${BASE_URL}/`);
   // The action's data response carries the cookies; wait until it has landed.
   await page.waitForFunction(() => !document.cookie.includes('yato_locale'));
@@ -236,7 +236,7 @@ async function checkTheme(page, browser) {
   const choose = async (theme) => {
     await page.goto(`${BASE_URL}/settings`);
     await page.selectOption('[name=theme]', theme);
-    await Promise.all([page.waitForNavigation(), page.click('button:has-text("Save preferences")')]);
+    await Promise.all([page.waitForNavigation(), page.click('form:has(select[name=theme]) button')]);
   };
 
   await page.emulateMedia({ colorScheme: 'dark' });
