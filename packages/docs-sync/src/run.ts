@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { readdir, readFile, writeFile } from 'node:fs/promises';
-import { join, sep } from 'node:path';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join, sep } from 'node:path';
 import { promisify } from 'node:util';
 import type { Type } from 'arktype';
 import { budget, type Change, collectChanges } from './changes.ts';
@@ -202,6 +202,7 @@ export async function run(options: RunOptions): Promise<RunResult> {
 
       if (review.approved) {
         if (candidate !== before) {
+          await mkdir(dirname(file), { recursive: true });
           await writeFile(file, candidate);
           changedFiles.push(page.path);
         }

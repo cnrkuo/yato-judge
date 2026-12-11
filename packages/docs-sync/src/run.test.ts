@@ -104,6 +104,20 @@ describe('run', () => {
     expect(readFileSync(join(cwd, 'docs', 'diving-deeper', 'new-topic.md'), 'utf8')).toBe('# New topic\n');
   });
 
+  it('creates the folder of a new page that starts a new section', async () => {
+    const { cwd, head } = makeRepo();
+    const { ask } = scriptedAsk({
+      Triage: { pages: [{ path: 'docs/new-section/topic.md', reason: 'A new area.', new: true }] },
+      Revision: { content: '# Topic\n', summary: 'Added the page.' },
+      Review: { approved: true, problems: [] },
+    });
+
+    const result = await run({ cwd, to: head, today: '2027-01-04', ask });
+
+    expect(readFileSync(join(cwd, 'docs', 'new-section', 'topic.md'), 'utf8')).toBe('# Topic\n');
+    expect(result.changedFiles).toContain('docs/new-section/topic.md');
+  });
+
   it('drops a page rejected twice and lists the problems', async () => {
     const { cwd, head } = makeRepo();
     const { ask, requests } = scriptedAsk({
