@@ -6,7 +6,12 @@ export default defineConfig({
     projects: ['apps/*', 'packages/*'],
     coverage: {
       provider: 'v8',
-      include: ['apps/api/src/**/*.ts', 'apps/web/app/**/*.{ts,tsx}', 'packages/contract/src/**/*.ts'],
+      include: [
+        'apps/api/src/**/*.ts',
+        'apps/web/app/**/*.{ts,tsx}',
+        'packages/contract/src/**/*.ts',
+        'packages/docs-sync/src/**/*.ts',
+      ],
       exclude: ['**/*.test.{ts,tsx}', 'apps/api/src/testing/**', 'apps/web/app/testing/**'],
       reporter: ['text-summary', 'html', 'lcov'],
       reportsDirectory: 'coverage/node',
