@@ -1,4 +1,13 @@
-import { AccessLevel, ContestProblemState, LANGUAGES, Language, TeamState, UserLevel, Verdict } from '@yato/contract';
+import {
+  AccessLevel,
+  ContestProblemState,
+  LANGUAGES,
+  Language,
+  ScoreMode,
+  TeamState,
+  UserLevel,
+  Verdict,
+} from '@yato/contract';
 import { describe, expect, it, vi } from 'vitest';
 import {
   ForbiddenError,
@@ -51,7 +60,12 @@ const contestEnd = new Date('2026-12-01T05:00:00Z');
  * the running contests a submission would count for.
  */
 function service(
-  problem: { contentAccess: number; codeviewAccess: number },
+  problem: {
+    contentAccess: number;
+    codeviewAccess: number;
+    scoreMode?: ScoreMode;
+    scoreGroups?: [number, number][];
+  },
   canSubmit = true,
   readable = problem.contentAccess === AccessLevel.OPEN,
   languages: readonly Language[] = LANGUAGES,
@@ -103,7 +117,12 @@ function service(
         return { rows: [summary], total: 1 };
       },
     }),
-    fake<ProblemRepository>({ findById: async () => ({ problem, owner }) }),
+    fake<ProblemRepository>({
+      findById: async () => ({
+        problem: { scoreMode: ScoreMode.AVERAGE, scoreGroups: [], ...problem },
+        owner,
+      }),
+    }),
     fake<ProblemService>({
       access: async () => {
         if (!readable) throw new ForbiddenError('You may not view this problem');
@@ -386,6 +405,24 @@ describe('SubmissionService.get', () => {
     const contestOnly = { contentAccess: AccessLevel.HIDDEN, codeviewAccess: AccessLevel.HIDDEN };
     const seen = await service(contestOnly, true, true).submissions.get(stranger, 5);
     expect(seen).toMatchObject({ verdict: summary.verdict, code: null, compileMessage: '' });
+  });
+
+  it("carries the problem's subtasks, so the page can show them", async () => {
+    const scoreGroups: [number, number][] = [
+      [40, 1],
+      [60, 2],
+    ];
+    const subtaskScored = { ...publicCode, scoreMode: ScoreMode.GROUP_MIN, scoreGroups };
+    expect(await service(subtaskScored).submissions.get(user, 5)).toMatchObject({ scoreGroups });
+  });
+
+  it('carries no subtasks for a problem scored per testcase', async () => {
+    const averageScored = {
+      ...publicCode,
+      scoreMode: ScoreMode.AVERAGE,
+      scoreGroups: [[100, 5]] as [number, number][],
+    };
+    expect(await service(averageScored).submissions.get(user, 5)).toMatchObject({ scoreGroups: null });
   });
 });
 

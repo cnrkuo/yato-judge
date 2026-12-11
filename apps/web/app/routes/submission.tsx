@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { VERDICT_LABEL, Verdict } from '@yato/contract';
+import { type SubtaskRow, subtaskBreakdown, subtaskOf, VERDICT_LABEL, Verdict } from '@yato/contract';
 import { useEffect, useState } from 'react';
 import { Form, Link } from 'react-router';
 import { ContestNav, inContest } from '~/components/contest-nav';
@@ -61,6 +61,9 @@ export const meta: Route.MetaFunction = ({ loaderData }) => [{ title: `Submissio
 
 const isPending = (verdict: Verdict) => verdict === Verdict.Q || verdict === Verdict.JUDGING;
 
+/** Scores are shown rounded to 2 decimals; the stored ones are fractions of a point. */
+const round = (value: number) => Math.round(value * 100) / 100;
+
 type Submission = Awaited<ReturnType<typeof api.submission.get>>;
 type Result = Submission['results'][number];
 
@@ -116,11 +119,51 @@ function useLiveRun(id: number, pending: boolean, onSnapshot: (submission: Submi
   return { run: pending ? run : null, connected };
 }
 
+/** The subtask a testcase is scored by; nothing for testcases outside every group. */
+const subtaskColumn = (groups: readonly (readonly [number, number])[]): Column<Result> => ({
+  id: 'subtask',
+  header: 'Subtask',
+  cell: (r) => {
+    const index = subtaskOf(groups, r.ordinal);
+    return index === null ? <Muted>Not scored</Muted> : index;
+  },
+});
+
+/** One row per subtask: its testcases, its verdict and the points it earned. */
+const subtaskColumns = (pending: boolean): Column<SubtaskRow>[] => [
+  { id: 'index', header: '#', cell: (r) => r.index },
+  {
+    id: 'testcases',
+    header: 'Testcases',
+    cell: (r) => (r.count === 1 ? `${r.first + 1}` : `${r.first + 1}–${r.first + r.count}`),
+  },
+  {
+    id: 'verdict',
+    header: 'Verdict',
+    cell: (r) =>
+      r.verdict === null ? (
+        <Muted>{pending ? 'Waiting' : 'No results'}</Muted>
+      ) : (
+        <VerdictBadge verdict={r.verdict as Verdict} long />
+      ),
+  },
+  {
+    id: 'points',
+    header: 'Points',
+    align: 'right',
+    cell: (r) => (pending && r.done < r.count ? '—' : `${round(r.earned)} / ${r.points}`),
+  },
+];
+
 /**
  * `testcaseBase`: where testcases of the problem are inspected, for those
  * who may; their numbers then link to the data each one was judged on.
+ * `groups`: the problem's subtasks, when it is scored by them.
  */
-const resultColumns = (testcaseBase: string | null): Column<Result>[] => [
+const resultColumns = (
+  testcaseBase: string | null,
+  groups: readonly (readonly [number, number])[] | null,
+): Column<Result>[] => [
   {
     id: 'n',
     header: '#',
@@ -133,6 +176,7 @@ const resultColumns = (testcaseBase: string | null): Column<Result>[] => [
         r.ordinal + 1
       ),
   },
+  ...(groups === null ? [] : [subtaskColumn(groups)]),
   {
     id: 'verdict',
     header: 'Verdict',
@@ -168,6 +212,9 @@ export default function Submission({ loaderData, actionData }: Route.ComponentPr
   const pending = isPending(submission.verdict);
   // While a run is in progress, the finished testcases; afterwards the stored ones.
   const results = run?.results ?? submission.results;
+  // The problem's current subtasks measured against these results; null when
+  // it is scored per testcase.
+  const subtasks = submission.scoreGroups ? subtaskBreakdown(submission.scoreGroups, results) : null;
 
   const tabs = [
     ...(submission.compileMessage
@@ -183,6 +230,17 @@ export default function Submission({ loaderData, actionData }: Route.ComponentPr
           },
         ]
       : []),
+    ...(subtasks && results.length > 0
+      ? [
+          {
+            id: 'subtasks',
+            label: `Subtasks (${subtasks.length})`,
+            content: (
+              <DataTable data={subtasks} columns={subtaskColumns(pending)} rowKey={(r) => r.index} empty={null} />
+            ),
+          },
+        ]
+      : []),
     ...(results.length > 0
       ? [
           {
@@ -193,6 +251,7 @@ export default function Submission({ loaderData, actionData }: Route.ComponentPr
                 data={results}
                 columns={resultColumns(
                   submission.canInspectTestdata ? `/problems/${submission.problem.id}/testcases` : null,
+                  submission.scoreGroups,
                 )}
                 rowKey={(r) => r.testcaseId}
                 empty={null}
@@ -247,7 +306,7 @@ export default function Submission({ loaderData, actionData }: Route.ComponentPr
           <Stats
             items={[
               ['Verdict', <VerdictBadge key="v" verdict={submission.verdict} long />],
-              ['Score', Math.round(submission.score * 100) / 100],
+              ['Score', round(submission.score)],
               ['Total time', `${submission.timeMs} ms`],
               ['Peak memory', `${submission.memoryKb} KB`],
               ['Language', languageName(submission.language)],
@@ -271,6 +330,12 @@ export default function Submission({ loaderData, actionData }: Route.ComponentPr
             <p className={css.preWrap}>{submission.comment}</p>
           </Card>
         )}
+
+        {!pending &&
+          subtasks &&
+          Math.abs(subtasks.reduce((total, row) => total + row.earned, 0) - submission.score) > 0.005 && (
+            <Callout>These subtasks changed after this submission was judged; rejudge it to score it by them.</Callout>
+          )}
 
         <Card flush>
           {/* Remount when the set of tabs changes so the first one is selected. */}

@@ -456,6 +456,11 @@ export const SubmissionSchema = SubmissionSummarySchema.merge({
   comment: 'string',
   results: TestResultSchema.array(),
   judgedAt: TimestampSchema.or('null'),
+  /**
+   * The problem's current subtasks, `[[points, testcases], ...]`, while it is
+   * scored by them; `null` when it is scored per testcase.
+   */
+  scoreGroups: ScoreGroupsSchema.or('null'),
   canRejudge: 'boolean',
   /** Whether the viewer may read the problem's testdata, so results can link to their testcases. */
   canInspectTestdata: 'boolean',
