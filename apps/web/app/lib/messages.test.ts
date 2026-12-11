@@ -40,8 +40,12 @@ describe('message catalogues', () => {
     expect([...settings.locales].sort()).toEqual([...LOCALES].sort());
   });
 
-  it('holds no Chinese yet: the owner translates, and every message shows in English until then', () => {
-    expect(Object.keys(JSON.parse(raw('zh-TW')))).toEqual(['$schema']);
+  it('translates every English message into zh-TW', () => {
+    const translated = catalogue('zh-TW');
+    const missing = Object.keys(catalogue(settings.baseLocale)).filter(
+      (key) => !key.startsWith('$') && !(key in translated),
+    );
+    expect(missing).toEqual([]);
   });
 
   it('uses every English message, so translators translate nothing dead', () => {
