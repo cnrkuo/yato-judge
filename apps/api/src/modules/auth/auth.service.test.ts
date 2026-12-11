@@ -175,6 +175,14 @@ describe('AuthService.register at the same moment as another', () => {
 });
 
 describe('AuthService.login', () => {
+  it('marks a wrong password for the web to translate', async () => {
+    const hash = await hashPassword('right');
+    const failure = await service({ findByIdentifier: async () => stored(hash) })
+      .auth.login({ identifier: 'ann', password: 'wrong' }, HOME)
+      .catch((error: unknown) => error);
+    expect(failure).toMatchObject({ detail: { key: 'login_wrong_credentials', params: {} } });
+  });
+
   it('rejects unknown accounts and wrong passwords alike', async () => {
     const hash = await hashPassword('right');
     await expect(

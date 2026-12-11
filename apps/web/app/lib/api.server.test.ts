@@ -44,6 +44,33 @@ describe('submit', () => {
     expect(result).toEqual({ ok: false, error: 'This username is already taken' });
   });
 
+  it('translates an API error whose key and parameters it knows', async () => {
+    const result = await submit(request, async () => {
+      throw new ORPCError('TOO_MANY_REQUESTS', {
+        message: 'Too many login attempts; try again later.',
+        data: { key: 'login_too_many', params: { minutes: 3 } },
+      });
+    });
+    expect(result).toEqual({ ok: false, error: 'Too many login attempts; try again in 3 minutes.' });
+  });
+
+  it('shows the English message for a key it does not know, or parameters that do not fit', async () => {
+    const unknown = await submit(request, async () => {
+      throw new ORPCError('FORBIDDEN', {
+        message: 'A newer API said this',
+        data: { key: 'a_newer_key', params: {} },
+      });
+    });
+    expect(unknown).toEqual({ ok: false, error: 'A newer API said this' });
+    const wrong = await submit(request, async () => {
+      throw new ORPCError('TOO_MANY_REQUESTS', {
+        message: 'Too many login attempts; try again in 3 minutes.',
+        data: { key: 'login_too_many', params: { minutes: 'three' } },
+      });
+    });
+    expect(wrong).toEqual({ ok: false, error: 'Too many login attempts; try again in 3 minutes.' });
+  });
+
   it('joins validation issues into one sentence', async () => {
     const result = await submit(request, async () => {
       throw new ORPCError('BAD_REQUEST', {

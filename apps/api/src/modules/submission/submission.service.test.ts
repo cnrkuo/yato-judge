@@ -338,6 +338,18 @@ describe('submitIntervalSec', () => {
   });
 });
 
+describe('the submission cooldown error', () => {
+  it('carries the interval and the wait for the web to translate', async () => {
+    const { submissions, slot } = service({ contentAccess: AccessLevel.OPEN, codeviewAccess: AccessLevel.OPEN });
+    slot.last = new Date(Date.now() - 15_000);
+    const failure = await submissions
+      .create(user, { problemId: 1, language: Language.CPP, code: 'int main() {}' })
+      .catch((error: unknown) => error);
+    expect(failure).toMatchObject({ detail: { key: 'submit_too_soon', params: { interval: 60 } } });
+    expect((failure as { detail: { params: { wait: number } } }).detail.params.wait).toBeGreaterThan(0);
+  });
+});
+
 describe('tooSoonMessage', () => {
   const previous = new Date('2026-11-25T12:00:00Z');
   const later = (ms: number) => new Date(previous.getTime() + ms);

@@ -76,7 +76,7 @@ export class UserService {
     if (!user) throw new NotFoundError('User');
     const admitted = await this.limits.admitPasswordChange(from.address, actor.id);
     if (!(await verifyPassword(oldPassword, user.passwordHash)))
-      throw new ForbiddenError('The current password is wrong');
+      throw new ForbiddenError('The current password is wrong', { key: 'settings_wrong_password', params: {} });
     await this.limits.passwordChangeSucceeded(from.address, actor.id, admitted);
     const passwordHash = await hashPassword(newPassword);
     const saved = await this.users.updateAndEndSessions(

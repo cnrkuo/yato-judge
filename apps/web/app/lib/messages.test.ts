@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { LOCALES } from '@yato/contract';
+import { ERROR_PARAM_NAMES, ERROR_PARAMS, LOCALES } from '@yato/contract';
 import { describe, expect, it } from 'vitest';
-import { compareLocale, usages } from '../../scripts/i18n';
+import { compareLocale, placeholders, usages } from '../../scripts/i18n';
 
 /**
  * The message catalogues (messages/<locale>.json), as the owner translates
@@ -49,6 +49,15 @@ describe('message catalogues', () => {
       (key) => !key.startsWith('$') && !key.startsWith('error_') && usages(key, sources(appDir)).length === 0,
     );
     expect(unused).toEqual([]);
+  });
+
+  it("names every API error the web may translate, with that key's own parameters", () => {
+    const english = catalogue(settings.baseLocale);
+    for (const key of Object.keys(ERROR_PARAMS) as (keyof typeof ERROR_PARAMS)[]) {
+      const message = english[`error_${key}`];
+      expect(message, `error_${key} is missing`).toBeDefined();
+      expect(placeholders(message)).toEqual(ERROR_PARAM_NAMES[key]);
+    }
   });
 
   it('translates only English keys, and keeps every placeholder', () => {

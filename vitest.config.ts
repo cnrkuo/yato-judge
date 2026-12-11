@@ -12,7 +12,13 @@ export default defineConfig({
         'packages/contract/src/**/*.ts',
         'packages/docs-sync/src/**/*.ts',
       ],
-      exclude: ['**/*.test.{ts,tsx}', 'apps/api/src/testing/**', 'apps/web/app/testing/**'],
+      exclude: [
+        '**/*.test.{ts,tsx}',
+        'apps/api/src/testing/**',
+        'apps/web/app/testing/**',
+        // Paraglide writes this from the messages while building.
+        'apps/web/app/paraglide/**',
+      ],
       reporter: ['text-summary', 'html', 'lcov'],
       reportsDirectory: 'coverage/node',
       // Just below the coverage on 2026-12-11; raise them as tests are added.

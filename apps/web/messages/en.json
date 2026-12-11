@@ -715,5 +715,67 @@
   "admin_save_changes": "Save changes",
   "admin_clear_limits_body": "Clears this account's failed logins and wrong passwords. Limits on the address it logs in from, shared with everyone there, still apply.",
   "admin_clear_limits": "Clear rate limits",
-  "contest_icpc": "ICPC"
+  "contest_icpc": "ICPC",
+  "error_login_wrong_credentials": "Wrong e-mail, username or password",
+  "error_login_banned": "This account has been banned",
+  "error_login_wrong_computer": "This account can only be used from its assigned computer.",
+  "error_login_password_changed": "Your password has just been changed; log in with the new one",
+  "error_login_too_many": [
+    {
+      "declarations": ["input minutes", "local minutesPlural = minutes: plural"],
+      "selectors": ["minutesPlural"],
+      "match": {
+        "minutesPlural=one": "Too many login attempts; try again in {minutes} minute.",
+        "minutesPlural=other": "Too many login attempts; try again in {minutes} minutes."
+      }
+    }
+  ],
+  "error_too_many_attempts": [
+    {
+      "declarations": ["input minutes", "local minutesPlural = minutes: plural"],
+      "selectors": ["minutesPlural"],
+      "match": {
+        "minutesPlural=one": "Too many attempts; try again in {minutes} minute.",
+        "minutesPlural=other": "Too many attempts; try again in {minutes} minutes."
+      }
+    }
+  ],
+  "error_register_email_taken": "This email is already registered",
+  "error_register_username_taken": "This username is already registered",
+  "error_register_taken": "This e-mail or username is already registered",
+  "error_register_too_many": [
+    {
+      "declarations": ["input minutes", "local minutesPlural = minutes: plural"],
+      "selectors": ["minutesPlural"],
+      "match": {
+        "minutesPlural=one": "Too many accounts were registered from your network; try again in {minutes} minute.",
+        "minutesPlural=other": "Too many accounts were registered from your network; try again in {minutes} minutes."
+      }
+    }
+  ],
+  "error_settings_wrong_password": "The current password is wrong",
+  "error_submit_closed": "Submissions are closed for this problem",
+  "error_submit_language_not_allowed": "Your contest does not allow {language} for this problem; use {allowed}",
+  "error_submit_too_soon": [
+    {
+      "declarations": ["input interval", "input wait", "local waitPlural = wait: plural"],
+      "selectors": ["waitPlural"],
+      "match": {
+        "waitPlural=one": "You can submit once every {interval} seconds. Try again in {wait} second.",
+        "waitPlural=other": "You can submit once every {interval} seconds. Try again in {wait} seconds."
+      }
+    }
+  ],
+  "error_submission_forbidden": "You may not view this submission",
+  "error_submission_frozen": "This submission is hidden by a scoreboard freeze",
+  "error_contest_already_registered": "You have already registered for this contest",
+  "error_contest_ended": "This contest has ended",
+  "error_contest_wrong_password": "Wrong contest password",
+  "error_contest_registration_closed": "Registration is not open for this contest",
+  "error_contest_scoreboard_closed": "The scoreboard opens when the contest starts",
+  "error_problem_forbidden": "You may not view this problem",
+  "error_not_found_problem": "Problem not found",
+  "error_not_found_submission": "Submission not found",
+  "error_not_found_contest": "Contest not found",
+  "error_not_found_user": "User not found"
 }
