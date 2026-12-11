@@ -33,7 +33,9 @@
     "format": "biome format --write .",
     "lint:judge": "test -z \"$(gofmt -l judge)\" && go vet -C judge ./... && go run -C judge honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...",
     "format:judge": "gofmt -w judge",
-    "test:e2e": "pnpm --filter @yato/web test:e2e"
+    "test:e2e": "pnpm --filter @yato/web test:e2e",
+    "i18n:check": "pnpm --filter @yato/web i18n:check",
+    "i18n:todo": "pnpm --filter @yato/web i18n:todo"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",

@@ -9,6 +9,8 @@
     "start": "node ./build/server/index.js",
     "typecheck": "pnpm run i18n:compile && react-router typegen && tsc",
     "i18n:compile": "node scripts/compile-messages.ts",
+    "i18n:check": "node scripts/i18n.ts check",
+    "i18n:todo": "node scripts/i18n.ts todo",
     "test": "vitest run --passWithNoTests",
     "audit:contrast": "node scripts/audit-contrast.mjs",
     "test:e2e": "node scripts/e2e.mjs"
