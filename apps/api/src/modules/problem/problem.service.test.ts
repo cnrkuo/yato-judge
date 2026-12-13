@@ -287,6 +287,55 @@ describe('ProblemService.update', () => {
   });
 });
 
+describe('ProblemService.update interactor', () => {
+  const stored = (checker: string, interactive = false) => ({
+    ...problem(AccessLevel.HIDDEN, false),
+    checker,
+    interactive,
+    scoreMode: ScoreMode.AVERAGE,
+    subtasks: [],
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
+
+  const interactiveService = (found: object) => {
+    const patches: unknown[] = [];
+    const problems = fake<ProblemRepository>({
+      findById: async () => ({ problem: found, owner }),
+      countTestcases: async () => 0,
+      update: async (_id: number, patch: unknown) => void patches.push(patch),
+    });
+    return {
+      patches,
+      service: new ProblemService(
+        problems,
+        fake<SubmissionRepository>({}),
+        fake<ContestRepository>({ entriesFor: async () => [] }),
+      ),
+    };
+  };
+
+  it("refuses an interactive problem without its interactor's source", async () => {
+    const { service: problemService, patches } = interactiveService(stored(''));
+    await expect(problemService.update(admin, 7, { interactive: true })).rejects.toThrow(
+      "An interactive problem needs its interactor's source",
+    );
+    expect(patches).toEqual([]);
+  });
+
+  it('saves an interactive problem together with its interactor', async () => {
+    const { service: problemService, patches } = interactiveService(stored(''));
+    const patch = { interactive: true, checker: 'int main() {}' };
+    await problemService.update(admin, 7, patch);
+    expect(patches).toEqual([patch]);
+  });
+
+  it('returns whether a problem is interactive', async () => {
+    const { service: problemService } = interactiveService(stored('int main() {}', true));
+    expect(await problemService.get(admin, 7)).toMatchObject({ interactive: true });
+  });
+});
+
 describe('ProblemService PDF statement', () => {
   const stored = (statementPdf: string | null) => ({
     ...problem(AccessLevel.HIDDEN, false),

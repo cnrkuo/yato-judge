@@ -49,8 +49,8 @@ Attacker-controlled inputs include: submission code; testdata zips and
 attachment files and names; every Markdown surface (statements, nicknames,
 introductions, announcements, contest descriptions, board content);
 usernames and e-mail addresses; cookies and bearer tokens;
-`X-Forwarded-For`; multipart fields; checker source and bulk-import files
-(administrator-only, but parsed like any untrusted input).
+`X-Forwarded-For`; multipart fields; checker and interactor source and
+bulk-import files (administrator-only, but parsed like any untrusted input).
 
 Trust boundaries, with the code that enforces them:
 
@@ -65,7 +65,9 @@ Trust boundaries, with the code that enforces them:
    stored as a SHA-256 hash, on an internal-only network.
 4. Judge to submission: every run happens in a fresh nsjail jail with its
    own seccomp policy, memory cgroup, rlimits and uid
-   (`judge/internal/sandbox/`).
+   (`judge/internal/sandbox/`). An interactive testcase runs its interactor
+   in a second jail of its own; two pipes are the only connection, so
+   neither program sees the other's files or memory.
 5. Viewer levels: guest, user, administrator
    (`apps/api/src/common/actor.ts`); problem statements, source code,
    testdata and checker source each carry their own visibility rule.
@@ -76,6 +78,12 @@ Trust boundaries, with the code that enforces them:
   syscall whitelist, has no network, is bounded by rlimits and a memory
   cgroup, and sees a filesystem built from scratch. The judge refuses to
   start when its sandbox self-test fails (fail closed).
+- **An interactive testcase keeps both programs confined.** The interactor is
+  compiled like a checker and runs in a second jail with the build policy and
+  its own limits; the only data crossing between the two jails is pipe
+  bytes. A submission is handed only to a judge that announced the
+  `interactive` feature, so an older judge never runs an interactor as a
+  checker.
 - **Testdata and expected answers stay secret from contestants.** Preview,
   upload and file procedures are editor-only; testcase downloads are
   octet-stream with `no-store`; a Wrong Answer message names the position of

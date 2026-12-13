@@ -84,6 +84,9 @@ type Task struct {
 	Checker *CheckerSource `json:"checker"`
 	// StrictOutput says, without a checker, whether every space and line break must match.
 	StrictOutput bool `json:"strictOutput"`
+	// Interactive says the checker is an interactor, which talks to the program
+	// through its standard streams; the expected output is unused.
+	Interactive bool `json:"interactive"`
 }
 
 // TestResult is the outcome of one testcase.

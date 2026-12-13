@@ -117,6 +117,7 @@ export class ProblemService {
       scoreMode: problem.scoreMode as ScoreMode,
       subtasks: problem.subtasks,
       hasChecker: problem.checker !== '',
+      interactive: problem.interactive,
       strictOutput: problem.strictOutput,
       languages: [...languages],
       // Contestants could read the expected answers' logic out of it.
@@ -152,6 +153,9 @@ export class ProblemService {
     const subtasks = patch.subtasks ?? problem.subtasks;
     if (mode === ScoreMode.GROUP_MIN && subtasks.length === 0) {
       throw new BadRequestError('Subtask scoring needs at least one subtask');
+    }
+    if ((patch.interactive ?? problem.interactive) && (patch.checker ?? problem.checker) === '') {
+      throw new BadRequestError("An interactive problem needs its interactor's source");
     }
     await this.problems.update(id, patch);
   }

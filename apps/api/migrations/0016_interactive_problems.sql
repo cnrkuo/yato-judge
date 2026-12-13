@@ -1,0 +1,1 @@
+ALTER TABLE "problems" ADD COLUMN "interactive" boolean DEFAULT false NOT NULL;

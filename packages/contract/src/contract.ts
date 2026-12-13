@@ -174,14 +174,7 @@ const judge = {
    * polling; the API holds it 30 s at most). Without it, or with 0, the
    * answer is immediate.
    */
-  fetch: base
-    .input(
-      type({
-        'languages?': s.LanguageSchema.array().atMostLength(64),
-        'waitSec?': 'number.integer >= 0',
-      }),
-    )
-    .output(type({ task: s.JudgeTaskSchema.or('null') })),
+  fetch: base.input(s.JudgeFetchInputSchema).output(type({ task: s.JudgeTaskSchema.or('null') })),
   /** Raw bytes of one testcase file. */
   testdata: base.input(type({ testcaseId: 'number.integer', kind: "'input' | 'output'" })).output(s.FileSchema),
   /**

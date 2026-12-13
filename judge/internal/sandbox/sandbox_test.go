@@ -1,6 +1,7 @@
 package sandbox
 
 import (
+	"os"
 	"slices"
 	"strings"
 	"syscall"
@@ -37,6 +38,27 @@ func value(t *testing.T, args []string, flag string) string {
 		t.Fatalf("%s given %d times in %q", flag, len(found), args)
 	}
 	return found[0]
+}
+
+func TestOpenStreams_GivenFiles_AreUsedInsteadOfPaths(t *testing.T) {
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
+	spec := spec()
+	// Paths that cannot be opened: were they used, openStreams would fail.
+	spec.Stdin, spec.Stdout = "/nonexistent/stdin", "/nonexistent/stdout"
+	spec.StdinFile, spec.StdoutFile = r, w
+	files, err := openStreams(spec)
+	if err != nil {
+		defer r.Close()
+		t.Fatalf("openStreams: %v", err)
+	}
+	defer closeAll(files[:])
+	if files[0] != r || files[1] != w {
+		t.Errorf("files = %v, want the given %v and %v", files, r, w)
+	}
 }
 
 func TestArgs_Rlimits_AreDerivedFromTheLimits(t *testing.T) {

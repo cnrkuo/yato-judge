@@ -5,7 +5,8 @@ import { MessageBroker, Queue } from './message-broker.js';
 /**
  * Routing key that announces each queued task on the events exchange:
  * `judge.queued.<language>`, or `judge.queued` when the caller does not
- * have the language at hand (which wakes every waiting judge).
+ * have the language at hand (which wakes every waiting judge). The payload
+ * says whether the task is known to be interactive.
  */
 const QUEUED = 'judge.queued';
 
@@ -13,7 +14,14 @@ const QUEUED = 'judge.queued';
 interface Waiter {
   /** Languages the judge can run; unset when it runs any. */
   languages?: ReadonlySet<string>;
+  /** Whether the judge can run interactive problems. */
+  interactive: boolean;
   ring: () => void;
+}
+
+/** What an announcement says about its task, besides the language in its routing key. */
+interface Announcement {
+  interactive?: boolean;
 }
 
 /**
@@ -48,7 +56,9 @@ export class JudgeQueue implements OnModuleInit, BeforeApplicationShutdown {
   constructor(private readonly broker: MessageBroker) {}
 
   onModuleInit(): void {
-    this.broker.subscribe(`${QUEUED}.#`, (key) => this.ring(key.slice(QUEUED.length + 1) || undefined));
+    this.broker.subscribe(`${QUEUED}.#`, (key, payload) =>
+      this.ring(key.slice(QUEUED.length + 1) || undefined, (payload as Announcement | null)?.interactive === true),
+    );
   }
 
   /**
@@ -69,10 +79,13 @@ export class JudgeQueue implements OnModuleInit, BeforeApplicationShutdown {
   /**
    * Queues a submission for judging and wakes the judges waiting for one.
    * Pass the language when known: only judges that can run it are woken.
+   * Pass `interactive` when the task is known to be interactive: only judges
+   * that can run interactive problems are woken, so one that cannot never
+   * wakes itself by handing such a task back.
    */
-  async push(submissionId: number, language?: string): Promise<void> {
+  async push(submissionId: number, language?: string, { interactive = false } = {}): Promise<void> {
     await this.broker.publish(Queue.JUDGE, { submissionId } satisfies JudgeTaskMessage);
-    this.broker.announce(language ? `${QUEUED}.${language}` : QUEUED, {});
+    this.broker.announce(language ? `${QUEUED}.${language}` : QUEUED, { interactive } satisfies Announcement);
   }
 
   pull(): Promise<JudgeTaskMessage | undefined> {
@@ -85,15 +98,15 @@ export class JudgeQueue implements OnModuleInit, BeforeApplicationShutdown {
 
   /**
    * Starts listening for tasks a judge with `languages` could take (any task
-   * when it lists none). Call it before looking at the queue: a task queued
-   * in between then still rings.
+   * when it lists none), interactive ones only when it can run them. Call it
+   * before looking at the queue: a task queued in between then still rings.
    */
-  listen(languages?: readonly string[]): Doorbell {
+  listen(languages?: readonly string[], { interactive = false } = {}): Doorbell {
     let ring: () => void = () => undefined;
     const rung = new Promise<void>((resolve) => {
       ring = resolve;
     });
-    const waiter: Waiter = { languages: languages && new Set(languages), ring };
+    const waiter: Waiter = { languages: languages && new Set(languages), interactive, ring };
     if (this.closing) ring();
     else this.waiters.add(waiter);
     return {
@@ -115,8 +128,9 @@ export class JudgeQueue implements OnModuleInit, BeforeApplicationShutdown {
     };
   }
 
-  private ring(language: string | undefined): void {
+  private ring(language: string | undefined, interactive: boolean): void {
     for (const waiter of this.waiters) {
+      if (interactive && !waiter.interactive) continue;
       if (!language || !waiter.languages || waiter.languages.has(language)) waiter.ring();
     }
   }

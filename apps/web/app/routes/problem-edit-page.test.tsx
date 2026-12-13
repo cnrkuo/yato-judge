@@ -22,6 +22,7 @@ const problem = {
   scoreMode: ScoreMode.AVERAGE,
   subtasks: [],
   checker: '',
+  interactive: false,
   strictOutput: false,
   submitOpen: true,
 };
@@ -58,6 +59,27 @@ describe('problem editor page', () => {
     await open({ actionData: { section, ok: false, error: 'Refused' } });
     const card = screen.getByRole('button', { name: button }).closest('section');
     expect(screen.getAllByRole('alert').map((alert) => alert.closest('section'))).toEqual([card]);
+  });
+
+  it('turns the checker field into an interactor field when switched on', async () => {
+    await open();
+    expect(screen.getByRole('textbox', { name: 'Checker' })).toBeTruthy();
+    await userEvent.click(screen.getByRole('switch', { name: 'Interactive' }));
+    expect(screen.getByRole('textbox', { name: 'Interactor (C++ with testlib.h)' })).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: 'Checker' })).toBeNull();
+  });
+
+  it('saves whether the problem is interactive', async () => {
+    const { posted, action } = formRecorder();
+    await open({ action });
+    await userEvent.click(screen.getByRole('switch', { name: 'Interactive' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(posted[0]).toMatchObject({ intent: 'save', interactive: 'on' }));
+  });
+
+  it('keeps the interactor field on when the problem already is interactive', async () => {
+    await open({ problemOverrides: { interactive: true, checker: 'int main() {}' } });
+    expect(screen.getByRole('textbox', { name: 'Interactor (C++ with testlib.h)' })).toBeTruthy();
   });
 
   it('shows the tags as they will be stored once the field is left', async () => {
