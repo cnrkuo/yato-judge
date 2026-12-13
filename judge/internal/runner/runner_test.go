@@ -2,6 +2,7 @@ package runner_test
 
 import (
 	"context"
+	"embed"
 	"errors"
 	"fmt"
 	"os"
@@ -486,9 +487,15 @@ print(2, 2)
 	}
 }
 
+// sources are the interactive tests' programs. Embedded, because the judge
+// image runs this test binary as judge-selftest, far from the source tree.
+//
+//go:embed testdata/*.cpp
+var sources embed.FS
+
 func sourceFile(t *testing.T, name string) string {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join("testdata", name))
+	data, err := sources.ReadFile("testdata/" + name)
 	if err != nil {
 		t.Fatal(err)
 	}

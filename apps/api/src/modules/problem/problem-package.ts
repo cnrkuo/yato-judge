@@ -96,6 +96,11 @@ export function readProblemPackage(zip: Uint8Array, maxExtractedBytes: number): 
   const sourceFile = interactive ? 'interactor.cpp' : 'checker.cpp';
   const source = interactive ? interactorData : checkerData;
   const checker = source === undefined ? '' : decode(source);
+  // The settings update would refuse it too, but only after an import that
+  // creates a problem has already created it.
+  if (interactive && checker.trim() === '') {
+    throw new BadRequestError('interactor.cpp: the interactor is empty');
+  }
   if (checker.length > CODE_MAX_LENGTH) {
     throw new BadRequestError(
       `${sourceFile}: the ${interactive ? 'interactor' : 'checker'} is longer than ${CODE_MAX_LENGTH} characters`,

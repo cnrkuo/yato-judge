@@ -80,6 +80,7 @@ An import validates the whole package before writing anything, so a failed impor
 | `The package is too large when extracted` | The zip exceeds the extraction budget. |
 | `checker.cpp: the checker is longer than 100000 characters` | `checker.cpp` exceeds the checker limit. |
 | `A package has either checker.cpp or interactor.cpp, not both` | The package holds both kinds of source. |
+| `interactor.cpp: the interactor is empty` | `interactor.cpp` holds nothing but whitespace. |
 | `interactor.cpp: the interactor is longer than 100000 characters` | `interactor.cpp` exceeds the checker limit. |
 
 An invalid zip names the upload rather than a key: `The uploaded file is not a valid zip archive`.

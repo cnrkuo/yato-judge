@@ -17,15 +17,17 @@ Some problems cannot be checked after the fact: the submission has to talk to th
 **The first matching rule decides the testcase.**
 
 1. **Judge Error** when the interactor failed: testlib's FAIL (exit 3), any other exit status that is a Judge Error, a signal, or the interactor's own time or memory limit.
-2. **The submission's own verdict** when it ran out of time or memory, wrote too much output, or made a forbidden call: Time Limit Exceeded, Memory Limit Exceeded, Output Limit Exceeded or Restricted Function. A program that never flushes, so the two sides wait for each other, is Time Limit Exceeded.
+2. **The submission's own verdict** when it ran out of time or memory, or made a forbidden call: Time Limit Exceeded, Memory Limit Exceeded or Restricted Function. A program that never flushes, so the two sides wait for each other, is Time Limit Exceeded.
 3. **Runtime Error** when the submission crashed and the interactor either accepted or reported `unexpected eof` (exit 8). The crash came first.
 4. **Otherwise the interactor's outcome**: Accepted, Wrong Answer, Presentation Error, or partial points. A submission killed by SIGPIPE, or one whose write failed because the interactor had already quit, gets the interactor's verdict.
 
 **The two runs have separate limits.** The submission keeps the problem's time and memory limits and the usual wall limit of `2 × time + 1000 ms`. The interactor gets the checker's CPU and memory limits, with a wall limit one second past the submission's, so a deadlock always ends with the submission's limit.
 
+**The output limit does not apply.** The submission's output goes through a pipe to the interactor, never to a file, so it can't get Output Limit Exceeded. The pipe buffers at most 64 KiB, and the time limit bounds the rest. A submission that floods the interactor gets the interactor's verdict.
+
 **Interactive problems never compare expected output.** `strict_output` does not apply, and `.ans` files may be empty; only the interactor decides.
 
-**Packages name the source by file.** A `yato/1` package holding `interactor.cpp` imports as an interactive problem; one holding both `checker.cpp` and `interactor.cpp` is refused. The manifest has no key for it.
+**Packages name the source by file.** A `yato/1` package holding `interactor.cpp` imports as an interactive problem, and an empty `interactor.cpp` is refused; one holding both `checker.cpp` and `interactor.cpp` is refused. The manifest has no key for it.
 
 **An older judge never receives one.** Judges announce the `interactive` feature on every fetch, and the API hands an interactive submission only to a judge that announced it. A judge without the feature gets the submission back in the queue for a newer machine.
 

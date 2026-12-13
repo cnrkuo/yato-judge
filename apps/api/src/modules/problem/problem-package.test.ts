@@ -67,6 +67,16 @@ describe('problem packages', () => {
     expect(pkg).toMatchObject({ interactive: true, checker: 'int main() {}' });
   });
 
+  it('refuses an empty interactor.cpp while reading, before an import writes anything', () => {
+    const empty = archive({
+      'problem.yaml': stringify(manifest()),
+      'interactor.cpp': '\n',
+      'tests/1.in': '1',
+      'tests/1.ans': '',
+    });
+    expect(() => readProblemPackage(empty, 1e8)).toThrow('interactor.cpp: the interactor is empty');
+  });
+
   it('refuses a package with both checker.cpp and interactor.cpp', () => {
     const both = archive({
       'problem.yaml': stringify(manifest()),
