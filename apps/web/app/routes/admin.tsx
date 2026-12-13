@@ -268,12 +268,14 @@ function Judges({ actionData }: { actionData: ActionData }) {
     {
       id: 'seen',
       header: () => m.admin_column_last_seen(),
+      kind: 'numeric',
       cell: (j) => <Muted>{j.lastSeenAt ? <Time value={j.lastSeenAt} /> : m.admin_never()}</Muted>,
     },
     {
       id: 'actions',
       header: () => m.admin_column_actions(),
       align: 'right',
+      kind: 'text',
       cell: (j) => (
         <Cluster justify="end">
           {/* Each row has the same buttons: their names say which judge they act on. */}
@@ -308,7 +310,7 @@ function Judges({ actionData }: { actionData: ActionData }) {
           {actionData?.intent === 'judge' && <Notice result={actionData} />}
           {failure && <Notice result={{ ok: false, error: failure.message }} />}
           {token && (
-            <div className={`${css.notice} ${css.toneFill.primary}`}>
+            <div className={`${css.notice} ${css.toneFill.neutral}`}>
               <strong>{m.admin_token_warning()}</strong>
               <div>
                 <code className={css.preWrap}>{token}</code>
@@ -358,7 +360,7 @@ function Users() {
 
   const columns = useMemo<Column<AdminUser>[]>(
     () => [
-      { id: 'id', header: '#', fixed: true, sortValue: (u) => u.id, cell: (u) => <Muted>{u.id}</Muted> },
+      { id: 'id', header: '#', fixed: true, kind: 'id', sortValue: (u) => u.id, cell: (u) => u.id },
       {
         id: 'username',
         header: () => m.admin_column_username(),
@@ -382,6 +384,7 @@ function Users() {
       {
         id: 'joined',
         header: () => m.admin_column_joined(),
+        kind: 'numeric',
         sortValue: (u) => u.createdAt,
         cell: (u) => (
           <Muted>
@@ -417,6 +420,7 @@ function Users() {
         id: 'edit',
         header: () => m.admin_column_account(),
         align: 'right',
+        kind: 'text',
         cell: (u) =>
           u.id === me?.id || u.level < myLevel ? (
             <Link

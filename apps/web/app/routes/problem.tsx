@@ -74,7 +74,7 @@ export const meta: Route.MetaFunction = ({ loaderData }) => [
 type Stats = Route.ComponentProps['loaderData']['stats'];
 
 const subtaskColumns: Column<{ index: number; name: string; points: number; testcases: string[] }>[] = [
-  { id: 'n', header: '#', cell: (g) => g.index + 1 },
+  { id: 'n', header: '#', kind: 'numeric', cell: (g) => g.index + 1 },
   { id: 'name', header: () => m.problem_column_name(), cell: (g) => g.name },
   {
     id: 'testcases',

@@ -14,8 +14,8 @@
  * (a narrower select, a smaller type size) marks its utilities `!` to win.
  */
 
-/** `primary` is drawn as `info`: no tone is the links' blue. */
-export type Tone = 'neutral' | 'primary' | 'success' | 'danger' | 'warning' | 'info';
+/** A status colour; `neutral` is a hairline. */
+export type Tone = 'neutral' | 'success' | 'danger' | 'warning' | 'info';
 
 /** Kinds of verdict; each has its own colour (see `--oj-verdict-*` in app.css). */
 export type VerdictKind =
@@ -162,7 +162,6 @@ export const css = {
   /** Coloured text only — for values inside tables. */
   toneText: {
     neutral: 'font-semibold text-muted',
-    primary: 'font-semibold text-info',
     success: 'font-semibold text-success',
     danger: 'font-semibold text-danger',
     warning: 'font-semibold text-warning',
@@ -171,7 +170,6 @@ export const css = {
   /** Tinted block or table cell with matching text. */
   toneFill: {
     neutral: 'bg-raised text-body',
-    primary: 'bg-info-bg text-info',
     success: 'bg-success-bg text-success',
     danger: 'bg-danger-bg text-danger',
     warning: 'bg-warning-bg text-warning',
@@ -179,7 +177,6 @@ export const css = {
   } satisfies Record<Tone, string>,
   alert: {
     neutral: 'block border rounded-panel px-4 py-2 bg-raised text-body border-line',
-    primary: 'block border rounded-panel px-4 py-2 bg-info-bg text-info border-info-line',
     success: 'block border rounded-panel px-4 py-2 bg-success-bg text-success border-success-line',
     danger: 'block border rounded-panel px-4 py-2 bg-danger-bg text-danger border-danger-line',
     warning: 'block border rounded-panel px-4 py-2 bg-warning-bg text-warning border-warning-line',
@@ -189,8 +186,6 @@ export const css = {
   badge: {
     neutral:
       'inline-block rounded-full border px-2 py-0.5 text-[0.75em] font-medium leading-[1.2] whitespace-nowrap bg-transparent text-muted border-line',
-    primary:
-      'inline-block rounded-full border px-2 py-0.5 text-[0.75em] font-medium leading-[1.2] whitespace-nowrap bg-info-bg text-info border-info-line',
     success:
       'inline-block rounded-full border px-2 py-0.5 text-[0.75em] font-medium leading-[1.2] whitespace-nowrap bg-success-bg text-success border-success-line',
     danger:
@@ -199,6 +194,9 @@ export const css = {
       'inline-block rounded-full border px-2 py-0.5 text-[0.75em] font-medium leading-[1.2] whitespace-nowrap bg-warning-bg text-warning border-warning-line',
     info: 'inline-block rounded-full border px-2 py-0.5 text-[0.75em] font-medium leading-[1.2] whitespace-nowrap bg-info-bg text-info border-info-line',
   } satisfies Record<Tone, string>,
+  /** A badge the reader has switched on: ink, whatever its tone. */
+  badgeActive:
+    'inline-block rounded-full border px-2 py-0.5 text-[0.75em] font-medium leading-[1.2] whitespace-nowrap bg-ink text-on-ink border-ink',
   notice: 'block border rounded-panel px-4 py-[0.75rem]',
   /** Verdict text, in its kind's colour. */
   verdictText: {
@@ -247,7 +245,6 @@ export const css = {
   /** Shown only from the `md` breakpoint up, and only below it. */
   wideOnly: 'hidden md:inline',
   narrowOnly: 'md:hidden',
-  numeric: 'tabular-nums',
   /** Numbers and IDs: JetBrains Mono, every digit the same width. */
   mono: 'font-mono tabular-nums',
   truncate: 'truncate',
@@ -267,7 +264,9 @@ export const table = {
   row: 'hover:bg-hover',
   /** The viewer's own row on a scoreboard. */
   rowHighlight: 'bg-own',
-  align: { left: 'text-start', right: 'text-end tabular-nums', center: 'text-center' },
+  align: { left: 'text-start', right: 'text-end', center: 'text-center' },
+  /** Body cells' face: a number's is mono; an ID's is faint mono. */
+  kind: { text: '', numeric: 'font-mono tabular-nums', id: 'font-mono tabular-nums text-faint' },
   /** Scoreboard cells: fixed width, two short lines. */
   scoreCell: 'oj-score-cell',
   scoreCellSub: 'oj-score-sub',

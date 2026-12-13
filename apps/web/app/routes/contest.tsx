@@ -143,6 +143,7 @@ const problemColumns = (contestId: number): Column<Contest['problems'][number]>[
     id: 'state',
     header: () => m.contests_status(),
     align: 'right',
+    kind: 'text',
     cell: (p) =>
       p.state === ContestProblemState.READONLY ? (
         <Badge>{m.contest_submissions_closed()}</Badge>

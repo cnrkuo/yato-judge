@@ -182,7 +182,7 @@ type Testcase = Route.ComponentProps['loaderData']['testcases'][number];
 const testcaseColumns = (problemId: number): Column<Testcase>[] => {
   const base = (t: Testcase) => `/problems/${problemId}/testcases/${t.id}`;
   return [
-    { id: 'n', header: '#', cell: (t) => t.ordinal + 1 },
+    { id: 'n', header: '#', kind: 'numeric', cell: (t) => t.ordinal + 1 },
     {
       id: 'name',
       header: () => m.problem_column_name(),

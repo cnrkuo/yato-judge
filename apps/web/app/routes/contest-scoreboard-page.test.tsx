@@ -139,12 +139,14 @@ describe('contest scoreboard cells', () => {
     ['failed so far', cell({ attempts: 1 }), css.toneFill.danger],
   ])('tint a problem %s', async (_, given, tone) => {
     await board([row(1, [given])], { style: ContestStyle.IOI });
-    expect(cellOf(1).className).toContain(tone);
+    expect(cellOf(1).firstElementChild?.className).toContain(tone);
   });
 
   it('leave a problem not tried untinted', async () => {
     await board([row(1, [cell()])]);
-    expect(Object.values(css.toneFill).some((tone) => cellOf(1).className.includes(tone))).toBe(false);
+    expect(
+      Object.values(css.toneFill).some((tone) => cellOf(1).firstElementChild?.className.includes(tone) ?? false),
+    ).toBe(false);
   });
 });
 

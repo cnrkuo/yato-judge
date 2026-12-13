@@ -144,7 +144,7 @@ const subtaskColumn = (subtasks: readonly ResolvedSubtask[]): Column<Result> => 
 
 /** One row per subtask: its testcases, its verdict and the points it earned. */
 const subtaskColumns = (pending: boolean): Column<SubtaskRow>[] => [
-  { id: 'index', header: '#', cell: (r) => r.index },
+  { id: 'index', header: '#', kind: 'numeric', cell: (r) => r.index },
   { id: 'name', header: () => m.problem_column_name(), cell: (r) => r.name },
   {
     id: 'testcases',
@@ -184,6 +184,7 @@ const resultColumns = (testcaseBase: string | null, subtasks: readonly ResolvedS
   {
     id: 'n',
     header: '#',
+    kind: 'numeric',
     cell: (r) =>
       testcaseBase ? (
         <Link
@@ -338,9 +339,17 @@ export default function Submission({ loaderData, actionData }: Route.ComponentPr
           <Stats
             items={[
               [m.submission_verdict(), <VerdictBadge key="v" verdict={submission.verdict} long />],
-              [m.submission_score(), formatNumber(round(submission.score))],
-              [m.submission_total_time(), m.submissions_time_ms({ count: formatNumber(submission.timeMs) })],
-              [m.submission_peak_memory(), m.submissions_memory_kb({ count: formatNumber(submission.memoryKb) })],
+              [m.submission_score(), formatNumber(round(submission.score)), { mono: true }],
+              [
+                m.submission_total_time(),
+                m.submissions_time_ms({ count: formatNumber(submission.timeMs) }),
+                { mono: true },
+              ],
+              [
+                m.submission_peak_memory(),
+                m.submissions_memory_kb({ count: formatNumber(submission.memoryKb) }),
+                { mono: true },
+              ],
               [m.ui_language(), languageName(submission.language)],
             ]}
           />

@@ -276,14 +276,22 @@ export function Notice({ result }: { result?: { ok: boolean; error?: string; mes
 }
 
 /** Standing information about the page's state (not the result of an action). */
-export function Callout({ tone = 'primary', children }: { tone?: Tone; children: ReactNode }) {
+export function Callout({ tone = 'info', children }: { tone?: Tone; children: ReactNode }) {
   return <output className={css.alert[tone]}>{children}</output>;
 }
 
 // ------------------------------------------------------------ data display
 
-export function Badge({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) {
-  return <span className={css.badge[tone]}>{children}</span>;
+export function Badge({
+  tone = 'neutral',
+  active = false,
+  children,
+}: {
+  tone?: Tone;
+  active?: boolean;
+  children: ReactNode;
+}) {
+  return <span className={active ? css.badgeActive : css.badge[tone]}>{children}</span>;
 }
 
 /** Every verdict belongs to one kind, and so has one colour, everywhere it appears. */
@@ -314,7 +322,7 @@ export function VerdictBadge({ verdict, long = false }: { verdict: Verdict; long
   const tone = cx(css.verdictText[verdictKind(verdict)], css.nowrap);
   const short = (
     <Tip label={verdictLabel(verdict)}>
-      <span className={long ? cx(tone, css.narrowOnly) : tone}>{VERDICT_SHORT[verdict]}</span>
+      <span className={long ? cx(tone, css.mono, css.narrowOnly) : cx(tone, css.mono)}>{VERDICT_SHORT[verdict]}</span>
     </Tip>
   );
   if (!long) return short;
@@ -329,18 +337,21 @@ export function VerdictBadge({ verdict, long = false }: { verdict: Verdict; long
 
 export function PhaseBadge({ phase }: { phase: ContestPhase }) {
   if (phase === ContestPhase.RUNNING) return <Badge tone="success">{m.ui_phase_running()}</Badge>;
-  if (phase === ContestPhase.PREPARING) return <Badge tone="primary">{m.ui_phase_upcoming()}</Badge>;
+  if (phase === ContestPhase.PREPARING) return <Badge tone="info">{m.ui_phase_upcoming()}</Badge>;
   return <Badge>{m.ui_phase_ended()}</Badge>;
 }
 
+/** A label and value; `mono` sets a quantity or ID in the mono face. */
+export type Fact = [label: string, value: ReactNode, style?: { mono?: boolean }];
+
 /** A row of headline numbers. */
-export function Stats({ items }: { items: [label: string, value: ReactNode][] }) {
+export function Stats({ items }: { items: Fact[] }) {
   return (
     <Grid columns="tiles">
-      {items.map(([label, value]) => (
+      {items.map(([label, value, style]) => (
         <div key={label} className={css.stat}>
           <div className={css.statLabel}>{label}</div>
-          <p className={css.statValue}>{value}</p>
+          <p className={cx(css.statValue, style?.mono && css.mono)}>{value}</p>
         </div>
       ))}
     </Grid>
@@ -348,13 +359,13 @@ export function Stats({ items }: { items: [label: string, value: ReactNode][] })
 }
 
 /** Facts as label and value, one per row: the content of a "Details" card. */
-export function Details({ items }: { items: [label: string, value: ReactNode][] }) {
+export function Details({ items }: { items: Fact[] }) {
   return (
     <dl className={css.details}>
-      {items.map(([label, value]) => (
+      {items.map(([label, value, style]) => (
         <div key={label} className={css.detailsRow}>
           <dt className={css.detailsLabel}>{label}</dt>
-          <dd className={css.detailsValue}>{value}</dd>
+          <dd className={cx(css.detailsValue, style?.mono && css.mono)}>{value}</dd>
         </div>
       ))}
     </dl>
@@ -386,7 +397,7 @@ export function Time({ value, precision = 'second' }: { value: string; precision
   const { timeZone } = useRoot();
   const offset = formatOffset(value, timeZone);
   return (
-    <time dateTime={value} title={`${timeZone} (${offset})`} className={cx(css.nowrap, css.numeric)}>
+    <time dateTime={value} title={`${timeZone} (${offset})`} className={css.nowrap}>
       {precision === 'minute' ? formatDateTimeMinutes(value, timeZone) : formatDateTime(value, timeZone)}
     </time>
   );

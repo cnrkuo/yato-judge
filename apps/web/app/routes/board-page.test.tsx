@@ -73,7 +73,7 @@ describe('Board', () => {
     ['failed', { verdict: Verdict.WA, score: 0 }, css.toneFill.danger],
   ])('tints a problem %s', async (_, given, tone) => {
     await open({ rows: [row(given)] });
-    expect(cell().className).toContain(tone);
+    expect(cell().firstElementChild?.className).toContain(tone);
   });
 
   it.each([
