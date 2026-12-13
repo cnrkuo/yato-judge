@@ -20,7 +20,7 @@ RUN --mount=type=cache,id=yato-pnpm,target=/pnpm/store --mount=type=secret,id=ca
   if [ -s /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi && \
   pnpm --filter @yato/web deploy --prod --legacy /out && rm -rf /out/app /out/public
 
-FROM gcr.io/distroless/nodejs26-debian13:nonroot-amd64@sha256:16c7da8df866907a5b5627e545ef57228927dcc921dbdd905c8df9ab3889d9a2
+FROM gcr.io/distroless/nodejs26-debian13:nonroot-amd64@sha256:19ae39dc0e10e18958f5f2ad69e469368a4dea0bebe8f2db5f9643dcac0157d7
 # What the footer shows (see app/lib/build-info.server.ts); docker/prod.sh passes them.
 ARG YATO_VERSION=0.0.0
 ARG YATO_COMMIT=
