@@ -30,6 +30,15 @@ describe('negotiateLocale', () => {
 });
 
 describe('the browser strategy', () => {
+  // First, while Paraglide has not yet settled the page's language: that is
+  // when it would write it into the cookie, after logout too, so the next
+  // visitor of a shared computer would get it back.
+  it('leaves the language cookie to the server', () => {
+    document.documentElement.lang = 'en';
+    getLocale();
+    expect(document.cookie).not.toContain('yato_locale');
+  });
+
   it('keeps the language the page was rendered in, not the browser preference', () => {
     document.documentElement.lang = 'zh-TW';
     Object.defineProperty(navigator, 'languages', { configurable: true, value: ['en-US'] });

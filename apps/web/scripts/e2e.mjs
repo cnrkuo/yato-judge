@@ -176,11 +176,17 @@ async function checkLanguages(page, browser) {
   guest.on('console', (message) => {
     if (/hydration/i.test(message.text())) hydrationWarnings.push(message.text());
   });
-  await guest.goto(`${BASE_URL}/`);
+  // Until the scripts have run: the page must stay in the server's language after hydration.
+  await guest.goto(`${BASE_URL}/`, { waitUntil: 'networkidle' });
   check((await guest.getAttribute('html', 'lang')) === 'zh-TW', 'a Traditional Chinese browser is served in it');
   check(
     hydrationWarnings.length === 0,
     `the page hydrates in the server's language${hydrationWarnings.length ? `: ${hydrationWarnings.join('; ')}` : ''}`,
+  );
+  check(((await guest.textContent('body')) ?? '').includes('登入'), 'the page is still in Chinese once hydrated');
+  check(
+    !(await guestContext.cookies()).some((cookie) => cookie.name === 'yato_locale'),
+    "a guest's page writes no language cookie",
   );
   await guestContext.close();
 

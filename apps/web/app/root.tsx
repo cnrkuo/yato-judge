@@ -19,6 +19,8 @@ import type { Route } from './+types/root';
 import { api, as } from './lib/api.server';
 import { BUILD } from './lib/build-info.server';
 import { currentNonce } from './lib/csp.server';
+// In the browser: keep the language the server rendered, on every page.
+import './lib/locale';
 import { useUserLocale } from './lib/locale.server';
 import { userPath } from './lib/params';
 import { rich } from './lib/rich';

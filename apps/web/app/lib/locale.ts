@@ -1,5 +1,5 @@
 import type { Locale } from '@yato/contract';
-import { defineCustomClientStrategy, isServer } from '~/paraglide/runtime';
+import { defineCustomClientStrategy, isServer, overwriteSetLocale } from '~/paraglide/runtime';
 
 /**
  * The language a request is served in: one of the languages the site offers,
@@ -14,6 +14,11 @@ if (!isServer) {
     getLocale: () => document.documentElement.lang || undefined,
     setLocale: () => undefined,
   });
+  // The page never switches language by itself (a new choice is saved and
+  // rendered by the server), and the server alone writes the language cookie.
+  // Paraglide would otherwise put the page's language into it on the first
+  // message of every page, so the cookie logout clears would come back.
+  overwriteSetLocale(() => undefined);
 }
 
 /** Each language as it calls itself, for the setting. */
