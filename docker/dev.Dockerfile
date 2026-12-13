@@ -1,4 +1,4 @@
-FROM ghcr.io/pnpm/pnpm:12.28.0@sha256:197e2c8e9860be69d4ce0f7dd1bc856673f1fa5419da3df474049daf2d74d024
+FROM ghcr.io/pnpm/pnpm:12.29.0@sha256:c1e1c5314d3d41c540c138073b33094f482ebbff3e8b6f80e3ad62157664377c
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true \
   npm_config_store_dir=/workspace/node_modules/.pnpm-store
 ENV NODE_EXTRA_CA_CERTS=/etc/yato-dev/extra-ca.pem
