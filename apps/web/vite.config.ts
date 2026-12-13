@@ -17,7 +17,9 @@ export default defineConfig({
     // Utilities from uno.config.ts, served as virtual:uno.css (imported in app/root.tsx).
     UnoCSS(),
     reactRouter(),
-    reactRouterHonoServer(),
+    // Hono's dev middleware runs before Vite's, so UnoCSS's virtual stylesheet
+    // (a bare /__uno.css request, not a file) would get its 404, not the CSS.
+    reactRouterHonoServer({ dev: { exclude: [/^\/__uno(?:_[^/]*)?\.css(?:\?.*)?$/] } }),
     // pdf.js fetches its character maps, standard fonts, wasm decoders and
     // ICC profiles from this site's own /pdfjs/; the CSP allows no CDN.
     viteStaticCopy({
