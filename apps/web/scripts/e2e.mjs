@@ -340,6 +340,44 @@ async function checkEditorTheme(page, problemId) {
   check(lightToken !== '' && lightToken !== darkToken, "the editor's syntax colours change with the palette");
 }
 
+/**
+ * A phone must never scroll sideways, and a keyboard user must see where
+ * focus is: every page fits the viewport, and a header link carries the 2 px
+ * ring.
+ */
+async function checkGuestLayout(browser) {
+  const guestContext = await browser.newContext({ viewport: { width: 375, height: 740 } });
+  const guest = await guestContext.newPage();
+  for (const path of ['/', '/problems', '/contests', '/submissions']) {
+    await guest.goto(`${BASE_URL}${path}`, { waitUntil: 'networkidle' });
+    const { scrollWidth, innerWidth } = await guest.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    }));
+    check(scrollWidth <= innerWidth, `no page scrolls sideways on a phone: ${path} fits 375px`);
+  }
+
+  await guest.goto(`${BASE_URL}/problems`, { waitUntil: 'networkidle' });
+  let inHeader = false;
+  for (let presses = 0; presses < 20 && !inHeader; presses++) {
+    await guest.keyboard.press('Tab');
+    inHeader = await guest.evaluate(() => {
+      const element = document.activeElement;
+      return element instanceof HTMLAnchorElement && element.closest('header nav') !== null;
+    });
+  }
+  check(inHeader, 'Tab reaches a link in the header nav');
+  const outline = await guest.evaluate(() => {
+    const style = getComputedStyle(document.activeElement);
+    return { style: style.outlineStyle, width: style.outlineWidth };
+  });
+  check(
+    outline.style === 'solid' && outline.width === '2px',
+    `keyboard focus shows a 2 px ring (${outline.style} ${outline.width})`,
+  );
+  await guestContext.close();
+}
+
 async function main() {
   const browser = await chromium.launch();
   const page = await browser.newPage();
@@ -438,6 +476,7 @@ async function main() {
     await checkTheme(page, browser);
     await checkEditorTheme(page, problemId);
     await checkLanguages(page, browser);
+    await checkGuestLayout(browser);
     check(
       pageErrors.length === 0,
       `no script errors in the browser${pageErrors.length ? `: ${pageErrors.join('; ')}` : ''}`,
