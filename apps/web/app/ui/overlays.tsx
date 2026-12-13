@@ -1,8 +1,7 @@
 /**
  * Interactive overlays, built on Base UI. Base UI handles focus, keyboard and
- * screen-reader behaviour; these wrappers give them Bootstrap's look (its
- * dropdown, modal and nav-tabs classes — Bootstrap's own JavaScript is not
- * loaded) and trim the API down to what the app uses.
+ * screen-reader behaviour; these wrappers give them the kit's raised look
+ * (`overlay` in classes.ts) and trim the API down to what the app uses.
  *
  * Rule of thumb: controls inside a <form> that must work without JavaScript
  * stay native; these are for toolbars and one-click actions.

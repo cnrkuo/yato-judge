@@ -2,6 +2,7 @@
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { renderPage } from '~/testing/render';
+import { css } from '~/ui/classes';
 import { ProblemGrid } from './problem-grid';
 
 const open = (props: { last: number; solved?: number[]; tried?: number[] }) =>
@@ -52,10 +53,7 @@ describe('ProblemGrid', () => {
   it('tints solved and tried cells differently', async () => {
     await open({ last: 5, solved: [2], tried: [4] });
     const [solved, tried] = screen.getAllByRole('link');
-    expect([solved?.classList.contains('bg-success-subtle'), tried?.classList.contains('bg-warning-subtle')]).toEqual([
-      true,
-      true,
-    ]);
+    expect([solved?.className, tried?.className]).toEqual([css.problemCell.solved, css.problemCell.tried]);
   });
 
   it('explains the colours in a legend', async () => {

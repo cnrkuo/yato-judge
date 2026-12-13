@@ -1,6 +1,6 @@
 /**
  * The UI kit. Pages are composed from these components and write no class
- * names of their own; the Bootstrap classes behind them live in classes.ts.
+ * names of their own; the UnoCSS utilities behind them live in classes.ts.
  */
 import { ContestPhase, VERDICT_SHORT, Verdict } from '@yato/contract';
 import {
@@ -89,8 +89,8 @@ export function PageHeader({
 }
 
 /**
- * A Bootstrap card. `flush` drops the body padding so a table or list can
- * run edge to edge; use `<CardBody>` inside a flush card for padded parts.
+ * A panel, its title a label strip. `flush` drops the body padding so a table
+ * or list can run edge to edge; use `<CardBody>` inside a flush card for padded parts.
  */
 export function Card({
   title,
@@ -168,7 +168,7 @@ export function ButtonLink({
 
 // ------------------------------------------------------------------ forms
 
-/** Adds Bootstrap's control class to a native form element. */
+/** Gives a native form element the kit's input or select look. */
 function control(element: ReactNode): ReactNode {
   if (!isValidElement(element) || typeof element.type !== 'string') return element;
   const { type, props } = element as ReactElement<{ className?: string; type?: string }>;
@@ -180,8 +180,8 @@ function control(element: ReactNode): ReactNode {
 
 /**
  * Label above, control, optional hint below — the only form-row shape.
- * Put a native `<input>`, `<select>` or `<textarea>` inside; it is styled
- * as a Bootstrap form control automatically.
+ * Put a native `<input>`, `<select>` or `<textarea>` inside; it takes the
+ * input look automatically.
  */
 export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
@@ -189,7 +189,7 @@ export function Field({ label, hint, children }: { label: string; hint?: ReactNo
     <label className={css.field}>
       <span className={css.fieldLabel}>{label}</span>
       {control(children)}
-      {hint && <span className={`d-block ${css.fieldHint}`}>{hint}</span>}
+      {hint && <span className={css.fieldHint}>{hint}</span>}
     </label>
   );
 }
@@ -217,7 +217,7 @@ export function Fieldset({ label, hint, children }: { label: string; hint?: Reac
     <fieldset className={css.field}>
       <legend className={css.groupLabel}>{label}</legend>
       {children}
-      {hint && <span className={`d-block ${css.fieldHint}`}>{hint}</span>}
+      {hint && <span className={css.fieldHint}>{hint}</span>}
     </fieldset>
   );
 }
@@ -233,7 +233,7 @@ export function CheckField({
       <input type="checkbox" className={css.checkInput} {...props} />
       <span className={css.checkLabel}>
         {label}
-        {hint && <span className={`d-block ${css.fieldHint}`}>{hint}</span>}
+        {hint && <span className={css.fieldHint}>{hint}</span>}
       </span>
     </label>
   );
@@ -247,7 +247,7 @@ export function Switch({ label, ...props }: { label: ReactNode } & ComponentProp
         type="checkbox"
         role="switch"
         aria-checked={Boolean(props.checked ?? props.defaultChecked)}
-        className={css.checkInput}
+        className={css.switchInput}
         {...props}
       />
       <span className={css.checkLabel}>{label}</span>
@@ -272,12 +272,12 @@ export function Notice({ result }: { result?: { ok: boolean; error?: string; mes
     );
   }
   if (!result.message) return null;
-  return <output className={`d-block ${css.alert.success}`}>{result.message}</output>;
+  return <output className={css.alert.success}>{result.message}</output>;
 }
 
 /** Standing information about the page's state (not the result of an action). */
 export function Callout({ tone = 'primary', children }: { tone?: Tone; children: ReactNode }) {
-  return <output className={`d-block ${css.alert[tone]}`}>{children}</output>;
+  return <output className={css.alert[tone]}>{children}</output>;
 }
 
 // ------------------------------------------------------------ data display

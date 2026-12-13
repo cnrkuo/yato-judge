@@ -64,11 +64,11 @@ describe('interface consistency', () => {
     expect(root).not.toMatch(/(?:from|import) ['"]bootstrap[/'"]/);
   });
 
-  it('prefixes every class of its own with oj- so it cannot collide with Bootstrap', () => {
+  it('prefixes every class of its own with oj- so it cannot collide with UnoCSS utilities', () => {
     const css = read(join(appDir, 'styles/app.css')).replace(/\/\*[\s\S]*?\*\//g, '');
     const own = [...css.matchAll(/(?:^|[\s,>+~(])\.([a-zA-Z][\w-]*)/gm)].map(([, name = '']) => name);
-    // Bootstrap/Base UI/Shiki/Temml hooks that app.css is allowed to refine.
-    const allowed = new Set(['dropdown-item', 'nav-link', 'line', 'math-display', 'temml-error']);
+    // Classes that Shiki and the Markdown math pipeline put in their output, which app.css styles.
+    const allowed = new Set(['line', 'math-display', 'temml-error']);
     expect(own.filter((name) => !name.startsWith('oj-') && !allowed.has(name))).toEqual([]);
   });
 
@@ -112,6 +112,10 @@ describe('interface consistency', () => {
     expect(radii.filter((value) => !/^\d+(\.\d+)?px$/.test(value) || Number.parseFloat(value) > 8)).toEqual([]);
     const corners = [...css.matchAll(/(?<![\w-])border-radius:\s*([^;]+);/g)].map(([, value = '']) => value.trim());
     expect(corners.filter((value) => !/^(var\(--oj-radius-[\w-]+\)|9999px|50%)$/.test(value))).toEqual([]);
+    // A misspelt radius would be undefined, and the corner square.
+    const declared = new Set([...css.matchAll(/(--oj-radius-[\w-]+):/g)].map(([, name]) => name));
+    const used = [...css.matchAll(/var\((--oj-radius-[\w-]+)\)/g)].map(([, name = '']) => name);
+    expect(used.filter((name) => !declared.has(name))).toEqual([]);
   });
 
   it('never styles inline', () => {
@@ -120,6 +124,32 @@ describe('interface consistency', () => {
 
   it('keeps class names out of pages: they come from the UI kit and ui/classes.ts', () => {
     expect(offenders(pages, /className=["'`]/)).toEqual([]);
+  });
+
+  it('builds className in the UI kit only from classes.ts', () => {
+    const kit = components.filter((path) => rel(path).startsWith('ui/'));
+    const literals = kit.flatMap((path) => {
+      const source = code(read(path));
+      const quoted = [...source.matchAll(/className=(["'])[^"']*\1/g)].map(([text]) => text);
+      // Every template literal inside a className={…}, with its ${…} parts taken out.
+      const templates = [...source.matchAll(/className=\{/g)].flatMap(({ index }) => {
+        const start = index + 'className={'.length;
+        let depth = 1;
+        let end = start;
+        for (; end < source.length && depth > 0; end++) {
+          if (source[end] === '{') depth++;
+          else if (source[end] === '}') depth--;
+        }
+        return [...source.slice(start, end - 1).matchAll(/`([^`]*)`/g)].map(([, text = '']) => text);
+      });
+      const written = templates.filter((text) => {
+        let rest = text;
+        while (/\$\{[^{}]*\}/.test(rest)) rest = rest.replace(/\$\{[^{}]*\}/g, '');
+        return rest.trim() !== '';
+      });
+      return [...quoted, ...written].map((text) => `${rel(path)}: ${text}`);
+    });
+    expect(literals).toEqual([]);
   });
 
   it('renders every table through DataTable', () => {

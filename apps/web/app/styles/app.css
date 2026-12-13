@@ -144,10 +144,180 @@
   --shiki-token-function: #8250df;
 }
 
+/*
+ * Raw elements, as Bootstrap's reboot used to leave them, in the palette's
+ * colours: the UnoCSS preflight zeroes every margin, strips list bullets and
+ * makes images blocks. Element selectors weigh less than a class, so a
+ * utility from classes.ts always wins over these.
+ */
+html {
+  font-family: var(--oj-font-sans);
+}
 @media screen and (min-width: 1200px) {
   html {
     font-size: 18px;
   }
+}
+body {
+  background-color: var(--oj-page);
+  color: var(--oj-body);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+/* So a bare `border` utility is a hairline. */
+*,
+::before,
+::after {
+  border-color: var(--oj-line);
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  margin: 0 0 0.5rem;
+  color: var(--oj-strong);
+  font-weight: 500;
+  line-height: 1.2;
+}
+h1 {
+  font-size: calc(1.375rem + 1.5vw);
+}
+h2 {
+  font-size: calc(1.325rem + 0.9vw);
+}
+h3 {
+  font-size: calc(1.3rem + 0.6vw);
+}
+h4 {
+  font-size: calc(1.275rem + 0.3vw);
+}
+h5 {
+  font-size: 1.25rem;
+}
+h6 {
+  font-size: 1rem;
+}
+@media (min-width: 1200px) {
+  h1 {
+    font-size: 2.5rem;
+  }
+  h2 {
+    font-size: 2rem;
+  }
+  h3 {
+    font-size: 1.75rem;
+  }
+  h4 {
+    font-size: 1.5rem;
+  }
+}
+
+p,
+ul,
+ol,
+dl,
+pre,
+blockquote {
+  margin: 0 0 1rem;
+}
+ul,
+ol {
+  padding-left: 2rem;
+}
+ul {
+  list-style: disc;
+}
+ol {
+  list-style: decimal;
+}
+:is(ul, ol) :is(ul, ol) {
+  margin-bottom: 0;
+}
+dd {
+  margin: 0 0 0.5rem;
+}
+blockquote {
+  padding-left: 1rem;
+  border-left: 0.25rem solid var(--oj-line);
+  color: var(--oj-muted);
+}
+hr {
+  margin: 1rem 0;
+  border: 0;
+  border-top: 1px solid var(--oj-line);
+}
+small {
+  font-size: 0.875em;
+}
+
+a {
+  color: var(--oj-link);
+  text-decoration: none;
+}
+/* :where() keeps this at an element's weight: a link with a colour of its own (a button, a nav link) keeps it on hover. */
+a:where(:hover) {
+  color: var(--oj-link-hover);
+  text-decoration: underline;
+}
+/* In running text a link must not rely on colour alone (WCAG 1.4.1). Links the kit styles carry a class. */
+:where(p, .oj-prose) a:not([class]) {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+code,
+kbd,
+samp,
+pre {
+  font-family: var(--oj-font-mono);
+}
+code {
+  font-size: 0.875em;
+  overflow-wrap: break-word;
+}
+pre {
+  overflow: auto;
+  font-size: 0.875em;
+}
+pre code {
+  font-size: inherit;
+}
+
+th {
+  text-align: inherit;
+}
+img,
+svg {
+  display: inline;
+  vertical-align: middle;
+}
+button:not(:disabled),
+[role="button"] {
+  cursor: pointer;
+}
+/* The preflight's default, half of the text colour, falls below 4.5 : 1. */
+::placeholder {
+  color: var(--oj-faint);
+  opacity: 1;
+}
+:focus-visible {
+  outline: 2px solid var(--oj-ring);
+  outline-offset: 1px;
+}
+/* The file chooser's button, which the preflight strips: a strip at the start of the input. */
+input[type="file"] {
+  overflow: hidden;
+}
+::file-selector-button {
+  margin-block: -0.375rem;
+  margin-inline: -0.75rem 0.75rem;
+  padding: 0.375rem 0.75rem;
+  border-inline-end: 1px solid var(--oj-control);
+  background-color: var(--oj-head);
+  color: var(--oj-body);
 }
 
 @font-face {
@@ -159,32 +329,21 @@
   line-gap-override: 0%;
 }
 
-.oj-verdict-accepted {
-  color: var(--oj-verdict-accepted);
+/* Bootstrap's container-xl: the full width up to 1200 px, then fixed widths. */
+.oj-container {
+  width: 100%;
+  margin-inline: auto;
+  padding-inline: 0.75rem;
 }
-.oj-verdict-presentation {
-  color: var(--oj-verdict-presentation);
+@media (min-width: 1200px) {
+  .oj-container {
+    max-width: 1140px;
+  }
 }
-.oj-verdict-wrong {
-  color: var(--oj-verdict-wrong);
-}
-.oj-verdict-limit {
-  color: var(--oj-verdict-limit);
-}
-.oj-verdict-output {
-  color: var(--oj-verdict-output);
-}
-.oj-verdict-runtime {
-  color: var(--oj-verdict-runtime);
-}
-.oj-verdict-compile {
-  color: var(--oj-verdict-compile);
-}
-.oj-verdict-restricted {
-  color: var(--oj-verdict-restricted);
-}
-.oj-verdict-neutral {
-  color: var(--oj-verdict-neutral);
+@media (min-width: 1400px) {
+  .oj-container {
+    max-width: 1320px;
+  }
 }
 
 .oj-min0 {
@@ -249,10 +408,6 @@
 a.oj-problem-cell:hover {
   text-decoration: underline;
 }
-a.oj-problem-cell:focus-visible {
-  outline: 2px solid var(--oj-ring);
-  outline-offset: 1px;
-}
 .oj-problem-swatch {
   display: inline-block;
   width: 0.875rem;
@@ -294,119 +449,109 @@ a.oj-problem-cell:focus-visible {
   width: 16rem;
 }
 
-.oj-btn-primary {
-  --bs-btn-bg: var(--oj-primary-bg);
-  --bs-btn-border-color: var(--oj-primary-bg);
-  --bs-btn-hover-bg: var(--oj-primary-hover-bg);
-  --bs-btn-hover-border-color: var(--oj-primary-hover-bg);
-  --bs-btn-active-bg: var(--oj-primary-active-bg);
-  --bs-btn-active-border-color: var(--oj-primary-active-bg);
-}
-
-.oj-btn-secondary {
-  --bs-btn-color: var(--bs-body-color);
-  --bs-btn-border-color: var(--bs-gray-600);
-  --bs-btn-hover-color: var(--bs-emphasis-color);
-  --bs-btn-hover-bg: var(--bs-secondary-bg);
-  --bs-btn-hover-border-color: var(--bs-gray-500);
-  --bs-btn-active-color: var(--bs-emphasis-color);
-  --bs-btn-active-bg: var(--bs-secondary-bg);
-  --bs-btn-active-border-color: var(--bs-gray-500);
-  --bs-btn-disabled-color: var(--bs-secondary-color);
-  --bs-btn-disabled-border-color: var(--bs-border-color);
-}
-.oj-btn-secondary[aria-current="page"] {
-  color: var(--bs-btn-active-color);
-  background-color: var(--bs-btn-active-bg);
-  border-color: var(--bs-btn-active-border-color);
-}
-.oj-btn-danger {
-  --bs-btn-color: var(--bs-danger-text-emphasis);
-  --bs-btn-hover-color: var(--bs-white);
-  --bs-btn-active-color: var(--bs-white);
-}
-
-.oj-control {
-  border-color: var(--bs-gray-600);
-}
-
-.oj-num {
-  font-variant-numeric: tabular-nums;
-}
 .oj-pre-wrap {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.oj-code-size {
-  font-size: 0.875rem;
-}
 .oj-avatar {
   width: 4rem;
   height: 4rem;
+  border: 1px solid var(--oj-line);
+  border-radius: var(--oj-radius-control);
   object-fit: cover;
 }
-blockquote {
-  padding-left: 1rem;
-  border-left: 0.25rem solid var(--bs-border-color);
-  color: var(--bs-secondary-color);
+
+/*
+ * Native selects and the Base UI select trigger. The chevron is two
+ * gradients rather than an image, so it takes the palette's grey.
+ */
+.oj-select {
+  appearance: none;
+  padding-right: 2.25rem;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--oj-muted) 50%),
+    linear-gradient(135deg, var(--oj-muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - 1.125rem) 50%,
+    calc(100% - 0.8125rem) 50%;
+  background-size: 0.3125rem 0.3125rem;
+  background-repeat: no-repeat;
 }
 
-.oj-table > :not(caption) > * > * {
-  padding-inline: 0.75rem;
+/* Checkboxes and switches: a control border when off, ink when on. */
+.oj-check,
+.oj-switch {
+  appearance: none;
+  position: relative;
+  height: 1em;
+  border: 1px solid var(--oj-control);
+  background-color: var(--oj-page);
+}
+.oj-check {
+  width: 1em;
+  border-radius: var(--oj-radius-cell);
+}
+.oj-switch {
+  width: 2em;
+  border-radius: 9999px;
+}
+.oj-switch::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: calc(1em - 6px);
+  height: calc(1em - 6px);
+  border-radius: 50%;
+  background-color: var(--oj-muted);
+}
+.oj-check:checked,
+.oj-switch:checked {
+  border-color: var(--oj-ink);
+  background-color: var(--oj-ink);
+}
+.oj-check:checked::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: var(--oj-on-ink);
+  clip-path: polygon(20% 47%, 10% 58%, 40% 85%, 90% 30%, 80% 20%, 40% 63%);
+}
+.oj-switch:checked::before {
+  background-color: var(--oj-on-ink);
+  transform: translateX(1em);
+}
+.oj-check:disabled,
+.oj-switch:disabled {
+  opacity: 0.5;
+}
+
+/* DataTable: hairlines between rows; the head cells' look is in classes.ts. */
+.oj-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.oj-table th,
+.oj-table td {
+  padding: 0.25rem 0.75rem;
+  border-bottom: 1px solid var(--oj-line);
+  vertical-align: middle;
 }
 .oj-table > tbody > tr:last-child > :is(td, th) {
   border-bottom-width: 0;
 }
-.oj-pager-link {
-  color: var(--bs-link-color);
-  text-decoration: none;
-}
-.oj-pager-link:hover,
-.oj-pager-link:focus-visible {
-  color: var(--bs-link-hover-color);
-  text-decoration: underline;
-}
-.oj-table a {
-  text-decoration: none;
+/* Scoreboard cells: a tinted chip, two short lines. */
+.oj-score-cell {
+  min-width: 3.5rem;
+  padding: 0.125rem 0;
+  border-radius: var(--oj-radius-cell);
+  font-family: var(--oj-font-mono);
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
 }
 .oj-score-cell a {
   color: inherit;
-  text-decoration: none;
-}
-.oj-table a:hover {
-  text-decoration: underline;
-}
-.oj-table > thead > tr > .oj-th {
-  --bs-table-bg: var(--bs-tertiary-bg);
-  --bs-table-color: var(--bs-secondary-color);
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-.oj-sort {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  letter-spacing: inherit;
-  text-transform: inherit;
-}
-.oj-sort:hover {
-  color: var(--bs-emphasis-color);
-}
-.oj-row-own > td {
-  box-shadow: inset 0 0 0 9999px var(--bs-primary-bg-subtle);
-}
-.oj-score-cell {
-  min-width: 3.5rem;
-  line-height: 1.25;
-  text-align: center;
 }
 .oj-score-link {
   display: block;
@@ -423,34 +568,6 @@ blockquote {
   font-weight: 400;
 }
 
-.oj-pop {
-  --bs-dropdown-min-width: 11rem;
-  --bs-dropdown-header-color: var(--bs-secondary-color);
-  max-height: 20rem;
-  overflow-y: auto;
-}
-.dropdown-item {
-  cursor: pointer;
-  user-select: none;
-}
-.dropdown-item[data-highlighted] {
-  outline: none;
-  background-color: var(--bs-dropdown-link-hover-bg);
-  color: var(--bs-dropdown-link-hover-color);
-}
-.oj-menu-indicator {
-  display: inline-flex;
-  width: 1rem;
-  justify-content: center;
-  color: var(--bs-primary);
-}
-.oj-combobox-pop {
-  min-width: var(--anchor-width);
-  max-width: min(40rem, calc(100vw - 2rem));
-}
-.oj-combobox-empty:empty {
-  display: none;
-}
 /* Base UI's positioners place the popups; these keep Bootstrap's stacking order. */
 .oj-pop-layer {
   z-index: 1000;
@@ -458,13 +575,12 @@ blockquote {
 .oj-tooltip-layer {
   z-index: 1080;
 }
-.oj-tooltip {
-  max-width: 18rem;
-  padding: 0.25rem 0.5rem;
-  border-radius: var(--oj-radius-panel);
-  background-color: var(--bs-emphasis-color);
-  color: var(--bs-body-bg);
-  font-size: 0.875rem;
+.oj-combobox-pop {
+  min-width: var(--anchor-width);
+  max-width: min(40rem, calc(100vw - 2rem));
+}
+.oj-combobox-empty:empty {
+  display: none;
 }
 .oj-dialog-backdrop {
   position: fixed;
@@ -480,15 +596,6 @@ blockquote {
   width: min(30rem, calc(100vw - 2rem));
   transform: translate(-50%, -50%);
 }
-.oj-tabs .nav-link {
-  color: var(--bs-secondary-color);
-}
-.oj-tabs .nav-link[data-active] {
-  color: var(--bs-nav-tabs-link-active-color);
-  background-color: var(--bs-card-bg, var(--bs-body-bg));
-  border-color: var(--bs-nav-tabs-link-active-border-color);
-  border-bottom-color: var(--bs-card-bg, var(--bs-body-bg));
-}
 
 .oj-code {
   --shiki-foreground: var(--oj-body);
@@ -498,7 +605,7 @@ blockquote {
   --shiki-token-link: var(--oj-link);
 
   overflow-x: auto;
-  border: 1px solid var(--bs-border-color);
+  border: 1px solid var(--oj-line);
   border-radius: var(--oj-radius-panel);
   background-color: var(--oj-head);
 }
@@ -531,8 +638,8 @@ blockquote {
 
 /*
  * <CodeInput>, <MarkdownInput>: Monaco is laid over the textarea, which keeps the box. The
- * frame copies the look of a .form-control.oj-control, and shows the focus ring when Monaco
- * has the focus.
+ * frame looks like an input (`css.input` in classes.ts), and shows the focus ring when Monaco
+ * has the focus. Monaco takes its background from the frame's.
  */
 .oj-editor {
   position: relative;
@@ -548,12 +655,9 @@ blockquote {
 .oj-editor-ready > .oj-editor-host {
   overflow: hidden;
   pointer-events: auto;
-  border: var(--bs-border-width) solid var(--bs-gray-600);
+  border: 1px solid var(--oj-control);
   border-radius: var(--oj-radius-control);
-  background-color: var(--bs-body-bg);
-  transition:
-    border-color 0.15s ease-in-out,
-    box-shadow 0.15s ease-in-out;
+  background-color: var(--oj-page);
 }
 .oj-editor-ready > .oj-editor-host:focus-within {
   outline: 2px solid var(--oj-ring);
@@ -566,8 +670,8 @@ blockquote {
   width: 3rem;
   margin-right: 1rem;
   padding-right: 0.5rem;
-  border-right: 1px solid var(--bs-border-color);
-  color: var(--bs-secondary-color);
+  border-right: 1px solid var(--oj-line);
+  color: var(--oj-faint);
   text-align: right;
   user-select: none;
 }
@@ -596,6 +700,12 @@ blockquote {
 .oj-prose > :first-child {
   margin-top: 0;
 }
+.oj-prose :not(pre) > code {
+  padding: 0.1em 0.3em;
+  border: 1px solid var(--oj-line);
+  border-radius: var(--oj-radius-cell);
+  background-color: var(--oj-raised);
+}
 .oj-prose table {
   width: auto;
   margin-bottom: 1rem;
@@ -604,10 +714,11 @@ blockquote {
 .oj-prose th,
 .oj-prose td {
   padding: 0.375rem 0.75rem;
-  border: 1px solid var(--bs-border-color);
+  border: 1px solid var(--oj-line);
 }
 .oj-prose th {
-  background-color: var(--bs-tertiary-bg);
+  background-color: var(--oj-head);
+  color: var(--oj-muted);
 }
 .oj-prose img {
   max-width: 100%;
@@ -630,7 +741,7 @@ blockquote {
 }
 .oj-prose .temml-error {
   /* biome-ignore lint/complexity/noImportantStyles: overrides Temml's inline style. */
-  color: var(--bs-danger-text-emphasis) !important;
+  color: var(--oj-danger) !important;
   font-family: var(--oj-font-mono);
   font-size: 0.875rem;
   /* biome-ignore lint/complexity/noImportantStyles: overrides Temml's inline style. */
@@ -644,7 +755,7 @@ blockquote {
   align-items: baseline;
   gap: 1rem;
   padding: 0.375rem 0;
-  border-bottom: 1px solid var(--bs-border-color-translucent);
+  border-bottom: 1px solid var(--oj-line);
 }
 .oj-details-row:first-child {
   padding-top: 0;
@@ -665,7 +776,8 @@ blockquote {
   gap: 1rem;
 }
 .oj-pdf-page {
-  border: var(--bs-border-width) solid var(--bs-border-color);
   max-width: 100%;
   overflow: hidden;
+  border: 1px solid var(--oj-line);
+  border-radius: var(--oj-radius-control);
 }

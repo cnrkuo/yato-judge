@@ -1,25 +1,21 @@
 /**
- * Every class name the interface uses, in one place. Styling is Bootstrap 5
- * in its dark colour mode; the `oj-*` names are the few additions in
- * `styles/app.css` for things Bootstrap has no utility for.
+ * Every class name the interface uses, in one place: UnoCSS utilities, whose
+ * colours, fonts and corners uno.config.ts maps onto the palette variables
+ * in `styles/app.css`, and the `oj-*` classes app.css defines for what
+ * utilities express badly.
  *
  * Components in `ui/` read from here, and pages only use those components,
  * so a visual decision (say, how a secondary button looks) is made once.
+ *
+ * UnoCSS writes CSS only for the names it finds in this file's text, so
+ * every name is written out whole, never assembled (`items-${align}`). It
+ * also orders utilities of one kind alphabetically, not as a class
+ * attribute lists them: a value that refines another on the same element
+ * (a narrower select, a smaller type size) marks its utilities `!` to win.
  */
 
+/** `primary` is drawn as `info`: no tone is the links' blue. */
 export type Tone = 'neutral' | 'primary' | 'success' | 'danger' | 'warning' | 'info';
-/** Bootstrap's name for each tone. */
-const bs: Record<Tone, string> = {
-  neutral: 'secondary',
-  primary: 'primary',
-  success: 'success',
-  danger: 'danger',
-  warning: 'warning',
-  info: 'info',
-};
-const tones = Object.keys(bs) as Tone[];
-const byTone = (build: (name: string, tone: Tone) => string) =>
-  Object.fromEntries(tones.map((tone) => [tone, build(bs[tone], tone)])) as Record<Tone, string>;
 
 /** Kinds of verdict; each has its own colour (see `--oj-verdict-*` in app.css). */
 export type VerdictKind =
@@ -45,34 +41,66 @@ export const VERDICT_KINDS: readonly VerdictKind[] = [
 ];
 
 type Gap = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
-const gapClass: Record<Gap, string> = { xs: 'gap-1', sm: 'gap-2', md: 'gap-3', lg: 'gap-4', xl: 'gap-5' };
-
-export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'link';
-const buttonVariant: Record<ButtonVariant, string> = {
-  primary: 'btn btn-primary oj-btn-primary',
-  // Bootstrap's outline colours are too dim on the dark background; the
-  // oj- classes keep its behaviour and swap in readable text colours.
-  secondary: 'btn btn-outline-secondary oj-btn-secondary',
-  danger: 'btn btn-outline-danger oj-btn-danger',
-  link: 'btn btn-link p-0 align-baseline',
+const gapClass: Record<Gap, string> = { xs: 'gap-1', sm: 'gap-2', md: 'gap-4', lg: 'gap-6', xl: 'gap-12' };
+type Align = 'start' | 'center' | 'end';
+const alignClass: Record<Align, string> = { start: 'items-start', center: 'items-center', end: 'items-end' };
+type Justify = 'start' | 'between' | 'end';
+const justifyClass: Record<Justify, string> = {
+  start: 'justify-start',
+  between: 'justify-between',
+  end: 'justify-end',
+};
+type Columns = 2 | 3 | 'tiles';
+const gridClass: Record<Columns, string> = {
+  2: 'oj-grid oj-grid-2',
+  3: 'oj-grid oj-grid-3',
+  tiles: 'oj-grid oj-grid-tiles',
+};
+type Aside = 'narrow' | 'wide' | 'half';
+const splitClass: Record<Aside, string> = {
+  narrow: 'oj-split oj-split-narrow',
+  wide: 'oj-split oj-split-wide',
+  half: 'oj-split oj-split-half',
 };
 
+export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'link';
+const buttonBase =
+  'inline-flex items-center justify-center gap-2 rounded-control leading-[1.5] whitespace-nowrap no-underline cursor-pointer select-none disabled:opacity-65 disabled:pointer-events-none';
+/** Padding and type size; a button drawn as a link keeps the size but has no padding. */
+const buttonSize = { md: 'px-[0.75rem] py-1.5 text-[1rem]', sm: 'px-2 py-1 text-[0.875rem]' };
+const linkSize = { md: 'text-[1rem]', sm: 'text-[0.875rem]' };
+const buttonVariant: Record<ButtonVariant, string> = {
+  // Ink: monochrome, so colour is left to links and verdicts.
+  primary: 'border border-ink bg-ink text-on-ink font-semibold',
+  secondary:
+    'border border-control bg-transparent text-body font-medium hover:bg-raised hover:text-strong aria-[current=page]:bg-raised aria-[current=page]:text-strong',
+  // A grey border: the danger tone's own would not reach 3 : 1.
+  danger: 'border border-control bg-transparent text-danger font-medium hover:bg-danger-bg',
+  link: 'text-link font-medium hover:text-link-hover hover:underline',
+};
+
+/** The input look: also the Base UI select trigger's, which sizes to its content. */
+const input =
+  'block w-full px-[0.75rem] py-1.5 text-[1rem] leading-[1.5] bg-page text-body border border-control rounded-control';
+const popup =
+  'min-w-[11rem] max-h-[20rem] overflow-y-auto p-1 bg-raised border border-line rounded-panel shadow-[0_8px_24px_var(--oj-shadow)]';
+
 export const css = {
-  container: 'container-xl',
+  container: 'oj-container',
 
   // ---- layout
-  stack: ({ gap = 'md' }: { gap?: Gap } = {}) => `d-flex flex-column oj-min0 ${gapClass[gap]}`,
+  stack: ({ gap = 'md' }: { gap?: Gap } = {}) => `flex flex-col oj-min0 ${gapClass[gap]}`,
   cluster: ({
     gap = 'sm',
     align = 'center',
     justify = 'start',
   }: {
     gap?: Gap;
-    align?: 'start' | 'center' | 'end';
-    justify?: 'start' | 'between' | 'end';
-  } = {}) => `d-flex flex-wrap oj-min0 ${gapClass[gap]} align-items-${align} justify-content-${justify}`,
-  grid: ({ columns = 2 }: { columns?: 2 | 3 | 'tiles' } = {}) => `oj-grid oj-grid-${columns}`,
-  split: ({ aside = 'narrow' }: { aside?: 'narrow' | 'wide' | 'half' } = {}) => `oj-split oj-split-${aside}`,
+    align?: Align;
+    justify?: Justify;
+  } = {}) => `flex flex-wrap oj-min0 ${gapClass[gap]} ${alignClass[align]} ${justifyClass[justify]}`,
+  grid: ({ columns = 2 }: { columns?: Columns } = {}) => gridClass[columns],
+  split: ({ aside = 'narrow' }: { aside?: Aside } = {}) => splitClass[aside],
   measure: { form: 'oj-measure-form', page: 'oj-measure-page' },
 
   // ---- buttons
@@ -84,164 +112,208 @@ export const css = {
     variant?: ButtonVariant;
     size?: 'md' | 'sm';
     block?: boolean;
-  } = {}) => `${buttonVariant[variant]}${size === 'sm' && variant !== 'link' ? ' btn-sm' : ''}${block ? ' w-100' : ''}`,
-  spinner: 'spinner-border spinner-border-sm',
+  } = {}) =>
+    `${buttonBase} ${(variant === 'link' ? linkSize : buttonSize)[size]} ${buttonVariant[variant]}${block ? ' w-full' : ''}`,
+  spinner: 'inline-block size-[1em] rounded-full border-2 border-current border-r-transparent animate-spin',
 
   // ---- card
-  card: 'card',
+  card: 'flex flex-col min-w-0 bg-panel border border-line rounded-panel [overflow-wrap:break-word]',
   /** Clips an edge-to-edge table to the card's rounded corners. */
-  cardFlush: 'card overflow-hidden',
-  cardHeader: 'card-header',
-  cardTitle: 'h6 mb-0',
-  cardBody: 'card-body',
-  cardSection: 'card-body border-top',
-  cardFooter: 'card-footer',
+  cardFlush:
+    'flex flex-col min-w-0 bg-panel border border-line rounded-panel [overflow-wrap:break-word] overflow-hidden',
+  cardHeader: 'px-4 py-2 border-b border-line',
+  /** A label strip: small, uppercase, muted. */
+  cardTitle: 'm-0 text-[0.75rem] font-medium uppercase tracking-[0.06em] text-muted',
+  cardBody: 'p-4',
+  cardSection: 'p-4 border-t border-line',
+  cardFooter: 'px-4 py-2 border-t border-line',
 
   // ---- page header
-  pageHeader: 'd-flex flex-wrap justify-content-between align-items-end gap-3 mb-4',
+  pageHeader: 'flex flex-wrap justify-between items-end gap-4 mb-6',
   /** A page header beside an image (a profile's avatar), which sets the spacing below. */
-  pageHeaderTight: 'd-flex flex-wrap justify-content-between align-items-end gap-3 mb-2',
+  pageHeaderTight: 'flex flex-wrap justify-between items-end gap-4 mb-2',
   /** A bar above the page header that places the page in a larger context (a contest). */
-  contextBar: 'd-block mb-4',
-  pageTitle: 'h2 mb-0',
-  pageMeta: 'text-body-secondary small mt-1',
+  contextBar: 'block mb-6',
+  /** Bootstrap's h2 size, which grows with the window up to 1200 px. */
+  pageTitle: 'm-0 text-[calc(1.325rem+0.9vw)] xl:text-[2rem] font-semibold leading-[1.2] text-strong',
+  pageMeta: 'mt-1 text-[0.875em] text-muted',
 
   // ---- forms
-  field: 'd-block mb-0',
-  fieldLabel: 'form-label',
-  /** A fieldset's legend, sized like a field label: Bootstrap's reboot sizes legends as headings. */
-  groupLabel: 'form-label fs-6',
-  fieldHint: 'form-text',
-  // `oj-control` gives fields a border that stands out against the page (3 : 1).
-  input: 'form-control oj-control',
-  select: 'form-select oj-control',
-  check: 'form-check mb-0',
-  checkInput: 'form-check-input oj-control',
-  checkLabel: 'form-check-label',
-  switch: 'form-check form-switch mb-0',
+  field: 'block mb-0',
+  fieldLabel: 'block mb-2 font-medium text-strong',
+  /** A fieldset's legend, sized like a field label. */
+  groupLabel: 'block mb-2 font-medium text-strong text-[1rem]',
+  fieldHint: 'block mt-1 text-[0.875em] text-faint',
+  input,
+  select: `${input} oj-select`,
+  check: 'flex items-start gap-2',
+  checkInput: 'oj-check mt-[0.25em] shrink-0',
+  checkLabel: 'min-w-0',
+  switch: 'flex items-start gap-2',
+  switchInput: 'oj-switch mt-[0.25em] shrink-0',
   /**
    * Controls that should not stretch (filters, short numbers). `auto` fits
    * the content, but never beyond its container (long option labels on a phone).
    */
-  inputWidth: { xs: 'oj-w-xs', sm: 'oj-w-sm', md: 'oj-w-md', auto: 'w-auto mw-100' },
-  monoInput: 'font-monospace oj-code-size',
+  inputWidth: { xs: 'oj-w-xs', sm: 'oj-w-sm', md: 'oj-w-md', auto: '!w-auto max-w-full' },
+  monoInput: 'font-mono !text-[0.875rem]',
 
   // ---- tones
-  /**
-   * Coloured text only — for values inside tables. The `-emphasis` shades
-   * are Bootstrap's dark-mode text colours; the plain `text-success` and
-   * `text-danger` fall below 4.5 : 1 on the dark background.
-   */
-  toneText: byTone((name, tone) =>
-    tone === 'neutral' ? 'fw-semibold text-body-secondary' : `fw-semibold text-${name}-emphasis`,
-  ),
+  /** Coloured text only — for values inside tables. */
+  toneText: {
+    neutral: 'font-semibold text-muted',
+    primary: 'font-semibold text-info',
+    success: 'font-semibold text-success',
+    danger: 'font-semibold text-danger',
+    warning: 'font-semibold text-warning',
+    info: 'font-semibold text-info',
+  } satisfies Record<Tone, string>,
   /** Tinted block or table cell with matching text. */
-  toneFill: byTone((name) => `bg-${name}-subtle text-${name}-emphasis`),
-  alert: byTone((name) => `alert alert-${name} py-2 mb-0`),
-  badge: byTone(
-    (name) => `badge rounded-1 fw-medium bg-${name}-subtle text-${name}-emphasis border border-${name}-subtle`,
-  ),
-  notice: 'rounded p-3',
+  toneFill: {
+    neutral: 'bg-raised text-body',
+    primary: 'bg-info-bg text-info',
+    success: 'bg-success-bg text-success',
+    danger: 'bg-danger-bg text-danger',
+    warning: 'bg-warning-bg text-warning',
+    info: 'bg-info-bg text-info',
+  } satisfies Record<Tone, string>,
+  alert: {
+    neutral: 'block border rounded-panel px-4 py-2 bg-raised text-body border-line',
+    primary: 'block border rounded-panel px-4 py-2 bg-info-bg text-info border-info-line',
+    success: 'block border rounded-panel px-4 py-2 bg-success-bg text-success border-success-line',
+    danger: 'block border rounded-panel px-4 py-2 bg-danger-bg text-danger border-danger-line',
+    warning: 'block border rounded-panel px-4 py-2 bg-warning-bg text-warning border-warning-line',
+    info: 'block border rounded-panel px-4 py-2 bg-info-bg text-info border-info-line',
+  } satisfies Record<Tone, string>,
+  /** A pill; neutral is a tag with a hairline. */
+  badge: {
+    neutral:
+      'inline-block rounded-full border px-2 py-0.5 text-[0.75em] font-medium leading-[1.2] whitespace-nowrap bg-transparent text-muted border-line',
+    primary:
+      'inline-block rounded-full border px-2 py-0.5 text-[0.75em] font-medium leading-[1.2] whitespace-nowrap bg-info-bg text-info border-info-line',
+    success:
+      'inline-block rounded-full border px-2 py-0.5 text-[0.75em] font-medium leading-[1.2] whitespace-nowrap bg-success-bg text-success border-success-line',
+    danger:
+      'inline-block rounded-full border px-2 py-0.5 text-[0.75em] font-medium leading-[1.2] whitespace-nowrap bg-danger-bg text-danger border-danger-line',
+    warning:
+      'inline-block rounded-full border px-2 py-0.5 text-[0.75em] font-medium leading-[1.2] whitespace-nowrap bg-warning-bg text-warning border-warning-line',
+    info: 'inline-block rounded-full border px-2 py-0.5 text-[0.75em] font-medium leading-[1.2] whitespace-nowrap bg-info-bg text-info border-info-line',
+  } satisfies Record<Tone, string>,
+  notice: 'block border rounded-panel px-4 py-[0.75rem]',
   /** Verdict text, in its kind's colour. */
-  verdictText: Object.fromEntries(VERDICT_KINDS.map((kind) => [kind, `fw-semibold oj-verdict-${kind}`])) as Record<
-    VerdictKind,
-    string
-  >,
+  verdictText: {
+    accepted: 'font-semibold text-verdict-accepted',
+    presentation: 'font-semibold text-verdict-presentation',
+    wrong: 'font-semibold text-verdict-wrong',
+    limit: 'font-semibold text-verdict-limit',
+    output: 'font-semibold text-verdict-output',
+    runtime: 'font-semibold text-verdict-runtime',
+    compile: 'font-semibold text-verdict-compile',
+    restricted: 'font-semibold text-verdict-restricted',
+    neutral: 'font-semibold text-verdict-neutral',
+  } satisfies Record<VerdictKind, string>,
 
   // ---- data display
-  stat: 'card card-body py-2',
+  stat: 'bg-panel border border-line rounded-panel px-4 py-2',
   /** A "Details" card: label on the left, value on the right, a rule between rows. */
-  details: 'oj-details mb-0',
+  details: 'mb-0',
   detailsRow: 'oj-details-row',
-  detailsLabel: 'fw-normal text-body-secondary',
-  detailsValue: 'mb-0 text-end',
-  statLabel: 'small text-body-secondary',
-  statValue: 'fs-5 fw-semibold mb-0',
-  empty: 'text-center text-body-secondary py-5 mb-0',
+  detailsLabel: 'font-normal text-muted',
+  detailsValue: 'm-0 text-end',
+  statLabel: 'text-[0.875em] text-muted',
+  statValue: 'm-0 text-[1.25rem] font-semibold text-strong',
+  empty: 'm-0 py-12 text-center text-muted',
   /** A profile's grid of problem numbers: 5, 10 or 20 to a row, by width. */
-  problemGrid: 'oj-problem-grid list-unstyled mb-0',
+  problemGrid: 'oj-problem-grid list-none m-0 p-0',
   /** One number in the grid, tinted by the user's standing on that problem. */
   problemCell: {
-    solved: 'oj-problem-cell bg-success-subtle text-success-emphasis',
-    tried: 'oj-problem-cell bg-warning-subtle text-warning-emphasis',
-    untouched: 'oj-problem-cell text-body-secondary',
+    solved: 'oj-problem-cell bg-success-bg text-success',
+    tried: 'oj-problem-cell bg-warning-bg text-warning',
+    untouched: 'oj-problem-cell text-faint',
   },
   /** The colour key above the grid. */
   problemSwatch: {
-    solved: 'oj-problem-swatch bg-success-subtle border border-success-subtle',
-    tried: 'oj-problem-swatch bg-warning-subtle border border-warning-subtle',
+    solved: 'oj-problem-swatch bg-success-bg border border-success-line',
+    tried: 'oj-problem-swatch bg-warning-bg border border-warning-line',
   },
-  list: 'list-group list-group-flush',
-  listItem: 'list-group-item d-flex align-items-center gap-3',
-  avatar: 'rounded border oj-avatar',
+  list: 'list-none m-0 p-0',
+  listItem: 'flex items-center gap-4 px-4 py-2 border-b border-line last:border-b-0',
+  avatar: 'oj-avatar',
 
   // ---- text helpers
-  muted: 'text-body-secondary',
-  small: 'small',
-  nowrap: 'text-nowrap',
+  muted: 'text-muted',
+  small: 'text-[0.875em]',
+  nowrap: 'whitespace-nowrap',
   /** Shown only from the `md` breakpoint up, and only below it. */
-  wideOnly: 'd-none d-md-inline',
-  narrowOnly: 'd-md-none',
-  numeric: 'oj-num',
-  truncate: 'text-truncate',
+  wideOnly: 'hidden md:inline',
+  narrowOnly: 'md:hidden',
+  numeric: 'tabular-nums',
+  /** Numbers and IDs: JetBrains Mono, every digit the same width. */
+  mono: 'font-mono tabular-nums',
+  truncate: 'truncate',
   grow: 'oj-grow',
-  preWrap: 'oj-pre-wrap mb-0',
-  srOnly: 'visually-hidden',
+  preWrap: 'oj-pre-wrap m-0',
+  srOnly: 'sr-only',
 };
 
 export const table = {
-  scroller: 'table-responsive',
-  table: 'table table-hover table-sm align-middle mb-0 oj-table',
-  headCell: 'oj-th',
-  sortButton: 'oj-sort',
-  sortIcon: { idle: 'opacity-25', active: 'text-primary' },
-  row: '',
+  /** A wide table scrolls inside its card, never the page. */
+  scroller: 'overflow-x-auto',
+  table: 'oj-table',
+  headCell: 'bg-head text-muted text-[0.75rem] font-medium uppercase tracking-[0.04em] whitespace-nowrap',
+  sortButton:
+    'inline-flex items-center gap-1 p-0 border-0 bg-transparent text-inherit [font:inherit] [letter-spacing:inherit] [text-transform:inherit] hover:text-strong',
+  sortIcon: { idle: 'opacity-25', active: 'text-ink' },
+  row: 'hover:bg-hover',
   /** The viewer's own row on a scoreboard. */
-  rowHighlight: 'oj-row-own',
-  align: { left: 'text-start', right: 'text-end oj-num', center: 'text-center' },
+  rowHighlight: 'bg-own',
+  align: { left: 'text-start', right: 'text-end tabular-nums', center: 'text-center' },
   /** Scoreboard cells: fixed width, two short lines. */
   scoreCell: 'oj-score-cell',
   scoreCellSub: 'oj-score-sub',
   /** A scored cell's link to the submission it counts. */
   scoreLink: 'oj-score-link',
-  toolbar: 'd-flex flex-wrap justify-content-between align-items-end gap-3 p-3 border-bottom',
-  footer:
-    'd-flex flex-wrap justify-content-between align-items-center gap-3 px-3 py-2 border-top small text-body-secondary',
+  toolbar: 'flex flex-wrap justify-between items-end gap-4 p-4 border-b border-line',
+  footer: 'flex flex-wrap justify-between items-center gap-4 px-4 py-2 border-t border-line text-[0.875em] text-faint',
   /** Previous / next page: plain links, underlined on hover; at either end, plain text. */
-  pager: 'd-inline-flex flex-wrap align-items-baseline gap-3',
-  pagerLink: 'oj-pager-link',
+  pager: 'inline-flex flex-wrap items-baseline gap-4',
+  pagerLink: 'text-link hover:text-link-hover hover:underline',
   /** Dims the body while newer data is on its way. */
   stale: 'opacity-50',
 };
 
-/** Base UI primitives with the look of Bootstrap components. */
+/** Base UI primitives, raised above the page: menus, select lists, tooltips, dialogs, tabs. */
 export const overlay = {
-  // `position-static` keeps the menu in flow inside Base UI's positioner.
-  menu: 'dropdown-menu show position-static shadow oj-pop',
-  /** The positioner around a menu or select list, at Bootstrap's dropdown z-index. */
+  menu: popup,
+  /** The positioner around a menu or select list. */
   popLayer: 'oj-pop-layer',
-  /** The positioner around a tooltip, at Bootstrap's tooltip z-index. */
+  /** The positioner around a tooltip, above the menus. */
   tooltipLayer: 'oj-tooltip-layer',
-  menuItem: 'dropdown-item d-flex align-items-center gap-2',
-  menuItemDanger: 'text-danger',
-  menuIndicator: 'oj-menu-indicator',
-  menuLabel: 'dropdown-header',
+  // The highlight shows where the keyboard is, in place of the focus ring.
+  menuItem:
+    'flex items-center gap-2 px-2.5 py-1.5 rounded-cell text-body cursor-pointer select-none data-[highlighted]:outline-none data-[highlighted]:bg-own data-[highlighted]:text-strong',
+  menuItemDanger: '!text-danger',
+  menuIndicator: 'inline-flex w-4 justify-center text-ink',
+  menuLabel: 'px-2.5 py-1 text-[0.75rem] text-faint',
   /** A combobox's list: at least as wide as its input. */
   comboboxPopup: 'oj-combobox-pop',
   /** Hidden by app.css while there are matches (Base UI keeps the element). */
-  comboboxEmpty: 'dropdown-item-text text-body-secondary oj-combobox-empty',
-  selectTrigger: 'form-select w-auto text-start',
-  selectSmall: 'form-select-sm',
-  selectContent: 'dropdown-menu show position-static shadow oj-pop',
-  tooltip: 'oj-tooltip',
+  comboboxEmpty: 'block px-2.5 py-1.5 text-muted oj-combobox-empty',
+  selectTrigger:
+    'block w-auto px-[0.75rem] py-1.5 text-[1rem] leading-[1.5] bg-page text-body border border-control rounded-control oj-select text-start',
+  selectSmall: '!py-1 !pl-2 !text-[0.875rem]',
+  selectContent: popup,
+  tooltip:
+    'max-w-[18rem] px-2 py-1 rounded-panel bg-raised text-body border border-line text-[0.875rem] shadow-[0_8px_24px_var(--oj-shadow)]',
   dialogOverlay: 'oj-dialog-backdrop',
-  dialog: 'oj-dialog card shadow-lg',
-  dialogBody: 'card-body',
-  dialogTitle: 'h5',
-  dialogActions: 'd-flex justify-content-end gap-2 mt-4',
-  tabList: 'nav nav-tabs card-header-tabs oj-tabs',
-  tabListWrap: 'card-header',
-  tab: 'nav-link',
+  dialog: 'oj-dialog bg-raised border border-line rounded-panel shadow-[0_8px_24px_var(--oj-shadow)]',
+  dialogBody: 'p-4',
+  dialogTitle: 'mb-2 text-[1.25rem] font-medium text-strong',
+  dialogActions: 'flex justify-end gap-2 mt-6',
+  /** Underline tabs: the active one's ink line lies over the strip's hairline. */
+  tabList: 'flex flex-wrap gap-x-4 -mb-px',
+  tabListWrap: 'px-4 border-b border-line',
+  tab: 'py-2 border-b-2 border-transparent text-muted hover:text-strong data-[active]:text-strong data-[active]:border-ink',
 };
 
 export const code = {
@@ -254,21 +326,21 @@ export const code = {
   editor: 'oj-editor',
   editorReady: 'oj-editor oj-editor-ready',
   editorHost: 'oj-editor-host',
-  fileLink: 'btn btn-link btn-sm p-0 mt-1',
+  fileLink: `${css.button({ variant: 'link', size: 'sm' })} mt-1`,
 };
 
 export const shell = {
-  page: 'd-flex flex-column min-vh-100',
-  header: 'navbar navbar-expand bg-body-tertiary border-bottom py-1',
-  nav: 'd-flex flex-wrap align-items-center column-gap-3',
-  brand: 'navbar-brand fw-semibold me-2',
-  navLinks: 'navbar-nav flex-wrap flex-grow-1',
-  navLink: 'nav-link',
-  navLinkActive: 'nav-link active fw-semibold',
-  navEnd: 'navbar-nav flex-wrap align-items-center gap-1',
-  main: 'flex-grow-1 py-4',
-  footer: 'border-top py-3 text-center small text-body-secondary',
-  errorPage: 'container text-center py-5 oj-measure-form',
+  page: 'flex flex-col min-h-screen',
+  header: 'sticky top-0 z-[900] bg-bar backdrop-blur-[8px] border-b border-line',
+  nav: 'flex flex-wrap items-center gap-x-4 min-h-[48px] py-1',
+  brand: 'me-2 py-1 text-[1.25rem] font-semibold text-strong hover:no-underline',
+  navLinks: 'flex flex-wrap grow gap-x-1',
+  navLink: 'block px-2 py-2 text-muted hover:text-strong hover:no-underline',
+  navLinkActive: 'block px-2 py-2 text-strong font-semibold hover:no-underline',
+  navEnd: 'flex flex-wrap items-center gap-1',
+  main: 'grow py-6',
+  footer: 'border-t border-line py-4 text-center text-[0.875em] text-faint',
+  errorPage: 'oj-measure-form px-[0.75rem] py-12 text-center',
 };
 
 export const prose = 'oj-prose';
