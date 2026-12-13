@@ -1,41 +1,67 @@
 /*
  * One set of non-colour values for both palettes, and one colour block per
- * palette. Bootstrap switches palettes on `data-bs-theme`; nothing outside
- * the two palette blocks names a colour.
+ * palette. `data-theme` on <html> picks the palette; nothing outside the two
+ * palette blocks names a colour.
  */
 :root {
-  --bs-font-sans-serif:
+  --oj-font-sans:
     system-ui, -apple-system, "Sarasa UI TC", "Sarasa Gothic TC", "Source Han Sans TW VF",
     "Noto Sans TC VF", "Source Han Sans TC", "Noto Sans TC", "PingFang TC",
     "Microsoft JhengHei UI", "Microsoft JhengHei", "-apple-system", "BlinkMacSystemFont", "ui-sans-serif", "system-ui",
     "Segoe UI", "Roboto", "Ubuntu", "Cantarell", "Noto Sans", "Comic Sans MS", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
-  --bs-font-monospace:
+  --oj-font-mono:
     "JetBrains Mono", ui-monospace, "IBM Plex Mono", "SFMono-Regular", "SF Mono", "Menlo", "Cascadia Mono", "Consolas", "Ubuntu Mono", "Roboto Mono",
     "DejaVu Sans Mono", "Liberation Mono", "Sarasa Mono TC", "Sarasa Fixed TC", monospace;
 
-  --bs-border-radius: 0.125rem;
-  --bs-border-radius-sm: 0.125rem;
-  --bs-border-radius-lg: 0.1875rem;
-  --bs-border-radius-xl: 0.1875rem;
-  --bs-border-radius-xxl: 0.1875rem;
+  --oj-radius-panel: 8px;
+  --oj-radius-control: 6px;
+  --oj-radius-cell: 4px;
+  --oj-radius-grid: 3px;
 }
 
-:root[data-bs-theme="dark"] {
-  --bs-body-bg: #0d1117;
-  --bs-body-bg-rgb: 13, 17, 23;
-  --bs-tertiary-bg: #161b22;
-  --bs-tertiary-bg-rgb: 22, 27, 34;
-  --bs-secondary-bg: #21262d;
-  --bs-secondary-bg-rgb: 33, 38, 45;
+/*
+ * Tailwind's zinc. Panel, head, hover and own are translucent zincs
+ * composited over the page beforehand, so the contrast tests measure exactly
+ * what is drawn.
+ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
 
-  --bs-link-color: #6ea8fe;
-  --bs-link-color-rgb: 110, 168, 254;
-  --bs-link-hover-color: #8bb9fe;
-  --bs-link-hover-color-rgb: 139, 185, 254;
+  --oj-page: #09090b;
+  --oj-panel: #0f0f11;
+  --oj-head: #151518;
+  --oj-hover: #121215;
+  --oj-raised: #18181b;
+  --oj-own: #202022;
+  --oj-line: #27272a;
+  --oj-control: #71717a;
 
-  --oj-primary-bg: #0b5ed7;
-  --oj-primary-hover-bg: #0a58ca;
-  --oj-primary-active-bg: #0a53be;
+  --oj-strong: #f4f4f5;
+  --oj-body: #e4e4e7;
+  --oj-muted: #a1a1aa;
+  --oj-faint: #86868f;
+  --oj-link: #60a5fa;
+  --oj-link-hover: #93c5fd;
+
+  --oj-ink: #f4f4f5;
+  --oj-on-ink: #18181b;
+  --oj-ring: #a1a1aa;
+  --oj-bar: rgba(9, 9, 11, 0.85);
+  --oj-shadow: rgba(0, 0, 0, 0.5);
+  --oj-backdrop: rgba(0, 0, 0, 0.6);
+
+  --oj-success: #6ee7b7;
+  --oj-success-bg: rgba(16, 185, 129, 0.12);
+  --oj-success-line: rgba(16, 185, 129, 0.28);
+  --oj-danger: #fda4af;
+  --oj-danger-bg: rgba(244, 63, 94, 0.12);
+  --oj-danger-line: rgba(244, 63, 94, 0.28);
+  --oj-warning: #fcd34d;
+  --oj-warning-bg: rgba(245, 158, 11, 0.12);
+  --oj-warning-line: rgba(245, 158, 11, 0.28);
+  --oj-info: #7dd3fc;
+  --oj-info-bg: rgba(14, 165, 233, 0.12);
+  --oj-info-line: rgba(14, 165, 233, 0.28);
 
   --oj-verdict-accepted: #31d78c; /* emerald: AC */
   /* #9ac871 Partially Correct (reserved for a future verdict) */
@@ -57,25 +83,47 @@
 }
 
 /*
- * Primer's light palette: the same names as the dark block, with values dark
+ * The light palette: the same names as the dark block, with values dark
  * enough for the same contrast thresholds on the lighter surfaces.
  */
-:root[data-bs-theme="light"] {
-  --bs-body-bg: #ffffff;
-  --bs-body-bg-rgb: 255, 255, 255;
-  --bs-tertiary-bg: #f6f8fa;
-  --bs-tertiary-bg-rgb: 246, 248, 250;
-  --bs-secondary-bg: #e9ecef;
-  --bs-secondary-bg-rgb: 233, 236, 239;
+:root[data-theme="light"] {
+  color-scheme: light;
 
-  --bs-link-color: #0a58ca;
-  --bs-link-color-rgb: 10, 88, 202;
-  --bs-link-hover-color: #084298;
-  --bs-link-hover-color-rgb: 8, 66, 152;
+  --oj-page: #ffffff;
+  --oj-panel: #fbfbfb;
+  --oj-head: #f5f5f6;
+  --oj-hover: #f7f7f8;
+  --oj-raised: #ffffff;
+  --oj-own: #f4f4f5;
+  --oj-line: #e4e4e7;
+  --oj-control: #71717a;
 
-  --oj-primary-bg: #0b5ed7;
-  --oj-primary-hover-bg: #0a58ca;
-  --oj-primary-active-bg: #0a53be;
+  --oj-strong: #18181b;
+  --oj-body: #27272a;
+  --oj-muted: #52525b;
+  --oj-faint: #6b6b74;
+  --oj-link: #2563eb;
+  --oj-link-hover: #1d4ed8;
+
+  --oj-ink: #18181b;
+  --oj-on-ink: #fafafa;
+  --oj-ring: #71717a;
+  --oj-bar: rgba(255, 255, 255, 0.85);
+  --oj-shadow: rgba(24, 24, 27, 0.12);
+  --oj-backdrop: rgba(0, 0, 0, 0.6);
+
+  --oj-success: #047857;
+  --oj-success-bg: #ecfdf5;
+  --oj-success-line: #a7f3d0;
+  --oj-danger: #be123c;
+  --oj-danger-bg: #fff1f2;
+  --oj-danger-line: #fecdd3;
+  --oj-warning: #b45309;
+  --oj-warning-bg: #fffbeb;
+  --oj-warning-line: #fde68a;
+  --oj-info: #0369a1;
+  --oj-info-bg: #f0f9ff;
+  --oj-info-line: #bae6fd;
 
   --oj-verdict-accepted: #1e7729; /* emerald: AC */
   /* #4a7c17 Partially Correct (reserved for a future verdict) */
@@ -191,8 +239,8 @@
 .oj-problem-cell {
   display: block;
   padding: 0.25rem 0;
-  border-radius: var(--bs-border-radius-sm);
-  font-family: var(--bs-font-monospace);
+  border-radius: var(--oj-radius-grid);
+  font-family: var(--oj-font-mono);
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
   text-align: center;
@@ -202,14 +250,14 @@ a.oj-problem-cell:hover {
   text-decoration: underline;
 }
 a.oj-problem-cell:focus-visible {
-  outline: 2px solid var(--bs-focus-ring-color);
+  outline: 2px solid var(--oj-ring);
   outline-offset: 1px;
 }
 .oj-problem-swatch {
   display: inline-block;
   width: 0.875rem;
   height: 0.875rem;
-  border-radius: var(--bs-border-radius-sm);
+  border-radius: var(--oj-radius-grid);
   vertical-align: -0.125rem;
 }
 
@@ -413,7 +461,7 @@ blockquote {
 .oj-tooltip {
   max-width: 18rem;
   padding: 0.25rem 0.5rem;
-  border-radius: var(--bs-border-radius);
+  border-radius: var(--oj-radius-panel);
   background-color: var(--bs-emphasis-color);
   color: var(--bs-body-bg);
   font-size: 0.875rem;
@@ -422,7 +470,7 @@ blockquote {
   position: fixed;
   inset: 0;
   z-index: 1050;
-  background-color: rgba(0, 0, 0, 0.5);
+  background-color: var(--oj-backdrop);
 }
 .oj-dialog {
   position: fixed;
@@ -443,16 +491,16 @@ blockquote {
 }
 
 .oj-code {
-  --shiki-foreground: var(--bs-body-color);
+  --shiki-foreground: var(--oj-body);
   --shiki-background: transparent;
-  --shiki-token-parameter: var(--bs-emphasis-color);
-  --shiki-token-punctuation: var(--bs-body-color);
-  --shiki-token-link: var(--bs-link-color);
+  --shiki-token-parameter: var(--oj-strong);
+  --shiki-token-punctuation: var(--oj-body);
+  --shiki-token-link: var(--oj-link);
 
   overflow-x: auto;
   border: 1px solid var(--bs-border-color);
-  border-radius: var(--bs-border-radius);
-  background-color: var(--bs-tertiary-bg);
+  border-radius: var(--oj-radius-panel);
+  background-color: var(--oj-head);
 }
 .oj-code pre {
   min-width: max-content;
@@ -483,7 +531,8 @@ blockquote {
 
 /*
  * <CodeInput>, <MarkdownInput>: Monaco is laid over the textarea, which keeps the box. The
- * frame copies the look of a .form-control.oj-control, including the focus ring.
+ * frame copies the look of a .form-control.oj-control, and shows the focus ring when Monaco
+ * has the focus.
  */
 .oj-editor {
   position: relative;
@@ -500,15 +549,15 @@ blockquote {
   overflow: hidden;
   pointer-events: auto;
   border: var(--bs-border-width) solid var(--bs-gray-600);
-  border-radius: var(--bs-border-radius);
+  border-radius: var(--oj-radius-control);
   background-color: var(--bs-body-bg);
   transition:
     border-color 0.15s ease-in-out,
     box-shadow 0.15s ease-in-out;
 }
 .oj-editor-ready > .oj-editor-host:focus-within {
-  border-color: #86b7fe;
-  box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
+  outline: 2px solid var(--oj-ring);
+  outline-offset: 1px;
 }
 .oj-code-numbered .line::before {
   content: counter(line);
@@ -582,7 +631,7 @@ blockquote {
 .oj-prose .temml-error {
   /* biome-ignore lint/complexity/noImportantStyles: overrides Temml's inline style. */
   color: var(--bs-danger-text-emphasis) !important;
-  font-family: var(--bs-font-monospace);
+  font-family: var(--oj-font-mono);
   font-size: 0.875rem;
   /* biome-ignore lint/complexity/noImportantStyles: overrides Temml's inline style. */
   white-space: normal !important;

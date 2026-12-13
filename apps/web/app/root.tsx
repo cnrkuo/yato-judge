@@ -85,7 +85,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const root = useRouteLoaderData<typeof loader>('root');
   const theme = root?.theme ?? 'auto';
   return (
-    <html lang={getLocale()} data-bs-theme={initialPalette(theme)} suppressHydrationWarning>
+    <html lang={getLocale()} data-theme={initialPalette(theme)} suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />

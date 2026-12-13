@@ -273,12 +273,12 @@ async function checkTheme(page, browser) {
   });
   await guest.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
   check(
-    (await guest.getAttribute('html', 'data-bs-theme')) === 'light',
+    (await guest.getAttribute('html', 'data-theme')) === 'light',
     'a light system gets the light palette before first paint',
   );
   check(errors.length === 0, `the theme script is allowed by the CSP${errors.length ? `: ${errors.join('; ')}` : ''}`);
   await guest.emulateMedia({ colorScheme: 'dark' });
-  await guest.waitForFunction(() => document.documentElement.dataset.bsTheme === 'dark');
+  await guest.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
   check(true, 'Automatic follows the system to dark without a reload');
   await guestContext.close();
 
@@ -290,14 +290,14 @@ async function checkTheme(page, browser) {
 
   await page.emulateMedia({ colorScheme: 'dark' });
   await choose('light');
-  check((await page.getAttribute('html', 'data-bs-theme')) === 'light', 'Light stays light on a dark system');
+  check((await page.getAttribute('html', 'data-theme')) === 'light', 'Light stays light on a dark system');
   const scripts = await page.evaluate(() =>
     [...document.querySelectorAll('script')].map((script) => script.textContent ?? '').join('\n'),
   );
   check(!scripts.includes('prefers-color-scheme'), 'a fixed choice sends no theme script');
 
   await choose('auto');
-  await page.waitForFunction(() => document.documentElement.dataset.bsTheme === 'dark');
+  await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
   check(true, 'Automatic again follows the dark system');
 }
 
@@ -327,7 +327,7 @@ async function checkEditorTheme(page, problemId) {
   const dark = await background();
   const darkToken = await tokenColour();
   await page.emulateMedia({ colorScheme: 'light' });
-  await page.waitForFunction(() => document.documentElement.dataset.bsTheme === 'light');
+  await page.waitForFunction(() => document.documentElement.dataset.theme === 'light');
   await page.waitForFunction((before) => {
     const editor = document.querySelector('.monaco-editor .monaco-editor-background');
     return editor ? getComputedStyle(editor).backgroundColor !== before : false;
