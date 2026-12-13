@@ -45,13 +45,23 @@ describe('interface consistency', () => {
     expect(pages.length).toBeGreaterThan(20);
   });
 
-  it('styles with Bootstrap plus exactly one stylesheet of our own', () => {
+  it('styles with UnoCSS plus exactly one stylesheet of our own', () => {
     expect(files(appDir, (name) => name.endsWith('.css') || name.endsWith('.css.ts')).map(rel)).toEqual([
       'styles/app.css',
     ]);
-    const manifest = JSON.parse(read(join(appDir, '..', 'package.json'))) as { dependencies: Record<string, string> };
-    expect(manifest.dependencies.bootstrap).toMatch(/^\^5\./);
+    const manifest = JSON.parse(read(join(appDir, '..', 'package.json'))) as {
+      dependencies: Record<string, string>;
+      devDependencies: Record<string, string>;
+    };
+    expect(manifest.devDependencies.unocss).toMatch(/^\^66\./);
+    expect({ ...manifest.dependencies, ...manifest.devDependencies }).not.toHaveProperty('bootstrap');
     expect(JSON.stringify(manifest)).not.toMatch(/tailwind|vanilla-extract|react-bootstrap|"@popperjs/);
+    // The generated utilities come first, so app.css can refine them.
+    const root = code(read(join(appDir, 'root.tsx')));
+    const uno = root.search(/import ['"]virtual:uno\.css['"]/);
+    expect(uno).toBeGreaterThanOrEqual(0);
+    expect(uno).toBeLessThan(root.search(/import ['"]\.\/styles\/app\.css['"]/));
+    expect(root).not.toMatch(/(?:from|import) ['"]bootstrap[/'"]/);
   });
 
   it('prefixes every class of its own with oj- so it cannot collide with Bootstrap', () => {
@@ -102,10 +112,6 @@ describe('interface consistency', () => {
     expect(radii.filter((value) => !/^\d+(\.\d+)?px$/.test(value) || Number.parseFloat(value) > 8)).toEqual([]);
     const corners = [...css.matchAll(/(?<![\w-])border-radius:\s*([^;]+);/g)].map(([, value = '']) => value.trim());
     expect(corners.filter((value) => !/^(var\(--oj-radius-[\w-]+\)|9999px|50%)$/.test(value))).toEqual([]);
-  });
-
-  it('does not load Bootstrap JavaScript (Base UI provides the behaviour)', () => {
-    expect(offenders(sources, /from ['"]bootstrap(?!\/dist\/css)|import ['"]bootstrap(?!\/dist\/css)/)).toEqual([]);
   });
 
   it('never styles inline', () => {

@@ -32,7 +32,7 @@ import { getLocale } from './paraglide/runtime';
 import '@fontsource/jetbrains-mono/400.css';
 import '@fontsource/jetbrains-mono/400-italic.css';
 import '@fontsource/jetbrains-mono/600.css';
-import 'bootstrap/dist/css/bootstrap.min.css';
+import 'virtual:uno.css';
 import './styles/app.css';
 import { Button, ButtonLink, css } from './ui';
 import { shell } from './ui/classes';

@@ -1,6 +1,7 @@
 import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import { reactRouter } from '@react-router/dev/vite';
 import { reactRouterHonoServer } from 'react-router-hono-server/dev';
+import UnoCSS from 'unocss/vite';
 import { defineConfig } from 'vite';
 import { viteStaticCopy } from 'vite-plugin-static-copy';
 import { paraglide } from './paraglide.options.ts';
@@ -13,6 +14,8 @@ export default defineConfig({
   plugins: [
     // Messages (messages/<locale>.json) compile to typed functions in app/paraglide.
     paraglideVitePlugin(paraglide),
+    // Utilities from uno.config.ts, served as virtual:uno.css (imported in app/root.tsx).
+    UnoCSS(),
     reactRouter(),
     reactRouterHonoServer(),
     // pdf.js fetches its character maps, standard fonts, wasm decoders and
