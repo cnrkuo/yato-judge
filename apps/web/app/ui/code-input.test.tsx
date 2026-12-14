@@ -39,6 +39,17 @@ beforeEach(() => {
 });
 
 describe('CodeInput', () => {
+  it('lets the text box grow with its rows, not pinned to one control height', async () => {
+    vi.mocked(mountCodeEditor).mockRejectedValue(new Error('offline'));
+    renderForm();
+    await waitFor(() => expect(mountCodeEditor).toHaveBeenCalled());
+    expect(
+      textarea()
+        .className.split(/\s+/)
+        .filter((name) => /^!?h-\[/.test(name)),
+    ).toEqual([]);
+  });
+
   it('keeps the plain text box in charge when the editor cannot load', async () => {
     vi.mocked(mountCodeEditor).mockRejectedValue(new Error('offline'));
     renderForm();

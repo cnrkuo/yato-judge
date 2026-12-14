@@ -151,7 +151,7 @@ function EditorInput({
       <div className={ready ? css.editorReady : css.editor}>
         <textarea
           ref={area}
-          className={`${kit.input} ${kit.monoInput}`}
+          className={`${kit.textarea} ${kit.monoInput}`}
           name={name}
           rows={rows}
           maxLength={maxLength}
