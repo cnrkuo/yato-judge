@@ -748,7 +748,7 @@ a.oj-problem-cell:hover {
   pointer-events: auto;
   border: 1px solid var(--oj-control);
   border-radius: var(--oj-radius-control);
-  background-color: var(--oj-page);
+  background-color: var(--oj-code-bg);
 }
 .oj-editor-ready > .oj-editor-host:focus-within {
   outline: 2px solid var(--oj-ring);
