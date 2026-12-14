@@ -12,7 +12,7 @@ set -euo pipefail
 # (dc5338c) is on master only, so follow master.
 # renovate: datasource=git-refs depName=https://github.com/google/nsjail
 NSJAIL_BRANCH="master"
-NSJAIL_COMMIT="5074e64bbf9897ad6adde18a2d046c08915d299d"
+NSJAIL_COMMIT="d86985bdfbf28669d56418ca09d99d994df70885"
 PREFIX="${PREFIX:-/usr/local}"
 
 if command -v apt-get >/dev/null; then
