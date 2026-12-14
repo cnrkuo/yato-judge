@@ -165,6 +165,11 @@ describe('interface consistency', () => {
     expect(baseUi).toEqual(['ui/overlays.tsx']);
   });
 
+  it('opens native popovers in ui/overlays.tsx only', () => {
+    const popovers = sources.filter((path) => /\bpopover=|popoverTarget|popovertarget/.test(code(read(path)))).map(rel);
+    expect(popovers).toEqual(['ui/overlays.tsx']);
+  });
+
   it('writes no English into code: what a reader sees is a message in messages/en.json', () => {
     const attribute =
       /\b(?:label|title|placeholder|aria-label|hint|caption|confirmLabel|submitLabel|meta|alt)=["'`][^"'`]*[A-Za-z]{2}/;

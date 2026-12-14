@@ -3,7 +3,7 @@ import { api, submit } from '~/lib/api.server';
 import { rich } from '~/lib/rich';
 import { startSession } from '~/lib/session.server';
 import { m } from '~/paraglide/messages';
-import { Button, Card, Field, Measure, Muted, Notice, Stack } from '~/ui';
+import { Button, Card, Field, Measure, Muted, Notice, PageHeader, Stack } from '~/ui';
 import type { Route } from './+types/register';
 
 export async function action({ request }: Route.ActionArgs) {
@@ -27,7 +27,7 @@ export default function Register({ actionData }: Route.ComponentProps) {
   return (
     <Measure size="form">
       <Stack>
-        <h1>{m.register_title()}</h1>
+        <PageHeader title={m.register_title()} />
         <Card>
           <Form method="post">
             <Stack>

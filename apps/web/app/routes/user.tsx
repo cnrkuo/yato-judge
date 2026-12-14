@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { Markdown } from '~/components/markdown';
 import { ProblemGrid } from '~/components/problem-grid';
 import { api, load } from '~/lib/api.server';
-import { renderMarkdown } from '~/lib/markdown.server';
+import { renderMarkdown, sampleLabels } from '~/lib/markdown.server';
 import { rich } from '~/lib/rich';
 import { formatNumber } from '~/lib/time';
 import { m } from '~/paraglide/messages';
@@ -13,7 +13,9 @@ import type { Route } from './+types/user';
 export async function loader({ request, params }: Route.LoaderArgs) {
   const user = await load(request, (o) => api.user.get({ username: params.username }, o));
   // The Markdown source stays on the server; the page only needs the HTML.
-  const introduction = user.introduction ? await renderMarkdown(user.introduction) : null;
+  const introduction = user.introduction
+    ? await renderMarkdown(user.introduction, { sampleLabels: sampleLabels() })
+    : null;
   return { ...user, introduction };
 }
 

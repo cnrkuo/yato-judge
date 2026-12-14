@@ -138,7 +138,7 @@ The first account registered becomes the site owner. Open `https://yato.example.
 
 ### Touring the admin page
 
-The admin page manages users, judge machines and site settings. `/admin` lists every account with its level, imports accounts in bulk, and shows the judge machine that came with the deployment, already online. Site settings hold the IP-restriction switch you will meet in [Adding students](#adding-students).
+The admin page manages users, judge machines and site settings. `/admin` lists every account with its level, imports accounts in bulk, and shows the judge machine that came with the deployment, already online. Site settings are rows on that page: the IP-restriction switch you will meet in [Adding students](#adding-students).
 
 ## Writing the first problem
 
@@ -182,7 +182,7 @@ Preview shows the start of each testcase file. The editor lists every testcase w
 
 ### Opening the problem
 
-A new problem refuses submissions until you open it. Students see the statement when its access level allows, but the submit button stays off until you open submissions on the edit page. Two access levels guard the rest: who may read the statement, and who may read the code of accepted submissions.
+Create a problem with **New problem** in the header of the Problems page; it opens a dialog for the title. A new problem refuses submissions until you open it. Students see the statement when its access level allows, but the submit button stays off until you open submissions on the edit page (the **Edit** tab of the problem page). Two access levels guard the rest: who may read the statement, and who may read the code of accepted submissions.
 
 Attachments are files the statement can link to. Upload figures and supplementary data on the edit page and link to them from the statement with a relative path. Images, PDFs and text files display in the browser. Everything else downloads, so an upload can never run a script on your site.
 
@@ -320,7 +320,7 @@ The API hands the submission to a judge machine. The API parks it in a queue and
 
 ### Watching the ranking
 
-The scoreboard refreshes while the contest runs. It lists one row per participant and one column per slot, and refreshes itself every 20 seconds. Each cell shows attempts and the best score reached, and the first participant to solve a column is marked. Rows rank by the contest's style: problems solved and penalty for ICPC, total score for IOI.
+Every contest page carries a contest bar with the time left and tabs for the problems, the Scoreboard and My submissions. The scoreboard refreshes while the contest runs. It lists one row per participant and one column per slot, and refreshes itself every 20 seconds. Each cell shows attempts and the best score reached, and the first participant to solve a column is marked. Rows rank by the contest's style: problems solved and penalty for ICPC, total score for IOI.
 
 ```text
 https://yato.example.net/contests/1/scoreboard

@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import userEvent from '@testing-library/user-event';
 import { Language } from '@yato/contract';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CodeInput, LanguageSelect } from './code';
+import { CodeInput, LanguageSelect, LoadFromFile } from './code';
 import type { CodeEditor } from './code-editor.client';
 import { mountCodeEditor } from './code-editor.client';
 
@@ -27,6 +27,17 @@ function renderForm() {
   );
 }
 
+/** The problem page's form: the code, then a footer with the language and its own Load from file. */
+function renderFooterForm() {
+  return render(
+    <form aria-label="Submit">
+      <CodeInput fromFile={false} />
+      <LanguageSelect />
+      <LoadFromFile />
+    </form>,
+  );
+}
+
 /** The form field itself; once the editor is up it is hidden from assistive technology, and so has no name there. */
 const textarea = () => {
   const field = document.querySelector('textarea[name="code"]');
@@ -39,6 +50,17 @@ beforeEach(() => {
 });
 
 describe('CodeInput', () => {
+  it('lets the text box grow with its rows, not pinned to one control height', async () => {
+    vi.mocked(mountCodeEditor).mockRejectedValue(new Error('offline'));
+    renderForm();
+    await waitFor(() => expect(mountCodeEditor).toHaveBeenCalled());
+    expect(
+      textarea()
+        .className.split(/\s+/)
+        .filter((name) => /^!?h-\[/.test(name)),
+    ).toEqual([]);
+  });
+
   it('keeps the plain text box in charge when the editor cannot load', async () => {
     vi.mocked(mountCodeEditor).mockRejectedValue(new Error('offline'));
     renderForm();
@@ -115,5 +137,33 @@ describe('CodeInput', () => {
     await waitFor(() => expect(textarea().getAttribute('aria-hidden')).toBe('true'));
     act(() => unmount());
     expect(editor.dispose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('LoadFromFile', () => {
+  it("stands in for the input's own file picker", async () => {
+    vi.mocked(mountCodeEditor).mockRejectedValue(new Error('offline'));
+    renderFooterForm();
+    await waitFor(() => expect(mountCodeEditor).toHaveBeenCalled());
+    expect(
+      [...document.querySelectorAll('input[type="file"]')].map((input) => input.closest('label')?.textContent),
+    ).toEqual(['Load from file']);
+  });
+
+  it("loads a chosen file into the form's editor", async () => {
+    const editor = fakeEditor();
+    vi.mocked(mountCodeEditor).mockResolvedValue(editor);
+    renderFooterForm();
+    await waitFor(() => expect(textarea().getAttribute('aria-hidden')).toBe('true'));
+    await userEvent.upload(screen.getByLabelText('Load from file'), new File(['print(3)'], 'a.py'));
+    await waitFor(() => expect(editor.replace).toHaveBeenCalledWith('print(3)'));
+  });
+
+  it("loads a chosen file into the form's text box when there is no editor", async () => {
+    vi.mocked(mountCodeEditor).mockRejectedValue(new Error('offline'));
+    renderFooterForm();
+    await waitFor(() => expect(mountCodeEditor).toHaveBeenCalled());
+    await userEvent.upload(screen.getByLabelText('Load from file'), new File(['print(3)'], 'a.py'));
+    await waitFor(() => expect(textarea().value).toBe('print(3)'));
   });
 });

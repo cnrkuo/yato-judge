@@ -113,7 +113,8 @@ const on = (name: string, surfaces: string[]): Pair[] =>
 describe.each(['dark', 'light'] as const)('contrast (%s palette, WCAG AA)', (palette) => {
   it(`reads the ${palette} palette`, () => {
     const vars = paletteVars(palette);
-    expect(resolve('var(--oj-page)', vars)).toBe(palette === 'dark' ? '#09090b' : '#ffffff');
+    expect(resolve('var(--oj-page)', vars)).toBe(palette === 'dark' ? '#121212' : '#f0f0f0');
+    expect(resolve('var(--oj-panel)', vars)).toBe(palette === 'dark' ? '#1b1b1b' : '#f9f9f9');
     expect(ratio('#ffffff', '#000000', vars)).toBe(21);
   });
 
@@ -123,6 +124,15 @@ describe.each(['dark', 'light'] as const)('contrast (%s palette, WCAG AA)', (pal
       4.5,
       paletteVars(palette),
     );
+  });
+
+  it('the page and cards are never pure white or near-black', () => {
+    const vars = paletteVars(palette);
+    for (const surface of ['page', 'panel']) {
+      const value = luminance(parse(`var(--oj-${surface})`, vars));
+      expect(value, surface).toBeGreaterThanOrEqual(0.005);
+      expect(value, surface).toBeLessThanOrEqual(0.95);
+    }
   });
 
   it('main button text on ink', () => {
@@ -157,7 +167,7 @@ describe.each(['dark', 'light'] as const)('contrast (%s palette, WCAG AA)', (pal
     const tokens = Object.keys(code).filter((name) => name.startsWith('--shiki-') && name !== '--shiki-background');
     expect(tokens.length).toBeGreaterThan(8);
     check(
-      tokens.map((token): Pair => [token, `var(${token})`, 'var(--oj-head)']),
+      tokens.map((token): Pair => [token, `var(${token})`, 'var(--oj-code-bg)']),
       4.5,
       code,
     );

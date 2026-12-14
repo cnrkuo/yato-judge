@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { AccessLevel, UserLevel } from '@yato/contract';
 import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { renderPage } from '~/testing/render';
+import { formRecorder, renderPage } from '~/testing/render';
+import { css } from '~/ui';
 import Problems from './problems';
 
 const api = vi.hoisted(() => ({ problem: { list: vi.fn(), tags: vi.fn() } }));
@@ -28,10 +29,19 @@ const problem = (overrides: Record<string, unknown> = {}) => ({
 const list = (...items: ReturnType<typeof problem>[]) =>
   api.problem.list.mockResolvedValue({ items, page: 1, pageSize: 50, total: items.length });
 
-const open = ({ url = '/', level = UserLevel.USER }: { url?: string; level?: UserLevel } = {}) =>
+const open = ({
+  url = '/',
+  level = UserLevel.USER,
+  action,
+}: {
+  url?: string;
+  level?: UserLevel;
+  action?: ReturnType<typeof formRecorder>['action'];
+} = {}) =>
   renderPage(() => <Problems {...({} as ComponentProps<typeof Problems>)} />, {
     url,
     root: { user: { id: 1, username: 'alice', level } },
+    action,
   });
 
 const href = (name: string) => screen.getByRole('link', { name }).getAttribute('href');
@@ -76,7 +86,47 @@ describe('problem list page', () => {
     ['other users', UserLevel.USER, false],
   ])('offers %s to create a problem: %s', async (_, level, offered) => {
     await open({ level });
-    expect(screen.queryByRole('button', { name: 'Create problem' }) !== null).toBe(offered);
+    expect(screen.queryByRole('button', { name: 'Create problem', hidden: true }) !== null).toBe(offered);
+  });
+});
+
+describe('problem list page header actions', () => {
+  const header = () => screen.getByRole('heading', { level: 1 }).closest('header') as HTMLElement;
+
+  it('offers Import package and New problem as header actions', async () => {
+    await open({ level: UserLevel.ADMIN });
+    const actions = within(header());
+    const create = actions.getByRole('button', { name: 'New problem' });
+    expect(create.className).toBe(css.button());
+    const importPackage = actions.getByRole('button', { name: 'Import package' });
+    expect(importPackage.getAttribute('href')).toBe('/problems/import');
+    expect(importPackage.className).toBe(css.button({ variant: 'secondary' }));
+  });
+
+  it('offers neither to other users', async () => {
+    await open();
+    expect(within(header()).queryAllByRole('button')).toEqual([]);
+  });
+
+  it('New problem opens a dialog whose form posts the title as before', async () => {
+    const { posted, action } = formRecorder();
+    await open({ level: UserLevel.ADMIN, action });
+    const dialog = screen.getByRole('dialog', { hidden: true });
+    const title = within(dialog).getByRole('textbox', { name: 'New problem title', hidden: true });
+    expect(title.getAttribute('name')).toBe('title');
+    expect(title.getAttribute('maxlength')).toBe('200');
+    expect(title.closest('form')?.getAttribute('method')).toBe('post');
+    // A closed popover is not displayed in jsdom, so user-event will not type into it.
+    fireEvent.change(title, { target: { value: 'Sum' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create problem', hidden: true }));
+    await waitFor(() => expect(posted).toEqual([{ title: 'Sum' }]));
+  });
+
+  it('has no inline create card', async () => {
+    await open({ level: UserLevel.ADMIN });
+    const titles = screen.getAllByRole('textbox', { name: 'New problem title', hidden: true });
+    expect(titles).toHaveLength(1);
+    expect(titles[0]?.closest('[role=dialog]')).not.toBeNull();
   });
 });
 

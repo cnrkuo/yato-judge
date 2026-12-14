@@ -5,6 +5,7 @@ import { AccessLevel, ScoreMode } from '@yato/contract';
 import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { formRecorder, renderPage } from '~/testing/render';
+import { css } from '~/ui';
 import ProblemEdit from './problem-edit';
 
 // Monaco cannot run in jsdom; statement and checker stay plain text boxes.
@@ -139,10 +140,49 @@ describe('problem editor page', () => {
   });
 });
 
+describe('problem editor layout', () => {
+  it('puts Save, primary, in a sticky footer inside the main form', async () => {
+    await open();
+    const save = screen.getByRole('button', { name: 'Save' });
+    const footer = save.parentElement;
+    expect(footer?.className).toBe(css.formFooterSticky);
+    expect(save.className).toBe(css.button({ variant: 'primary' }));
+    expect(footer?.parentElement).toBe(save.closest('form'));
+    expect(save.closest('form')?.contains(screen.getByRole('textbox', { name: 'Title' }))).toBe(true);
+  });
+
+  it('links to the problem', async () => {
+    await open();
+    expect(screen.getByRole('link', { name: 'View problem' }).getAttribute('href')).toBe('/problems/3');
+    expect(screen.queryByRole('button', { name: 'View problem' })).toBeNull();
+  });
+
+  it('keeps each sidebar card buttons in one footer row, Remove all as danger', async () => {
+    await open();
+    const upload = screen.getByRole('button', { name: 'Upload testcases' });
+    const removeAll = screen.getByRole('button', { name: 'Remove all' });
+    expect(upload.parentElement).toBe(removeAll.parentElement);
+    expect(upload.parentElement?.className).toBe(css.formFooter);
+    expect(removeAll.className).toBe(css.button({ variant: 'danger' }));
+    for (const name of ['Use this PDF', 'Replace from a package', 'Upload', 'Rejudge all submissions']) {
+      expect(screen.getByRole('button', { name }).parentElement?.className).toBe(css.formFooter);
+    }
+    const replace = screen.getByRole('button', { name: 'Replace from a package' });
+    expect(replace.parentElement).toBe(screen.getByRole('link', { name: 'Download as a package' }).parentElement);
+  });
+
+  it('makes an attachment Delete a small danger button', async () => {
+    await open({ attachments: [{ name: 'a.png', size: 1 }] });
+    expect(screen.getByRole('button', { name: 'Delete a.png' }).className).toBe(
+      css.button({ variant: 'danger', size: 'sm' }),
+    );
+  });
+});
+
 describe('problem editor package card', () => {
   it('downloads the whole problem as a package', async () => {
     await open();
-    expect(screen.getByRole('button', { name: 'Download as a package' }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: 'Download as a package' }).getAttribute('href')).toBe(
       '/problems/3/package.zip',
     );
   });

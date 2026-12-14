@@ -6,7 +6,7 @@ How a school ties accounts to its lab machines: the restriction switch, the allo
 
 ## Design decisions
 
-**Restriction is one site-wide switch.** The single-row `site_settings` table holds one boolean, and administrators flip it on the admin page. While it is off, allowed networks change nothing and every account works from anywhere. A school can therefore prepare its network lists during a term and enforce them only for the exam.
+**Restriction is one site-wide switch.** The single-row `site_settings` table holds one boolean, and administrators flip it as the **IP restriction** row of Site settings on the admin page. While it is off, allowed networks change nothing and every account works from anywhere. A school can therefore prepare its network lists during a term and enforce them only for the exam.
 
 **Allowed networks belong to accounts.** Each account carries up to eight addresses or networks, stored in canonical form with repeats removed and order kept. An empty list means anywhere. The first entry has a second job: its host number picks the participant's contest variants.
 

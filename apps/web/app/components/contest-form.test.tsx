@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { AccessLevel, ContestStyle, LANGUAGE_LABEL, Language, RegisterType } from '@yato/contract';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderPage } from '~/testing/render';
+import { css } from '~/ui';
 import { ContestForm, type ContestFormValues } from './contest-form';
 
 const api = vi.hoisted(() => ({ problem: { find: vi.fn() } }));
@@ -45,6 +46,14 @@ beforeEach(() => {
 });
 
 describe('ContestForm', () => {
+  it('keeps Save, primary, in a sticky footer inside the form', async () => {
+    await form();
+    const save = screen.getByRole('button', { name: 'Save' });
+    expect(save.parentElement?.className).toBe(css.formFooterSticky);
+    expect(save.parentElement?.parentElement).toBe(save.closest('form'));
+    expect(save.className).toBe(css.button({ variant: 'primary' }));
+  });
+
   it('checks every language for a contest that allows any', async () => {
     await form({ languages: [] });
     expect(checked()).toHaveLength(Object.keys(LANGUAGE_LABEL).length);

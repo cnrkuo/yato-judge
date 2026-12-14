@@ -1,57 +1,82 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
+import { type ContestNavData, contestClock } from '~/lib/contest-nav';
 import { m } from '~/paraglide/messages';
-import { ButtonLink, Card, Cluster, css, useRoot } from '~/ui';
+import { css, LinkTabs, useRoot } from '~/ui';
 
-/** The contest a page belongs to, as `contestNav()` in `lib/contest-nav.server.ts` finds it. */
-export interface ContestNavData {
-  id: number;
-  title: string;
-  problems: { problemId: number; tag: string; title: string }[];
-  /** Whether the viewer may open the scoreboard yet. */
-  scoreboard: boolean;
-}
+export type { ContestNavData };
 
 /** `?contest=<id>`, which keeps a page in its contest's context. */
 export const inContest = (contest: { id: number } | null | undefined) => (contest ? `?contest=${contest.id}` : '');
 
+const CLOCK_TICK_MS = 30_000;
+
 /**
- * Bar on the problem and submission pages that a contest opened: the
- * contest's problems, its scoreboard and the viewer's submissions in it.
- * `current` marks the problem the page is about.
+ * The time to the contest's start or end: the server's text first, then
+ * fresh every 30 s. Every tick adds the browser's offset from the server's
+ * clock, measured when the data arrived, so a wrong lab PC clock does not
+ * show.
  */
-export function ContestNav({ contest, current }: { contest: ContestNavData; current?: number }) {
-  const { user } = useRoot();
+function Clock({ contest }: { contest: ContestNavData }) {
+  const [now, setNow] = useState(() => new Date(contest.serverNow));
+  useEffect(() => {
+    const offset = Date.parse(contest.serverNow) - Date.now();
+    const tick = () => setNow(new Date(Date.now() + offset));
+    tick();
+    const timer = setInterval(tick, CLOCK_TICK_MS);
+    return () => clearInterval(timer);
+  }, [contest.serverNow]);
   return (
-    <nav aria-label={m.nav_contest({ title: contest.title })} className={css.contextBar}>
-      <Card>
-        <Cluster justify="between">
-          <Cluster gap="sm">
-            <Link to={`/contests/${contest.id}`}>{contest.title}</Link>
-            {contest.problems.map((problem) => (
-              <ButtonLink
-                key={problem.problemId}
-                size="sm"
-                to={`/problems/${problem.problemId}${inContest(contest)}`}
-                title={problem.title}
-                aria-current={problem.problemId === current ? 'page' : undefined}>
-                {problem.tag}
-              </ButtonLink>
-            ))}
-          </Cluster>
-          <Cluster gap="sm">
-            {contest.scoreboard && (
-              <ButtonLink size="sm" to={`/contests/${contest.id}/scoreboard`}>
-                {m.nav_scoreboard()}
-              </ButtonLink>
-            )}
-            {user && (
-              <ButtonLink size="sm" to={`/submissions?contest=${contest.id}&user=${encodeURIComponent(user.username)}`}>
-                {m.nav_my_submissions()}
-              </ButtonLink>
-            )}
-          </Cluster>
-        </Cluster>
-      </Card>
-    </nav>
+    <span className={css.contestClock} suppressHydrationWarning>
+      {contestClock(contest, now)}
+    </span>
+  );
+}
+
+/**
+ * Bar under the header on the pages a contest opened: the contest's name
+ * and clock, and tabs for its problems, its scoreboard and the viewer's
+ * submissions in it. `current` marks the tab the page is about.
+ */
+export function ContestBar({
+  contest,
+  current,
+}: {
+  contest: ContestNavData;
+  current?: number | 'scoreboard' | 'submissions';
+}) {
+  const { user } = useRoot();
+  const tabs = [
+    ...contest.problems.map((problem) => ({
+      to: `/problems/${problem.problemId}${inContest(contest)}`,
+      label: problem.tag,
+      title: problem.title,
+      current: problem.problemId === current,
+    })),
+    ...(contest.scoreboard
+      ? [{ to: `/contests/${contest.id}/scoreboard`, label: m.nav_scoreboard(), current: current === 'scoreboard' }]
+      : []),
+    ...(user && !contest.noSubmissions
+      ? [
+          {
+            to: `/submissions?contest=${contest.id}&user=${encodeURIComponent(user.username)}`,
+            label: m.nav_my_submissions(),
+            current: current === 'submissions',
+          },
+        ]
+      : []),
+  ];
+  return (
+    <div className={css.contestBar}>
+      <div className={css.contestBarName}>
+        <Link to={`/contests/${contest.id}`} title={contest.title} className={css.contestBarTitle}>
+          {contest.title}
+        </Link>
+        <Clock contest={contest} />
+      </div>
+      <div className={css.contestBarTabs}>
+        <LinkTabs label={m.nav_contest({ title: contest.title })} tabs={tabs} />
+      </div>
+    </div>
   );
 }

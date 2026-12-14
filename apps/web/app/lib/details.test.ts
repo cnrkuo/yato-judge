@@ -1,7 +1,7 @@
 import { AccessLevel, ContestStyle, Language, ScoreMode } from '@yato/contract';
 import { describe, expect, it } from 'vitest';
 import type { Fact } from '~/ui';
-import { contestDetails, problemDetails } from './details';
+import { contestDetails, problemDetails, problemSummary } from './details';
 
 const byLabel = (facts: Fact[]) => new Map(facts.map(([label, value]) => [label, value] as const));
 
@@ -107,5 +107,30 @@ describe('problemDetails', () => {
     expect(special.get('Checker')).toBe('Special judge');
     expect(special.get('Visibility')).toBe('Hidden');
     expect(hidden.find(([label]) => label === 'Visibility')?.[2]).toBeUndefined();
+  });
+});
+
+describe('problemSummary', () => {
+  const problem = {
+    timeLimitMs: 1000,
+    memoryLimitKb: 262144,
+    scoreMode: ScoreMode.AVERAGE,
+    hasChecker: false,
+    interactive: false,
+    strictOutput: false,
+  };
+
+  it('gives the limits, the scoring and the checker on one line', () => {
+    expect(problemSummary(problem)).toBe('1,000 ms · 256 MB · Per testcase · Standard checker');
+  });
+
+  it.each([
+    [{ interactive: true, hasChecker: true }, 'Interactive'],
+    [{ hasChecker: true }, 'Special judge'],
+    [{ strictOutput: true }, 'Exact match'],
+  ])('names the checker as the Details card does, but for the standard one: %o', (given, checker) => {
+    expect(problemSummary({ ...problem, ...given, scoreMode: ScoreMode.GROUP_MIN })).toBe(
+      `1,000 ms · 256 MB · Subtasks · ${checker}`,
+    );
   });
 });

@@ -6,6 +6,7 @@ import { Verdict } from '@yato/contract';
 import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { renderPage } from '~/testing/render';
+import { css } from '~/ui';
 import Submission from './submission';
 
 const api = vi.hoisted(() => ({ submission: { get: vi.fn(), watch: vi.fn(), rejudge: vi.fn() } }));
@@ -245,6 +246,26 @@ describe('submission page, once judged', () => {
       canRejudge,
       canRejudge,
     ]);
+  });
+
+  it('Rejudge is a secondary header action', async () => {
+    api.submission.get.mockResolvedValue(submission({ verdict: Verdict.AC, canRejudge: true }));
+    await open();
+    const rejudge = await screen.findByRole('button', { name: 'Rejudge' });
+    const header = screen.getByRole('heading', { level: 1 }).closest('header');
+    expect([header?.contains(rejudge), rejudge.className]).toEqual([true, css.button({ variant: 'secondary' })]);
+  });
+
+  it("the review's verdict select and Save line up in one row, both md", async () => {
+    api.submission.get.mockResolvedValue(submission({ verdict: Verdict.AC, canRejudge: true }));
+    await open();
+    const select = await screen.findByRole('combobox', { name: 'Override verdict' });
+    const save = screen.getByRole('button', { name: 'Save review' });
+    expect({
+      oneRow: select.closest('label')?.parentElement === save.parentElement,
+      select: select.className.startsWith(css.select),
+      save: save.className,
+    }).toEqual({ oneRow: true, select: true, save: css.button({ variant: 'secondary' }) });
   });
 
   it('shows why a rejudge was refused', async () => {

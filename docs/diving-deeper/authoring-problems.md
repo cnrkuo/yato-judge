@@ -42,6 +42,20 @@ Everything a problem setter does before students see a problem: the statement, t
 
 **Attachment links** are relative paths inside the statement. The asset-base rewriter turns them into attachment URLs, so a figure or a sample file travels with the statement and follows its visibility.
 
+**Sample input and output** are fenced code blocks tagged `input` and `output`. Each becomes a box captioned "Input" or "Output" in the reader's language, with its text in a monospace font and not highlighted. An `input` block followed directly by an `output` block is one sample: the two boxes sit side by side, and stack on narrow screens. A block with nothing to pair with, such as an `output` block that comes first, stays a box of its own. Every other fenced block keeps its syntax highlighting. Once the page has loaded, every sample box and code block gets a **Copy** button.
+
+````markdown
+### Sample 1
+
+```input
+1 2
+```
+
+```output
+3
+```
+````
+
 ### Setting limits and scoring
 
 **`timeLimitMs` and `memoryLimitKb`** bound every testcase run in the sandbox, from 100 to 60000 ms and from 4096 to 4194304 KB. The defaults, 1000 ms and 256 MiB, suit most school problems. They are per testcase. The submission's total time is the sum over its testcases.

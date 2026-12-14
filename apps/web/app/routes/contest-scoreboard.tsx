@@ -2,12 +2,27 @@ import { useQuery } from '@tanstack/react-query';
 import { ContestPhase, ContestStyle, TeamState } from '@yato/contract';
 import { useMemo } from 'react';
 import { Link } from 'react-router';
+import { ContestBar } from '~/components/contest-nav';
 import { type api, prefetch } from '~/lib/api.server';
+import { contestNavData } from '~/lib/contest-nav';
 import { orpc } from '~/lib/orpc';
 import { idParam } from '~/lib/params';
 import { formatDuration, formatElapsed, formatNumber } from '~/lib/time';
 import { m } from '~/paraglide/messages';
-import { Badge, Callout, Card, Cluster, css, Empty, Muted, PageHeader, Stack, UserLink, useRoot } from '~/ui';
+import {
+  Badge,
+  ButtonLink,
+  Callout,
+  Card,
+  Cluster,
+  css,
+  Empty,
+  Muted,
+  PageHeader,
+  Stack,
+  UserLink,
+  useRoot,
+} from '~/ui';
 import { table } from '~/ui/classes';
 import { type Column, DataTable } from '~/ui/data-table';
 import { Tip } from '~/ui/overlays';
@@ -19,7 +34,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     orpc.contest.get.queryOptions({ input: { id }, context }),
     orpc.contest.scoreboard.queryOptions({ input: { id }, context }),
   ]);
-  return { id, dehydrated };
+  return { id, dehydrated, serverNow: new Date().toISOString() };
 }
 
 export const meta: Route.MetaFunction = () => [{ title: m.scoreboard_title() }];
@@ -80,7 +95,7 @@ function IoiCell({ cell, contestId }: { cell: Cell; contestId: number }) {
 }
 
 export default function Scoreboard({ loaderData }: Route.ComponentProps) {
-  const { id } = loaderData;
+  const { id, serverNow } = loaderData;
   const { user } = useRoot();
   const contest = useQuery(orpc.contest.get.queryOptions({ input: { id } })).data;
   const live = contest?.phase === ContestPhase.RUNNING;
@@ -216,6 +231,7 @@ export default function Scoreboard({ loaderData }: Route.ComponentProps) {
   if (!board || !contest) return null;
   return (
     <>
+      <ContestBar contest={contestNavData(id, contest, serverNow)} current="scoreboard" />
       <PageHeader
         title={m.scoreboard_title()}
         meta={
@@ -225,9 +241,9 @@ export default function Scoreboard({ loaderData }: Route.ComponentProps) {
           </>
         }
         actions={
-          <a className={css.button({ variant: 'secondary' })} href="scoreboard.csv" download>
+          <ButtonLink to={`/contests/${id}/scoreboard.csv`} reloadDocument download>
             {m.scoreboard_download()}
-          </a>
+          </ButtonLink>
         }
       />
       <Stack>

@@ -38,6 +38,23 @@ export function LanguageSelect({
   );
 }
 
+/** The editors on the page, by the textarea each took over: a file's text goes in through them. */
+const editors = new WeakMap<HTMLTextAreaElement, CodeEditor>();
+
+/** Puts `text` in `field`, through its editor once that has taken over. */
+function fill(field: HTMLTextAreaElement, text: string) {
+  const editor = editors.get(field);
+  if (editor) editor.replace(text);
+  else field.value = text;
+}
+
+/** The text of the file just chosen in a picker, which is cleared so the same file can be chosen again. */
+async function chosenText(picker: HTMLInputElement): Promise<string | null> {
+  const file = picker.files?.[0];
+  picker.value = '';
+  return file ? file.text() : null;
+}
+
 export const EDITOR_LANGUAGE: Record<Language, EditorLanguage> = {
   c: 'c',
   cpp: 'cpp',
@@ -120,6 +137,7 @@ function EditorInput({
           return;
         }
         editor.current = created;
+        editors.set(source, created);
         select?.addEventListener('change', follow);
         form?.addEventListener('submit', refuseEmpty);
         setReady(true);
@@ -131,18 +149,15 @@ function EditorInput({
       cancelled = true;
       select?.removeEventListener('change', follow);
       form?.removeEventListener('submit', refuseEmpty);
+      editors.delete(source);
       editor.current?.dispose();
       editor.current = null;
     };
   }, [fixed, required]);
 
   const loadFile = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-    const text = await file.text();
-    if (editor.current) editor.current.replace(text);
-    else if (area.current) area.current.value = text;
+    const text = await chosenText(event.target);
+    if (text !== null && area.current) fill(area.current, text);
   };
 
   const prose = fixed === 'markdown';
@@ -151,7 +166,7 @@ function EditorInput({
       <div className={ready ? css.editorReady : css.editor}>
         <textarea
           ref={area}
-          className={`${kit.input} ${kit.monoInput}`}
+          className={`${kit.textarea} ${kit.monoInput}`}
           name={name}
           rows={rows}
           maxLength={maxLength}
@@ -187,7 +202,8 @@ function EditorInput({
  * Source code for a form, which can also be loaded from a local file. By
  * default the code of a submission: required, in the language the form's
  * `language` select names; give `language` for code in a fixed one (a
- * checker), and `required={false}` when it may stay empty.
+ * checker), and `required={false}` when it may stay empty. `fromFile={false}`
+ * leaves the file to a `<LoadFromFile>` in the form's footer.
  */
 export function CodeInput({
   name = 'code',
@@ -198,6 +214,7 @@ export function CodeInput({
   placeholder = m.ui_code_placeholder(),
   required = true,
   language,
+  fromFile = true,
 }: {
   name?: string;
   label?: string;
@@ -207,6 +224,7 @@ export function CodeInput({
   placeholder?: string;
   required?: boolean;
   language?: Exclude<EditorLanguage, 'markdown'>;
+  fromFile?: boolean;
 }) {
   return (
     <EditorInput
@@ -218,8 +236,26 @@ export function CodeInput({
       placeholder={placeholder}
       required={required}
       language={language}
-      fromFile
+      fromFile={fromFile}
     />
+  );
+}
+
+/**
+ * "Load from file", a secondary button for a form's footer: loads the
+ * chosen file into the form's `name` field, a `<CodeInput fromFile={false}>`.
+ */
+export function LoadFromFile({ name = 'code' }: { name?: string }) {
+  const load = async (event: ChangeEvent<HTMLInputElement>) => {
+    const field = event.target.form?.elements.namedItem(name);
+    const text = await chosenText(event.target);
+    if (text !== null && field instanceof HTMLTextAreaElement) fill(field, text);
+  };
+  return (
+    <label className={css.fileButton}>
+      {m.ui_load_file()}
+      <input type="file" className={kit.srOnly} onChange={load} />
+    </label>
   );
 }
 

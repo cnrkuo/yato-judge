@@ -17,7 +17,7 @@ import { userPath } from '~/lib/params';
 import { formatDateTime, formatDateTimeMinutes, formatOffset } from '~/lib/time';
 import { m } from '~/paraglide/messages';
 import type { loader as rootLoader } from '~/root';
-import { type ButtonVariant, css, type Tone, type VerdictKind } from './classes';
+import { type ButtonVariant, css, overlay, type Tone, type VerdictKind } from './classes';
 import { Tip } from './overlays';
 
 export type { Tone };
@@ -65,26 +65,83 @@ export function Measure({ size, children }: BoxProps & { size: 'form' | 'page' }
 
 // ------------------------------------------------------------- page, card
 
-/** `tight`: less space below, for a header beside an image (a profile's avatar). */
+/**
+ * `tight`: less space below, for a header beside an image (a profile's avatar).
+ * `tabs`: a page's sub-views, shown under the header.
+ */
 export function PageHeader({
   title,
   meta,
   actions,
+  tabs,
   tight = false,
 }: {
   title: ReactNode;
   meta?: ReactNode;
   actions?: ReactNode;
+  tabs?: ReactNode;
   tight?: boolean;
 }) {
   return (
-    <header className={tight ? css.pageHeaderTight : css.pageHeader}>
-      <div className={css.grow}>
-        <h1 className={css.pageTitle}>{title}</h1>
-        {meta && <div className={css.pageMeta}>{meta}</div>}
+    <div className={tight ? css.pageHeaderTight : css.pageHeader}>
+      <header className={css.pageHeaderRow}>
+        <div className={css.pageHeaderText}>
+          <h1 className={css.pageTitle}>{title}</h1>
+          {meta && <div className={css.pageMeta}>{meta}</div>}
+        </div>
+        {actions && <Cluster>{actions}</Cluster>}
+      </header>
+      {tabs && <div className={css.pageHeaderTabs}>{tabs}</div>}
+    </div>
+  );
+}
+
+/** A card of rows, each a setting: see `SettingRow`. */
+export function SettingsList({ children }: { children: ReactNode }) {
+  return <ul className={css.settingsList}>{children}</ul>;
+}
+
+/** One setting: its title and description at the left, its control at the right. */
+export function SettingRow({
+  title,
+  description,
+  control,
+}: {
+  title: ReactNode;
+  description?: ReactNode;
+  control: ReactNode;
+}) {
+  return (
+    <li className={css.settingRow}>
+      <div className={css.settingText}>
+        <div className={css.settingTitle}>{title}</div>
+        {description && <div className={css.settingDescription}>{description}</div>}
       </div>
-      {actions && <Cluster>{actions}</Cluster>}
-    </header>
+      <div className={css.settingControl}>{control}</div>
+    </li>
+  );
+}
+
+/**
+ * A form's actions, bottom-left, primary first. `sticky` keeps them at the
+ * card's bottom edge while a long form scrolls; put it inside the card's body.
+ * `end` goes at the right from 768px (the problem page's Submit, after the
+ * language and Load from file), and after the rest below that.
+ */
+export function FormFooter({
+  sticky = false,
+  end,
+  children,
+}: {
+  sticky?: boolean;
+  end?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className={sticky ? css.formFooterSticky : css.formFooter}>
+      {children}
+      {end && <div className={css.formFooterEnd}>{end}</div>}
+    </div>
   );
 }
 
@@ -166,6 +223,14 @@ export function ButtonLink({
   return <Link {...props} role="button" className={css.button({ variant, size, block })} />;
 }
 
+/**
+ * A link that sits in a row of md controls, such as a toolbar's Clear: it
+ * goes to another page, so it is not a button, but lines up with them.
+ */
+export function ControlLink(props: Omit<ComponentProps<typeof Link>, 'className'>) {
+  return <Link {...props} className={css.controlLink} />;
+}
+
 // ------------------------------------------------------------------ forms
 
 /** Gives a native form element the kit's input or select look. */
@@ -174,7 +239,7 @@ function control(element: ReactNode): ReactNode {
   const { type, props } = element as ReactElement<{ className?: string; type?: string }>;
   if (type !== 'input' && type !== 'select' && type !== 'textarea') return element;
   if (props.type === 'checkbox' || props.type === 'radio' || props.type === 'hidden') return element;
-  const base = type === 'select' ? css.select : css.input;
+  const base = type === 'select' ? css.select : type === 'textarea' ? css.textarea : css.input;
   return cloneElement(element as ReactElement<{ className?: string }>, { className: cx(base, props.className) });
 }
 
@@ -401,5 +466,30 @@ export function Time({ value, precision = 'second' }: { value: string; precision
     <time dateTime={value} title={`${timeZone} (${offset})`} className={css.nowrap}>
       {precision === 'minute' ? formatDateTimeMinutes(value, timeZone) : formatDateTime(value, timeZone)}
     </time>
+  );
+}
+
+/** Tabs that are links to other pages: the current one is marked, the rest navigate. */
+export function LinkTabs({
+  label,
+  tabs,
+}: {
+  label: string;
+  tabs: { to: string; label: ReactNode; current: boolean; title?: string }[];
+}) {
+  return (
+    <nav aria-label={label} className={overlay.linkTabs}>
+      {tabs.map((tab) => (
+        <Link
+          key={tab.to}
+          to={tab.to}
+          title={tab.title}
+          aria-current={tab.current ? 'page' : undefined}
+          data-active={tab.current ? '' : undefined}
+          className={overlay.tab}>
+          {tab.label}
+        </Link>
+      ))}
+    </nav>
   );
 }

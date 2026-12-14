@@ -67,7 +67,8 @@ function editorTheme(frame: HTMLElement, name: string) {
   probe.hidden = true;
   document.body.append(probe);
   const style = getComputedStyle(frame);
-  const background = paint(style.backgroundColor) ?? '#000000';
+  // The code background the syntax colours are checked against (contrast.test.ts), not the frame's own.
+  const background = paint(getComputedStyle(document.documentElement).getPropertyValue('--oj-code-bg')) ?? '#000000';
   const variables = getComputedStyle(probe);
   const theme = resolveTheme(highlightTheme, (variable) => paint(variables.getPropertyValue(variable), background));
   probe.remove();

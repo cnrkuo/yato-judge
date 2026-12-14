@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { createGenerator } from 'unocss';
 import { describe, expect, it } from 'vitest';
 import config from '../../uno.config';
-import { code, css, overlay, pdf, prose, shell, table } from './classes';
+import { code, css, overlay, pdf, prose, sample, shell, table } from './classes';
 
 /**
  * The kit's vocabulary against the stylesheets that give it a look. UnoCSS
@@ -40,7 +40,9 @@ function classStrings(value: unknown): string[] {
 }
 
 const tokens = [
-  ...new Set(classStrings({ css, table, overlay, code, shell, prose, pdf }).flatMap((names) => names.split(/\s+/))),
+  ...new Set(
+    classStrings({ css, table, overlay, code, sample, shell, prose, pdf }).flatMap((names) => names.split(/\s+/)),
+  ),
 ].filter(Boolean);
 const utilities = tokens.filter((token) => !token.startsWith('oj-'));
 const own = tokens.filter((token) => token.startsWith('oj-'));
@@ -88,5 +90,52 @@ describe('the UI kit vocabulary', () => {
     const preset =
       /(?:^|:)-?(?:text|bg|border(?:-[trblxyse])?|outline|ring|fill|stroke|accent|caret|divide|decoration|from|via|to|shadow)-(?:white|black|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3})(?:\/\d+)?$/;
     expect(tokens.filter((token) => preset.test(token) || /#|rgb\(|hsl\(|oklch\(/.test(token))).toEqual([]);
+  });
+
+  it('every md control shares one height, and every sm control another', () => {
+    const height = (classes: string) => classes.split(/\s+/).filter((name) => /^!?h-\[/.test(name));
+    const overlaid = (base: string, refinement: string) => `${base} ${refinement}`.split(/\s+/).filter((n) => n);
+    const smSelect = overlaid(overlay.selectTrigger, overlay.selectSmall).join(' ');
+    const sizes = {
+      md: [
+        css.button({ size: 'md' }),
+        css.button({ variant: 'secondary', size: 'md' }),
+        css.input,
+        css.select,
+        overlay.selectTrigger,
+      ],
+      sm: [
+        css.button({ size: 'sm' }),
+        css.button({ variant: 'danger', size: 'sm' }),
+        overlay.selectSmall,
+        css.selectSm,
+        table.pagerLink,
+        table.pagerOff,
+      ],
+    };
+    expect({
+      md: [...new Set(sizes.md.flatMap(height))],
+      sm: [...new Set(sizes.sm.flatMap(height).map((name) => name.replace('!', '')))],
+      smSelect: height(smSelect),
+    }).toEqual({
+      md: ['h-[2.25rem]'],
+      sm: ['h-[1.875rem]'],
+      smSelect: ['h-[2.25rem]', '!h-[1.875rem]'],
+    });
+  });
+
+  it('gives a textarea the input look without a fixed height', () => {
+    expect(css.textarea.split(/\s+/).filter((name) => /^!?h-\[/.test(name))).toEqual([]);
+  });
+
+  it('stacks the contest bar tabs under the contest name below 768px so the name keeps its room', () => {
+    const tokens = css.contestBar.split(/\s+/);
+    expect([tokens.includes('flex-col'), tokens.includes('md:flex-row')]).toEqual([true, true]);
+  });
+
+  it('draws the focus ring of a contest bar tab inside the tab, as the sideways scroller would clip an outer ring', () => {
+    expect(css.contestBarTabs.split(/\s+/)).toEqual(
+      expect.arrayContaining(['overflow-x-auto', '[&_a:focus-visible]:[outline-offset:-2px]']),
+    );
   });
 });

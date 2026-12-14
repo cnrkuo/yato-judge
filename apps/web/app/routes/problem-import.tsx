@@ -2,7 +2,7 @@ import { UserLevel } from '@yato/contract';
 import { Form, redirect } from 'react-router';
 import { api, load, submit } from '~/lib/api.server';
 import { m } from '~/paraglide/messages';
-import { Button, Card, Control, Measure, Notice, PageHeader, Stack } from '~/ui';
+import { Button, Card, Control, FormFooter, Measure, Notice, PageHeader, Stack } from '~/ui';
 import type { Route } from './+types/problem-import';
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -38,10 +38,10 @@ export default function ProblemImport({ actionData }: Route.ComponentProps) {
                 required
               />
             </Control>
-            <div>
-              <Button>{m.problem_import()}</Button>
-            </div>
           </Stack>
+          <FormFooter>
+            <Button>{m.problem_import()}</Button>
+          </FormFooter>
         </Form>
       </Card>
     </Measure>

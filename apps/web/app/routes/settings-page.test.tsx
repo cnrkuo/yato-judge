@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderPage } from '~/testing/render';
+import { css } from '~/ui';
 import Settings from './settings';
 
 // Monaco cannot run in jsdom; the introduction stays a plain text box.
@@ -36,5 +37,20 @@ describe('settings page', () => {
     expect(screen.getByRole('alert').closest('form')).toBe(
       screen.getByRole('button', { name: button }).closest('form'),
     );
+  });
+
+  it('each of the three forms ends in a secondary submit in its footer', async () => {
+    await open(null);
+    const forms = Array.from(document.querySelectorAll('form'));
+    expect(forms).toHaveLength(3);
+    for (const form of forms) {
+      const buttons = within(form)
+        .getAllByRole('button')
+        .filter((b) => b.getAttribute('type') !== 'button');
+      const submit = buttons.at(-1) as HTMLElement;
+      expect(submit.className).toBe(css.button({ variant: 'secondary' }));
+      expect(submit.parentElement?.className).toBe(css.formFooter);
+      expect(submit.parentElement?.parentElement?.lastElementChild).toBe(submit.parentElement);
+    }
   });
 });

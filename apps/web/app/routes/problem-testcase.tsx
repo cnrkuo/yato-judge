@@ -6,7 +6,7 @@ import { highlight } from '~/lib/highlight.server';
 import { idParam } from '~/lib/params';
 import { rich } from '~/lib/rich';
 import { m } from '~/paraglide/messages';
-import { ButtonLink, Card, Cluster, Grid, Muted, PageHeader, Stack } from '~/ui';
+import { Card, Cluster, ControlLink, Grid, Muted, PageHeader, Stack } from '~/ui';
 import { CodeView } from '~/ui/code';
 import type { Route } from './+types/problem-testcase';
 
@@ -118,9 +118,9 @@ export default function ProblemTestcase({ loaderData }: Route.ComponentProps) {
         }
         actions={
           <>
-            {previous !== null && <ButtonLink to={`${base}/${previous}`}>{m.problem_previous()}</ButtonLink>}
-            {next !== null && <ButtonLink to={`${base}/${next}`}>{m.problem_next()}</ButtonLink>}
-            <ButtonLink to={`/problems/${problem.id}/edit`}>{m.problem_all_testcases()}</ButtonLink>
+            {previous !== null && <ControlLink to={`${base}/${previous}`}>{m.problem_previous()}</ControlLink>}
+            {next !== null && <ControlLink to={`${base}/${next}`}>{m.problem_next()}</ControlLink>}
+            <ControlLink to={`/problems/${problem.id}/edit`}>{m.problem_all_testcases()}</ControlLink>
           </>
         }
       />

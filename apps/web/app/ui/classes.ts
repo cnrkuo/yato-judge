@@ -66,8 +66,15 @@ const splitClass: Record<Aside, string> = {
 export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'link';
 const buttonBase =
   'inline-flex items-center justify-center gap-2 rounded-control leading-[1.5] whitespace-nowrap no-underline cursor-pointer select-none disabled:opacity-65 disabled:pointer-events-none';
-/** Padding and type size; a button drawn as a link keeps the size but has no padding. */
-const buttonSize = { md: 'px-[0.75rem] py-1.5 text-[1rem]', sm: 'px-2 py-1 text-[0.875rem]' };
+/**
+ * One height per size, shared by every control: buttons, inputs, selects,
+ * menu triggers and the file picker. md sits in forms, page headers and
+ * toolbars; sm in table rows and the listing footer. The text is centred
+ * by the box, so no vertical padding.
+ */
+const control = { md: 'h-[2.25rem] px-[0.75rem] py-0', sm: 'h-[1.875rem] px-2 py-0' };
+/** Control size and type size; a button drawn as a link keeps the type size but has no box. */
+const buttonSize = { md: `${control.md} text-[1rem]`, sm: `${control.sm} text-[0.875rem]` };
 const linkSize = { md: 'text-[1rem]', sm: 'text-[0.875rem]' };
 const buttonVariant: Record<ButtonVariant, string> = {
   // Ink: monochrome, so colour is left to links and verdicts.
@@ -80,12 +87,22 @@ const buttonVariant: Record<ButtonVariant, string> = {
 };
 
 /** The input look: also the Base UI select trigger's, which sizes to its content. */
-const input =
-  'block w-full px-[0.75rem] py-1.5 text-[1rem] leading-[1.5] bg-page text-body border border-control rounded-control';
+const inputLook = 'block w-full text-[1rem] leading-[1.5] bg-page text-body border border-control rounded-control';
+const input = `${inputLook} ${control.md}`;
 const popup =
   'min-w-[11rem] max-h-[20rem] overflow-y-auto p-1 bg-raised border border-line rounded-panel shadow-[0_8px_24px_var(--oj-shadow)]';
+/** A native popover's panel: the popup look, placed by `oj-popover` in app.css. */
+const popoverPanel =
+  'oj-popover min-w-[12rem] p-1 bg-raised text-body border border-line rounded-panel shadow-[0_8px_24px_var(--oj-shadow)]';
+/**
+ * A header nav item: a row in the phone menu, a pill in the bar from 768px,
+ * a narrower one up to 992px so the admin's nav and the user menu fit beside the brand.
+ */
+const navItem =
+  'flex items-center h-[2.25rem] md:h-[2rem] px-[0.75rem] md:px-2 lg:px-[0.75rem] rounded-control whitespace-nowrap hover:no-underline';
 
 export const css = {
+  control,
   container: 'oj-container',
 
   // ---- layout
@@ -128,15 +145,43 @@ export const css = {
   cardSection: 'p-4 border-t border-line',
   cardFooter: 'px-4 py-2 border-t border-line',
 
+  // ---- settings rows, form footer
+  settingsList: 'list-none m-0 p-0',
+  /** Text left, control right and centred; stacked below 576px. */
+  settingRow:
+    'flex flex-col sm:flex-row sm:items-center sm:justify-between gap-x-4 gap-y-2 px-4 py-2 border-b border-line last:border-b-0',
+  settingText: 'min-w-0',
+  settingTitle: 'font-medium text-strong',
+  settingDescription: 'mt-0.5 text-[0.875rem] text-muted',
+  settingControl: 'shrink-0',
+  /** The row of a form's actions, bottom-left. */
+  formFooter: 'flex flex-wrap items-center gap-2 mt-4',
+  /** Sticks to the card's bottom edge while its form scrolls; spans the card's padding. */
+  formFooterSticky:
+    'sticky bottom-0 flex flex-wrap items-center gap-2 mt-4 -mx-4 -mb-4 px-4 py-2 bg-panel border-t border-line rounded-b-panel',
+  /** The footer's last group (a Submit at the right): at the end of the row from 768px, after the rest below. */
+  formFooterEnd: 'flex flex-wrap items-center gap-2 md:ms-auto',
+
   // ---- page header
-  pageHeader: 'flex flex-wrap justify-between items-end gap-4 mb-6',
+  pageHeader: 'mb-6',
   /** A page header beside an image (a profile's avatar), which sets the spacing below. */
-  pageHeaderTight: 'flex flex-wrap justify-between items-end gap-4 mb-2',
+  pageHeaderTight: 'mb-2',
+  /** Title and meta, then the actions top-aligned beside them; under 768px the actions wrap below. */
+  pageHeaderRow: 'flex flex-wrap justify-between items-start gap-4',
+  pageHeaderText: 'w-full md:w-auto md:flex-1 min-w-0',
+  /** Sub-view tabs under the header, on a hairline that the current tab's underline covers. */
+  pageHeaderTabs: 'mt-4 border-b border-line [&>nav]:-mb-px',
   /** A bar above the page header that places the page in a larger context (a contest). */
-  contextBar: 'block mb-6',
-  /** Bootstrap's h2 size, which grows with the window up to 1200 px. */
-  pageTitle: 'm-0 text-[calc(1.325rem+0.9vw)] xl:text-[2rem] font-semibold leading-[1.2] text-strong',
-  pageMeta: 'mt-1 text-[0.875em] text-muted',
+  contestBar:
+    'flex flex-col md:flex-row md:items-stretch md:justify-between gap-x-4 px-4 mb-6 bg-panel border border-line rounded-panel',
+  contestBarName: 'flex items-center gap-4 min-w-0 py-2',
+  contestBarTitle: 'min-w-0 truncate font-medium text-strong',
+  contestClock: 'shrink-0 font-mono text-[0.875rem] text-muted whitespace-nowrap',
+  /** Scrolls sideways inside the bar when the tabs do not fit, which would clip an outer focus ring: the tabs' ring is drawn inside. */
+  contestBarTabs:
+    'flex min-w-0 max-w-full overflow-x-auto [scrollbar-width:thin] [&_a:focus-visible]:[outline-offset:-2px]',
+  pageTitle: 'm-0 text-[1.5rem] font-semibold leading-[1.25] text-strong',
+  pageMeta: 'mt-1 text-[0.875rem] text-muted',
 
   // ---- forms
   field: 'block mb-0',
@@ -145,12 +190,18 @@ export const css = {
   groupLabel: 'block mb-2 font-medium text-strong text-[1rem]',
   fieldHint: 'block mt-1 text-[0.875em] text-faint',
   input,
+  /** A textarea has the input look but grows with its rows. */
+  textarea: `${inputLook} px-[0.75rem] py-1.5`,
   select: `${input} oj-select`,
+  /** Refines `select` to the sm control size, for a select inside a table row. */
+  selectSm: '!h-[1.875rem] !pl-2 !text-[0.875rem]',
   check: 'flex items-start gap-2',
   checkInput: 'oj-check mt-[0.25em] shrink-0',
   checkLabel: 'min-w-0',
   switch: 'flex items-start gap-2',
   switchInput: 'oj-switch mt-[0.25em] shrink-0',
+  /** A link in a row of md controls (a toolbar's Clear): link text, centred on the controls' height. */
+  controlLink: 'inline-flex items-center h-[2.25rem] text-link whitespace-nowrap hover:text-link-hover hover:underline',
   /**
    * Controls that should not stretch (filters, short numbers). `auto` fits
    * the content, but never beyond its container (long option labels on a phone).
@@ -273,10 +324,13 @@ export const table = {
   /** A scored cell's link to the submission it counts. */
   scoreLink: 'oj-score-link',
   toolbar: 'flex flex-wrap justify-between items-end gap-4 p-4 border-b border-line',
-  footer: 'flex flex-wrap justify-between items-center gap-4 px-4 py-2 border-t border-line text-[0.875em] text-faint',
-  /** Previous / next page: plain links, underlined on hover; at either end, plain text. */
-  pager: 'inline-flex flex-wrap items-baseline gap-4',
-  pagerLink: 'text-link hover:text-link-hover hover:underline',
+  /** The count at the left; the per-page select and the pager grouped at the right. */
+  footer: 'flex flex-wrap justify-between items-center gap-4 px-4 py-2 border-t border-line text-[0.875rem] text-faint',
+  footerEnd: 'flex flex-wrap items-center gap-4',
+  /** Previous / next page: sm-high links, underlined on hover; at either end, plain text. */
+  pager: 'inline-flex flex-wrap items-center gap-2',
+  pagerLink: 'inline-flex items-center h-[1.875rem] px-2 text-link hover:text-link-hover hover:underline',
+  pagerOff: 'inline-flex items-center h-[1.875rem] px-2',
   /** Dims the body while newer data is on its way. */
   stale: 'opacity-50',
 };
@@ -294,25 +348,44 @@ export const overlay = {
   menuItemDanger: '!text-danger',
   menuIndicator: 'inline-flex w-4 justify-center text-ink',
   menuLabel: 'px-2.5 py-1 text-[0.75rem] text-faint',
+  /** A native popover's panel, under the header at the content column's end or start. */
+  popover: { end: `${popoverPanel} oj-popover-end`, start: `${popoverPanel} oj-popover-start` },
+  /** A popover's entry, link or button: one full-width row. */
+  popoverItem:
+    'flex items-center w-full h-[2.25rem] px-[0.75rem] rounded-control bg-transparent text-body text-start [font:inherit] whitespace-nowrap cursor-pointer hover:bg-hover hover:text-strong hover:no-underline',
+  /** The line between a popover's groups of entries. */
+  popoverRule: 'my-1',
+  /** A name on a trigger: cut short with an ellipsis, so a long one never widens the header. */
+  triggerName: 'max-w-[8rem] lg:max-w-[12rem] truncate',
+  /** The phone menu: a popover below 768px, the bar's inline nav from there (`oj-nav-menu`). */
+  navMenu: `${popoverPanel} oj-popover-end oj-nav-menu`,
+  /** The phone menu's trigger, at the end of the bar; hidden from 768px, where the nav is inline. */
+  navMenuTrigger: `${css.button({ variant: 'secondary' })} ms-auto md:!hidden`,
+  /** The account entries in the phone menu; from 768px the bar shows its own. */
+  navMenuAccount: 'md:hidden',
   /** A combobox's list: at least as wide as its input. */
   comboboxPopup: 'oj-combobox-pop',
   /** Hidden by app.css while there are matches (Base UI keeps the element). */
   comboboxEmpty: 'block px-2.5 py-1.5 text-muted oj-combobox-empty',
-  selectTrigger:
-    'block w-auto px-[0.75rem] py-1.5 text-[1rem] leading-[1.5] bg-page text-body border border-control rounded-control oj-select text-start',
-  selectSmall: '!py-1 !pl-2 !text-[0.875rem]',
+  selectTrigger: `${inputLook} ${control.md} !w-auto oj-select text-start`,
+  selectSmall: css.selectSm,
   selectContent: popup,
   tooltip:
     'max-w-[18rem] px-2 py-1 rounded-panel bg-raised text-body border border-line text-[0.875rem] shadow-[0_8px_24px_var(--oj-shadow)]',
   dialogOverlay: 'oj-dialog-backdrop',
   dialog: 'oj-dialog bg-raised border border-line rounded-panel shadow-[0_8px_24px_var(--oj-shadow)]',
+  /** A native dialog: centred by the browser's popover defaults, over a `::backdrop` (app.css). */
+  dialogPanel:
+    'oj-dialog-panel p-0 text-body bg-raised border border-line rounded-panel shadow-[0_8px_24px_var(--oj-shadow)]',
+  dialogHead: 'flex items-start justify-between gap-4 mb-2',
   dialogBody: 'p-4',
-  dialogTitle: 'mb-2 text-[1.25rem] font-medium text-strong',
+  dialogTitle: 'm-0 text-[1.25rem] font-medium text-strong',
   dialogActions: 'flex justify-end gap-2 mt-6',
   /** Underline tabs: the active one's ink line lies over the strip's hairline. */
   tabList: 'flex flex-wrap gap-x-4 -mb-px',
   tabListWrap: 'px-4 border-b border-line',
-  tab: 'py-2 border-b-2 border-transparent text-muted hover:text-strong data-[active]:text-strong data-[active]:border-ink',
+  linkTabs: 'flex gap-x-4 whitespace-nowrap',
+  tab: 'py-2 border-b-2 border-transparent text-muted hover:text-strong data-[active]:text-strong data-[active]:border-strong',
 };
 
 export const code = {
@@ -325,18 +398,37 @@ export const code = {
   editor: 'oj-editor',
   editorReady: 'oj-editor oj-editor-ready',
   editorHost: 'oj-editor-host',
-  fileLink: `${css.button({ variant: 'link', size: 'sm' })} mt-1`,
+  /** A file picker drawn as a link or a button: a label around a hidden input, which shows its focus ring. */
+  fileLink: `${css.button({ variant: 'link', size: 'sm' })} mt-1 oj-file-button`,
+  fileButton: `${css.button({ variant: 'secondary' })} oj-file-button`,
+  /** A Markdown code box with its Copy button (components/markdown): the button stays put while the code scrolls. */
+  frame: 'oj-code-frame',
+  copy: `${css.button({ variant: 'link', size: 'sm' })} absolute top-1.5 right-1.5 px-2 bg-raised border border-line`,
+};
+
+/**
+ * Samples in a statement: lib/markdown.server turns fenced `input` and
+ * `output` blocks into labelled boxes (`box`), an input with its output
+ * right after it into a pair (`pair`); components/markdown adds `copy`
+ * to each caption once the page has hydrated.
+ */
+export const sample = {
+  pair: 'oj-samples',
+  box: 'oj-sample',
+  copy: `${css.button({ variant: 'link', size: 'sm' })} normal-case tracking-normal`,
 };
 
 export const shell = {
   page: 'flex flex-col min-h-screen',
   header: 'sticky top-0 z-[900] bg-bar backdrop-blur-[8px] border-b border-line',
-  nav: 'flex flex-wrap items-center gap-x-4 min-h-[48px] py-1',
-  brand: 'me-2 py-1 text-[1.25rem] font-semibold text-strong hover:no-underline',
-  navLinks: 'flex flex-wrap grow gap-x-1',
-  navLink: 'block px-2 py-2 text-muted hover:text-strong hover:no-underline',
-  navLinkActive: 'block px-2 py-2 text-strong font-semibold hover:no-underline',
-  navEnd: 'flex flex-wrap items-center gap-1',
+  /** One row at every width: the brand, the nav (a Menu below 768px), then the account. */
+  bar: 'oj-container flex items-center gap-4 h-[3.25rem]',
+  /** A long site name gives way first, with an ellipsis. */
+  brand: 'min-w-0 truncate text-[1.25rem] font-semibold text-strong hover:no-underline',
+  navLink: `${navItem} text-body md:text-muted hover:bg-hover hover:text-strong`,
+  navLinkActive: `${navItem} bg-own text-strong font-semibold`,
+  /** The user menu, or Log in and Register: from 768px, at the end of the bar. */
+  navEnd: 'hidden md:flex items-center gap-2 ms-auto shrink-0',
   main: 'grow py-6',
   footer: 'border-t border-line py-4 text-center text-[0.875em] text-faint',
   errorPage: 'oj-measure-form px-[0.75rem] py-12 text-center',

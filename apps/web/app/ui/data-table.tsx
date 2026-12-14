@@ -133,7 +133,7 @@ export function DataTable<T extends RowData>({
   return (
     <>
       {(toolbar || columnMenu) && (
-        <div className={css.toolbar}>
+        <div className={css.toolbar} data-table-toolbar>
           <div className={kit.grow}>{toolbar}</div>
           {columnMenu && hideable.length > 0 && (
             <Menu label={m.ui_columns()}>
@@ -250,40 +250,46 @@ export function Pager({
           total: formatNumber(total),
         })}
       </span>
-      {sizes && (
-        <SelectBox
-          size="sm"
-          label={m.ui_rows_per_page()}
-          value={String(pageSize) as (typeof PAGE_SIZES)[number]}
-          options={PAGE_SIZES.map((size) => ({
-            value: size,
-            label: m.ui_per_page({ count: formatNumber(Number(size)) }),
-          }))}
-          onChange={(size) => {
-            const next = new URLSearchParams(params);
-            next.set('size', size);
-            next.delete('page');
-            setParams(next, { preventScrollReset: true });
-          }}
-        />
-      )}
-      <span className={css.pager}>
-        {page > 1 ? (
-          <Link className={css.pagerLink} to={to(page - 1)} rel="prev" preventScrollReset>
-            {m.ui_previous()}
-          </Link>
-        ) : (
-          <span aria-disabled="true">{m.ui_previous()}</span>
+      <div className={css.footerEnd}>
+        {sizes && (
+          <SelectBox
+            size="sm"
+            label={m.ui_rows_per_page()}
+            value={String(pageSize) as (typeof PAGE_SIZES)[number]}
+            options={PAGE_SIZES.map((size) => ({
+              value: size,
+              label: m.ui_per_page({ count: formatNumber(Number(size)) }),
+            }))}
+            onChange={(size) => {
+              const next = new URLSearchParams(params);
+              next.set('size', size);
+              next.delete('page');
+              setParams(next, { preventScrollReset: true });
+            }}
+          />
         )}
-        <span>{m.ui_page_of({ page: formatNumber(page), pages: formatNumber(pages) })}</span>
-        {page < pages ? (
-          <Link className={css.pagerLink} to={to(page + 1)} rel="next" preventScrollReset>
-            {m.ui_next()}
-          </Link>
-        ) : (
-          <span aria-disabled="true">{m.ui_next()}</span>
-        )}
-      </span>
+        <span className={css.pager}>
+          {page > 1 ? (
+            <Link className={css.pagerLink} to={to(page - 1)} rel="prev" preventScrollReset>
+              {m.ui_previous()}
+            </Link>
+          ) : (
+            <span className={css.pagerOff} aria-disabled="true">
+              {m.ui_previous()}
+            </span>
+          )}
+          <span>{m.ui_page_of({ page: formatNumber(page), pages: formatNumber(pages) })}</span>
+          {page < pages ? (
+            <Link className={css.pagerLink} to={to(page + 1)} rel="next" preventScrollReset>
+              {m.ui_next()}
+            </Link>
+          ) : (
+            <span className={css.pagerOff} aria-disabled="true">
+              {m.ui_next()}
+            </span>
+          )}
+        </span>
+      </div>
     </nav>
   );
 }

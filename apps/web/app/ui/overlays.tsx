@@ -4,7 +4,8 @@
  * (`overlay` in classes.ts) and trim the API down to what the app uses.
  *
  * Rule of thumb: controls inside a <form> that must work without JavaScript
- * stay native; these are for toolbars and one-click actions.
+ * stay native; these are for toolbars and one-click actions. The header's
+ * menus must work without it too, so they are native popovers (below).
  */
 import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { Combobox as BaseCombobox } from '@base-ui/react/combobox';
@@ -12,7 +13,9 @@ import { Menu as BaseMenu } from '@base-ui/react/menu';
 import { Select } from '@base-ui/react/select';
 import { Tabs as BaseTabs } from '@base-ui/react/tabs';
 import { Tooltip } from '@base-ui/react/tooltip';
-import { type ReactElement, type ReactNode, useId, useState } from 'react';
+import { Children, isValidElement, type ReactElement, type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { Form, Link } from 'react-router';
+import { userPath } from '~/lib/params';
 import { m } from '~/paraglide/messages';
 import { overlay as css, css as kit } from './classes';
 
@@ -129,14 +132,16 @@ export function Menu({
   label,
   children,
   align = 'end',
+  size = 'md',
 }: {
   label: ReactNode;
   children: ReactNode;
   align?: 'start' | 'end';
+  size?: 'md' | 'sm';
 }) {
   return (
     <BaseMenu.Root>
-      <BaseMenu.Trigger className={kit.button({ variant: 'secondary', size: 'sm' })}>
+      <BaseMenu.Trigger className={kit.button({ variant: 'secondary', size })}>
         {label} <span aria-hidden>▾</span>
       </BaseMenu.Trigger>
       <BaseMenu.Portal>
@@ -192,6 +197,227 @@ export function MenuCheck({
       </span>
       {children}
     </BaseMenu.CheckboxItem>
+  );
+}
+
+// ---------------------------------------------------------------- popover
+
+/*
+ * Native popovers, for overlays that must open before (or without) script.
+ * A button's `popovertarget` names the panel it opens; the browser opens it,
+ * closes it on Escape or a click elsewhere, and gives focus back to the
+ * button. Opening one closes any other.
+ */
+
+/**
+ * Once script runs, following a link keeps the page, and the popover would
+ * stay open over the next one: the panel this ref is given closes itself.
+ */
+function useCloseOnFollow() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const panel = ref.current;
+    if (!panel) return;
+    const close = (event: Event) => {
+      if (event.target instanceof Element && event.target.closest('a')) panel.hidePopover?.();
+    };
+    panel.addEventListener('click', close);
+    return () => panel.removeEventListener('click', close);
+  }, []);
+  return ref;
+}
+
+/** The raised panel a popover trigger opens; `id` is what the trigger targets. */
+export function PopoverPanel({
+  id,
+  align = 'end',
+  children,
+}: {
+  id: string;
+  align?: 'start' | 'end';
+  children: ReactNode;
+}) {
+  const ref = useCloseOnFollow();
+  return (
+    <div ref={ref} id={id} popover="auto" className={css.popover[align]}>
+      {children}
+    </div>
+  );
+}
+
+/** A secondary button, `trigger ▾`, that opens a panel of links and forms. */
+export function Popover({
+  id,
+  trigger,
+  children,
+  align = 'end',
+}: {
+  id: string;
+  trigger: ReactNode;
+  children: ReactNode;
+  align?: 'start' | 'end';
+}) {
+  return (
+    <>
+      <button type="button" popoverTarget={id} className={kit.button({ variant: 'secondary' })}>
+        {trigger} <span aria-hidden>▾</span>
+      </button>
+      <PopoverPanel id={id} align={align}>
+        {children}
+      </PopoverPanel>
+    </>
+  );
+}
+
+const FOCUS_MARK = 'data-dialog-autofocus';
+
+/**
+ * Spread onto the element of a `Dialog`'s content that opening should focus
+ * (its first field). `autoFocus` puts the attribute in the server markup,
+ * where a popover without script looks for it; the mark lets the dialog set
+ * the attribute again after a client render, where React only calls focus().
+ */
+export const dialogFocus = { autoFocus: true, [FOCUS_MARK]: '' } as const;
+
+/** Whether an element given as the dialog's content carries `dialogFocus`. */
+function suppliesFocus(node: ReactNode): boolean {
+  return Children.toArray(node).some(
+    (child) =>
+      isValidElement<Record<string, unknown>>(child) &&
+      (FOCUS_MARK in child.props || suppliesFocus(child.props.children as ReactNode)),
+  );
+}
+
+/**
+ * A button that opens a centred dialog over a backdrop, for a short form.
+ * Native, so it opens, closes and submits without script. `trigger` is the
+ * button's label; the panel carries `title` as its name and a Close button.
+ * Unlike a popover panel it is not tied to the header.
+ */
+export function Dialog({
+  id,
+  trigger,
+  title,
+  children,
+}: {
+  id: string;
+  trigger: ReactNode;
+  title: ReactNode;
+  children: ReactNode;
+}) {
+  const titleId = useId();
+  const ref = useCloseOnFollow();
+  // A popover focuses only an `autofocus` element, the content's own target
+  // (`dialogFocus`) or else the panel. React emits the attribute in server
+  // markup but calls focus() on a client render (a no-op while hidden), so
+  // set it here too.
+  const ownTarget = suppliesFocus(children);
+  useEffect(() => {
+    const target = ownTarget ? ref.current?.querySelector(`[${FOCUS_MARK}]`) : ref.current;
+    target?.setAttribute('autofocus', '');
+  }, [ref, ownTarget]);
+  return (
+    <>
+      <button type="button" popoverTarget={id} className={kit.button()}>
+        {trigger}
+      </button>
+      <div
+        ref={ref}
+        id={id}
+        popover="auto"
+        role="dialog"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        // biome-ignore lint/a11y/noAutofocus: the user opened the dialog; a popover focuses only its autofocus element
+        autoFocus={!ownTarget}
+        className={css.dialogPanel}>
+        <div className={css.dialogBody}>
+          <div className={css.dialogHead}>
+            <h2 id={titleId} className={css.dialogTitle}>
+              {title}
+            </h2>
+            <button
+              type="button"
+              popoverTarget={id}
+              popoverTargetAction="hide"
+              className={kit.button({ variant: 'secondary', size: 'sm' })}>
+              {m.ui_close()}
+            </button>
+          </div>
+          {children}
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** A signed-in user's own entries: Profile, Settings and Log out. */
+function AccountEntries({ username }: { username: string }) {
+  return (
+    <>
+      <Link to={userPath(username)} className={css.popoverItem}>
+        {m.nav_profile()}
+      </Link>
+      <Link to="/settings" className={css.popoverItem}>
+        {m.nav_settings()}
+      </Link>
+      <hr className={css.popoverRule} />
+      <Form method="post" action="/logout" reloadDocument>
+        <button type="submit" className={css.popoverItem}>
+          {m.nav_log_out()}
+        </button>
+      </Form>
+    </>
+  );
+}
+
+/** The signed-in user's menu at the end of the header, named by their username. */
+export function UserMenu({ user }: { user: { username: string } }) {
+  return (
+    <Popover
+      id="user-menu"
+      trigger={
+        <span className={css.triggerName} title={user.username}>
+          {user.username}
+        </span>
+      }>
+      <AccountEntries username={user.username} />
+    </Popover>
+  );
+}
+
+/**
+ * The header's nav links (`children`). From 768px they sit in the bar; below
+ * that a "Menu" button opens them, with the account entries the bar has no
+ * room for. One copy of the links serves both: from 768px the panel is the
+ * bar's inline nav (`oj-nav-menu` in app.css), and its trigger is hidden.
+ */
+export function NavMenu({ user, children }: { user: { username: string } | null; children: ReactNode }) {
+  const ref = useCloseOnFollow();
+  return (
+    <>
+      <button type="button" popoverTarget="nav-menu" className={css.navMenuTrigger}>
+        {m.nav_menu()} <span aria-hidden>▾</span>
+      </button>
+      <div ref={ref} id="nav-menu" popover="auto" className={css.navMenu}>
+        {children}
+        <div className={css.navMenuAccount}>
+          <hr className={css.popoverRule} />
+          {user ? (
+            <AccountEntries username={user.username} />
+          ) : (
+            <>
+              <Link to="/login" className={css.popoverItem}>
+                {m.nav_login()}
+              </Link>
+              <Link to="/register" className={css.popoverItem}>
+                {m.nav_register()}
+              </Link>
+            </>
+          )}
+        </div>
+      </div>
+    </>
   );
 }
 

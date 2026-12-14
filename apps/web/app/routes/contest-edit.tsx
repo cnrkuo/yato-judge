@@ -7,10 +7,10 @@ import { idParam } from '~/lib/params';
 import { m } from '~/paraglide/messages';
 import {
   Button,
-  ButtonLink,
   Card,
   CardBody,
   Cluster,
+  ControlLink,
   css,
   Empty,
   Field,
@@ -102,7 +102,7 @@ const participantColumns: Column<Participant>[] = [
           <input type="hidden" name="intent" value="participant" />
           <input type="hidden" name="userId" value={p.user.id} />
           <select
-            className={`${css.select} ${css.inputWidth.auto}`}
+            className={`${css.select} ${css.selectSm} ${css.inputWidth.auto}`}
             name="state"
             defaultValue={p.state}
             aria-label={m.contest_state_of({ username: p.user.username })}>
@@ -127,7 +127,7 @@ export default function ContestEdit({ loaderData, actionData }: Route.ComponentP
     <Measure size="page">
       <PageHeader
         title={m.contest_edit_title()}
-        actions={<ButtonLink to={`/contests/${settings.id}`}>{m.contest_view()}</ButtonLink>}
+        actions={<ControlLink to={`/contests/${settings.id}`}>{m.contest_view()}</ControlLink>}
       />
       <Stack gap="lg">
         <ContestForm

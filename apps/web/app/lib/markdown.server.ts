@@ -11,7 +11,8 @@ import temml from 'temml';
 import { unified } from 'unified';
 import { SKIP, visit } from 'unist-util-visit';
 import type { VFile } from 'vfile';
-import { code as codeClasses } from '~/ui/classes';
+import { m } from '~/paraglide/messages';
+import { code as codeClasses, sample } from '~/ui/classes';
 import { highlightToHast } from './highlight.server';
 
 /**
@@ -21,13 +22,14 @@ import { highlightToHast } from './highlight.server';
  *
  * Math (`$inline$`, `$$display$$`) becomes MathML, which browsers lay out
  * natively — no script, stylesheet or font has to be shipped for it.
- * Fenced code blocks are highlighted with Shiki, also here.
+ * Fenced code blocks are highlighted with Shiki, also here, except samples:
+ * a block fenced as `input` or `output` is a labelled box of plain text.
  *
  * Safety: raw HTML in the source is dropped, the generated tree is
  * sanitized (GitHub's whitelist: no scripts, event handlers or
  * `javascript:` URLs), and only then are the generated parts inserted:
- * Temml's MathML from the TeX and Shiki's code markup — neither is taken
- * from the author.
+ * Temml's MathML from the TeX, Shiki's code markup and the sample boxes —
+ * none of them is taken from the author.
  */
 
 const hasClass = (node: Element, name: string) =>
@@ -113,6 +115,82 @@ function wrapDisplay(children: ElementContent[]): Element {
   return { type: 'element', tagName: 'div', properties: { className: ['math-display'] }, children };
 }
 
+/** The captions of sample boxes, in the reader's language. */
+export interface SampleLabels {
+  input: string;
+  output: string;
+}
+
+/** The sample captions in the language of the request being served: what loaders pass to `renderMarkdown`. */
+export const sampleLabels = (): SampleLabels => ({
+  input: m.markdown_sample_input(),
+  output: m.markdown_sample_output(),
+});
+
+type SampleKind = keyof SampleLabels;
+const SAMPLE_KINDS: readonly SampleKind[] = ['input', 'output'];
+
+const classNames = (node: Element) =>
+  Array.isArray(node.properties.className) ? node.properties.className.map(String) : [];
+
+/** The fenced block's sample kind, when its info string is exactly `input` or `output`. */
+const sampleKind = (code: Element) => SAMPLE_KINDS.find((kind) => classNames(code).includes(`language-${kind}`));
+
+const isSample = (node: ElementContent | undefined, kind: SampleKind): node is Element =>
+  node?.type === 'element' && node.tagName === 'figure' && node.properties.dataKind === kind;
+
+const isBlank = (node: ElementContent | undefined) => node?.type === 'text' && node.value.trim() === '';
+
+/**
+ * Turns blocks fenced as `input` or `output` into captioned boxes,
+ * `<figure class="oj-sample" data-kind="input"><figcaption>Input</figcaption><pre>…`,
+ * and wraps an input box and the output box right after it in a pair.
+ */
+function rehypeSamples(labels: SampleLabels) {
+  return (tree: Root) => {
+    const parents = new Set<Element | Root>();
+    visit(tree, 'element', (node, index, parent) => {
+      const code = node.tagName === 'pre' ? node.children.find((child) => child.type === 'element') : undefined;
+      if (!parent || index === undefined || code?.type !== 'element' || code.tagName !== 'code') return;
+      const kind = sampleKind(code);
+      if (!kind) return;
+      parent.children[index] = {
+        type: 'element',
+        tagName: 'figure',
+        properties: { className: [sample.box], dataKind: kind },
+        children: [
+          { type: 'element', tagName: 'figcaption', properties: {}, children: [{ type: 'text', value: labels[kind] }] },
+          {
+            type: 'element',
+            tagName: 'pre',
+            properties: {},
+            children: [{ type: 'text', value: textOf(code).replace(/\n$/, '') }],
+          },
+        ],
+      };
+      parents.add(parent);
+      return SKIP;
+    });
+    for (const parent of parents) {
+      const children = parent.children as ElementContent[];
+      for (let index = 0; index < children.length; index++) {
+        const input = children[index];
+        if (!isSample(input, 'input')) continue;
+        let next = index + 1;
+        while (isBlank(children[next])) next++;
+        const output = children[next];
+        if (!isSample(output, 'output')) continue;
+        children.splice(index, next - index + 1, {
+          type: 'element',
+          tagName: 'div',
+          properties: { className: [sample.pair] },
+          children: [input, output],
+        });
+      }
+    }
+  };
+}
+
 /**
  * Replaces fenced code blocks (`<pre><code class="language-x">`) with
  * Shiki's highlighted markup, wrapped like every other code view.
@@ -128,8 +206,9 @@ function rehypeHighlight() {
       return SKIP;
     });
     for (const { parent, index, code } of blocks) {
-      const names = Array.isArray(code.properties.className) ? code.properties.className.map(String) : [];
-      const language = names.find((name) => name.startsWith('language-'))?.slice('language-'.length);
+      const language = classNames(code)
+        .find((name) => name.startsWith('language-'))
+        ?.slice('language-'.length);
       const highlighted = await highlightToHast(textOf(code), language);
       parent.children[index] = {
         type: 'element',
@@ -160,7 +239,15 @@ function rehypeAssetBase(assetBase: string | undefined) {
   };
 }
 
-export async function renderMarkdown(source: string, options: { assetBase?: string } = {}): Promise<string> {
+/**
+ * `sampleLabels` caption the sample boxes, so the HTML is in one language:
+ * pass `sampleLabels()` from the loader. `assetBase` is where relative
+ * image and link targets point (a problem's attachments).
+ */
+export async function renderMarkdown(
+  source: string,
+  options: { assetBase?: string; sampleLabels: SampleLabels },
+): Promise<string> {
   if (!source.trim()) return '';
   const file = await unified()
     .use(remarkParse)
@@ -170,6 +257,7 @@ export async function renderMarkdown(source: string, options: { assetBase?: stri
     .use(remarkRehype) // raw HTML is not carried over
     .use(rehypeSanitize)
     .use(rehypeAssetBase, options.assetBase)
+    .use(rehypeSamples, options.sampleLabels)
     .use(rehypeHighlight)
     .use(rehypeMathML)
     .use(rehypeStringify)
