@@ -120,6 +120,19 @@ describe('contest scoreboard, ICPC', () => {
   });
 });
 
+describe('contest scoreboard header', () => {
+  it('Download CSV is a secondary header action', async () => {
+    await board([row(1, [cell()])]);
+    const header = screen.getByRole('heading', { level: 1 }).closest('header') as HTMLElement;
+    const download = within(header).getByRole('button', { name: 'Download CSV' });
+    expect([download.getAttribute('href'), download.hasAttribute('download'), download.className]).toEqual([
+      expect.stringMatching(/scoreboard\.csv$/),
+      true,
+      css.button({ variant: 'secondary' }),
+    ]);
+  });
+});
+
 describe('contest scoreboard, IOI', () => {
   it('shows the best score, rounded to two decimals', async () => {
     await board([row(1, [cell({ attempts: 2, score: 33.3333, submissionId: 5, solvedSeconds: 60 })])], {

@@ -14,10 +14,10 @@ import { m } from '~/paraglide/messages';
 import {
   Badge,
   Button,
-  ButtonLink,
   Callout,
   Card,
   Cluster,
+  ControlLink,
   css,
   Details,
   Empty,
@@ -181,7 +181,7 @@ export default function Contest({ loaderData: contest, actionData }: Route.Compo
             </span>
           </Cluster>
         }
-        actions={contest.canManage && <ButtonLink to="edit">{m.contest_edit()}</ButtonLink>}
+        actions={contest.canManage && <ControlLink to="edit">{m.contest_edit()}</ControlLink>}
       />
 
       <Split>

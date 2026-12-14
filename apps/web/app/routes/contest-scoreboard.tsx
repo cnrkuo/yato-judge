@@ -9,7 +9,20 @@ import { orpc } from '~/lib/orpc';
 import { idParam } from '~/lib/params';
 import { formatDuration, formatElapsed, formatNumber } from '~/lib/time';
 import { m } from '~/paraglide/messages';
-import { Badge, Callout, Card, Cluster, css, Empty, Muted, PageHeader, Stack, UserLink, useRoot } from '~/ui';
+import {
+  Badge,
+  ButtonLink,
+  Callout,
+  Card,
+  Cluster,
+  css,
+  Empty,
+  Muted,
+  PageHeader,
+  Stack,
+  UserLink,
+  useRoot,
+} from '~/ui';
 import { table } from '~/ui/classes';
 import { type Column, DataTable } from '~/ui/data-table';
 import { Tip } from '~/ui/overlays';
@@ -228,9 +241,9 @@ export default function Scoreboard({ loaderData }: Route.ComponentProps) {
           </>
         }
         actions={
-          <a className={css.button({ variant: 'secondary' })} href="scoreboard.csv" download>
+          <ButtonLink to="scoreboard.csv" reloadDocument download>
             {m.scoreboard_download()}
-          </a>
+          </ButtonLink>
         }
       />
       <Stack>

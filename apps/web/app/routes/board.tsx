@@ -11,7 +11,7 @@ import { idParam } from '~/lib/params';
 import { rich } from '~/lib/rich';
 import { formatNumber, formatPercentWhole } from '~/lib/time';
 import { m } from '~/paraglide/messages';
-import { Button, ButtonLink, Card, css, Empty, Muted, Notice, PageHeader, Stack, Time, UserLink, useRoot } from '~/ui';
+import { Button, Card, ControlLink, css, Empty, Muted, Notice, PageHeader, Stack, Time, UserLink, useRoot } from '~/ui';
 import { table } from '~/ui/classes';
 import { type Column, DataTable } from '~/ui/data-table';
 import { Tip } from '~/ui/overlays';
@@ -135,7 +135,7 @@ export default function Board({ loaderData }: Route.ComponentProps) {
                 {m.board_join()}
               </Button>
             )}
-            {board.canManage && <ButtonLink to="edit">{m.board_edit()}</ButtonLink>}
+            {board.canManage && <ControlLink to="edit">{m.board_edit()}</ControlLink>}
           </>
         }
       />

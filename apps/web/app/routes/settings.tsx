@@ -4,7 +4,7 @@ import { api, load, submit } from '~/lib/api.server';
 import { LOCALE_NAMES } from '~/lib/locale';
 import { localeCookie } from '~/lib/locale.server';
 import { m } from '~/paraglide/messages';
-import { Button, Card, Field, Fieldset, Measure, Notice, Stack } from '~/ui';
+import { Button, Card, Field, Fieldset, FormFooter, Measure, Notice, PageHeader, Stack } from '~/ui';
 import { MarkdownInput } from '~/ui/code';
 import type { Route } from './+types/settings';
 
@@ -63,7 +63,7 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
   return (
     <Measure size="page">
       <Stack gap="lg">
-        <h1>{m.settings_title()}</h1>
+        <PageHeader title={m.settings_title()} />
         <Card title={m.settings_preferences()}>
           <Form method="post" reloadDocument>
             <Stack>
@@ -87,9 +87,9 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
                   <option value="dark">{m.settings_theme_dark()}</option>
                 </select>
               </Field>
-              <div>
+              <FormFooter>
                 <Button variant="secondary">{m.settings_save_preferences()}</Button>
-              </div>
+              </FormFooter>
             </Stack>
           </Form>
         </Card>
@@ -119,9 +119,9 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
                   maxLength={INTRODUCTION_MAX_LENGTH}
                 />
               </Fieldset>
-              <div>
-                <Button>{m.settings_save_profile()}</Button>
-              </div>
+              <FormFooter>
+                <Button variant="secondary">{m.settings_save_profile()}</Button>
+              </FormFooter>
             </Stack>
           </Form>
         </Card>
@@ -140,9 +140,9 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
               <Field label={m.settings_repeat_password()}>
                 <input name="repeat" type="password" autoComplete="new-password" minLength={6} required />
               </Field>
-              <div>
+              <FormFooter>
                 <Button variant="secondary">{m.settings_change_password()}</Button>
-              </div>
+              </FormFooter>
             </Stack>
           </Form>
         </Card>

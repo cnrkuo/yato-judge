@@ -77,16 +77,25 @@ describe('Board', () => {
   });
 
   it.each([
-    ['to join', 'canJoin', 'Join'],
-    ['to edit', 'canManage', 'Edit'],
-  ])('offers %s only to those who may', async (_, permission, name) => {
+    ['to join', 'canJoin', 'button', 'Join'],
+    ['to edit', 'canManage', 'link', 'Edit'],
+  ] as const)('offers %s only to those who may', async (_, permission, role, name) => {
     const offered: boolean[] = [];
     for (const allowed of [true, false]) {
       await open({ [permission]: allowed });
-      offered.push(screen.queryByRole('button', { name }) !== null);
+      offered.push(screen.queryByRole(role, { name }) !== null);
       cleanup();
     }
     expect(offered).toEqual([true, false]);
+  });
+
+  it('Edit is a link and Join is primary', async () => {
+    await open({ canJoin: true, canManage: true });
+    expect([
+      screen.getByRole('link', { name: 'Edit' }).getAttribute('href'),
+      screen.queryByRole('button', { name: 'Edit' }),
+      screen.getByRole('button', { name: 'Join' }).className,
+    ]).toEqual(['/edit', null, css.button()]);
   });
 
   it('joins the viewer to the board and confirms', async () => {

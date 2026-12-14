@@ -5,6 +5,7 @@ import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useRefreshAt } from '~/lib/revalidate';
 import { renderPage } from '~/testing/render';
+import { css } from '~/ui';
 import Contest from './contest';
 
 // The timer has its own tests; here only the moment the page picks matters.
@@ -131,7 +132,22 @@ describe('contest page', () => {
 
   it.each([true, false])('offers to edit only to managers (manager: %s)', async (canManage) => {
     await open({ canManage });
-    expect(screen.queryByRole('button', { name: 'Edit' }) !== null).toBe(canManage);
+    expect(screen.queryByRole('link', { name: 'Edit' }) !== null).toBe(canManage);
+  });
+
+  it('Edit is a link', async () => {
+    await open({ canManage: true });
+    const edit = screen.getByRole('link', { name: 'Edit' });
+    expect([
+      edit.getAttribute('href'),
+      edit.getAttribute('role'),
+      screen.queryByRole('button', { name: 'Edit' }),
+    ]).toEqual(['/edit', null, null]);
+  });
+
+  it('Register stays the primary button', async () => {
+    await open();
+    expect(screen.getByRole('button', { name: 'Register' }).className).toBe(css.button());
   });
 
   it.each([

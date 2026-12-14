@@ -4,7 +4,7 @@ import { localeCookie } from '~/lib/locale.server';
 import { rich } from '~/lib/rich';
 import { getToken, startSession } from '~/lib/session.server';
 import { m } from '~/paraglide/messages';
-import { Button, Card, Field, Measure, Muted, Notice, Stack } from '~/ui';
+import { Button, Card, Field, Measure, Muted, Notice, PageHeader, Stack } from '~/ui';
 import type { Route } from './+types/login';
 
 /** Only same-site paths are accepted as a post-login destination. */
@@ -44,7 +44,7 @@ export default function Login({ loaderData, actionData }: Route.ComponentProps) 
   return (
     <Measure size="form">
       <Stack>
-        <h1>{m.login_title()}</h1>
+        <PageHeader title={m.login_title()} />
         <Card>
           <Form method="post">
             <Stack>
