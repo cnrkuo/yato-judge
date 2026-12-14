@@ -65,27 +65,69 @@ export function Measure({ size, children }: BoxProps & { size: 'form' | 'page' }
 
 // ------------------------------------------------------------- page, card
 
-/** `tight`: less space below, for a header beside an image (a profile's avatar). */
+/**
+ * `tight`: less space below, for a header beside an image (a profile's avatar).
+ * `tabs`: a page's sub-views, shown under the header.
+ */
 export function PageHeader({
   title,
   meta,
   actions,
+  tabs,
   tight = false,
 }: {
   title: ReactNode;
   meta?: ReactNode;
   actions?: ReactNode;
+  tabs?: ReactNode;
   tight?: boolean;
 }) {
   return (
-    <header className={tight ? css.pageHeaderTight : css.pageHeader}>
-      <div className={css.grow}>
-        <h1 className={css.pageTitle}>{title}</h1>
-        {meta && <div className={css.pageMeta}>{meta}</div>}
-      </div>
-      {actions && <Cluster>{actions}</Cluster>}
-    </header>
+    <div className={tight ? css.pageHeaderTight : css.pageHeader}>
+      <header className={css.pageHeaderRow}>
+        <div className={css.pageHeaderText}>
+          <h1 className={css.pageTitle}>{title}</h1>
+          {meta && <div className={css.pageMeta}>{meta}</div>}
+        </div>
+        {actions && <Cluster>{actions}</Cluster>}
+      </header>
+      {tabs && <div className={css.pageHeaderTabs}>{tabs}</div>}
+    </div>
   );
+}
+
+/** A card of rows, each a setting: see `SettingRow`. */
+export function SettingsList({ children }: { children: ReactNode }) {
+  return <ul className={css.settingsList}>{children}</ul>;
+}
+
+/** One setting: its title and description at the left, its control at the right. */
+export function SettingRow({
+  title,
+  description,
+  control,
+}: {
+  title: ReactNode;
+  description?: ReactNode;
+  control: ReactNode;
+}) {
+  return (
+    <li className={css.settingRow}>
+      <div className={css.settingText}>
+        <div className={css.settingTitle}>{title}</div>
+        {description && <div className={css.settingDescription}>{description}</div>}
+      </div>
+      <div className={css.settingControl}>{control}</div>
+    </li>
+  );
+}
+
+/**
+ * A form's actions, bottom-left, primary first. `sticky` keeps them at the
+ * card's bottom edge while a long form scrolls; put it inside the card's body.
+ */
+export function FormFooter({ sticky = false, children }: { sticky?: boolean; children: ReactNode }) {
+  return <div className={sticky ? css.formFooterSticky : css.formFooter}>{children}</div>;
 }
 
 /**

@@ -33,6 +33,7 @@
   "ui_pdf_failed": "此處無法顯示 PDF。",
   "ui_pdf_open": "開啟 PDF",
   "ui_cancel": "取消",
+  "ui_close": "關閉",
   "ui_any": "任意",
   "ui_none": "無",
   "ui_not_found": "找不到",

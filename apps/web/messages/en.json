@@ -33,6 +33,7 @@
   "ui_pdf_failed": "The PDF could not be shown here.",
   "ui_pdf_open": "Open the PDF",
   "ui_cancel": "Cancel",
+  "ui_close": "Close",
   "ui_any": "Any",
   "ui_none": "None",
   "ui_not_found": "Not found",

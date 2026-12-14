@@ -660,6 +660,18 @@ a.oj-problem-cell:hover {
   z-index: 1050;
   background-color: var(--oj-backdrop);
 }
+/*
+ * A native dialog (ui Dialog): popover="auto" in the top layer. The browser's
+ * popover defaults centre it (inset 0, auto margins); only its size is set.
+ */
+.oj-dialog-panel {
+  width: min(30rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+}
+.oj-dialog-panel::backdrop {
+  background-color: var(--oj-backdrop);
+}
 .oj-dialog {
   position: fixed;
   top: 50%;

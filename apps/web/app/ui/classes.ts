@@ -145,10 +145,30 @@ export const css = {
   cardSection: 'p-4 border-t border-line',
   cardFooter: 'px-4 py-2 border-t border-line',
 
+  // ---- settings rows, form footer
+  settingsList: 'list-none m-0 p-0',
+  /** Text left, control right and centred; stacked below 576px. */
+  settingRow:
+    'flex flex-col sm:flex-row sm:items-center sm:justify-between gap-x-4 gap-y-2 px-4 py-2 border-b border-line last:border-b-0',
+  settingText: 'min-w-0',
+  settingTitle: 'font-medium text-strong',
+  settingDescription: 'mt-0.5 text-[0.875rem] text-muted',
+  settingControl: 'shrink-0',
+  /** The row of a form's actions, bottom-left. */
+  formFooter: 'flex flex-wrap items-center gap-2 mt-4',
+  /** Sticks to the card's bottom edge while its form scrolls; spans the card's padding. */
+  formFooterSticky:
+    'sticky bottom-0 flex flex-wrap items-center gap-2 mt-4 -mx-4 -mb-4 px-4 py-2 bg-panel border-t border-line rounded-b-panel',
+
   // ---- page header
-  pageHeader: 'flex flex-wrap justify-between items-end gap-4 mb-6',
+  pageHeader: 'mb-6',
   /** A page header beside an image (a profile's avatar), which sets the spacing below. */
-  pageHeaderTight: 'flex flex-wrap justify-between items-end gap-4 mb-2',
+  pageHeaderTight: 'mb-2',
+  /** Title and meta, then the actions top-aligned beside them; under 768px the actions wrap below. */
+  pageHeaderRow: 'flex flex-wrap justify-between items-start gap-4',
+  pageHeaderText: 'w-full md:w-auto md:flex-1 min-w-0',
+  /** Sub-view tabs under the header. */
+  pageHeaderTabs: 'mt-4',
   /** A bar above the page header that places the page in a larger context (a contest). */
   contestBar: 'flex items-stretch justify-between gap-x-4 px-4 mb-6 bg-panel border border-line rounded-panel',
   contestBarName: 'flex items-center gap-4 min-w-0 py-2',
@@ -346,8 +366,12 @@ export const overlay = {
     'max-w-[18rem] px-2 py-1 rounded-panel bg-raised text-body border border-line text-[0.875rem] shadow-[0_8px_24px_var(--oj-shadow)]',
   dialogOverlay: 'oj-dialog-backdrop',
   dialog: 'oj-dialog bg-raised border border-line rounded-panel shadow-[0_8px_24px_var(--oj-shadow)]',
+  /** A native dialog: centred by the browser's popover defaults, over a `::backdrop` (app.css). */
+  dialogPanel:
+    'oj-dialog-panel p-0 text-body bg-raised border border-line rounded-panel shadow-[0_8px_24px_var(--oj-shadow)]',
+  dialogHead: 'flex items-start justify-between gap-4 mb-2',
   dialogBody: 'p-4',
-  dialogTitle: 'mb-2 text-[1.25rem] font-medium text-strong',
+  dialogTitle: 'm-0 text-[1.25rem] font-medium text-strong',
   dialogActions: 'flex justify-end gap-2 mt-6',
   /** Underline tabs: the active one's ink line lies over the strip's hairline. */
   tabList: 'flex flex-wrap gap-x-4 -mb-px',

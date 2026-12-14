@@ -269,6 +269,51 @@ export function Popover({
   );
 }
 
+/**
+ * A button that opens a centred dialog over a backdrop, for a short form.
+ * Native, so it opens, closes and submits without script. `trigger` is the
+ * button's label; the panel carries `title` as its name and a Close button.
+ * Unlike a popover panel it is not tied to the header.
+ */
+export function Dialog({
+  id,
+  trigger,
+  title,
+  children,
+}: {
+  id: string;
+  trigger: ReactNode;
+  title: ReactNode;
+  children: ReactNode;
+}) {
+  const titleId = useId();
+  const ref = useCloseOnFollow();
+  return (
+    <>
+      <button type="button" popoverTarget={id} className={kit.button()}>
+        {trigger}
+      </button>
+      <div ref={ref} id={id} popover="auto" role="dialog" aria-labelledby={titleId} className={css.dialogPanel}>
+        <div className={css.dialogBody}>
+          <div className={css.dialogHead}>
+            <h2 id={titleId} className={css.dialogTitle}>
+              {title}
+            </h2>
+            <button
+              type="button"
+              popoverTarget={id}
+              popoverTargetAction="hide"
+              className={kit.button({ variant: 'secondary', size: 'sm' })}>
+              {m.ui_close()}
+            </button>
+          </div>
+          {children}
+        </div>
+      </div>
+    </>
+  );
+}
+
 /** A signed-in user's own entries: Profile, Settings and Log out. */
 function AccountEntries({ username }: { username: string }) {
   return (

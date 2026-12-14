@@ -4,7 +4,7 @@ import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { renderPage } from '~/testing/render';
 import { css } from './classes';
-import { NavMenu, Popover, UserMenu } from './overlays';
+import { Dialog, NavMenu, Popover, UserMenu } from './overlays';
 
 /** What a browser without script gets: the server's markup, never hydrated. */
 function serverRender(element: Parameters<typeof renderToString>[0]) {
@@ -99,5 +99,37 @@ describe('NavMenu', () => {
       ['Log in', '/login'],
       ['Register', '/register'],
     ]);
+  });
+});
+
+describe('Dialog', () => {
+  it('the dialog trigger targets the dialog, which carries its title', () => {
+    const html = serverRender(
+      <Dialog id="new-thing" trigger="New thing" title="Create a thing">
+        <button type="submit">Create</button>
+      </Dialog>,
+    );
+    const trigger = within(html).getByRole('button', { name: 'New thing' });
+    const panel = html.querySelector('#new-thing');
+    const title = html.querySelector(`#${panel?.getAttribute('aria-labelledby')}`);
+    expect([trigger.getAttribute('popovertarget'), panel?.getAttribute('popover'), title?.textContent]).toEqual([
+      'new-thing',
+      'auto',
+      'Create a thing',
+    ]);
+  });
+
+  it('has a close button that works without script, and is not placed under the header', () => {
+    const html = serverRender(
+      <Dialog id="new-thing" trigger="New thing" title="Create a thing">
+        body
+      </Dialog>,
+    );
+    const close = within(html.querySelector('#new-thing') as HTMLElement).getByRole('button', { name: 'Close' });
+    expect([
+      close.getAttribute('popovertarget'),
+      close.getAttribute('popovertargetaction'),
+      html.querySelector('#new-thing')?.className.includes('oj-popover'),
+    ]).toEqual(['new-thing', 'hide', false]);
   });
 });
