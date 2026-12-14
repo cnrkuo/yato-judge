@@ -308,7 +308,7 @@ export const table = {
   /** A wide table scrolls inside its card, never the page. */
   scroller: 'overflow-x-auto',
   table: 'oj-table',
-  headCell: 'bg-head text-muted text-[0.75rem] font-medium uppercase tracking-[0.04em] whitespace-nowrap',
+  headCell: 'bg-head text-muted text-[0.8125rem] font-medium uppercase tracking-[0.04em] whitespace-nowrap',
   sortButton:
     'inline-flex items-center gap-1 p-0 border-0 bg-transparent text-inherit [font:inherit] [letter-spacing:inherit] [text-transform:inherit] hover:text-strong',
   sortIcon: { idle: 'opacity-25', active: 'text-ink' },

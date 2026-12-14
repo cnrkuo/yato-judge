@@ -553,9 +553,9 @@ a.oj-problem-cell:hover {
   /* A wide table scrolls in its scroller; a row never squeezes into lines. */
   white-space: nowrap;
 }
-/* Body text is 0.875rem (the head labels set their own, smaller size). */
+/* Body text is 1rem (the head labels set their own, smaller size). */
 .oj-table td {
-  font-size: 0.875rem;
+  font-size: 1rem;
 }
 /* Badge rows (tags) are flex-wrap elsewhere; inside a cell they stay on one line. */
 .oj-table th [class~="flex-wrap"],
