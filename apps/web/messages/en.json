@@ -173,6 +173,7 @@
   "contest_problems_hint": "One per line, in scoreboard order: {format}, or pick a slot and search above. Participants can read and submit these problems during the contest, even while they are hidden from the public list; once it ends, hidden ones close to them again. Writing one slot on several lines makes variants: each participant gets one, chosen by the last number of their allowed IP address (even and odd for two), so neighbours get different problems. With nothing typed, the search suggests problems sharing tags with this slot's.",
   "contest_problems_aria": "Problems, one per line",
   "contest_search_slot": "Slot to add the problem to",
+  "contest_slot_label": "Slot",
   "contest_search_label": "Find a problem to add",
   "contest_search_empty": "Type a title, tag or problem number.",
   "contest_search_searching": "Searching…",

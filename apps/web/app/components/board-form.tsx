@@ -1,7 +1,7 @@
 import { Form, useNavigation } from 'react-router';
 import { isoToLocalInput } from '~/lib/time';
 import { m } from '~/paraglide/messages';
-import { Button, Card, CheckField, css, Field, Fieldset, Grid, Notice, Stack, useRoot } from '~/ui';
+import { Button, Card, CheckField, css, Field, Fieldset, FormFooter, Grid, Notice, Stack, useRoot } from '~/ui';
 import { MarkdownInput } from '~/ui/code';
 
 export interface BoardFormValues {
@@ -75,10 +75,10 @@ export function BoardForm({
             />
           </Field>
           <CheckField name="allowJoin" defaultChecked={values.allowJoin} label={m.board_allow_join()} />
-          <div>
-            <Button busy={busy}>{submitLabel}</Button>
-          </div>
         </Stack>
+        <FormFooter sticky>
+          <Button busy={busy}>{submitLabel}</Button>
+        </FormFooter>
       </Form>
     </Card>
   );

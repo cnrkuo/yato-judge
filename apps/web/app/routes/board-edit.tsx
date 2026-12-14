@@ -3,7 +3,7 @@ import { api, load, submit } from '~/lib/api.server';
 import { parseBoardForm } from '~/lib/board-form.server';
 import { idParam } from '~/lib/params';
 import { m } from '~/paraglide/messages';
-import { ButtonLink, Measure, PageHeader } from '~/ui';
+import { ControlLink, Measure, PageHeader } from '~/ui';
 import type { Route } from './+types/board-edit';
 
 export async function loader({ request, params }: Route.LoaderArgs) {
@@ -40,7 +40,7 @@ export default function BoardEdit({ loaderData, actionData }: Route.ComponentPro
     <Measure size="page">
       <PageHeader
         title={m.board_edit_title()}
-        actions={<ButtonLink to={`/scoreboards/${loaderData.id}`}>{m.board_view()}</ButtonLink>}
+        actions={<ControlLink to={`/scoreboards/${loaderData.id}`}>{m.board_view()}</ControlLink>}
       />
       <BoardForm values={loaderData} submitLabel={m.board_save()} result={actionData} />
     </Measure>

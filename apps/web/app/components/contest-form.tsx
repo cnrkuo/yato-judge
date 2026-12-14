@@ -21,6 +21,7 @@ import {
   css,
   Field,
   Fieldset,
+  FormFooter,
   Grid,
   Notice,
   Stack,
@@ -177,10 +178,10 @@ export function ContestForm({
               </Control>
             </Stack>
           </Fieldset>
-          <div>
-            <Button busy={busy}>{submitLabel}</Button>
-          </div>
         </Stack>
+        <FormFooter sticky>
+          <Button busy={busy}>{submitLabel}</Button>
+        </FormFooter>
       </Form>
     </Card>
   );

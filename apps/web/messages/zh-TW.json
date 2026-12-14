@@ -173,6 +173,7 @@
   "contest_problems_hint": "每行一題，照記分板順序排列：{format}，或選一個席次再到上方搜尋。競賽期間，參賽者可以閱讀並提交這些題目，即使它們在公開清單中隱藏也一樣。競賽結束後，隱藏的題目又會對他們關閉。同一個席次寫在多行上會產生版本：每位參賽者分到一個，依其允許 IP 位置的最後一個數字決定（兩個時分成偶數和奇數），所以相鄰的人拿到不同題目。什麼都不輸入時，搜尋會建議與這個席次的標籤相同的題目。",
   "contest_problems_aria": "題目，每行一題",
   "contest_search_slot": "要加入題目的席次",
+  "contest_slot_label": "席次",
   "contest_search_label": "尋找要加入的題目",
   "contest_search_empty": "請輸入標題、標籤或題號。",
   "contest_search_searching": "搜尋中…",

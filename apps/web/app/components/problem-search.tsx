@@ -5,7 +5,7 @@ import { nextSlot, readSlots, slotName } from '~/lib/contest-problems';
 import { type api, orpc } from '~/lib/orpc';
 import { formatNumber } from '~/lib/time';
 import { m } from '~/paraglide/messages';
-import { Badge, Cluster, Control, css, Muted } from '~/ui';
+import { Badge, Cluster, css, Field, Muted } from '~/ui';
 import { Combobox } from '~/ui/overlays';
 
 /** `value` once it has stayed the same for `ms`. */
@@ -60,8 +60,8 @@ export function ProblemSearch({ text, onAdd }: { text: string; onAdd: (slot: str
         : m.contest_search_no_tag({ slot: slotName(slot) });
 
   return (
-    <Cluster>
-      <Control>
+    <Cluster align="end">
+      <Field label={m.contest_slot_label()}>
         <select
           className={css.inputWidth.auto}
           value={slot}
@@ -74,7 +74,7 @@ export function ProblemSearch({ text, onAdd }: { text: string; onAdd: (slot: str
           ))}
           {free && <option value={free}>{m.contest_slot_new({ slot: slotName(free) })}</option>}
         </select>
-      </Control>
+      </Field>
       <div className={css.grow}>
         <Combobox<Found>
           label={m.contest_search_label()}

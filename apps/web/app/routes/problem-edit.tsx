@@ -20,16 +20,17 @@ import { formatNumber } from '~/lib/time';
 import { m } from '~/paraglide/messages';
 import {
   Button,
-  ButtonLink,
   Card,
   CardBody,
   CheckField,
   Cluster,
   Control,
+  ControlLink,
   css,
   Empty,
   Field,
   Fieldset,
+  FormFooter,
   Grid,
   Muted,
   Notice,
@@ -225,7 +226,7 @@ export default function ProblemEdit({ loaderData, actionData }: Route.ComponentP
     <>
       <PageHeader
         title={m.problem_edit_title({ id: formatNumber(problem.id) })}
-        actions={<ButtonLink to={`/problems/${problem.id}`}>{m.problem_view()}</ButtonLink>}
+        actions={<ControlLink to={`/problems/${problem.id}`}>{m.problem_view()}</ControlLink>}
       />
       <Split aside="wide">
         <StatementCard problem={problem} testcases={testcases} notice={notice('statement')} pending={pending} />
@@ -413,10 +414,10 @@ function StatementCard({
           />
 
           <CheckField name="submitOpen" defaultChecked={problem.submitOpen} label={m.problem_submit_open()} />
-          <div>
-            <Button busy={pending === Intent.SAVE}>{m.problem_save()}</Button>
-          </div>
         </Stack>
+        <FormFooter sticky>
+          <Button busy={pending === Intent.SAVE}>{m.problem_save()}</Button>
+        </FormFooter>
       </Form>
     </Card>
   );
@@ -428,9 +429,6 @@ function PackageCard({ problemId, notice, pending }: SectionProps & { problemId:
     <Card title={m.problem_package_card()}>
       <Stack gap="sm">
         {notice}
-        <div>
-          <ButtonLink to={`/problems/${problemId}/package.zip`}>{m.problem_package_download()}</ButtonLink>
-        </div>
         <Form method="post" encType="multipart/form-data">
           <Stack gap="sm">
             <input type="hidden" name="intent" value={Intent.REPLACE_PACKAGE} />
@@ -444,12 +442,16 @@ function PackageCard({ problemId, notice, pending }: SectionProps & { problemId:
                 required
               />
             </Control>
-            <div>
-              <Button variant="secondary" busy={pending === Intent.REPLACE_PACKAGE}>
-                {m.problem_package_replace()}
-              </Button>
-            </div>
           </Stack>
+          <FormFooter>
+            <Button variant="secondary" busy={pending === Intent.REPLACE_PACKAGE}>
+              {m.problem_package_replace()}
+            </Button>
+            {/* A download, not a page: a plain link. */}
+            <a className={css.controlLink} href={`/problems/${problemId}/package.zip`}>
+              {m.problem_package_download()}
+            </a>
+          </FormFooter>
         </Form>
       </Stack>
     </Card>
@@ -473,11 +475,11 @@ function StatementPdfCard({ problem, notice, pending }: SectionProps & { problem
             </p>
             <Form method="post">
               <input type="hidden" name="intent" value={Intent.STATEMENT_MARKDOWN} />
-              <div>
+              <FormFooter>
                 <Button variant="secondary" busy={pending === Intent.STATEMENT_MARKDOWN}>
                   {m.problem_use_markdown()}
                 </Button>
-              </div>
+              </FormFooter>
             </Form>
           </>
         ) : (
@@ -493,12 +495,12 @@ function StatementPdfCard({ problem, notice, pending }: SectionProps & { problem
                   required
                 />
               </Control>
-              <div>
-                <Button variant="secondary" busy={pending === Intent.STATEMENT_PDF}>
-                  {m.problem_use_pdf()}
-                </Button>
-              </div>
             </Stack>
+            <FormFooter>
+              <Button variant="secondary" busy={pending === Intent.STATEMENT_PDF}>
+                {m.problem_use_pdf()}
+              </Button>
+            </FormFooter>
           </Form>
         )}
       </Stack>
@@ -536,25 +538,25 @@ function TestcasesCard({
                 out: <code>.out</code>,
               })}
             </small>
-            <Cluster justify="between">
-              <Button variant="secondary" busy={pending === Intent.UPLOAD_TESTDATA}>
-                {m.problem_upload_testcases()}
-              </Button>
-              {testcases.length > 0 && (
-                <Confirm
-                  trigger={
-                    <Button type="button" variant="danger">
-                      {m.problem_remove_all()}
-                    </Button>
-                  }
-                  title={m.problem_remove_all_title()}
-                  confirmLabel={m.problem_remove_all_confirm()}
-                  onConfirm={() => submit({ intent: Intent.CLEAR_TESTDATA }, { method: 'post' })}>
-                  {m.problem_remove_all_body()}
-                </Confirm>
-              )}
-            </Cluster>
           </Stack>
+          <FormFooter>
+            <Button variant="secondary" busy={pending === Intent.UPLOAD_TESTDATA}>
+              {m.problem_upload_testcases()}
+            </Button>
+            {testcases.length > 0 && (
+              <Confirm
+                trigger={
+                  <Button type="button" variant="danger">
+                    {m.problem_remove_all()}
+                  </Button>
+                }
+                title={m.problem_remove_all_title()}
+                confirmLabel={m.problem_remove_all_confirm()}
+                onConfirm={() => submit({ intent: Intent.CLEAR_TESTDATA }, { method: 'post' })}>
+                {m.problem_remove_all_body()}
+              </Confirm>
+            )}
+          </FormFooter>
         </Form>
       </CardBody>
       <DataTable
@@ -578,17 +580,15 @@ function AttachmentsCard({
       <Stack gap="sm">
         {notice}
         <Form method="post" encType="multipart/form-data">
-          <Cluster>
-            <input type="hidden" name="intent" value={Intent.ATTACH} />
-            <div className={css.grow}>
-              <Control>
-                <input type="file" name="file" aria-label={m.problem_attachment_label()} required />
-              </Control>
-            </div>
+          <input type="hidden" name="intent" value={Intent.ATTACH} />
+          <Control>
+            <input type="file" name="file" aria-label={m.problem_attachment_label()} required />
+          </Control>
+          <FormFooter>
             <Button variant="secondary" busy={pending === Intent.ATTACH}>
               {m.problem_upload()}
             </Button>
-          </Cluster>
+          </FormFooter>
         </Form>
         {attachments.map((file) => (
           <Cluster key={file.name} justify="between">
@@ -598,7 +598,8 @@ function AttachmentsCard({
               <Form method="post">
                 <input type="hidden" name="name" value={file.name} />
                 <Button
-                  variant="link"
+                  variant="danger"
+                  size="sm"
                   name="intent"
                   value={Intent.DETACH}
                   aria-label={m.problem_delete_file({ name: file.name })}>
@@ -620,12 +621,12 @@ function RejudgeCard({ notice, pending }: SectionProps) {
         <Stack gap="sm">
           {notice}
           <Muted small>{m.problem_rejudge_hint()}</Muted>
-          <div>
-            <Button variant="secondary" name="intent" value={Intent.REJUDGE} busy={pending === Intent.REJUDGE}>
-              {m.problem_rejudge_all()}
-            </Button>
-          </div>
         </Stack>
+        <FormFooter>
+          <Button variant="secondary" name="intent" value={Intent.REJUDGE} busy={pending === Intent.REJUDGE}>
+            {m.problem_rejudge_all()}
+          </Button>
+        </FormFooter>
       </Form>
     </Card>
   );

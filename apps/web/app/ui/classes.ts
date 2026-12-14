@@ -191,6 +191,8 @@ export const css = {
   /** A textarea has the input look but grows with its rows. */
   textarea: `${inputLook} px-[0.75rem] py-1.5`,
   select: `${input} oj-select`,
+  /** Refines `select` to the sm control size, for a select inside a table row. */
+  selectSm: '!h-[1.875rem] !pl-2 !text-[0.875rem]',
   check: 'flex items-start gap-2',
   checkInput: 'oj-check mt-[0.25em] shrink-0',
   checkLabel: 'min-w-0',
