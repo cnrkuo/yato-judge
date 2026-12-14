@@ -91,6 +91,15 @@ const inputLook = 'block w-full text-[1rem] leading-[1.5] bg-page text-body bord
 const input = `${inputLook} ${control.md}`;
 const popup =
   'min-w-[11rem] max-h-[20rem] overflow-y-auto p-1 bg-raised border border-line rounded-panel shadow-[0_8px_24px_var(--oj-shadow)]';
+/** A native popover's panel: the popup look, placed by `oj-popover` in app.css. */
+const popoverPanel =
+  'oj-popover min-w-[12rem] p-1 bg-raised text-body border border-line rounded-panel shadow-[0_8px_24px_var(--oj-shadow)]';
+/**
+ * A header nav item: a row in the phone menu, a pill in the bar from 768px,
+ * a narrower one up to 992px so the admin's nav and the user menu fit beside the brand.
+ */
+const navItem =
+  'flex items-center h-[2.25rem] md:h-[2rem] px-[0.75rem] md:px-2 lg:px-[0.75rem] rounded-control whitespace-nowrap hover:no-underline';
 
 export const css = {
   control,
@@ -306,6 +315,21 @@ export const overlay = {
   menuItemDanger: '!text-danger',
   menuIndicator: 'inline-flex w-4 justify-center text-ink',
   menuLabel: 'px-2.5 py-1 text-[0.75rem] text-faint',
+  /** A native popover's panel, under the header at the content column's end or start. */
+  popover: { end: `${popoverPanel} oj-popover-end`, start: `${popoverPanel} oj-popover-start` },
+  /** A popover's entry, link or button: one full-width row. */
+  popoverItem:
+    'flex items-center w-full h-[2.25rem] px-[0.75rem] rounded-control bg-transparent text-body text-start [font:inherit] whitespace-nowrap cursor-pointer hover:bg-hover hover:text-strong hover:no-underline',
+  /** The line between a popover's groups of entries. */
+  popoverRule: 'my-1',
+  /** A name on a trigger: cut short with an ellipsis, so a long one never widens the header. */
+  triggerName: 'max-w-[8rem] lg:max-w-[12rem] truncate',
+  /** The phone menu: a popover below 768px, the bar's inline nav from there (`oj-nav-menu`). */
+  navMenu: `${popoverPanel} oj-popover-end oj-nav-menu`,
+  /** The phone menu's trigger, at the end of the bar; hidden from 768px, where the nav is inline. */
+  navMenuTrigger: `${css.button({ variant: 'secondary' })} ms-auto md:!hidden`,
+  /** The account entries in the phone menu; from 768px the bar shows its own. */
+  navMenuAccount: 'md:hidden',
   /** A combobox's list: at least as wide as its input. */
   comboboxPopup: 'oj-combobox-pop',
   /** Hidden by app.css while there are matches (Base UI keeps the element). */
@@ -342,12 +366,14 @@ export const code = {
 export const shell = {
   page: 'flex flex-col min-h-screen',
   header: 'sticky top-0 z-[900] bg-bar backdrop-blur-[8px] border-b border-line',
-  nav: 'flex flex-wrap items-center gap-x-4 min-h-[48px] py-1',
-  brand: 'me-2 py-1 text-[1.25rem] font-semibold text-strong hover:no-underline',
-  navLinks: 'flex flex-wrap grow gap-x-1',
-  navLink: 'block px-2 py-2 text-muted hover:text-strong hover:no-underline',
-  navLinkActive: 'block px-2 py-2 text-strong font-semibold hover:no-underline',
-  navEnd: 'flex flex-wrap items-center gap-1',
+  /** One row at every width: the brand, the nav (a Menu below 768px), then the account. */
+  bar: 'oj-container flex items-center gap-4 h-[3.25rem]',
+  /** A long site name gives way first, with an ellipsis. */
+  brand: 'min-w-0 truncate text-[1.25rem] font-semibold text-strong hover:no-underline',
+  navLink: `${navItem} text-body md:text-muted hover:bg-hover hover:text-strong`,
+  navLinkActive: `${navItem} bg-own text-strong font-semibold`,
+  /** The user menu, or Log in and Register: from 768px, at the end of the bar. */
+  navEnd: 'hidden md:flex items-center gap-2 ms-auto shrink-0',
   main: 'grow py-6',
   footer: 'border-t border-line py-4 text-center text-[0.875em] text-faint',
   errorPage: 'oj-measure-form px-[0.75rem] py-12 text-center',

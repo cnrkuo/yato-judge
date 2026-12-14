@@ -1,0 +1,103 @@
+// @vitest-environment jsdom
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import { renderPage } from '~/testing/render';
+import { css } from './classes';
+import { NavMenu, Popover, UserMenu } from './overlays';
+
+/** What a browser without script gets: the server's markup, never hydrated. */
+function serverRender(element: Parameters<typeof renderToString>[0]) {
+  const container = document.createElement('div');
+  container.innerHTML = renderToString(element);
+  return container;
+}
+
+describe('Popover', () => {
+  it('the trigger targets its panel, so it opens without script', () => {
+    const html = serverRender(
+      <Popover id="things" trigger="Things">
+        <a href="/thing">Thing</a>
+      </Popover>,
+    );
+    const trigger = within(html).getByRole('button', { name: 'Things' });
+    const panel = html.querySelector('#things');
+    expect([trigger.getAttribute('popovertarget'), panel?.getAttribute('popover'), panel?.textContent]).toEqual([
+      'things',
+      'auto',
+      'Thing',
+    ]);
+  });
+
+  it('closes once a link in it is followed, as the page stays when script runs', () => {
+    render(
+      <Popover id="things" trigger="Things">
+        <a href="#thing">Thing</a>
+        <span>Not a link</span>
+      </Popover>,
+    );
+    const panel = document.getElementById('things') as HTMLElement;
+    // jsdom has the popover style but not its methods.
+    const hide = vi.fn();
+    panel.hidePopover = hide;
+    fireEvent.click(within(panel).getByText('Not a link'));
+    const beforeLink = hide.mock.calls.length;
+    fireEvent.click(within(panel).getByText('Thing'));
+    expect([beforeLink, hide.mock.calls.length]).toEqual([0, 1]);
+  });
+});
+
+describe('UserMenu', () => {
+  it('the user menu offers profile, settings and log out', async () => {
+    await renderPage(() => <UserMenu user={{ username: 'alice' }} />);
+    // The panel is closed (jsdom applies the browser's popover style), so its entries are hidden until it opens.
+    const logOut = screen.getByRole('button', { name: 'Log out', hidden: true }).closest('form');
+    expect({
+      profile: screen.getByRole('link', { name: 'Profile', hidden: true }).getAttribute('href'),
+      settings: screen.getByRole('link', { name: 'Settings', hidden: true }).getAttribute('href'),
+      logOut: [logOut?.getAttribute('method'), logOut?.getAttribute('action')],
+    }).toEqual({ profile: '/users/alice', settings: '/settings', logOut: ['post', '/logout'] });
+  });
+
+  it('a long username is truncated and kept in the title', async () => {
+    const username = 'a_student_whose_username_runs_on_for_sixty_characters_in_all';
+    expect(username).toHaveLength(60);
+    await renderPage(() => <UserMenu user={{ username }} />);
+    const label = screen.getByTitle(username);
+    expect({
+      inTrigger: label.closest('button')?.getAttribute('popovertarget'),
+      truncates: label.className.split(/\s+/).includes(css.truncate),
+    }).toEqual({ inTrigger: 'user-menu', truncates: true });
+  });
+});
+
+describe('NavMenu', () => {
+  const links = <a href="/problems">Problems</a>;
+
+  it("a phone's Menu holds the nav links and the account entries, and opens without script", async () => {
+    await renderPage(() => <NavMenu user={{ username: 'alice' }}>{links}</NavMenu>);
+    const trigger = screen.getByRole('button', { name: 'Menu' });
+    const panel = document.getElementById(trigger.getAttribute('popovertarget') ?? '');
+    const names = [...(panel?.querySelectorAll('a, button') ?? [])].map((entry) => entry.textContent);
+    expect({ popover: panel?.getAttribute('popover'), names }).toEqual({
+      popover: 'auto',
+      names: ['Problems', 'Profile', 'Settings', 'Log out'],
+    });
+  });
+
+  it("a guest's Menu offers Log in and Register", async () => {
+    await renderPage(() => <NavMenu user={null}>{links}</NavMenu>);
+    const panel = document.getElementById(
+      screen.getByRole('button', { name: 'Menu' }).getAttribute('popovertarget') ?? '',
+    );
+    expect(
+      within(panel ?? document.createElement('div'))
+        .getAllByRole('link', { hidden: true })
+        .map((link) => [link.textContent, link.getAttribute('href')]),
+    ).toEqual([
+      ['Problems', '/problems'],
+      ['Log in', '/login'],
+      ['Register', '/register'],
+    ]);
+  });
+});

@@ -3,7 +3,6 @@ import { UserLevel } from '@yato/contract';
 import { type ReactNode, useState } from 'react';
 import {
   data,
-  Form,
   isRouteErrorResponse,
   Link,
   Links,
@@ -22,7 +21,6 @@ import { currentNonce } from './lib/csp.server';
 // In the browser: keep the language the server rendered, on every page.
 import './lib/locale';
 import { useUserLocale } from './lib/locale.server';
-import { userPath } from './lib/params';
 import { rich } from './lib/rich';
 import { SITE_NAME, SITE_TIMEZONE } from './lib/site.server';
 import { AUTO_THEME_SCRIPT, initialPalette } from './lib/theme';
@@ -34,9 +32,9 @@ import '@fontsource/jetbrains-mono/400-italic.css';
 import '@fontsource/jetbrains-mono/600.css';
 import 'virtual:uno.css';
 import './styles/app.css';
-import { Button, ButtonLink, css } from './ui';
+import { ButtonLink, css } from './ui';
 import { shell } from './ui/classes';
-import { TooltipProvider } from './ui/overlays';
+import { NavMenu, TooltipProvider, UserMenu } from './ui/overlays';
 
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await api.auth.me(undefined, await as(request));
@@ -155,11 +153,11 @@ export default function App({ loaderData }: Route.ComponentProps) {
       <TooltipProvider delay={200}>
         <div className={shell.page}>
           <header className={shell.header}>
-            <nav aria-label={m.nav_main()} className={`${css.container} ${shell.nav}`}>
+            <nav aria-label={m.nav_main()} className={shell.bar}>
               <Link to="/" className={shell.brand}>
                 {siteName}
               </Link>
-              <div className={shell.navLinks}>
+              <NavMenu user={user}>
                 {navLinks.map((link) => (
                   <NavLink key={link.to} to={link.to} className={navLinkClass}>
                     {link.label()}
@@ -170,30 +168,16 @@ export default function App({ loaderData }: Route.ComponentProps) {
                     {m.nav_admin()}
                   </NavLink>
                 )}
-              </div>
+              </NavMenu>
               <div className={shell.navEnd}>
                 {user ? (
-                  <>
-                    <NavLink to={userPath(user.username)} className={navLinkClass}>
-                      {user.username}
-                    </NavLink>
-                    <NavLink to="/settings" className={navLinkClass}>
-                      {m.nav_settings()}
-                    </NavLink>
-                    <Form method="post" action="/logout" reloadDocument>
-                      <Button variant="secondary" size="sm">
-                        {m.nav_log_out()}
-                      </Button>
-                    </Form>
-                  </>
+                  <UserMenu user={user} />
                 ) : (
                   <>
                     <NavLink to="/login" className={navLinkClass}>
                       {m.nav_login()}
                     </NavLink>
-                    <ButtonLink to="/register" size="sm">
-                      {m.nav_register()}
-                    </ButtonLink>
+                    <ButtonLink to="/register">{m.nav_register()}</ButtonLink>
                   </>
                 )}
               </div>

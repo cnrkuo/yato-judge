@@ -95,25 +95,46 @@ function check(condition, message) {
   if (!condition) failures++;
 }
 
+/** The header's popover triggers: the user menu (from 768px) and the phone's Menu (below it). */
+const USER_MENU = 'button[popovertarget="user-menu"]';
+const NAV_MENU = 'button[popovertarget="nav-menu"]';
+const LOG_OUT = '#user-menu form[action="/logout"] button';
+
+/** Signs in as an administrator and returns the credentials, for a second session of the same account. */
 async function signIn(page) {
+  const credentials = process.env.E2E_USER
+    ? { identifier: process.env.E2E_USER, password: process.env.E2E_PASSWORD ?? '' }
+    : { identifier: `e2e${Date.now() % 1_000_000}`, password: 'e2e-password' };
   if (process.env.E2E_USER) {
-    await page.goto(`${BASE_URL}/login`);
-    await page.fill('[name=identifier]', process.env.E2E_USER);
-    await page.fill('[name=password]', process.env.E2E_PASSWORD ?? '');
-    await page.click('button:has-text("Log in")');
+    await logIn(page, credentials);
   } else {
-    const username = `e2e${Date.now() % 1_000_000}`;
+    const username = credentials.identifier;
     await page.goto(`${BASE_URL}/register`);
     await page.fill('[name=email]', `${username}@example.com`);
     await page.fill('[name=username]', username);
-    await page.fill('[name=password]', 'e2e-password');
-    await page.fill('[name=repeat]', 'e2e-password');
+    await page.fill('[name=password]', credentials.password);
+    await page.fill('[name=repeat]', credentials.password);
     await page.click('button:has-text("Create account")');
   }
-  await page.waitForSelector('button:has-text("Log out")');
+  // Log out sits in the user menu, closed until its button is pressed.
+  await page.waitForSelector(USER_MENU);
   if ((await page.locator('a[href="/admin"]').count()) === 0) {
     throw new Error('Not an administrator: on a site with accounts, set E2E_USER and E2E_PASSWORD');
   }
+  return credentials;
+}
+
+async function logIn(page, { identifier, password }) {
+  await page.goto(`${BASE_URL}/login`);
+  await page.fill('[name=identifier]', identifier);
+  await page.fill('[name=password]', password);
+  await page.click('button:has-text("Log in")');
+}
+
+/** Logs out through the user menu, as a person would. */
+async function logOut(page) {
+  await page.click(USER_MENU);
+  await page.click(LOG_OUT);
 }
 
 async function createProblem(page) {
@@ -248,7 +269,7 @@ async function checkLanguages(page, browser) {
   check((await page.getAttribute('html', 'lang')) === 'en', 'Automatic follows the English browser');
 
   await choose('zh-TW');
-  await page.click('form[action="/logout"] button');
+  await logOut(page);
   await page.waitForURL(`${BASE_URL}/`);
   // The action's data response carries the cookies; wait until it has landed.
   await page.waitForFunction(() => !document.cookie.includes('yato_locale'));
@@ -381,6 +402,78 @@ async function checkGuestLayout(browser) {
   await guestContext.close();
 }
 
+/** Whether a native popover is open. */
+const isOpen = (page, id) => page.evaluate((id) => document.getElementById(id)?.matches(':popover-open') ?? false, id);
+/** Whether `locator` shows within a few seconds: a missing element is a failed check, not a skipped one. */
+const shows = (locator) =>
+  locator.waitFor({ state: 'visible', timeout: 5_000 }).then(
+    () => true,
+    () => false,
+  );
+
+/**
+ * The header is one row on a phone, and its menus are native popovers: they
+ * open without script and from the keyboard, close on Escape with focus back
+ * on their button, and Log out still posts without script.
+ */
+async function checkHeaderMenus(page, browser, credentials) {
+  const phone = await browser.newContext({ viewport: { width: 375, height: 740 }, javaScriptEnabled: false });
+  const guest = await phone.newPage();
+  await guest.goto(`${BASE_URL}/`);
+  const { height, limit } = await guest.evaluate(() => ({
+    height: document.querySelector('header').getBoundingClientRect().height,
+    limit: 4 * Number.parseFloat(getComputedStyle(document.documentElement).fontSize),
+  }));
+  check(height <= limit, `the header is one row on a phone (${height}px tall, at most ${limit}px)`);
+  await guest.click(NAV_MENU);
+  check(
+    await shows(guest.locator('#nav-menu a[href="/problems"]')),
+    'without script, the Menu opens on the Problems link',
+  );
+  await phone.close();
+
+  // With script a followed link keeps the page, so the menu must close itself.
+  const scripted = await browser.newContext({ viewport: { width: 375, height: 740 } });
+  const reader = await scripted.newPage();
+  await reader.goto(`${BASE_URL}/`, { waitUntil: 'networkidle' });
+  await reader.click(NAV_MENU);
+  await reader.click('#nav-menu a[href="/submissions"]');
+  await reader.waitForURL(`${BASE_URL}/submissions`);
+  check(!(await isOpen(reader, 'nav-menu')), 'following a link in the Menu closes it');
+  await scripted.close();
+
+  await page.goto(`${BASE_URL}/problems`, { waitUntil: 'networkidle' });
+  await page.focus(USER_MENU);
+  await page.keyboard.press('Enter');
+  check(await isOpen(page, 'user-menu'), 'Enter on its button opens the user menu');
+  let onLogOut = false;
+  for (let presses = 0; presses < 5 && !onLogOut; presses++) {
+    await page.keyboard.press('Tab');
+    onLogOut = await page.evaluate((selector) => document.activeElement === document.querySelector(selector), LOG_OUT);
+  }
+  check(onLogOut, 'Tab reaches Log out in the user menu');
+  await page.keyboard.press('Escape');
+  check(!(await isOpen(page, 'user-menu')), 'Escape closes the user menu');
+  check(
+    await page.evaluate((selector) => document.activeElement === document.querySelector(selector), USER_MENU),
+    'focus returns to the user menu button',
+  );
+
+  // A session of its own, so logging out leaves this one signed in.
+  const noScript = await browser.newContext({ javaScriptEnabled: false });
+  const other = await noScript.newPage();
+  await logIn(other, credentials);
+  await other.waitForSelector(USER_MENU);
+  await other.click(USER_MENU);
+  check(await shows(other.locator(LOG_OUT)), 'without script, the user menu opens on Log out');
+  await Promise.all([other.waitForNavigation(), other.click(LOG_OUT)]);
+  check(
+    (await other.locator(USER_MENU).count()) === 0 && (await other.locator('header a[href="/login"]').count()) > 0,
+    'without script, Log out posts and signs out',
+  );
+  await noScript.close();
+}
+
 /**
  * Controls of one size are one height: every input, select and button in a
  * listing's first toolbar shares a height, so a row of filters lines up.
@@ -466,7 +559,7 @@ async function main() {
     if (request.url().includes('/pdfjs/')) failedPdfjs.push(request.url());
   });
   try {
-    await signIn(page);
+    const credentials = await signIn(page);
     const problemId = await createProblem(page);
 
     // The submit box becomes a code editor (Monaco) once the page has loaded.
@@ -550,6 +643,8 @@ async function main() {
     await checkControlHeights(page);
     await checkTheme(page, browser);
     await checkEditorTheme(page, problemId);
+    // Before checkLanguages, which logs out.
+    await checkHeaderMenus(page, browser, credentials);
     await checkLanguages(page, browser);
     await checkGuestLayout(browser);
     check(

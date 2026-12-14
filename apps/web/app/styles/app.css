@@ -602,6 +602,51 @@ a.oj-problem-cell:hover {
 .oj-tooltip-layer {
   z-index: 1080;
 }
+/*
+ * Native popovers (ui Popover, NavMenu): the browser opens and closes them,
+ * with or without script, in the top layer. Each hangs under the sticky
+ * header at the content column's end or start, where its trigger is the last
+ * (or first) thing in the bar: the 3.25rem bar centres the 2.25rem trigger,
+ * whose foot is 2.75rem down, and the panel starts a quarter rem below it.
+ */
+.oj-popover {
+  position: fixed;
+  inset: 3rem auto auto;
+  max-height: calc(100vh - 4rem);
+  margin: 0;
+}
+.oj-popover-end {
+  right: 1rem;
+}
+.oj-popover-start {
+  left: 1rem;
+}
+@media (min-width: 768px) {
+  /* The column is 75rem at most, centred, with 1.5rem at its sides (.oj-container). */
+  .oj-popover-end {
+    right: calc(max(0px, (100% - 75rem) / 2) + 1.5rem);
+  }
+  .oj-popover-start {
+    left: calc(max(0px, (100% - 75rem) / 2) + 1.5rem);
+  }
+  /*
+   * The phone menu is the header's nav from here: in the bar's row, open or
+   * not, and never narrower than its links (the brand gives way instead).
+   */
+  .oj-nav-menu {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    position: static;
+    min-width: auto;
+    max-height: none;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+}
 .oj-combobox-pop {
   min-width: var(--anchor-width);
   max-width: min(40rem, calc(100vw - 2rem));
