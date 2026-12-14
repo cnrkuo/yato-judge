@@ -241,7 +241,7 @@ export default function Scoreboard({ loaderData }: Route.ComponentProps) {
           </>
         }
         actions={
-          <ButtonLink to="scoreboard.csv" reloadDocument download>
+          <ButtonLink to={`/contests/${id}/scoreboard.csv`} reloadDocument download>
             {m.scoreboard_download()}
           </ButtonLink>
         }

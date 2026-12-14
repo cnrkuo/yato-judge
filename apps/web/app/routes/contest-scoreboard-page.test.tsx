@@ -126,7 +126,7 @@ describe('contest scoreboard header', () => {
     const header = screen.getByRole('heading', { level: 1 }).closest('header') as HTMLElement;
     const download = within(header).getByRole('button', { name: 'Download CSV' });
     expect([download.getAttribute('href'), download.hasAttribute('download'), download.className]).toEqual([
-      expect.stringMatching(/scoreboard\.csv$/),
+      '/contests/9/scoreboard.csv',
       true,
       css.button({ variant: 'secondary' }),
     ]);
