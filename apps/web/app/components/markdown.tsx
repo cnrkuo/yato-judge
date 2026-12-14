@@ -37,42 +37,56 @@ async function copyText(source: HTMLElement): Promise<boolean> {
  * that does nothing. Returns what puts the HTML back as it was.
  */
 function addCopyButtons(root: HTMLElement): () => void {
-  const buttons: HTMLButtonElement[] = [];
+  const added: HTMLElement[] = [];
+  const labelled: HTMLElement[] = [];
   const frames: [frame: HTMLElement, box: HTMLElement][] = [];
-  const copyButton = (className: string, source: HTMLElement) => {
+  /** The button, which says what it copies, and a polite status after it that announces "Copied". */
+  const copyButton = (className: string, label: string, source: HTMLElement) => {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = className;
     button.textContent = m.ui_copy();
+    button.setAttribute('aria-label', label);
+    const status = document.createElement('span');
+    status.className = 'sr-only';
+    status.setAttribute('role', 'status');
     let reset: ReturnType<typeof setTimeout> | undefined;
     button.addEventListener('click', async () => {
       if (!(await copyText(source))) return;
       button.textContent = m.ui_copied();
+      status.textContent = m.ui_copied();
       clearTimeout(reset);
       reset = setTimeout(() => {
         button.textContent = m.ui_copy();
+        status.textContent = '';
       }, COPIED_MS);
     });
-    buttons.push(button);
-    return button;
+    added.push(button, status);
+    return [button, status] as const;
   };
 
   for (const figure of root.querySelectorAll<HTMLElement>(`figure.${sample.box}`)) {
     const caption = figure.querySelector('figcaption');
     const pre = figure.querySelector('pre');
-    if (caption && pre) caption.append(copyButton(sample.copy, pre));
+    if (!caption || !pre) continue;
+    // The caption now holds the button too; the figure keeps the caption's own text as its name.
+    figure.setAttribute('aria-label', caption.textContent ?? '');
+    labelled.push(figure);
+    const label = figure.dataset.kind === 'output' ? m.ui_copy_output() : m.ui_copy_input();
+    caption.append(...copyButton(sample.copy, label, pre));
   }
   // The button sits in a frame around the box, which scrolls sideways under it.
   for (const box of root.querySelectorAll<HTMLElement>(`.${code.code}`)) {
     const frame = document.createElement('div');
     frame.className = code.frame;
     box.replaceWith(frame);
-    frame.append(box, copyButton(code.copy, box.querySelector('pre') ?? box));
+    frame.append(box, ...copyButton(code.copy, m.ui_copy_code(), box.querySelector('pre') ?? box));
     frames.push([frame, box]);
   }
 
   return () => {
-    for (const button of buttons) button.remove();
+    for (const item of added) item.remove();
+    for (const figure of labelled) figure.removeAttribute('aria-label');
     for (const [frame, box] of frames) frame.replaceWith(box);
   };
 }

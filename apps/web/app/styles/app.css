@@ -828,6 +828,10 @@ a.oj-problem-cell:hover {
 .oj-prose .oj-code-frame > .oj-code {
   margin-bottom: 0;
 }
+/* The Copy chip lies over the box's top right corner: keep the code's end clear of it (--oj-copy-width, its widest, "Copied", plus its inset). */
+.oj-code-frame .oj-code pre {
+  padding-right: var(--oj-copy-width, 5.5rem);
+}
 
 /*
  * Samples in a statement (lib/markdown.server): fenced `input` and `output` blocks become boxes
