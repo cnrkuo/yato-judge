@@ -2,7 +2,7 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { renderPage } from '~/testing/render';
-import { FormFooter, PageHeader, SettingRow, SettingsList } from './index';
+import { css, FormFooter, PageHeader, SettingRow, SettingsList } from './index';
 
 describe('page patterns', () => {
   it('a settings row puts its control after its text', async () => {
@@ -47,6 +47,17 @@ describe('page patterns', () => {
       sticky: true,
       plain: false,
     });
+  });
+
+  it('a form footer puts its end actions last, grouped apart from the rest', async () => {
+    await renderPage(() => (
+      <FormFooter end={<button type="submit">Submit</button>}>
+        <button type="button">Load</button>
+      </FormFooter>
+    ));
+    const footer = screen.getByRole('button', { name: 'Load' }).parentElement as HTMLElement;
+    const group = screen.getByRole('button', { name: 'Submit' }).parentElement as HTMLElement;
+    expect([footer.lastElementChild === group, group.className]).toEqual([true, css.formFooterEnd]);
   });
 
   it('page header tabs render under the title', async () => {

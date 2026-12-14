@@ -5,7 +5,7 @@ import { Link } from 'react-router';
 import { Markdown } from '~/components/markdown';
 import { api, load, seed } from '~/lib/api.server';
 import { verdictLabel } from '~/lib/labels';
-import { renderMarkdown } from '~/lib/markdown.server';
+import { renderMarkdown, sampleLabels } from '~/lib/markdown.server';
 import { orpc } from '~/lib/orpc';
 import { idParam } from '~/lib/params';
 import { rich } from '~/lib/rich';
@@ -22,7 +22,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const board = await load(request, (o) => api.board.get({ id }, o));
   return {
     id,
-    announce: await renderMarkdown(board.announce),
+    announce: await renderMarkdown(board.announce, { sampleLabels: sampleLabels() }),
     dehydrated: seed([[orpc.board.get.queryKey({ input: { id } }), board]]),
   };
 }

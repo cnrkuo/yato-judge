@@ -125,9 +125,24 @@ export function SettingRow({
 /**
  * A form's actions, bottom-left, primary first. `sticky` keeps them at the
  * card's bottom edge while a long form scrolls; put it inside the card's body.
+ * `end` goes at the right from 768px (the problem page's Submit, after the
+ * language and Load from file), and after the rest below that.
  */
-export function FormFooter({ sticky = false, children }: { sticky?: boolean; children: ReactNode }) {
-  return <div className={sticky ? css.formFooterSticky : css.formFooter}>{children}</div>;
+export function FormFooter({
+  sticky = false,
+  end,
+  children,
+}: {
+  sticky?: boolean;
+  end?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className={sticky ? css.formFooterSticky : css.formFooter}>
+      {children}
+      {end && <div className={css.formFooterEnd}>{end}</div>}
+    </div>
+  );
 }
 
 /**
@@ -206,6 +221,14 @@ export function ButtonLink({
   ...props
 }: ButtonStyle & ComponentProps<typeof Link>) {
   return <Link {...props} role="button" className={css.button({ variant, size, block })} />;
+}
+
+/**
+ * A link that sits in a row of md controls, such as a toolbar's Clear: it
+ * goes to another page, so it is not a button, but lines up with them.
+ */
+export function ControlLink(props: Omit<ComponentProps<typeof Link>, 'className'>) {
+  return <Link {...props} className={css.controlLink} />;
 }
 
 // ------------------------------------------------------------------ forms

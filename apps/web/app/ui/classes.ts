@@ -159,6 +159,8 @@ export const css = {
   /** Sticks to the card's bottom edge while its form scrolls; spans the card's padding. */
   formFooterSticky:
     'sticky bottom-0 flex flex-wrap items-center gap-2 mt-4 -mx-4 -mb-4 px-4 py-2 bg-panel border-t border-line rounded-b-panel',
+  /** The footer's last group (a Submit at the right): at the end of the row from 768px, after the rest below. */
+  formFooterEnd: 'flex flex-wrap items-center gap-2 md:ms-auto',
 
   // ---- page header
   pageHeader: 'mb-6',
@@ -167,8 +169,8 @@ export const css = {
   /** Title and meta, then the actions top-aligned beside them; under 768px the actions wrap below. */
   pageHeaderRow: 'flex flex-wrap justify-between items-start gap-4',
   pageHeaderText: 'w-full md:w-auto md:flex-1 min-w-0',
-  /** Sub-view tabs under the header. */
-  pageHeaderTabs: 'mt-4',
+  /** Sub-view tabs under the header, on a hairline that the current tab's underline covers. */
+  pageHeaderTabs: 'mt-4 border-b border-line [&>nav]:-mb-px',
   /** A bar above the page header that places the page in a larger context (a contest). */
   contestBar: 'flex items-stretch justify-between gap-x-4 px-4 mb-6 bg-panel border border-line rounded-panel',
   contestBarName: 'flex items-center gap-4 min-w-0 py-2',
@@ -194,6 +196,8 @@ export const css = {
   checkLabel: 'min-w-0',
   switch: 'flex items-start gap-2',
   switchInput: 'oj-switch mt-[0.25em] shrink-0',
+  /** A link in a row of md controls (a toolbar's Clear): link text, centred on the controls' height. */
+  controlLink: 'inline-flex items-center h-[2.25rem] text-link whitespace-nowrap hover:text-link-hover hover:underline',
   /**
    * Controls that should not stretch (filters, short numbers). `auto` fits
    * the content, but never beyond its container (long option labels on a phone).
@@ -390,7 +394,24 @@ export const code = {
   editor: 'oj-editor',
   editorReady: 'oj-editor oj-editor-ready',
   editorHost: 'oj-editor-host',
-  fileLink: `${css.button({ variant: 'link', size: 'sm' })} mt-1`,
+  /** A file picker drawn as a link or a button: a label around a hidden input, which shows its focus ring. */
+  fileLink: `${css.button({ variant: 'link', size: 'sm' })} mt-1 oj-file-button`,
+  fileButton: `${css.button({ variant: 'secondary' })} oj-file-button`,
+  /** A Markdown code box with its Copy button (components/markdown): the button stays put while the code scrolls. */
+  frame: 'oj-code-frame',
+  copy: `${css.button({ variant: 'link', size: 'sm' })} absolute top-1.5 right-1.5 px-2 bg-raised border border-line`,
+};
+
+/**
+ * Samples in a statement: lib/markdown.server turns fenced `input` and
+ * `output` blocks into labelled boxes (`box`), an input with its output
+ * right after it into a pair (`pair`); components/markdown adds `copy`
+ * to each caption once the page has hydrated.
+ */
+export const sample = {
+  pair: 'oj-samples',
+  box: 'oj-sample',
+  copy: `${css.button({ variant: 'link', size: 'sm' })} normal-case tracking-normal`,
 };
 
 export const shell = {

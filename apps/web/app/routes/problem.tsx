@@ -1,22 +1,23 @@
 import { LANGUAGES, ScoreMode } from '@yato/contract';
 import { Form, Link, redirect, useNavigation } from 'react-router';
-import { ContestBar } from '~/components/contest-nav';
+import { ContestBar, inContest } from '~/components/contest-nav';
 import { Markdown } from '~/components/markdown';
 import { api, load, submit } from '~/lib/api.server';
 import { contestNav } from '~/lib/contest-nav.server';
-import { problemDetails } from '~/lib/details';
-import { renderMarkdown } from '~/lib/markdown.server';
+import { problemDetails, problemSummary } from '~/lib/details';
+import { renderMarkdown, sampleLabels } from '~/lib/markdown.server';
 import { idParam, positive } from '~/lib/params';
 import { rich } from '~/lib/rich';
 import { formatNumber, formatPercentWhole } from '~/lib/time';
 import { m } from '~/paraglide/messages';
 import {
   Button,
-  ButtonLink,
   Card,
   CardBody,
   Cluster,
   Details,
+  FormFooter,
+  LinkTabs,
   Muted,
   Notice,
   PageHeader,
@@ -26,7 +27,7 @@ import {
   useRoot,
   VerdictBadge,
 } from '~/ui';
-import { CodeInput, LanguageSelect, languageName, parseLanguage } from '~/ui/code';
+import { CodeInput, LanguageSelect, LoadFromFile, languageName, parseLanguage } from '~/ui/code';
 import { type Column, DataTable } from '~/ui/data-table';
 import { PdfViewer } from '~/ui/pdf';
 import type { Route } from './+types/problem';
@@ -44,7 +45,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // A PDF statement takes the Markdown's place; its source stays stored for when it returns.
   const statement = problem.statementPdf
     ? ''
-    : await renderMarkdown(problem.content, { assetBase: `/problems/${problem.id}/attachments` });
+    : await renderMarkdown(problem.content, {
+        assetBase: `/problems/${problem.id}/attachments`,
+        sampleLabels: sampleLabels(),
+      });
   // The Markdown source stays on the server; the page only needs the HTML.
   return { problem: { ...problem, content: undefined }, statement, stats, attachments, contest };
 }
@@ -102,6 +106,8 @@ export default function Problem({ loaderData, actionData }: Route.ComponentProps
   const { user } = useRoot();
   const busy = useNavigation().state === 'submitting';
   const total = stats.verdicts.reduce((sum, row) => sum + row.count, 0);
+  // Inside a contest the problem goes by its letter there.
+  const tag = contest?.problems.find((p) => p.problemId === problem.id)?.tag;
   const verdictColumns: Column<Stats['verdicts'][number]>[] = [
     { id: 'verdict', header: () => m.problem_verdict(), cell: (r) => <VerdictBadge verdict={r.verdict} long /> },
     { id: 'count', header: () => m.problem_count(), align: 'right', cell: (r) => formatNumber(r.count) },
@@ -118,15 +124,28 @@ export default function Problem({ loaderData, actionData }: Route.ComponentProps
       {contest && <ContestBar contest={contest} current={problem.id} />}
       <PageHeader
         title={
-          <>
-            <Muted>#{problem.id}</Muted> {problem.title}
-          </>
+          tag ? (
+            <>
+              {tag} · {problem.title}
+            </>
+          ) : (
+            <>
+              <Muted>#{problem.id}</Muted> {problem.title}
+            </>
+          )
         }
-        actions={
-          <>
-            <ButtonLink to={`/submissions?problem=${problem.id}`}>{m.problem_submissions()}</ButtonLink>
-            {problem.canEdit && <ButtonLink to="edit">{m.problem_edit()}</ButtonLink>}
-          </>
+        meta={problemSummary(problem)}
+        tabs={
+          <LinkTabs
+            label={m.problem_nav({ title: problem.title })}
+            tabs={[
+              { to: `/problems/${problem.id}${inContest(contest)}`, label: m.problem_statement(), current: true },
+              { to: `/submissions?problem=${problem.id}`, label: m.problem_submissions(), current: false },
+              ...(problem.canEdit
+                ? [{ to: `/problems/${problem.id}/edit`, label: m.problem_edit(), current: false }]
+                : []),
+            ]}
+          />
         }
       />
 
@@ -150,13 +169,13 @@ export default function Problem({ loaderData, actionData }: Route.ComponentProps
               <Form method="post">
                 <Stack gap="sm">
                   <Notice result={actionData} />
-                  <CodeInput />
-                  <Cluster>
-                    <LanguageSelect languages={problem.languages} />
-                    <Button busy={busy}>{m.problem_submit()}</Button>
-                    {problem.languages.length < LANGUAGES.length && <Muted small>{m.problem_only_languages()}</Muted>}
-                  </Cluster>
+                  <CodeInput fromFile={false} />
                 </Stack>
+                <FormFooter end={<Button busy={busy}>{m.problem_submit()}</Button>}>
+                  <LanguageSelect languages={problem.languages} />
+                  <LoadFromFile />
+                  {problem.languages.length < LANGUAGES.length && <Muted small>{m.problem_only_languages()}</Muted>}
+                </FormFooter>
               </Form>
             ) : user ? (
               <Muted>{m.problem_closed()}</Muted>

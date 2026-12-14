@@ -1,6 +1,7 @@
 import { ORPCError } from '@orpc/client';
 import { ContestPhase } from '@yato/contract';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { withLocale } from '~/lib/locale.server';
 import { action, loader } from './problem';
 
 const api = vi.hoisted(() => ({
@@ -19,8 +20,8 @@ const contest = (problemIds: number[]) => ({
   problems: problemIds.map((problemId) => ({ problemId, tag: 'A', title: 'Sum', canOpen: true })),
 });
 
-const open = (url: string) =>
-  loader({ request: new Request(url), params: { id: '3' } } as unknown as Parameters<typeof loader>[0]);
+const open = (url: string, request = new Request(url)) =>
+  loader({ request, params: { id: '3' } } as unknown as Parameters<typeof loader>[0]);
 
 const submitCode = (url: string) =>
   action({
@@ -55,6 +56,16 @@ describe('problem loader', () => {
       content: undefined,
       statement: expect.stringContaining('<strong>bold</strong>'),
     });
+  });
+
+  it.each([
+    ['en', 'Input'],
+    ['zh-TW', '輸入'],
+  ])('captions the samples in the language of the request (%s)', async (language, caption) => {
+    api.problem.get.mockResolvedValue({ id: 3, title: 'Sum', content: '```input\n1 2\n```' });
+    const request = new Request('http://judge.test/problems/3', { headers: { 'accept-language': language } });
+    const { statement } = await withLocale(request, () => open(request.url, request));
+    expect(statement).toContain(`<figcaption>${caption}</figcaption>`);
   });
 });
 

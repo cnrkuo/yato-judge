@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { createGenerator } from 'unocss';
 import { describe, expect, it } from 'vitest';
 import config from '../../uno.config';
-import { code, css, overlay, pdf, prose, shell, table } from './classes';
+import { code, css, overlay, pdf, prose, sample, shell, table } from './classes';
 
 /**
  * The kit's vocabulary against the stylesheets that give it a look. UnoCSS
@@ -40,7 +40,9 @@ function classStrings(value: unknown): string[] {
 }
 
 const tokens = [
-  ...new Set(classStrings({ css, table, overlay, code, shell, prose, pdf }).flatMap((names) => names.split(/\s+/))),
+  ...new Set(
+    classStrings({ css, table, overlay, code, sample, shell, prose, pdf }).flatMap((names) => names.split(/\s+/)),
+  ),
 ].filter(Boolean);
 const utilities = tokens.filter((token) => !token.startsWith('oj-'));
 const own = tokens.filter((token) => token.startsWith('oj-'));

@@ -316,6 +316,11 @@ button:not(:disabled),
   outline: 2px solid var(--oj-ring);
   outline-offset: 1px;
 }
+/* A label drawn as a link or button for a hidden file input (ui/code.tsx): the ring shows on the label. */
+.oj-file-button:has(:focus-visible) {
+  outline: 2px solid var(--oj-ring);
+  outline-offset: 1px;
+}
 /* The file chooser's button, which the preflight strips: a strip at the start of the input. */
 input[type="file"] {
   overflow: hidden;
@@ -811,6 +816,70 @@ a.oj-problem-cell:hover {
 }
 .oj-prose .oj-code {
   margin-bottom: 1rem;
+}
+/*
+ * A code box with its Copy button (components/markdown), added once the page has hydrated. The
+ * frame takes over the box's spacing, as much as the server's HTML gave it, so nothing moves.
+ */
+.oj-prose .oj-code-frame {
+  position: relative;
+  margin-bottom: 1rem;
+}
+.oj-prose .oj-code-frame > .oj-code {
+  margin-bottom: 0;
+}
+
+/*
+ * Samples in a statement (lib/markdown.server): fenced `input` and `output` blocks become boxes
+ * with a caption strip, in mono and unhighlighted. An input with its output right after it is a
+ * pair, side by side from 768px and stacked below.
+ */
+.oj-samples {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+  margin-bottom: 1rem;
+}
+@media (min-width: 768px) {
+  .oj-samples {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.oj-sample {
+  min-width: 0;
+  margin: 0 0 1rem;
+  overflow: hidden;
+  border: 1px solid var(--oj-line);
+  border-radius: var(--oj-radius-panel);
+  background-color: var(--oj-code-bg);
+}
+.oj-samples > .oj-sample {
+  margin-bottom: 0;
+}
+.oj-sample > figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 1.875rem;
+  padding-inline: 0.75rem;
+  border-bottom: 1px solid var(--oj-line);
+  background-color: var(--oj-head);
+  color: var(--oj-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+.oj-sample > pre {
+  margin: 0;
+  padding: 0.625rem 0.75rem;
+  background: transparent;
+  color: var(--oj-body);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
 }
 .oj-prose math {
   font-family: "YATO Math", "Cambria Math", "STIX Two Math", "Latin Modern Math", math;

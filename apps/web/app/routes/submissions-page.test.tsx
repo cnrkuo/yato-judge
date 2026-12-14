@@ -35,7 +35,7 @@ const open = ({ url = '/', inContest = false } = {}) => {
   return renderPage(() => <Submissions {...props} />, { url });
 };
 
-const clearLink = () => screen.queryByRole('button', { name: 'Clear filters' })?.getAttribute('href') ?? null;
+const clearLink = () => screen.queryByRole('link', { name: 'Clear filters' })?.getAttribute('href') ?? null;
 
 beforeEach(() => {
   api.submission.list.mockReset();
@@ -50,6 +50,14 @@ describe('submission list page', () => {
   ])('offers to clear the filters %s, to %s', async (_, given, href) => {
     await open(given);
     expect(clearLink()).toBe(href);
+  });
+
+  it('Clear is a link', async () => {
+    await open({ url: '/?user=alice' });
+    expect([
+      screen.queryByRole('button', { name: 'Clear filters' }),
+      screen.getByRole('link', { name: 'Clear filters' }).getAttribute('href'),
+    ]).toEqual([null, '/submissions']);
   });
 
   it.each([

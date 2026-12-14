@@ -5,7 +5,7 @@ import { Markdown } from '~/components/markdown';
 import { api, load, submit } from '~/lib/api.server';
 import { contestNavData } from '~/lib/contest-nav';
 import { contestDetails } from '~/lib/details';
-import { renderMarkdown } from '~/lib/markdown.server';
+import { renderMarkdown, sampleLabels } from '~/lib/markdown.server';
 import { idParam } from '~/lib/params';
 import { useRefreshAt } from '~/lib/revalidate';
 import { rich } from '~/lib/rich';
@@ -37,7 +37,7 @@ import type { Route } from './+types/contest';
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const contest = await load(request, (o) => api.contest.get({ id: idParam(params.id) }, o));
-  return { ...contest, description: await renderMarkdown(contest.description) };
+  return { ...contest, description: await renderMarkdown(contest.description, { sampleLabels: sampleLabels() }) };
 }
 
 export async function action({ request, params }: Route.ActionArgs) {

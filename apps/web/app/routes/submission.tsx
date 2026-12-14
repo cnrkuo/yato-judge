@@ -24,6 +24,7 @@ import {
   Callout,
   Card,
   CardBody,
+  Cluster,
   css,
   Field,
   Muted,
@@ -393,19 +394,20 @@ export default function Submission({ loaderData, actionData }: Route.ComponentPr
                 <Field label={m.submission_comment()}>
                   <textarea name="comment" rows={3} maxLength={2000} defaultValue={submission.comment} />
                 </Field>
-                <Field label={m.submission_override()}>
-                  <select className={css.inputWidth.auto} name="verdict" defaultValue="">
-                    <option value="">{m.submission_keep_verdict()}</option>
-                    {Object.values(Verdict).map((verdict) => (
-                      <option key={verdict} value={verdict}>
-                        {verdictLabel(verdict)}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-                <div>
+                {/* The verdict and Save side by side, on one line at the bottom. */}
+                <Cluster align="end">
+                  <Field label={m.submission_override()}>
+                    <select className={css.inputWidth.auto} name="verdict" defaultValue="">
+                      <option value="">{m.submission_keep_verdict()}</option>
+                      {Object.values(Verdict).map((verdict) => (
+                        <option key={verdict} value={verdict}>
+                          {verdictLabel(verdict)}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
                   <Button variant="secondary">{m.submission_save_review()}</Button>
-                </div>
+                </Cluster>
               </Stack>
             </Form>
           </Card>

@@ -44,39 +44,53 @@ export function contestDetails(contest: {
   ];
 }
 
-export function problemDetails(problem: {
+interface ProblemFacts {
   timeLimitMs: number;
   memoryLimitKb: number;
   scoreMode: string;
   hasChecker: boolean;
   interactive: boolean;
   strictOutput: boolean;
-  contentAccess: number;
-}): Fact[] {
+}
+
+const timeLimit = (problem: ProblemFacts) => m.problem_time_limit_ms({ count: formatNumber(problem.timeLimitMs) });
+const memoryLimit = (problem: ProblemFacts) =>
+  m.problem_memory_limit_mb({ count: formatNumber(Math.round(problem.memoryLimitKb / 1024)) });
+const scoring = (problem: ProblemFacts) =>
+  problem.scoreMode === ScoreMode.GROUP_MIN ? m.problem_scoring_subtasks() : m.problem_scoring_per_testcase();
+type Checker = 'interactive' | 'special' | 'exact' | 'standard';
+const checkerOf = (problem: ProblemFacts): Checker =>
+  problem.interactive ? 'interactive' : problem.hasChecker ? 'special' : problem.strictOutput ? 'exact' : 'standard';
+const CHECKER_NAME: Record<Checker, () => string> = {
+  interactive: () => m.problem_checker_interactive(),
+  special: () => m.problem_checker_special(),
+  exact: () => m.problem_checker_exact(),
+  standard: () => m.problem_checker_standard(),
+};
+
+export function problemDetails(problem: ProblemFacts & { contentAccess: number }): Fact[] {
   return [
-    [m.problem_time_limit(), m.problem_time_limit_ms({ count: formatNumber(problem.timeLimitMs) }), { mono: true }],
-    [
-      m.problem_memory_limit(),
-      m.problem_memory_limit_mb({ count: formatNumber(Math.round(problem.memoryLimitKb / 1024)) }),
-      { mono: true },
-    ],
-    [
-      m.problem_scoring(),
-      problem.scoreMode === ScoreMode.GROUP_MIN ? m.problem_scoring_subtasks() : m.problem_scoring_per_testcase(),
-    ],
+    [m.problem_time_limit(), timeLimit(problem), { mono: true }],
+    [m.problem_memory_limit(), memoryLimit(problem), { mono: true }],
+    [m.problem_scoring(), scoring(problem)],
     // Students need to know whether stray spaces and line breaks count.
-    [
-      m.problem_checker(),
-      problem.interactive
-        ? m.problem_checker_interactive()
-        : problem.hasChecker
-          ? m.problem_checker_special()
-          : problem.strictOutput
-            ? m.problem_checker_exact()
-            : m.problem_checker_standard(),
-    ],
+    [m.problem_checker(), CHECKER_NAME[checkerOf(problem)]()],
     ...(problem.contentAccess === AccessLevel.OPEN
       ? []
       : [[m.problem_visibility(), m.problem_visibility_hidden()] satisfies Fact]),
   ];
+}
+
+/**
+ * The problem page's meta line: "1,000 ms · 256 MB · Per testcase ·
+ * Standard checker". Without its label, the standard checker says what it is.
+ */
+export function problemSummary(problem: ProblemFacts): string {
+  const checker = checkerOf(problem);
+  return [
+    timeLimit(problem),
+    memoryLimit(problem),
+    scoring(problem),
+    checker === 'standard' ? m.problem_meta_checker_standard() : CHECKER_NAME[checker](),
+  ].join(' · ');
 }

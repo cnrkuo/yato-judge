@@ -12,9 +12,9 @@ import { formatNumber } from '~/lib/time';
 import { m } from '~/paraglide/messages';
 import {
   Button,
-  ButtonLink,
   Card,
   Cluster,
+  ControlLink,
   css,
   Empty,
   Field,
@@ -165,7 +165,7 @@ export default function Submissions({ loaderData }: Route.ComponentProps) {
                   </select>
                 </Field>
                 <Button variant="secondary">{m.submissions_filter()}</Button>
-                {filtered && <ButtonLink to={clearTo}>{m.submissions_clear_filters()}</ButtonLink>}
+                {filtered && <ControlLink to={clearTo}>{m.submissions_clear_filters()}</ControlLink>}
               </Cluster>
             </Form>
           }
