@@ -384,7 +384,7 @@ async function checkGuestLayout(browser) {
 /**
  * A wide table scrolls inside its card instead of squeezing its rows into
  * lines or stretching the page: on a phone, pages with real tables still fit,
- * and a body row stays one line tall.
+ * and no body cell's text wraps.
  */
 async function checkWideTables(page, problemId) {
   const original = page.viewportSize();
@@ -400,20 +400,29 @@ async function checkWideTables(page, problemId) {
         scrollWidth <= innerWidth,
         `a wide table does not stretch the page on a phone: ${path} fits 375px (scrollWidth ${scrollWidth}, innerWidth ${innerWidth})`,
       );
-      const table = await page.evaluate(() => {
-        const row = document.querySelector('.oj-table > tbody > tr');
-        if (!row) return null;
-        const heights = [...row.children].map((cell) => cell.getBoundingClientRect().height);
-        const scroller = row.closest('.oj-table')?.parentElement;
-        return {
-          oneLine: heights.every((height) => Math.abs(height - (heights[0] ?? 0)) < 1),
-          scrolls: scroller ? scroller.scrollWidth > scroller.clientWidth : false,
-          fits: scroller ? scroller.scrollWidth <= scroller.clientWidth : true,
-        };
+      // Every text run in a body cell sits on one line: its boxes share one top.
+      const wrapped = await page.evaluate(() => {
+        const cells = [...document.querySelectorAll('.oj-table > tbody td')];
+        if (cells.length === 0) return null;
+        const range = document.createRange();
+        return cells
+          .filter((cell) => {
+            const tops = new Set();
+            const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+              if (!node.textContent?.trim()) continue;
+              range.selectNodeContents(node);
+              for (const rect of range.getClientRects()) tops.add(Math.round(rect.top));
+            }
+            return tops.size > 1;
+          })
+          .map((cell) => cell.textContent?.trim().slice(0, 40));
       });
-      if (table === null) continue;
-      check(table.oneLine, `a table row keeps every cell on one line on a phone: ${path}`);
-      check(table.scrolls || table.fits, `a table either fits or scrolls inside its card: ${path}`);
+      if (wrapped === null) continue;
+      check(
+        wrapped.length === 0,
+        `no table cell wraps onto a second line on a phone: ${path} (${wrapped.join(' | ')})`,
+      );
     }
   } finally {
     if (original) await page.setViewportSize(original);
