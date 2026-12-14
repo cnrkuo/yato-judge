@@ -1,6 +1,6 @@
 import { LANGUAGES, ScoreMode } from '@yato/contract';
 import { Form, Link, redirect, useNavigation } from 'react-router';
-import { ContestNav } from '~/components/contest-nav';
+import { ContestBar } from '~/components/contest-nav';
 import { Markdown } from '~/components/markdown';
 import { api, load, submit } from '~/lib/api.server';
 import { contestNav } from '~/lib/contest-nav.server';
@@ -115,7 +115,7 @@ export default function Problem({ loaderData, actionData }: Route.ComponentProps
 
   return (
     <>
-      {contest && <ContestNav contest={contest} current={problem.id} />}
+      {contest && <ContestBar contest={contest} current={problem.id} />}
       <PageHeader
         title={
           <>

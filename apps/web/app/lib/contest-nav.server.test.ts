@@ -11,6 +11,8 @@ const contest = (overrides: Record<string, unknown> = {}) => ({
   canEnter: true,
   canManage: false,
   phase: ContestPhase.RUNNING,
+  startAt: '2026-12-14T09:00:00.000Z',
+  endAt: '2026-12-14T12:00:00.000Z',
   problems: [
     { problemId: 12, tag: 'A', title: 'Sum', canOpen: true, state: 1 },
     { problemId: 15, tag: 'B', title: 'Paths', canOpen: false, state: 0 },
@@ -32,6 +34,9 @@ describe('contestNav', () => {
       title: 'Weekly',
       problems: [{ problemId: 12, tag: 'A', title: 'Sum' }],
       scoreboard: true,
+      phase: ContestPhase.RUNNING,
+      startsAt: '2026-12-14T09:00:00.000Z',
+      endsAt: '2026-12-14T12:00:00.000Z',
     });
   });
 

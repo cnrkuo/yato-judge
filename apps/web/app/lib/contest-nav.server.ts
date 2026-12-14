@@ -1,7 +1,7 @@
 import { ORPCError } from '@orpc/client';
-import { ContestPhase } from '@yato/contract';
 import type { ContestNavData } from '~/components/contest-nav';
 import { api, as } from './api.server';
+import { contestNavData } from './contest-nav';
 import { positive } from './params';
 
 /**
@@ -16,15 +16,7 @@ export async function contestNav(request: Request): Promise<ContestNavData | nul
   try {
     const contest = await api.contest.get({ id }, await as(request));
     if (!contest.canEnter) return null;
-    return {
-      id,
-      title: contest.title,
-      // Only those the viewer may open: hidden ones close when the contest ends.
-      problems: contest.problems
-        .filter((p) => p.canOpen)
-        .map(({ problemId, tag, title }) => ({ problemId, tag, title })),
-      scoreboard: contest.canManage || contest.phase !== ContestPhase.PREPARING,
-    };
+    return contestNavData(id, contest);
   } catch (error) {
     if (error instanceof ORPCError) return null;
     throw error;

@@ -150,7 +150,12 @@ export const css = {
   /** A page header beside an image (a profile's avatar), which sets the spacing below. */
   pageHeaderTight: 'flex flex-wrap justify-between items-end gap-4 mb-2',
   /** A bar above the page header that places the page in a larger context (a contest). */
-  contextBar: 'block mb-6',
+  contestBar: 'flex items-stretch justify-between gap-x-4 px-4 mb-6 bg-panel border border-line rounded-panel',
+  contestBarName: 'flex items-center gap-4 min-w-0 py-2',
+  contestBarTitle: 'min-w-0 truncate font-medium text-strong',
+  contestClock: 'shrink-0 font-mono text-[0.875rem] text-muted whitespace-nowrap',
+  /** Scrolls sideways inside the bar when the tabs do not fit. */
+  contestBarTabs: 'flex min-w-0 overflow-x-auto [scrollbar-width:thin]',
   pageTitle: 'm-0 text-[1.5rem] font-semibold leading-[1.25] text-strong',
   pageMeta: 'mt-1 text-[0.875rem] text-muted',
 
@@ -347,6 +352,7 @@ export const overlay = {
   /** Underline tabs: the active one's ink line lies over the strip's hairline. */
   tabList: 'flex flex-wrap gap-x-4 -mb-px',
   tabListWrap: 'px-4 border-b border-line',
+  linkTabs: 'flex gap-x-4 whitespace-nowrap',
   tab: 'py-2 border-b-2 border-transparent text-muted hover:text-strong data-[active]:text-strong data-[active]:border-strong',
 };
 

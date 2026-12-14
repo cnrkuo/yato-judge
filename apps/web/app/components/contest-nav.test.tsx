@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 
-import { screen } from '@testing-library/react';
-import { UserLevel } from '@yato/contract';
-import { describe, expect, it } from 'vitest';
+import { act, screen, within } from '@testing-library/react';
+import { ContestPhase, UserLevel } from '@yato/contract';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { contestClock } from '~/lib/contest-nav';
 import { renderPage } from '~/testing/render';
-import { ContestNav, type ContestNavData, inContest } from './contest-nav';
+import { ContestBar, type ContestNavData, inContest } from './contest-nav';
 
 const contest: ContestNavData = {
   id: 9,
@@ -14,37 +15,94 @@ const contest: ContestNavData = {
     { problemId: 15, tag: 'B', title: 'Paths' },
   ],
   scoreboard: true,
+  phase: ContestPhase.RUNNING,
+  startsAt: '2026-12-14T09:00:00.000Z',
+  endsAt: '2026-12-14T12:00:00.000Z',
 };
 
 const user = { id: 1, username: 'ann lee', level: UserLevel.USER };
 
-// The bar's links look like buttons, and say so (`ButtonLink`).
-describe('ContestNav', () => {
-  it("links the contest's problems inside the contest, marking the current one", async () => {
-    await renderPage(() => <ContestNav contest={contest} current={15} />);
-    const b = screen.getByRole('button', { name: 'B' });
-    expect({
-      href: b.getAttribute('href'),
-      current: b.getAttribute('aria-current'),
-      other: screen.getByRole('button', { name: 'A' }).getAttribute('aria-current'),
-    }).toEqual({ href: '/problems/15?contest=9', current: 'page', other: null });
+const at = (iso: string) => new Date(iso);
+const minutesFrom = (now: Date, minutes: number) => new Date(now.getTime() + minutes * 60_000).toISOString();
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('ContestBar', () => {
+  it('shows the letters, Scoreboard and My submissions as tabs, the current one marked', async () => {
+    await renderPage(() => <ContestBar contest={contest} current={15} />, { root: { user } });
+    const tabs = within(screen.getByRole('navigation', { name: 'Contest: Weekly' }));
+    expect(
+      tabs.getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href'), a.getAttribute('aria-current')]),
+    ).toEqual([
+      ['A', '/problems/12?contest=9', null],
+      ['B', '/problems/15?contest=9', 'page'],
+      ['Scoreboard', '/contests/9/scoreboard', null],
+      ['My submissions', '/submissions?contest=9&user=ann%20lee', null],
+    ]);
   });
 
-  it('offers the scoreboard only when the viewer may open it', async () => {
-    await renderPage(() => <ContestNav contest={{ ...contest, scoreboard: false }} />);
-    expect(screen.queryByRole('button', { name: 'Scoreboard' })).toBeNull();
+  it('marks the scoreboard tab when the page is the scoreboard', async () => {
+    await renderPage(() => <ContestBar contest={contest} current="scoreboard" />);
+    expect(screen.getByRole('link', { name: 'Scoreboard' }).getAttribute('aria-current')).toBe('page');
   });
 
-  it('links a logged-in viewer to their own submissions in the contest', async () => {
-    await renderPage(() => <ContestNav contest={contest} />, { root: { user } });
-    expect(screen.getByRole('button', { name: 'My submissions' }).getAttribute('href')).toBe(
-      '/submissions?contest=9&user=ann%20lee',
-    );
+  it('hides the Scoreboard tab while scoreboard is false', async () => {
+    await renderPage(() => <ContestBar contest={{ ...contest, scoreboard: false }} />);
+    expect(screen.queryByRole('link', { name: 'Scoreboard' })).toBeNull();
   });
 
   it('offers guests no submissions of their own', async () => {
-    await renderPage(() => <ContestNav contest={contest} />);
-    expect(screen.queryByRole('button', { name: 'My submissions' })).toBeNull();
+    await renderPage(() => <ContestBar contest={contest} />);
+    expect(screen.queryByRole('link', { name: 'My submissions' })).toBeNull();
+  });
+
+  it('a 60-character contest title truncates and keeps its full text in title', async () => {
+    const title = 'W'.repeat(60);
+    await renderPage(() => <ContestBar contest={{ ...contest, title }} />);
+    const link = screen.getByRole('link', { name: title });
+    expect([link.getAttribute('title'), link.className.includes('truncate')]).toEqual([title, true]);
+  });
+
+  it('the bar refreshes its clock every 30 s and flips to ended when the end passes', async () => {
+    const now = at('2026-12-14T10:00:00.000Z');
+    vi.useFakeTimers({ now, toFake: ['Date', 'setInterval', 'clearInterval'] });
+    const live = {
+      ...contest,
+      startsAt: minutesFrom(now, -60),
+      endsAt: new Date(now.getTime() + 40_000).toISOString(),
+    };
+    await renderPage(() => <ContestBar contest={live} />);
+    expect(screen.getByText('ends in 1 min')).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    expect(screen.getByText('ends in 1 min')).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    expect(screen.getByText('ended')).toBeTruthy();
+  });
+});
+
+describe('contestClock', () => {
+  const now = at('2026-12-14T10:00:00.000Z');
+  const times = (startMin: number, endMin: number) => ({
+    startsAt: minutesFrom(now, startMin),
+    endsAt: minutesFrom(now, endMin),
+  });
+
+  it('a running contest reads "ends in 1 h 23 min"', () => {
+    expect(contestClock({ phase: ContestPhase.RUNNING, ...times(-10, 83) }, now)).toBe('ends in 1 h 23 min');
+  });
+
+  it('a contest that has not started reads "starts in 2 h 10 min"', () => {
+    expect(contestClock({ phase: ContestPhase.PREPARING, ...times(130, 300) }, now)).toBe('starts in 2 h 10 min');
+  });
+
+  it('a finished contest reads "ended"', () => {
+    expect(contestClock({ phase: ContestPhase.ENDED, ...times(-300, -10) }, now)).toBe('ended');
+  });
+
+  it('under an hour reads in minutes only', () => {
+    expect(contestClock({ phase: ContestPhase.RUNNING, ...times(-10, 45) }, now)).toBe('ends in 45 min');
   });
 });
 

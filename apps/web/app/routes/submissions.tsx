@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Verdict } from '@yato/contract';
 import { Form, Link, useSearchParams } from 'react-router';
-import { ContestNav, inContest } from '~/components/contest-nav';
+import { ContestBar, inContest } from '~/components/contest-nav';
 import { type api, prefetch } from '~/lib/api.server';
 import { contestNav } from '~/lib/contest-nav.server';
 import { verdictLabel } from '~/lib/labels';
@@ -128,7 +128,7 @@ export default function Submissions({ loaderData }: Route.ComponentProps) {
 
   return (
     <>
-      {contest && <ContestNav contest={contest} />}
+      {contest && <ContestBar contest={contest} current="submissions" />}
       <PageHeader title={contest ? m.submissions_in_contest({ contest: contest.title }) : m.submissions_title()} />
       <Card flush>
         <DataTable

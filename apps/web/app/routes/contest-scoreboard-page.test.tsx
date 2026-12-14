@@ -63,7 +63,17 @@ async function board(
     viewer = null,
   }: { style?: ContestStyle; phase?: ContestPhase; frozen?: boolean; viewer?: number | null } = {},
 ) {
-  api.contest.get.mockResolvedValue({ id: 9, title: 'Weekly', phase, freezeSec: 3600 });
+  api.contest.get.mockResolvedValue({
+    id: 9,
+    title: 'Weekly',
+    phase,
+    freezeSec: 3600,
+    canEnter: true,
+    canManage: false,
+    startAt: '2026-12-01T01:00:00.000Z',
+    endAt: '2026-12-01T04:00:00.000Z',
+    problems: [],
+  });
   api.contest.scoreboard.mockResolvedValue({ style, frozen, problems: [problem], rows });
   await renderPage(() => <Scoreboard {...({ loaderData: { id: 9 } } as ComponentProps<typeof Scoreboard>)} />, {
     root: { user: viewer === null ? null : { id: viewer, username: `user${viewer}`, level: UserLevel.USER } },

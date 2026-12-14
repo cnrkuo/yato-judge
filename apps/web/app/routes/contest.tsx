@@ -1,7 +1,9 @@
 import { ContestPhase, ContestProblemState, RegisterType, TeamState } from '@yato/contract';
 import { Form, Link } from 'react-router';
+import { ContestBar } from '~/components/contest-nav';
 import { Markdown } from '~/components/markdown';
 import { api, load, submit } from '~/lib/api.server';
+import { contestNavData } from '~/lib/contest-nav';
 import { contestDetails } from '~/lib/details';
 import { renderMarkdown } from '~/lib/markdown.server';
 import { idParam } from '~/lib/params';
@@ -163,9 +165,9 @@ export default function Contest({ loaderData: contest, actionData }: Route.Compo
         : null,
   );
   const { user } = useRoot();
-  const boardVisible = contest.canManage || contest.phase !== ContestPhase.PREPARING;
   return (
     <>
+      <ContestBar contest={contestNavData(contest.id, contest)} />
       <PageHeader
         title={contest.title}
         meta={
@@ -179,17 +181,7 @@ export default function Contest({ loaderData: contest, actionData }: Route.Compo
             </span>
           </Cluster>
         }
-        actions={
-          <>
-            {boardVisible && <ButtonLink to="scoreboard">{m.nav_scoreboard()}</ButtonLink>}
-            {user && contest.canEnter && (
-              <ButtonLink to={`/submissions?contest=${contest.id}&user=${encodeURIComponent(user.username)}`}>
-                {m.nav_my_submissions()}
-              </ButtonLink>
-            )}
-            {contest.canManage && <ButtonLink to="edit">{m.contest_edit()}</ButtonLink>}
-          </>
-        }
+        actions={contest.canManage && <ButtonLink to="edit">{m.contest_edit()}</ButtonLink>}
       />
 
       <Split>

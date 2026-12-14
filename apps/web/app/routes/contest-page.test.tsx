@@ -126,7 +126,7 @@ describe('contest page', () => {
     ['once running, to everyone', ContestPhase.RUNNING, false, true],
   ])('shows the scoreboard button %s: %s', async (_, phase, canManage, shown) => {
     await open({ phase, canManage });
-    expect(screen.queryByRole('button', { name: 'Scoreboard' }) !== null).toBe(shown);
+    expect(screen.queryByRole('link', { name: 'Scoreboard' }) !== null).toBe(shown);
   });
 
   it.each([true, false])('offers to edit only to managers (manager: %s)', async (canManage) => {
@@ -140,7 +140,7 @@ describe('contest page', () => {
     ['a guest', true, false, null],
   ])('offers %s the link to their own submissions only if they may enter', async (_, canEnter, loggedIn, href) => {
     await open({ canEnter }, { loggedIn });
-    expect(screen.queryByRole('button', { name: 'My submissions' })?.getAttribute('href') ?? null).toBe(href);
+    expect(screen.queryByRole('link', { name: 'My submissions' })?.getAttribute('href') ?? null).toBe(href);
   });
 
   it.each([

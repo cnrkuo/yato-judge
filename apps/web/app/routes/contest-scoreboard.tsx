@@ -2,7 +2,9 @@ import { useQuery } from '@tanstack/react-query';
 import { ContestPhase, ContestStyle, TeamState } from '@yato/contract';
 import { useMemo } from 'react';
 import { Link } from 'react-router';
+import { ContestBar } from '~/components/contest-nav';
 import { type api, prefetch } from '~/lib/api.server';
+import { contestNavData } from '~/lib/contest-nav';
 import { orpc } from '~/lib/orpc';
 import { idParam } from '~/lib/params';
 import { formatDuration, formatElapsed, formatNumber } from '~/lib/time';
@@ -216,6 +218,7 @@ export default function Scoreboard({ loaderData }: Route.ComponentProps) {
   if (!board || !contest) return null;
   return (
     <>
+      <ContestBar contest={contestNavData(id, contest)} current="scoreboard" />
       <PageHeader
         title={m.scoreboard_title()}
         meta={

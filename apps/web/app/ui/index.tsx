@@ -17,7 +17,7 @@ import { userPath } from '~/lib/params';
 import { formatDateTime, formatDateTimeMinutes, formatOffset } from '~/lib/time';
 import { m } from '~/paraglide/messages';
 import type { loader as rootLoader } from '~/root';
-import { type ButtonVariant, css, type Tone, type VerdictKind } from './classes';
+import { type ButtonVariant, css, overlay, type Tone, type VerdictKind } from './classes';
 import { Tip } from './overlays';
 
 export type { Tone };
@@ -401,5 +401,30 @@ export function Time({ value, precision = 'second' }: { value: string; precision
     <time dateTime={value} title={`${timeZone} (${offset})`} className={css.nowrap}>
       {precision === 'minute' ? formatDateTimeMinutes(value, timeZone) : formatDateTime(value, timeZone)}
     </time>
+  );
+}
+
+/** Tabs that are links to other pages: the current one is marked, the rest navigate. */
+export function LinkTabs({
+  label,
+  tabs,
+}: {
+  label: string;
+  tabs: { to: string; label: ReactNode; current: boolean; title?: string }[];
+}) {
+  return (
+    <nav aria-label={label} className={overlay.linkTabs}>
+      {tabs.map((tab) => (
+        <Link
+          key={tab.to}
+          to={tab.to}
+          title={tab.title}
+          aria-current={tab.current ? 'page' : undefined}
+          data-active={tab.current ? '' : undefined}
+          className={overlay.tab}>
+          {tab.label}
+        </Link>
+      ))}
+    </nav>
   );
 }
