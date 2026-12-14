@@ -127,4 +127,9 @@ describe('the UI kit vocabulary', () => {
   it('gives a textarea the input look without a fixed height', () => {
     expect(css.textarea.split(/\s+/).filter((name) => /^!?h-\[/.test(name))).toEqual([]);
   });
+
+  it('stacks the contest bar tabs under the contest name below 768px so the name keeps its room', () => {
+    const tokens = css.contestBar.split(/\s+/);
+    expect([tokens.includes('flex-col'), tokens.includes('md:flex-row')]).toEqual([true, true]);
+  });
 });
