@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
@@ -131,5 +133,30 @@ describe('Dialog', () => {
       close.getAttribute('popovertargetaction'),
       html.querySelector('#new-thing')?.className.includes('oj-popover'),
     ]).toEqual(['new-thing', 'hide', false]);
+  });
+});
+
+describe('Dialog focus', () => {
+  const dialog = (
+    <Dialog id="new-thing" trigger="New thing" title="Create a thing">
+      body
+    </Dialog>
+  );
+
+  it('the panel is the autofocus target in the server markup, so opening it without script moves focus in', () => {
+    const panel = serverRender(dialog).querySelector('#new-thing');
+    expect([panel?.hasAttribute('autofocus'), panel?.getAttribute('tabindex')]).toEqual([true, '-1']);
+  });
+
+  it('the panel keeps the autofocus attribute after a client render, where React only calls focus()', () => {
+    render(dialog);
+    const panel = document.getElementById('new-thing');
+    expect([panel?.hasAttribute('autofocus'), panel?.getAttribute('tabindex')]).toEqual([true, '-1']);
+  });
+
+  it('is centred by explicit inset and auto margins, as the reset zeroes margins', () => {
+    const css = readFileSync(join(process.cwd(), 'app/styles/app.css'), 'utf8');
+    const rule = /\.oj-dialog-panel\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect([/inset:\s*0\s*;/.test(rule), /margin:\s*auto\s*;/.test(rule)]).toEqual([true, true]);
   });
 });

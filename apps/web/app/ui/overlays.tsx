@@ -288,12 +288,25 @@ export function Dialog({
 }) {
   const titleId = useId();
   const ref = useCloseOnFollow();
+  // A popover focuses only an `autofocus` element. React emits the attribute in
+  // server markup but calls focus() on a client render (a no-op while hidden),
+  // so set it here too.
+  useEffect(() => ref.current?.setAttribute('autofocus', ''), [ref]);
   return (
     <>
       <button type="button" popoverTarget={id} className={kit.button()}>
         {trigger}
       </button>
-      <div ref={ref} id={id} popover="auto" role="dialog" aria-labelledby={titleId} className={css.dialogPanel}>
+      <div
+        ref={ref}
+        id={id}
+        popover="auto"
+        role="dialog"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        // biome-ignore lint/a11y/noAutofocus: the user opened the dialog; a popover focuses only its autofocus element
+        autoFocus
+        className={css.dialogPanel}>
         <div className={css.dialogBody}>
           <div className={css.dialogHead}>
             <h2 id={titleId} className={css.dialogTitle}>
