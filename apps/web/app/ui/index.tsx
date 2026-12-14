@@ -48,7 +48,7 @@ export function Cluster({
   return <div className={cx(css.cluster({ gap, align, justify }), className)}>{children}</div>;
 }
 
-/** Equal columns that collapse to one on small screens. */
+/** Equal columns that stack into one column on small screens. */
 export function Grid({ columns, children }: BoxProps & { columns?: 2 | 3 | 'tiles' }) {
   return <div className={css.grid({ columns })}>{children}</div>;
 }

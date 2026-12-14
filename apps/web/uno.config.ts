@@ -12,7 +12,17 @@ export default defineConfig<PresetWind4Theme>({
   // The default skips .ts, and the class names live in app/ui/classes.ts.
   // Libraries are not ours to scan: words in their code (`invisible`, `p1`)
   // would become utilities, and the stylesheet would change with their versions.
-  content: { pipeline: { include: [/\.[jt]sx?($|\?)/], exclude: [/[\\/]node_modules[\\/]/] } },
+  // Class names live only in app/ui/ (styles/consistency.test.ts enforces it),
+  // so scanning the rest of app/ would turn stray words (`container`, `collapse`)
+  // into utilities nobody uses.
+  content: {
+    pipeline: {
+      include: [/[\\/]app[\\/]ui[\\/].*\.[jt]sx?($|\?)/],
+      exclude: [/[\\/]node_modules[\\/]/, /\.test\.[jt]sx?($|\?)/],
+    },
+  },
+  // `container` is a key of the kit's class table, not a utility we use.
+  blocklist: ['container'],
   theme: {
     colors: {
       page: 'var(--oj-page)',

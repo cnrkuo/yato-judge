@@ -354,7 +354,10 @@ async function checkGuestLayout(browser) {
       scrollWidth: document.documentElement.scrollWidth,
       innerWidth: window.innerWidth,
     }));
-    check(scrollWidth <= innerWidth, `no page scrolls sideways on a phone: ${path} fits 375px`);
+    check(
+      scrollWidth <= innerWidth,
+      `no page scrolls sideways on a phone: ${path} fits 375px (scrollWidth ${scrollWidth}, innerWidth ${innerWidth})`,
+    );
   }
 
   await guest.goto(`${BASE_URL}/problems`, { waitUntil: 'networkidle' });

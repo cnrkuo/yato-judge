@@ -263,7 +263,7 @@ a:where(:hover) {
   text-decoration: underline;
 }
 /* In running text a link must not rely on colour alone (WCAG 1.4.1). Links the kit styles carry a class. */
-:where(p, .oj-prose) a:not([class]) {
+a:not([class]) {
   text-decoration: underline;
   text-underline-offset: 0.15em;
 }
@@ -286,6 +286,9 @@ pre code {
   font-size: inherit;
 }
 
+fieldset {
+  min-width: 0;
+}
 th {
   text-align: inherit;
 }
@@ -552,6 +555,13 @@ a.oj-problem-cell:hover {
 }
 .oj-score-cell a {
   color: inherit;
+}
+/* The one underline opt-out: a link that is a whole table cell is a title, not a word in a sentence. */
+.oj-table a:not([class]) {
+  text-decoration: none;
+}
+.oj-table a:not([class]):hover {
+  text-decoration: underline;
 }
 .oj-score-link {
   display: block;

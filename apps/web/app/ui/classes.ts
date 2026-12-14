@@ -197,7 +197,7 @@ export const css = {
   /** A badge the reader has switched on: ink, whatever its tone. */
   badgeActive:
     'inline-block rounded-full border px-2 py-0.5 text-[0.75em] font-medium leading-[1.2] whitespace-nowrap bg-ink text-on-ink border-ink',
-  notice: 'block border rounded-panel px-4 py-[0.75rem]',
+  notice: 'block border rounded-panel px-4 py-4',
   /** Verdict text, in its kind's colour. */
   verdictText: {
     accepted: 'font-semibold text-verdict-accepted',
