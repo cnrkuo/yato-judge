@@ -97,4 +97,4 @@ This differs from the editor's **Upload testcases**, which merges by name and ke
 
 If a write fails after a new problem was created (a storage error, say), the import reports `Problem <id> was created, but the import stopped: <reason>. Import the package into it again to finish.` Importing into that problem again repairs it, since an import replaces everything.
 
-On the site, administrators export from the problem editor's **Package** card and import from **Import a package** on the problems list, which opens `/problems/import`. Both are administrators' actions; the package size is limited by the same upload limit as testdata.
+On the site, administrators export from the problem editor's **Package** card and import from **Import package** in the header of the problems list, which opens `/problems/import`. Both are administrators' actions; the package size is limited by the same upload limit as testdata.

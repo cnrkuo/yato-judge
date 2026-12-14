@@ -84,7 +84,7 @@ The life of a running installation: deploying, upgrading, backing up, and the fi
 
 **The admin page shows each judge's status**: online means a fetch touched it within thirty seconds, and the row lists its languages and last sighting. An offline judge means submissions stay in Q.
 
-**Rate-limit counts are cleared from the admin pages.** An administrator chooses "Clear rate limits" on an account's admin page, and may clear only their own account or one ranked below. The site owner chooses "Clear all rate limits" on the admin page to clear every count. Restarting the api no longer clears them: they live in the `rate_limits` table. A site owner locked out of the site entirely clears every count from the database with `docker compose -f compose.prod.yaml --env-file .env.production exec postgres psql -U yato -d yato -c 'TRUNCATE rate_limits'`.
+**Rate-limit counts are cleared from the admin pages.** An administrator chooses "Clear rate limits" in its own row on an account's admin page, and may clear only their own account or one ranked below. The site owner chooses "Clear all rate limits" under **Rate limits** in the Site settings card of the admin page to clear every count. Restarting the api no longer clears them: they live in the `rate_limits` table. A site owner locked out of the site entirely clears every count from the database with `docker compose -f compose.prod.yaml --env-file .env.production exec postgres psql -U yato -d yato -c 'TRUNCATE rate_limits'`.
 
 ### Releasing a version
 
