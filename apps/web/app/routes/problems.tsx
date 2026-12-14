@@ -65,8 +65,9 @@ const columns: Column<Problem>[] = [
     id: 'id',
     header: '#',
     fixed: true,
+    kind: 'id',
     sortValue: (p) => p.id,
-    cell: (p) => <span className={css.muted}>{p.id}</span>,
+    cell: (p) => p.id,
   },
   {
     id: 'title',
@@ -123,7 +124,7 @@ function tagColumn(params: URLSearchParams, active: readonly string[]): Column<P
       <Cluster gap="xs">
         {p.tags.map((tag) => (
           <Link key={tag} to={`?${withTags(params, active.includes(tag) ? active : [...active, tag])}`}>
-            <Badge tone={active.includes(tag) ? 'primary' : 'neutral'}>{tag}</Badge>
+            <Badge active={active.includes(tag)}>{tag}</Badge>
           </Link>
         ))}
       </Cluster>
@@ -231,7 +232,7 @@ export default function Problems({ actionData }: Route.ComponentProps) {
                             active.filter((other) => other !== tag),
                           )}`}
                           aria-label={m.problems_remove_tag({ tag })}>
-                          <Badge tone="primary">{tag} ✕</Badge>
+                          <Badge active>{tag} ✕</Badge>
                         </Link>
                       ))}
                     </Cluster>

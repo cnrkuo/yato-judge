@@ -40,8 +40,14 @@ export interface Column<T> {
   /** Rich header content when only the label is not enough. */
   headerNode?: ReactNode;
   cell: (row: T) => ReactNode;
-  /** Numbers are right-aligned with tabular figures. */
+  /** Numbers are right-aligned. */
   align?: 'left' | 'right' | 'center';
+  /**
+   * The body cells' face: `numeric` is mono, `id` faint mono. Defaults to
+   * `numeric` for a right-aligned column, otherwise `text`; a right-aligned
+   * column of badges, buttons or links must say `text`.
+   */
+  kind?: 'text' | 'numeric' | 'id';
   /** Makes the column sortable by this value (client-side). */
   sortValue?: (row: T) => number | string;
   /** Sort descending on the first click (scores, counts). */
@@ -50,7 +56,7 @@ export interface Column<T> {
   hidden?: boolean;
   /** Keep out of the column menu (identifying columns). */
   fixed?: boolean;
-  /** Extra class for a body cell, e.g. a tone fill on scoreboards. */
+  /** Styles a chip that fills the cell (a scoreboard tint). */
   cellClass?: (row: T) => string | undefined;
 }
 
@@ -185,14 +191,14 @@ export function DataTable<T extends RowData>({
             </thead>
             <tbody className={stale ? css.stale : undefined}>
               {rows.map((row) => (
-                <tr key={row.id} className={`${css.row} ${highlight?.(row.original) ? css.rowHighlight : ''}`}>
+                <tr key={row.id} className={highlight?.(row.original) ? css.rowHighlight : css.row}>
                   {row.getVisibleCells().map((cell) => {
                     const column = columnOf(cell.column.id);
+                    const kind = column.kind ?? (column.align === 'right' ? 'numeric' : 'text');
+                    const chip = column.cellClass?.(row.original);
                     return (
-                      <td
-                        key={cell.id}
-                        className={`${css.align[column.align ?? 'left']} ${column.cellClass?.(row.original) ?? ''}`}>
-                        {column.cell(row.original)}
+                      <td key={cell.id} className={`${css.align[column.align ?? 'left']} ${css.kind[kind]}`}>
+                        {chip ? <div className={chip}>{column.cell(row.original)}</div> : column.cell(row.original)}
                       </td>
                     );
                   })}

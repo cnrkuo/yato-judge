@@ -1,9 +1,16 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { Notice } from './index';
+import { Callout, css, Notice } from './index';
 
 afterEach(cleanup);
+
+describe('Callout', () => {
+  it('renders a Callout without a tone as an info notice', () => {
+    render(<Callout>Heads up</Callout>);
+    expect(screen.getByRole('status').className).toBe(css.alert.info);
+  });
+});
 
 describe('Notice', () => {
   it.each([

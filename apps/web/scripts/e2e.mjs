@@ -273,12 +273,12 @@ async function checkTheme(page, browser) {
   });
   await guest.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
   check(
-    (await guest.getAttribute('html', 'data-bs-theme')) === 'light',
+    (await guest.getAttribute('html', 'data-theme')) === 'light',
     'a light system gets the light palette before first paint',
   );
   check(errors.length === 0, `the theme script is allowed by the CSP${errors.length ? `: ${errors.join('; ')}` : ''}`);
   await guest.emulateMedia({ colorScheme: 'dark' });
-  await guest.waitForFunction(() => document.documentElement.dataset.bsTheme === 'dark');
+  await guest.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
   check(true, 'Automatic follows the system to dark without a reload');
   await guestContext.close();
 
@@ -290,14 +290,14 @@ async function checkTheme(page, browser) {
 
   await page.emulateMedia({ colorScheme: 'dark' });
   await choose('light');
-  check((await page.getAttribute('html', 'data-bs-theme')) === 'light', 'Light stays light on a dark system');
+  check((await page.getAttribute('html', 'data-theme')) === 'light', 'Light stays light on a dark system');
   const scripts = await page.evaluate(() =>
     [...document.querySelectorAll('script')].map((script) => script.textContent ?? '').join('\n'),
   );
   check(!scripts.includes('prefers-color-scheme'), 'a fixed choice sends no theme script');
 
   await choose('auto');
-  await page.waitForFunction(() => document.documentElement.dataset.bsTheme === 'dark');
+  await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
   check(true, 'Automatic again follows the dark system');
 }
 
@@ -327,7 +327,7 @@ async function checkEditorTheme(page, problemId) {
   const dark = await background();
   const darkToken = await tokenColour();
   await page.emulateMedia({ colorScheme: 'light' });
-  await page.waitForFunction(() => document.documentElement.dataset.bsTheme === 'light');
+  await page.waitForFunction(() => document.documentElement.dataset.theme === 'light');
   await page.waitForFunction((before) => {
     const editor = document.querySelector('.monaco-editor .monaco-editor-background');
     return editor ? getComputedStyle(editor).backgroundColor !== before : false;
@@ -338,6 +338,95 @@ async function checkEditorTheme(page, problemId) {
   check(light !== dark, "the editor's background changes with the palette");
   const lightToken = await tokenColour();
   check(lightToken !== '' && lightToken !== darkToken, "the editor's syntax colours change with the palette");
+}
+
+/**
+ * A phone must never scroll sideways, and a keyboard user must see where
+ * focus is: every page fits the viewport, and a header link carries the 2 px
+ * ring.
+ */
+async function checkGuestLayout(browser) {
+  const guestContext = await browser.newContext({ viewport: { width: 375, height: 740 } });
+  const guest = await guestContext.newPage();
+  for (const path of ['/', '/problems', '/contests', '/submissions']) {
+    await guest.goto(`${BASE_URL}${path}`, { waitUntil: 'networkidle' });
+    const { scrollWidth, innerWidth } = await guest.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    }));
+    check(
+      scrollWidth <= innerWidth,
+      `no page scrolls sideways on a phone: ${path} fits 375px (scrollWidth ${scrollWidth}, innerWidth ${innerWidth})`,
+    );
+  }
+
+  await guest.goto(`${BASE_URL}/problems`, { waitUntil: 'networkidle' });
+  let inHeader = false;
+  for (let presses = 0; presses < 20 && !inHeader; presses++) {
+    await guest.keyboard.press('Tab');
+    inHeader = await guest.evaluate(() => {
+      const element = document.activeElement;
+      return element instanceof HTMLAnchorElement && element.closest('header nav') !== null;
+    });
+  }
+  check(inHeader, 'Tab reaches a link in the header nav');
+  const outline = await guest.evaluate(() => {
+    const style = getComputedStyle(document.activeElement);
+    return { style: style.outlineStyle, width: style.outlineWidth };
+  });
+  check(
+    outline.style === 'solid' && outline.width === '2px',
+    `keyboard focus shows a 2 px ring (${outline.style} ${outline.width})`,
+  );
+  await guestContext.close();
+}
+
+/**
+ * A wide table scrolls inside its card instead of squeezing its rows into
+ * lines or stretching the page: on a phone, pages with real tables still fit,
+ * and no body cell's text wraps.
+ */
+async function checkWideTables(page, problemId) {
+  const original = page.viewportSize();
+  await page.setViewportSize({ width: 375, height: 740 });
+  try {
+    for (const path of ['/submissions', `/problems/${problemId}`]) {
+      await page.goto(`${BASE_URL}${path}`, { waitUntil: 'networkidle' });
+      const { scrollWidth, innerWidth } = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+      }));
+      check(
+        scrollWidth <= innerWidth,
+        `a wide table does not stretch the page on a phone: ${path} fits 375px (scrollWidth ${scrollWidth}, innerWidth ${innerWidth})`,
+      );
+      // Every text run in a body cell sits on one line: its boxes share one top.
+      const wrapped = await page.evaluate(() => {
+        const cells = [...document.querySelectorAll('.oj-table > tbody td')];
+        if (cells.length === 0) return null;
+        const range = document.createRange();
+        return cells
+          .filter((cell) => {
+            const tops = new Set();
+            const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+              if (!node.textContent?.trim()) continue;
+              range.selectNodeContents(node);
+              for (const rect of range.getClientRects()) tops.add(Math.round(rect.top));
+            }
+            return tops.size > 1;
+          })
+          .map((cell) => cell.textContent?.trim().slice(0, 40));
+      });
+      if (wrapped === null) continue;
+      check(
+        wrapped.length === 0,
+        `no table cell wraps onto a second line on a phone: ${path} (${wrapped.join(' | ')})`,
+      );
+    }
+  } finally {
+    if (original) await page.setViewportSize(original);
+  }
 }
 
 async function main() {
@@ -435,9 +524,11 @@ async function main() {
     const judges = (await page.locator('table', { hasText: 'Languages' }).textContent()) ?? '';
     check(/Online/.test(judges), 'a judge is online and listed with its languages');
 
+    await checkWideTables(page, problemId);
     await checkTheme(page, browser);
     await checkEditorTheme(page, problemId);
     await checkLanguages(page, browser);
+    await checkGuestLayout(browser);
     check(
       pageErrors.length === 0,
       `no script errors in the browser${pageErrors.length ? `: ${pageErrors.join('; ')}` : ''}`,

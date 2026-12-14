@@ -10,7 +10,7 @@ RUN --mount=type=cache,id=yato-pnpm,target=/pnpm/store --mount=type=secret,id=ca
   pnpm install --frozen-lockfile --filter '@yato/web...'
 COPY packages/contract/tsconfig.json packages/contract/
 COPY packages/contract/src packages/contract/src
-COPY apps/web/tsconfig.json apps/web/react-router.config.ts apps/web/vite.config.ts apps/web/paraglide.options.ts apps/web/
+COPY apps/web/tsconfig.json apps/web/react-router.config.ts apps/web/vite.config.ts apps/web/uno.config.ts apps/web/paraglide.options.ts apps/web/
 COPY apps/web/app apps/web/app
 COPY apps/web/public apps/web/public
 COPY apps/web/project.inlang/settings.json apps/web/project.inlang/settings.json

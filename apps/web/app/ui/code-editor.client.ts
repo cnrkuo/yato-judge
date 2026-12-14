@@ -78,10 +78,10 @@ function editorTheme(frame: HTMLElement, name: string) {
     'editor.background': background,
     'editor.foreground': paint(style.color, background),
     // As line numbers look next to highlighted code elsewhere (.oj-code-numbered).
-    'editorLineNumber.foreground': colour('--bs-secondary-color'),
+    'editorLineNumber.foreground': colour('--oj-faint'),
     'editorGutter.background': background,
-    'editorWidget.background': colour('--bs-tertiary-bg'),
-    'editorWidget.border': colour('--bs-border-color'),
+    'editorWidget.background': colour('--oj-raised'),
+    'editorWidget.border': colour('--oj-line'),
   };
   return {
     ...theme,

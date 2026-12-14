@@ -19,7 +19,7 @@ type Palette = 'dark' | 'light';
 
 /** The custom properties of one palette block. */
 function palette(palette: Palette): Record<string, string> {
-  const selector = new RegExp(`:root\\[data-bs-theme=["']${palette}["']\\]\\s*\\{`);
+  const selector = new RegExp(`:root\\[data-theme=["']${palette}["']\\]\\s*\\{`);
   const match = selector.exec(appCss);
   if (!match) throw new Error(`No block for the ${palette} palette`);
   const body = appCss.slice(match.index + match[0].length, appCss.indexOf('}', match.index));

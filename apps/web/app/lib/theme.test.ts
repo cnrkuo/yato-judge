@@ -21,7 +21,7 @@ const media = () => {
 };
 
 beforeEach(() => {
-  document.documentElement.removeAttribute('data-bs-theme');
+  document.documentElement.removeAttribute('data-theme');
 });
 
 afterEach(() => {
@@ -58,12 +58,12 @@ describe('watchPalette', () => {
     const seen: string[] = [];
     const stop = watchPalette((palette) => seen.push(palette));
 
-    document.documentElement.setAttribute('data-bs-theme', 'light');
+    document.documentElement.setAttribute('data-theme', 'light');
     await Promise.resolve();
     expect(seen).toEqual(['light']);
 
     stop();
-    document.documentElement.setAttribute('data-bs-theme', 'dark');
+    document.documentElement.setAttribute('data-theme', 'dark');
     await Promise.resolve();
     expect(seen).toEqual(['light']);
   });

@@ -45,20 +45,30 @@ describe('interface consistency', () => {
     expect(pages.length).toBeGreaterThan(20);
   });
 
-  it('styles with Bootstrap plus exactly one stylesheet of our own', () => {
+  it('styles with UnoCSS plus exactly one stylesheet of our own', () => {
     expect(files(appDir, (name) => name.endsWith('.css') || name.endsWith('.css.ts')).map(rel)).toEqual([
       'styles/app.css',
     ]);
-    const manifest = JSON.parse(read(join(appDir, '..', 'package.json'))) as { dependencies: Record<string, string> };
-    expect(manifest.dependencies.bootstrap).toMatch(/^\^5\./);
+    const manifest = JSON.parse(read(join(appDir, '..', 'package.json'))) as {
+      dependencies: Record<string, string>;
+      devDependencies: Record<string, string>;
+    };
+    expect(manifest.devDependencies.unocss).toMatch(/^\^66\./);
+    expect({ ...manifest.dependencies, ...manifest.devDependencies }).not.toHaveProperty('bootstrap');
     expect(JSON.stringify(manifest)).not.toMatch(/tailwind|vanilla-extract|react-bootstrap|"@popperjs/);
+    // The generated utilities come first, so app.css can refine them.
+    const root = code(read(join(appDir, 'root.tsx')));
+    const uno = root.search(/import ['"]virtual:uno\.css['"]/);
+    expect(uno).toBeGreaterThanOrEqual(0);
+    expect(uno).toBeLessThan(root.search(/import ['"]\.\/styles\/app\.css['"]/));
+    expect(root).not.toMatch(/(?:from|import) ['"]bootstrap[/'"]/);
   });
 
-  it('prefixes every class of its own with oj- so it cannot collide with Bootstrap', () => {
+  it('prefixes every class of its own with oj- so it cannot collide with UnoCSS utilities', () => {
     const css = read(join(appDir, 'styles/app.css')).replace(/\/\*[\s\S]*?\*\//g, '');
     const own = [...css.matchAll(/(?:^|[\s,>+~(])\.([a-zA-Z][\w-]*)/gm)].map(([, name = '']) => name);
-    // Bootstrap/Base UI/Shiki/Temml hooks that app.css is allowed to refine.
-    const allowed = new Set(['dropdown-item', 'nav-link', 'line', 'math-display', 'temml-error']);
+    // Classes that Shiki and the Markdown math pipeline put in their output, which app.css styles.
+    const allowed = new Set(['line', 'math-display', 'temml-error']);
     expect(own.filter((name) => !name.startsWith('oj-') && !allowed.has(name))).toEqual([]);
   });
 
@@ -66,47 +76,46 @@ describe('interface consistency', () => {
     const all = sources.map((path) => [rel(path), code(read(path))] as const);
     const writers = (pattern: RegExp) => all.filter(([, text]) => pattern.test(text)).map(([path]) => path);
     // The inline script, which also follows a change of the system setting.
-    expect(writers(/setAttribute\(\s*['"]data-bs-theme['"]/)).toEqual(['lib/theme.ts']);
+    expect(writers(/setAttribute\(\s*['"]data-theme['"]/)).toEqual(['lib/theme.ts']);
     expect(writers(/prefers-color-scheme/)).toEqual(['lib/theme.ts']);
     // The server-rendered attribute on <html>, always an expression.
-    expect(writers(/data-bs-theme=/)).toEqual(['root.tsx']);
+    expect(writers(/data-theme=/)).toEqual(['root.tsx']);
     const root = read(join(appDir, 'root.tsx'));
-    expect(root).not.toMatch(/data-bs-theme="(light|dark)"/);
+    expect(root).not.toMatch(/data-theme="(light|dark)"/);
     expect(root).toMatch(/content="light dark"/);
   });
 
   it('has no colour literal outside the palette blocks', () => {
     const css = code(read(join(appDir, 'styles/app.css')))
-      .replace(/:root\[data-bs-theme="dark"\]\s*\{[\s\S]*?\n\}/, '')
-      .replace(/:root\[data-bs-theme="light"\]\s*\{[\s\S]*?\n\}/, '');
+      .replace(/:root\[data-theme="dark"\]\s*\{[\s\S]*?\n\}/, '')
+      .replace(/:root\[data-theme="light"\]\s*\{[\s\S]*?\n\}/, '');
     const literals = css.match(/#[0-9a-f]{3,8}\b|(?:rgba?|hsla?|oklch|oklab|lab|lch)\([^)]*\)/gi) ?? [];
-    // The dialog backdrop suits both palettes, and the editor focus ring is Bootstrap's own.
-    expect(literals).toEqual(['rgba(0, 0, 0, 0.5)', '#86b7fe', 'rgba(13, 110, 253, 0.25)']);
+    expect(literals).toEqual([]);
   });
 
   it('self-hosts JetBrains Mono and loads no font from a CDN', () => {
     const root = read(join(appDir, 'root.tsx'));
     expect(root).toMatch(/@fontsource\/jetbrains-mono\//);
-    expect(read(join(appDir, 'styles/app.css'))).toMatch(/--bs-font-monospace:\s*['"]JetBrains Mono['"]/);
+    expect(read(join(appDir, 'styles/app.css'))).toMatch(/--oj-font-mono:\s*['"]JetBrains Mono['"]/);
     expect(offenders(sources, /fonts\.(googleapis|gstatic)\.com|use\.typekit|fonts\.bunny/)).toEqual([]);
   });
 
   it('falls back to the system fonts for Traditional Chinese', () => {
-    const stack = /--bs-font-sans-serif:\s*([^;]+);/.exec(read(join(appDir, 'styles/app.css')))?.[1] ?? '';
+    const stack = /--oj-font-sans:\s*([^;]+);/.exec(read(join(appDir, 'styles/app.css')))?.[1] ?? '';
     for (const font of ['"Noto Sans TC"', '"PingFang TC"', '"Microsoft JhengHei"']) expect(stack).toContain(font);
   });
 
-  it('keeps corners nearly square (at most 3 px)', () => {
-    const radii = [...read(join(appDir, 'styles/app.css')).matchAll(/--bs-border-radius(?:-\w+)?:\s*([\d.]+)rem/g)].map(
-      (m) => Number(m[1]),
-    );
-    expect(radii.length).toBeGreaterThanOrEqual(5);
-    expect(radii.every((rem) => rem <= 0.1875)).toBe(true);
-    expect(offenders(sources, /rounded-(pill|circle|[3-5])\b/)).toEqual([]);
-  });
-
-  it('does not load Bootstrap JavaScript (Base UI provides the behaviour)', () => {
-    expect(offenders(sources, /from ['"]bootstrap(?!\/dist\/css)|import ['"]bootstrap(?!\/dist\/css)/)).toEqual([]);
+  it('keeps corners at most 8 px, except pills', () => {
+    const css = code(read(join(appDir, 'styles/app.css')));
+    const radii = [...css.matchAll(/--oj-radius-[\w-]+:\s*([^;]+);/g)].map(([, value = '']) => value.trim());
+    expect(radii.length).toBeGreaterThan(0);
+    expect(radii.filter((value) => !/^\d+(\.\d+)?px$/.test(value) || Number.parseFloat(value) > 8)).toEqual([]);
+    const corners = [...css.matchAll(/(?<![\w-])border-radius:\s*([^;]+);/g)].map(([, value = '']) => value.trim());
+    expect(corners.filter((value) => !/^(var\(--oj-radius-[\w-]+\)|9999px|50%)$/.test(value))).toEqual([]);
+    // A misspelt radius would be undefined, and the corner square.
+    const declared = new Set([...css.matchAll(/(--oj-radius-[\w-]+):/g)].map(([, name]) => name));
+    const used = [...css.matchAll(/var\((--oj-radius-[\w-]+)\)/g)].map(([, name = '']) => name);
+    expect(used.filter((name) => !declared.has(name))).toEqual([]);
   });
 
   it('never styles inline', () => {
@@ -115,6 +124,32 @@ describe('interface consistency', () => {
 
   it('keeps class names out of pages: they come from the UI kit and ui/classes.ts', () => {
     expect(offenders(pages, /className=["'`]/)).toEqual([]);
+  });
+
+  it('builds className in the UI kit only from classes.ts', () => {
+    const kit = components.filter((path) => rel(path).startsWith('ui/'));
+    const literals = kit.flatMap((path) => {
+      const source = code(read(path));
+      const quoted = [...source.matchAll(/className=(["'])[^"']*\1/g)].map(([text]) => text);
+      // Every template literal inside a className={…}, with its ${…} parts taken out.
+      const templates = [...source.matchAll(/className=\{/g)].flatMap(({ index }) => {
+        const start = index + 'className={'.length;
+        let depth = 1;
+        let end = start;
+        for (; end < source.length && depth > 0; end++) {
+          if (source[end] === '{') depth++;
+          else if (source[end] === '}') depth--;
+        }
+        return [...source.slice(start, end - 1).matchAll(/`([^`]*)`/g)].map(([, text = '']) => text);
+      });
+      const written = templates.filter((text) => {
+        let rest = text;
+        while (/\$\{[^{}]*\}/.test(rest)) rest = rest.replace(/\$\{[^{}]*\}/g, '');
+        return rest.trim() !== '';
+      });
+      return [...quoted, ...written].map((text) => `${rel(path)}: ${text}`);
+    });
+    expect(literals).toEqual([]);
   });
 
   it('renders every table through DataTable', () => {

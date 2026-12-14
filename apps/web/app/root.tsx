@@ -32,7 +32,7 @@ import { getLocale } from './paraglide/runtime';
 import '@fontsource/jetbrains-mono/400.css';
 import '@fontsource/jetbrains-mono/400-italic.css';
 import '@fontsource/jetbrains-mono/600.css';
-import 'bootstrap/dist/css/bootstrap.min.css';
+import 'virtual:uno.css';
 import './styles/app.css';
 import { Button, ButtonLink, css } from './ui';
 import { shell } from './ui/classes';
@@ -85,7 +85,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const root = useRouteLoaderData<typeof loader>('root');
   const theme = root?.theme ?? 'auto';
   return (
-    <html lang={getLocale()} data-bs-theme={initialPalette(theme)} suppressHydrationWarning>
+    <html lang={getLocale()} data-theme={initialPalette(theme)} suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />

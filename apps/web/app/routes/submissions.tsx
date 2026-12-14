@@ -58,10 +58,11 @@ export const meta: Route.MetaFunction = () => [{ title: m.submissions_title() }]
 type Submission = Awaited<ReturnType<typeof api.submission.list>>['items'][number];
 
 const columns: Column<Submission>[] = [
-  { id: 'id', header: '#', fixed: true, cell: (s) => <Link to={`/submissions/${s.id}`}>{s.id}</Link> },
+  { id: 'id', header: '#', fixed: true, kind: 'id', cell: (s) => <Link to={`/submissions/${s.id}`}>{s.id}</Link> },
   {
     id: 'when',
     header: () => m.submissions_when(),
+    kind: 'numeric',
     cell: (s) => (
       <Muted>
         <Time value={s.createdAt} />

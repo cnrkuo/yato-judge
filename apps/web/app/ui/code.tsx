@@ -170,7 +170,7 @@ function EditorInput({
         <div ref={host} className={css.editorHost} />
       </div>
       {/* Always there, so screen readers announce it when it fills. */}
-      <output className={atLimit ? `d-block ${kit.fieldHint}` : undefined}>
+      <output className={atLimit ? kit.fieldHint : undefined}>
         {atLimit && maxLength !== undefined && m.ui_characters_kept({ count: formatNumber(maxLength) })}
       </output>
       {fromFile && (

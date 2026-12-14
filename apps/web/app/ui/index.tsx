@@ -1,6 +1,6 @@
 /**
  * The UI kit. Pages are composed from these components and write no class
- * names of their own; the Bootstrap classes behind them live in classes.ts.
+ * names of their own; the UnoCSS utilities behind them live in classes.ts.
  */
 import { ContestPhase, VERDICT_SHORT, Verdict } from '@yato/contract';
 import {
@@ -48,7 +48,7 @@ export function Cluster({
   return <div className={cx(css.cluster({ gap, align, justify }), className)}>{children}</div>;
 }
 
-/** Equal columns that collapse to one on small screens. */
+/** Equal columns that stack into one column on small screens. */
 export function Grid({ columns, children }: BoxProps & { columns?: 2 | 3 | 'tiles' }) {
   return <div className={css.grid({ columns })}>{children}</div>;
 }
@@ -89,8 +89,8 @@ export function PageHeader({
 }
 
 /**
- * A Bootstrap card. `flush` drops the body padding so a table or list can
- * run edge to edge; use `<CardBody>` inside a flush card for padded parts.
+ * A panel, its title a label strip. `flush` drops the body padding so a table
+ * or list can run edge to edge; use `<CardBody>` inside a flush card for padded parts.
  */
 export function Card({
   title,
@@ -168,7 +168,7 @@ export function ButtonLink({
 
 // ------------------------------------------------------------------ forms
 
-/** Adds Bootstrap's control class to a native form element. */
+/** Gives a native form element the kit's input or select look. */
 function control(element: ReactNode): ReactNode {
   if (!isValidElement(element) || typeof element.type !== 'string') return element;
   const { type, props } = element as ReactElement<{ className?: string; type?: string }>;
@@ -180,8 +180,8 @@ function control(element: ReactNode): ReactNode {
 
 /**
  * Label above, control, optional hint below — the only form-row shape.
- * Put a native `<input>`, `<select>` or `<textarea>` inside; it is styled
- * as a Bootstrap form control automatically.
+ * Put a native `<input>`, `<select>` or `<textarea>` inside; it takes the
+ * input look automatically.
  */
 export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
@@ -189,7 +189,7 @@ export function Field({ label, hint, children }: { label: string; hint?: ReactNo
     <label className={css.field}>
       <span className={css.fieldLabel}>{label}</span>
       {control(children)}
-      {hint && <span className={`d-block ${css.fieldHint}`}>{hint}</span>}
+      {hint && <span className={css.fieldHint}>{hint}</span>}
     </label>
   );
 }
@@ -217,7 +217,7 @@ export function Fieldset({ label, hint, children }: { label: string; hint?: Reac
     <fieldset className={css.field}>
       <legend className={css.groupLabel}>{label}</legend>
       {children}
-      {hint && <span className={`d-block ${css.fieldHint}`}>{hint}</span>}
+      {hint && <span className={css.fieldHint}>{hint}</span>}
     </fieldset>
   );
 }
@@ -233,7 +233,7 @@ export function CheckField({
       <input type="checkbox" className={css.checkInput} {...props} />
       <span className={css.checkLabel}>
         {label}
-        {hint && <span className={`d-block ${css.fieldHint}`}>{hint}</span>}
+        {hint && <span className={css.fieldHint}>{hint}</span>}
       </span>
     </label>
   );
@@ -247,7 +247,7 @@ export function Switch({ label, ...props }: { label: ReactNode } & ComponentProp
         type="checkbox"
         role="switch"
         aria-checked={Boolean(props.checked ?? props.defaultChecked)}
-        className={css.checkInput}
+        className={css.switchInput}
         {...props}
       />
       <span className={css.checkLabel}>{label}</span>
@@ -272,18 +272,26 @@ export function Notice({ result }: { result?: { ok: boolean; error?: string; mes
     );
   }
   if (!result.message) return null;
-  return <output className={`d-block ${css.alert.success}`}>{result.message}</output>;
+  return <output className={css.alert.success}>{result.message}</output>;
 }
 
 /** Standing information about the page's state (not the result of an action). */
-export function Callout({ tone = 'primary', children }: { tone?: Tone; children: ReactNode }) {
-  return <output className={`d-block ${css.alert[tone]}`}>{children}</output>;
+export function Callout({ tone = 'info', children }: { tone?: Tone; children: ReactNode }) {
+  return <output className={css.alert[tone]}>{children}</output>;
 }
 
 // ------------------------------------------------------------ data display
 
-export function Badge({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) {
-  return <span className={css.badge[tone]}>{children}</span>;
+export function Badge({
+  tone = 'neutral',
+  active = false,
+  children,
+}: {
+  tone?: Tone;
+  active?: boolean;
+  children: ReactNode;
+}) {
+  return <span className={active ? css.badgeActive : css.badge[tone]}>{children}</span>;
 }
 
 /** Every verdict belongs to one kind, and so has one colour, everywhere it appears. */
@@ -308,17 +316,18 @@ export const verdictKind = (verdict: Verdict): VerdictKind => VERDICT_KIND[verdi
 /**
  * A verdict in its colour: the short code ("MLE") with the name as a
  * tooltip, or with `long` the name ("Memory Limit Exceeded"), which wraps
- * where it does not fit — except on narrow screens, which get the code.
+ * where it does not fit, but not inside a table cell (the table scrolls
+ * instead) — except on narrow screens, which get the code.
  */
 export function VerdictBadge({ verdict, long = false }: { verdict: Verdict; long?: boolean }) {
   const tone = cx(css.verdictText[verdictKind(verdict)], css.nowrap);
   const short = (
     <Tip label={verdictLabel(verdict)}>
-      <span className={long ? cx(tone, css.narrowOnly) : tone}>{VERDICT_SHORT[verdict]}</span>
+      <span className={long ? cx(tone, css.mono, css.narrowOnly) : cx(tone, css.mono)}>{VERDICT_SHORT[verdict]}</span>
     </Tip>
   );
   if (!long) return short;
-  // The name may wrap: even on a wide screen it can be wider than a tile.
+  // The name may wrap outside a table; a table cell's nowrap is inherited, so there it scrolls.
   return (
     <>
       <span className={cx(css.verdictText[verdictKind(verdict)], css.wideOnly)}>{verdictLabel(verdict)}</span>
@@ -329,18 +338,21 @@ export function VerdictBadge({ verdict, long = false }: { verdict: Verdict; long
 
 export function PhaseBadge({ phase }: { phase: ContestPhase }) {
   if (phase === ContestPhase.RUNNING) return <Badge tone="success">{m.ui_phase_running()}</Badge>;
-  if (phase === ContestPhase.PREPARING) return <Badge tone="primary">{m.ui_phase_upcoming()}</Badge>;
+  if (phase === ContestPhase.PREPARING) return <Badge tone="info">{m.ui_phase_upcoming()}</Badge>;
   return <Badge>{m.ui_phase_ended()}</Badge>;
 }
 
+/** A label and value; `mono` sets a quantity or ID in the mono face. */
+export type Fact = [label: string, value: ReactNode, style?: { mono?: boolean }];
+
 /** A row of headline numbers. */
-export function Stats({ items }: { items: [label: string, value: ReactNode][] }) {
+export function Stats({ items }: { items: Fact[] }) {
   return (
     <Grid columns="tiles">
-      {items.map(([label, value]) => (
+      {items.map(([label, value, style]) => (
         <div key={label} className={css.stat}>
           <div className={css.statLabel}>{label}</div>
-          <p className={css.statValue}>{value}</p>
+          <p className={cx(css.statValue, style?.mono && css.mono)}>{value}</p>
         </div>
       ))}
     </Grid>
@@ -348,13 +360,13 @@ export function Stats({ items }: { items: [label: string, value: ReactNode][] })
 }
 
 /** Facts as label and value, one per row: the content of a "Details" card. */
-export function Details({ items }: { items: [label: string, value: ReactNode][] }) {
+export function Details({ items }: { items: Fact[] }) {
   return (
     <dl className={css.details}>
-      {items.map(([label, value]) => (
+      {items.map(([label, value, style]) => (
         <div key={label} className={css.detailsRow}>
           <dt className={css.detailsLabel}>{label}</dt>
-          <dd className={css.detailsValue}>{value}</dd>
+          <dd className={cx(css.detailsValue, style?.mono && css.mono)}>{value}</dd>
         </div>
       ))}
     </dl>
@@ -386,7 +398,7 @@ export function Time({ value, precision = 'second' }: { value: string; precision
   const { timeZone } = useRoot();
   const offset = formatOffset(value, timeZone);
   return (
-    <time dateTime={value} title={`${timeZone} (${offset})`} className={cx(css.nowrap, css.numeric)}>
+    <time dateTime={value} title={`${timeZone} (${offset})`} className={css.nowrap}>
       {precision === 'minute' ? formatDateTimeMinutes(value, timeZone) : formatDateTime(value, timeZone)}
     </time>
   );

@@ -1,13 +1,13 @@
 import { AccessLevel, ContestStyle, type Language, languageName, ScoreMode } from '@yato/contract';
 import { m } from '~/paraglide/messages';
+import type { Fact } from '~/ui';
 import { formatDuration, formatNumber, formatSeconds } from './time';
 
 /**
  * The facts of the "Details" cards on the contest and problem pages, as
- * label and text. The pages add the people (organizer, author) as links.
+ * label and value. The pages add the people (organizer, author) as links;
+ * quantities are marked `mono`.
  */
-
-type Fact = [label: string, value: string];
 
 export function contestDetails(contest: {
   style: ContestStyle;
@@ -34,12 +34,13 @@ export function contestDetails(contest: {
     [
       m.contest_cooldown_label(),
       contest.submitCooldownSec > 0 ? formatSeconds(contest.submitCooldownSec) : m.ui_none(),
+      contest.submitCooldownSec > 0 ? { mono: true } : undefined,
     ],
     [
       m.contest_freeze_label(),
       contest.freezeSec > 0 ? m.contest_freeze_last({ duration: formatDuration(contest.freezeSec) }) : m.ui_none(),
     ],
-    [m.contest_participants(), formatNumber(contest.participants)],
+    [m.contest_participants(), formatNumber(contest.participants), { mono: true }],
   ];
 }
 
@@ -53,10 +54,11 @@ export function problemDetails(problem: {
   contentAccess: number;
 }): Fact[] {
   return [
-    [m.problem_time_limit(), m.problem_time_limit_ms({ count: formatNumber(problem.timeLimitMs) })],
+    [m.problem_time_limit(), m.problem_time_limit_ms({ count: formatNumber(problem.timeLimitMs) }), { mono: true }],
     [
       m.problem_memory_limit(),
       m.problem_memory_limit_mb({ count: formatNumber(Math.round(problem.memoryLimitKb / 1024)) }),
+      { mono: true },
     ],
     [
       m.problem_scoring(),

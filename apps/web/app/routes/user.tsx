@@ -38,7 +38,7 @@ export default function User({ loaderData: user }: Route.ComponentProps) {
           title={user.username}
           meta={
             <Cluster>
-              {badge && <Badge tone="primary">{badge}</Badge>}
+              {badge && <Badge tone="info">{badge}</Badge>}
               {user.nickname && <span>{user.nickname}</span>}
               <span>{rich((inputs) => m.user_joined(inputs), { time: <Time value={user.createdAt} /> })}</span>
             </Cluster>
@@ -54,10 +54,10 @@ export default function User({ loaderData: user }: Route.ComponentProps) {
 
       <Stats
         items={[
-          [m.problem_solved(), formatNumber(stats.solvedProblemIds.length)],
-          [m.problem_tried(), formatNumber(stats.triedProblemIds.length)],
-          [m.problems_submissions(), formatNumber(stats.submissions)],
-          [m.verdict_ac(), formatNumber(stats.accepted)],
+          [m.problem_solved(), formatNumber(stats.solvedProblemIds.length), { mono: true }],
+          [m.problem_tried(), formatNumber(stats.triedProblemIds.length), { mono: true }],
+          [m.problems_submissions(), formatNumber(stats.submissions), { mono: true }],
+          [m.verdict_ac(), formatNumber(stats.accepted), { mono: true }],
         ]}
       />
 

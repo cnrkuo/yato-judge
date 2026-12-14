@@ -29,8 +29,20 @@ const columns: Column<Board>[] = [
     sortValue: (b) => b.title.toLowerCase(),
     cell: (b) => <Link to={`/scoreboards/${b.id}`}>{b.title}</Link>,
   },
-  { id: 'from', header: () => m.boards_from(), sortValue: (b) => b.startAt, cell: (b) => <Time value={b.startAt} /> },
-  { id: 'until', header: () => m.boards_until(), sortValue: (b) => b.endAt, cell: (b) => <Time value={b.endAt} /> },
+  {
+    id: 'from',
+    header: () => m.boards_from(),
+    kind: 'numeric',
+    sortValue: (b) => b.startAt,
+    cell: (b) => <Time value={b.startAt} />,
+  },
+  {
+    id: 'until',
+    header: () => m.boards_until(),
+    kind: 'numeric',
+    sortValue: (b) => b.endAt,
+    cell: (b) => <Time value={b.endAt} />,
+  },
   {
     id: 'users',
     header: () => m.boards_users(),

@@ -3,6 +3,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderPage } from '~/testing/render';
+import { css, table as tableCss } from './classes';
 import { type Column, DataTable, Pager } from './data-table';
 
 interface Row {
@@ -87,6 +88,39 @@ describe('DataTable', () => {
   it('shows the empty state instead of a table without rows', async () => {
     await table({ data: [] });
     expect([screen.queryByRole('table'), screen.getByText('Nothing here')]).toEqual([null, expect.anything()]);
+  });
+
+  it('sets the cells of a right-aligned column as numbers', async () => {
+    await table({ columns: [{ id: 'score', header: 'Score', align: 'right', cell: (r) => r.score }] });
+    const classes = tableCss.kind.numeric.split(' ');
+    expect(screen.getAllByRole('cell').every((td) => classes.every((name) => td.classList.contains(name)))).toBe(true);
+  });
+
+  it('sets the cells of an id column in faint mono', async () => {
+    await table({ columns: [{ id: 'id', header: '#', kind: 'id', cell: (r) => r.id }] });
+    const classes = tableCss.kind.id.split(' ');
+    expect(screen.getAllByRole('cell').every((td) => classes.every((name) => td.classList.contains(name)))).toBe(true);
+  });
+
+  it('gives the cells of a text column no kind style', async () => {
+    await table({ columns: [{ id: 'name', header: 'Name', cell: (r) => r.name }] });
+    const classes = [...tableCss.kind.numeric.split(' '), ...tableCss.kind.id.split(' ')];
+    expect(screen.getAllByRole('cell').some((td) => classes.some((name) => td.classList.contains(name)))).toBe(false);
+  });
+
+  it('gives a highlighted row only the own-row style', async () => {
+    await table({ highlight: (r) => r.id === 2 });
+    const own = screen.getAllByRole('row').find((tr) => within(tr).queryByText('alice') !== null);
+    expect(own?.className.trim()).toBe(tableCss.rowHighlight);
+  });
+
+  it('puts a cellClass on a chip inside the cell, not on the cell', async () => {
+    const chip = css.toneFill.success;
+    await table({ columns: [{ id: 'score', header: 'Score', cell: (r) => r.score, cellClass: () => chip }] });
+    const cell = screen.getAllByRole('cell')[0] as HTMLElement;
+    const classes = chip.split(' ');
+    expect(classes.every((name) => cell.firstElementChild?.classList.contains(name))).toBe(true);
+    expect(classes.some((name) => cell.classList.contains(name))).toBe(false);
   });
 });
 

@@ -1,6 +1,9 @@
 import { AccessLevel, ContestStyle, Language, ScoreMode } from '@yato/contract';
 import { describe, expect, it } from 'vitest';
+import type { Fact } from '~/ui';
 import { contestDetails, problemDetails } from './details';
+
+const byLabel = (facts: Fact[]) => new Map(facts.map(([label, value]) => [label, value] as const));
 
 const contest = {
   style: ContestStyle.IOI,
@@ -16,34 +19,43 @@ describe('contestDetails', () => {
     expect(contestDetails(contest)).toEqual([
       ['Rules', 'IOI'],
       ['Languages', 'Any'],
-      ['Cooldown', '30 s'],
+      ['Cooldown', '30 s', { mono: true }],
       ['Freeze', 'Last 1 hour'],
-      ['Participants', '2'],
+      ['Participants', '2', { mono: true }],
+    ]);
+  });
+
+  it('marks the quantities for the mono face, and nothing else', () => {
+    const styles = new Map(contestDetails(contest).map(([label, , style]) => [label, style] as const));
+    expect(['Rules', 'Languages', 'Freeze'].map((label) => styles.get(label))).toEqual([
+      undefined,
+      undefined,
+      undefined,
     ]);
   });
 
   it('gives ICPC its penalty exactly as the scoreboard counts it, or none', () => {
     const rules = (penaltySec: number) =>
-      new Map(contestDetails({ ...contest, style: ContestStyle.ICPC, penaltySec })).get('Rules');
+      byLabel(contestDetails({ ...contest, style: ContestStyle.ICPC, penaltySec })).get('Rules');
     expect(rules(1200)).toBe('ICPC, 20 min penalty');
     expect(rules(90)).toBe('ICPC, 90 s penalty');
     expect(rules(0)).toBe('ICPC, no penalty');
   });
 
   it('says Any, None and 0 rather than leaving a fact out', () => {
-    const plain = new Map(
-      contestDetails({
-        ...contest,
-        languages: [Language.C, Language.CPP],
-        submitCooldownSec: 0,
-        freezeSec: 0,
-        participants: 0,
-      }),
-    );
+    const facts = contestDetails({
+      ...contest,
+      languages: [Language.C, Language.CPP],
+      submitCooldownSec: 0,
+      freezeSec: 0,
+      participants: 0,
+    });
+    const plain = byLabel(facts);
     expect(plain.get('Languages')).toBe('C, GCC C++17');
     expect(plain.get('Cooldown')).toBe('None');
     expect(plain.get('Freeze')).toBe('None');
     expect(plain.get('Participants')).toBe('0');
+    expect(facts.find(([label]) => label === 'Cooldown')?.[2]).toBeUndefined();
   });
 });
 
@@ -60,35 +72,40 @@ describe('problemDetails', () => {
 
   it('lists the limits, scoring and checker', () => {
     expect(problemDetails(problem)).toEqual([
-      ['Time limit', '1,000 ms'],
-      ['Memory limit', '256 MB'],
+      ['Time limit', '1,000 ms', { mono: true }],
+      ['Memory limit', '256 MB', { mono: true }],
       ['Scoring', 'Per testcase'],
       ['Checker', 'Exact match'],
     ]);
   });
 
+  it('marks the limits for the mono face, and nothing else', () => {
+    const styles = new Map(problemDetails(problem).map(([label, , style]) => [label, style] as const));
+    expect(['Scoring', 'Checker'].map((label) => styles.get(label))).toEqual([undefined, undefined]);
+  });
+
   it('tells students when spaces and line breaks do not have to match', () => {
-    expect(new Map(problemDetails({ ...problem, strictOutput: false })).get('Checker')).toBe('Standard');
+    expect(byLabel(problemDetails({ ...problem, strictOutput: false })).get('Checker')).toBe('Standard');
   });
 
   it('calls an interactive problem interactive, whatever its output', () => {
-    const interactive = new Map(
+    const interactive = byLabel(
       problemDetails({ ...problem, interactive: true, hasChecker: true, strictOutput: true }),
     );
     expect(interactive.get('Checker')).toBe('Interactive');
   });
 
   it('names subtask scoring, a special judge, and a hidden statement', () => {
-    const special = new Map(
-      problemDetails({
-        ...problem,
-        scoreMode: ScoreMode.GROUP_MIN,
-        hasChecker: true,
-        contentAccess: AccessLevel.HIDDEN,
-      }),
-    );
+    const hidden = problemDetails({
+      ...problem,
+      scoreMode: ScoreMode.GROUP_MIN,
+      hasChecker: true,
+      contentAccess: AccessLevel.HIDDEN,
+    });
+    const special = byLabel(hidden);
     expect(special.get('Scoring')).toBe('Subtasks');
     expect(special.get('Checker')).toBe('Special judge');
     expect(special.get('Visibility')).toBe('Hidden');
+    expect(hidden.find(([label]) => label === 'Visibility')?.[2]).toBeUndefined();
   });
 });
