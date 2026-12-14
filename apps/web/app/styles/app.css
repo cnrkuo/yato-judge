@@ -539,6 +539,13 @@ a.oj-problem-cell:hover {
   padding: 0.25rem 0.75rem;
   border-bottom: 1px solid var(--oj-line);
   vertical-align: middle;
+  /* A wide table scrolls in its scroller; a row never squeezes into lines. */
+  white-space: nowrap;
+}
+/* Badge rows (tags) are flex-wrap elsewhere; inside a cell they stay on one line. */
+.oj-table th [class~="flex-wrap"],
+.oj-table td [class~="flex-wrap"] {
+  flex-wrap: nowrap;
 }
 .oj-table > tbody > tr:last-child > :is(td, th) {
   border-bottom-width: 0;

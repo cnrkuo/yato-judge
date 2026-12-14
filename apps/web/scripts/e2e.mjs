@@ -381,6 +381,45 @@ async function checkGuestLayout(browser) {
   await guestContext.close();
 }
 
+/**
+ * A wide table scrolls inside its card instead of squeezing its rows into
+ * lines or stretching the page: on a phone, pages with real tables still fit,
+ * and a body row stays one line tall.
+ */
+async function checkWideTables(page, problemId) {
+  const original = page.viewportSize();
+  await page.setViewportSize({ width: 375, height: 740 });
+  try {
+    for (const path of ['/submissions', `/problems/${problemId}`]) {
+      await page.goto(`${BASE_URL}${path}`, { waitUntil: 'networkidle' });
+      const { scrollWidth, innerWidth } = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+      }));
+      check(
+        scrollWidth <= innerWidth,
+        `a wide table does not stretch the page on a phone: ${path} fits 375px (scrollWidth ${scrollWidth}, innerWidth ${innerWidth})`,
+      );
+      const table = await page.evaluate(() => {
+        const row = document.querySelector('.oj-table > tbody > tr');
+        if (!row) return null;
+        const heights = [...row.children].map((cell) => cell.getBoundingClientRect().height);
+        const scroller = row.closest('.oj-table')?.parentElement;
+        return {
+          oneLine: heights.every((height) => Math.abs(height - (heights[0] ?? 0)) < 1),
+          scrolls: scroller ? scroller.scrollWidth > scroller.clientWidth : false,
+          fits: scroller ? scroller.scrollWidth <= scroller.clientWidth : true,
+        };
+      });
+      if (table === null) continue;
+      check(table.oneLine, `a table row keeps every cell on one line on a phone: ${path}`);
+      check(table.scrolls || table.fits, `a table either fits or scrolls inside its card: ${path}`);
+    }
+  } finally {
+    if (original) await page.setViewportSize(original);
+  }
+}
+
 async function main() {
   const browser = await chromium.launch();
   const page = await browser.newPage();
@@ -476,6 +515,7 @@ async function main() {
     const judges = (await page.locator('table', { hasText: 'Languages' }).textContent()) ?? '';
     check(/Online/.test(judges), 'a judge is online and listed with its languages');
 
+    await checkWideTables(page, problemId);
     await checkTheme(page, browser);
     await checkEditorTheme(page, problemId);
     await checkLanguages(page, browser);

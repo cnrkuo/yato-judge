@@ -316,7 +316,8 @@ export const verdictKind = (verdict: Verdict): VerdictKind => VERDICT_KIND[verdi
 /**
  * A verdict in its colour: the short code ("MLE") with the name as a
  * tooltip, or with `long` the name ("Memory Limit Exceeded"), which wraps
- * where it does not fit — except on narrow screens, which get the code.
+ * where it does not fit, but not inside a table cell (the table scrolls
+ * instead) — except on narrow screens, which get the code.
  */
 export function VerdictBadge({ verdict, long = false }: { verdict: Verdict; long?: boolean }) {
   const tone = cx(css.verdictText[verdictKind(verdict)], css.nowrap);
@@ -326,7 +327,7 @@ export function VerdictBadge({ verdict, long = false }: { verdict: Verdict; long
     </Tip>
   );
   if (!long) return short;
-  // The name may wrap: even on a wide screen it can be wider than a tile.
+  // The name may wrap outside a table; a table cell's nowrap is inherited, so there it scrolls.
   return (
     <>
       <span className={cx(css.verdictText[verdictKind(verdict)], css.wideOnly)}>{verdictLabel(verdict)}</span>
