@@ -164,7 +164,8 @@ function IpRestriction() {
       <input type="hidden" name="intent" value="restriction" />
       <input type="hidden" name="ipRestriction" value={on ? 'off' : 'on'} />
       <Switch
-        label={on ? m.admin_switch_on() : m.admin_switch_off()}
+        // The state is already announced by the switch; the text is for the eye, so the name stays "IP restriction".
+        label={<span aria-hidden="true">{on ? m.admin_switch_on() : m.admin_switch_off()}</span>}
         aria-label={m.admin_ip_restriction()}
         checked={on}
         onChange={(event) => submit(event.currentTarget.form)}

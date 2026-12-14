@@ -1,8 +1,20 @@
 import { parseNetwork } from '@yato/contract';
-import { Form, Link, redirect } from 'react-router';
+import { Form, redirect } from 'react-router';
 import { api, load, submit } from '~/lib/api.server';
 import { m } from '~/paraglide/messages';
-import { Button, Card, Field, FormFooter, Measure, Notice, PageHeader, SettingRow, SettingsList, Stack } from '~/ui';
+import {
+  Button,
+  Card,
+  ControlLink,
+  Field,
+  FormFooter,
+  Measure,
+  Notice,
+  PageHeader,
+  SettingRow,
+  SettingsList,
+  Stack,
+} from '~/ui';
 import type { Route } from './+types/admin-user';
 
 export async function loader({ request, params }: Route.LoaderArgs) {
@@ -75,7 +87,7 @@ export default function AdminUser({ loaderData: user, actionData }: Route.Compon
     <Measure size="page">
       <PageHeader
         title={m.admin_edit_user({ username: user.username })}
-        actions={<Link to="/admin">{m.admin_back()}</Link>}
+        actions={<ControlLink to="/admin">{m.admin_back()}</ControlLink>}
       />
       <Stack gap="lg">
         <Card>

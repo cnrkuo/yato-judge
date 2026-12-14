@@ -142,6 +142,17 @@ describe('admin page, IP restriction', () => {
     await waitFor(() => expect((screen.getByRole('switch') as HTMLInputElement).checked).toBe(true));
   });
 
+  it('names the switch "IP restriction" and keeps its visible On or Off out of the accessible name', async () => {
+    api.admin.siteSettings.mockResolvedValue({ ipRestriction: true });
+    await open();
+    await waitFor(() => expect((screen.getByRole('switch') as HTMLInputElement).checked).toBe(true));
+    const state = screen.getByText('On');
+    expect([
+      screen.getByRole('switch', { name: 'IP restriction' }) !== null,
+      state.getAttribute('aria-hidden'),
+    ]).toEqual([true, 'true']);
+  });
+
   it('asks to turn the restriction on when it is off', async () => {
     let submitted: Record<string, FormDataEntryValue> | undefined;
     const action = async ({ request }: { request: Request }) => {

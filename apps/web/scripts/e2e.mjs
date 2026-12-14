@@ -509,6 +509,7 @@ async function checkControlHeights(page) {
         .filter((control) => control.getBoundingClientRect().height > 0)
         .map((control) => Math.round(control.getBoundingClientRect().height * 100) / 100);
     });
+    check(heights !== null && heights.length >= 2, `${path} has a toolbar of at least two controls`);
     if (heights === null || heights.length < 2) continue;
     check(
       Math.max(...heights) - Math.min(...heights) <= 0.5,

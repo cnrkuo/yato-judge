@@ -368,7 +368,7 @@ export const overlay = {
   /** Hidden by app.css while there are matches (Base UI keeps the element). */
   comboboxEmpty: 'block px-2.5 py-1.5 text-muted oj-combobox-empty',
   selectTrigger: `${inputLook} ${control.md} !w-auto oj-select text-start`,
-  selectSmall: '!h-[1.875rem] !pl-2 !text-[0.875rem]',
+  selectSmall: css.selectSm,
   selectContent: popup,
   tooltip:
     'max-w-[18rem] px-2 py-1 rounded-panel bg-raised text-body border border-line text-[0.875rem] shadow-[0_8px_24px_var(--oj-shadow)]',
