@@ -174,7 +174,7 @@ function control(element: ReactNode): ReactNode {
   const { type, props } = element as ReactElement<{ className?: string; type?: string }>;
   if (type !== 'input' && type !== 'select' && type !== 'textarea') return element;
   if (props.type === 'checkbox' || props.type === 'radio' || props.type === 'hidden') return element;
-  const base = type === 'select' ? css.select : css.input;
+  const base = type === 'select' ? css.select : type === 'textarea' ? css.textarea : css.input;
   return cloneElement(element as ReactElement<{ className?: string }>, { className: cx(base, props.className) });
 }
 

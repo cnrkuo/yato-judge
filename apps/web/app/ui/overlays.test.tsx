@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Confirm } from './overlays';
+import { Confirm, Menu } from './overlays';
 
 afterEach(cleanup);
 
@@ -33,5 +33,25 @@ describe('Confirm', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
     expect(onConfirm).not.toHaveBeenCalled();
+  });
+});
+
+describe('Menu', () => {
+  const heightOf = (name: string) =>
+    screen
+      .getByRole('button', { name })
+      .className.split(/\s+/)
+      .filter((token) => token.startsWith('h-['));
+
+  it('has a trigger as tall as an md control, or an sm one when asked', () => {
+    render(
+      <>
+        <Menu label="Default">x</Menu>
+        <Menu label="Small" size="sm">
+          x
+        </Menu>
+      </>,
+    );
+    expect([heightOf('Default'), heightOf('Small')]).toEqual([['h-[2.25rem]'], ['h-[1.875rem]']]);
   });
 });

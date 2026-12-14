@@ -89,4 +89,39 @@ describe('the UI kit vocabulary', () => {
       /(?:^|:)-?(?:text|bg|border(?:-[trblxyse])?|outline|ring|fill|stroke|accent|caret|divide|decoration|from|via|to|shadow)-(?:white|black|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3})(?:\/\d+)?$/;
     expect(tokens.filter((token) => preset.test(token) || /#|rgb\(|hsl\(|oklch\(/.test(token))).toEqual([]);
   });
+
+  it('every md control shares one height, and every sm control another', () => {
+    const height = (classes: string) => classes.split(/\s+/).filter((name) => /^!?h-\[/.test(name));
+    const overlaid = (base: string, refinement: string) => `${base} ${refinement}`.split(/\s+/).filter((n) => n);
+    const smSelect = overlaid(overlay.selectTrigger, overlay.selectSmall).join(' ');
+    const sizes = {
+      md: [
+        css.button({ size: 'md' }),
+        css.button({ variant: 'secondary', size: 'md' }),
+        css.input,
+        css.select,
+        overlay.selectTrigger,
+      ],
+      sm: [
+        css.button({ size: 'sm' }),
+        css.button({ variant: 'danger', size: 'sm' }),
+        overlay.selectSmall,
+        table.pagerLink,
+        table.pagerOff,
+      ],
+    };
+    expect({
+      md: [...new Set(sizes.md.flatMap(height))],
+      sm: [...new Set(sizes.sm.flatMap(height).map((name) => name.replace('!', '')))],
+      smSelect: height(smSelect),
+    }).toEqual({
+      md: ['h-[2.25rem]'],
+      sm: ['h-[1.875rem]'],
+      smSelect: ['h-[2.25rem]', '!h-[1.875rem]'],
+    });
+  });
+
+  it('gives a textarea the input look without a fixed height', () => {
+    expect(css.textarea.split(/\s+/).filter((name) => /^!?h-\[/.test(name))).toEqual([]);
+  });
 });

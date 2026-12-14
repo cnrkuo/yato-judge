@@ -150,4 +150,16 @@ describe('Pager', () => {
     await pager('/', { page: 1, total: 0 });
     expect([screen.getByText('0–0 of 0'), screen.getByText('Page 1 of 1')]).toHaveLength(2);
   });
+
+  it('the per-page select sits with the pager, after the count', async () => {
+    await pager('/?page=2', { sizes: true });
+    const footer = screen.getByRole('navigation', { name: 'Pagination' });
+    const [count, group] = Array.from(footer.children);
+    expect({
+      count: count?.textContent,
+      groupHasSelect: within(group as HTMLElement).queryByRole('combobox') !== null,
+      groupHasPager: within(group as HTMLElement).queryAllByRole('link').length,
+      children: footer.children.length,
+    }).toEqual({ count: '21–40 of 45', groupHasSelect: true, groupHasPager: 2, children: 2 });
+  });
 });

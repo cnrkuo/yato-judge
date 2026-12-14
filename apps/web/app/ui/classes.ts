@@ -66,8 +66,15 @@ const splitClass: Record<Aside, string> = {
 export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'link';
 const buttonBase =
   'inline-flex items-center justify-center gap-2 rounded-control leading-[1.5] whitespace-nowrap no-underline cursor-pointer select-none disabled:opacity-65 disabled:pointer-events-none';
-/** Padding and type size; a button drawn as a link keeps the size but has no padding. */
-const buttonSize = { md: 'px-[0.75rem] py-1.5 text-[1rem]', sm: 'px-2 py-1 text-[0.875rem]' };
+/**
+ * One height per size, shared by every control: buttons, inputs, selects,
+ * menu triggers and the file picker. md sits in forms, page headers and
+ * toolbars; sm in table rows and the listing footer. The text is centred
+ * by the box, so no vertical padding.
+ */
+const control = { md: 'h-[2.25rem] px-[0.75rem] py-0', sm: 'h-[1.875rem] px-2 py-0' };
+/** Control size and type size; a button drawn as a link keeps the type size but has no box. */
+const buttonSize = { md: `${control.md} text-[1rem]`, sm: `${control.sm} text-[0.875rem]` };
 const linkSize = { md: 'text-[1rem]', sm: 'text-[0.875rem]' };
 const buttonVariant: Record<ButtonVariant, string> = {
   // Ink: monochrome, so colour is left to links and verdicts.
@@ -80,12 +87,13 @@ const buttonVariant: Record<ButtonVariant, string> = {
 };
 
 /** The input look: also the Base UI select trigger's, which sizes to its content. */
-const input =
-  'block w-full px-[0.75rem] py-1.5 text-[1rem] leading-[1.5] bg-page text-body border border-control rounded-control';
+const inputLook = 'block w-full text-[1rem] leading-[1.5] bg-page text-body border border-control rounded-control';
+const input = `${inputLook} ${control.md}`;
 const popup =
   'min-w-[11rem] max-h-[20rem] overflow-y-auto p-1 bg-raised border border-line rounded-panel shadow-[0_8px_24px_var(--oj-shadow)]';
 
 export const css = {
+  control,
   container: 'oj-container',
 
   // ---- layout
@@ -134,9 +142,8 @@ export const css = {
   pageHeaderTight: 'flex flex-wrap justify-between items-end gap-4 mb-2',
   /** A bar above the page header that places the page in a larger context (a contest). */
   contextBar: 'block mb-6',
-  /** Bootstrap's h2 size, which grows with the window up to 1200 px. */
-  pageTitle: 'm-0 text-[calc(1.325rem+0.9vw)] xl:text-[2rem] font-semibold leading-[1.2] text-strong',
-  pageMeta: 'mt-1 text-[0.875em] text-muted',
+  pageTitle: 'm-0 text-[1.5rem] font-semibold leading-[1.25] text-strong',
+  pageMeta: 'mt-1 text-[0.875rem] text-muted',
 
   // ---- forms
   field: 'block mb-0',
@@ -145,6 +152,8 @@ export const css = {
   groupLabel: 'block mb-2 font-medium text-strong text-[1rem]',
   fieldHint: 'block mt-1 text-[0.875em] text-faint',
   input,
+  /** A textarea has the input look but grows with its rows. */
+  textarea: `${inputLook} px-[0.75rem] py-1.5`,
   select: `${input} oj-select`,
   check: 'flex items-start gap-2',
   checkInput: 'oj-check mt-[0.25em] shrink-0',
@@ -273,10 +282,13 @@ export const table = {
   /** A scored cell's link to the submission it counts. */
   scoreLink: 'oj-score-link',
   toolbar: 'flex flex-wrap justify-between items-end gap-4 p-4 border-b border-line',
-  footer: 'flex flex-wrap justify-between items-center gap-4 px-4 py-2 border-t border-line text-[0.875em] text-faint',
-  /** Previous / next page: plain links, underlined on hover; at either end, plain text. */
-  pager: 'inline-flex flex-wrap items-baseline gap-4',
-  pagerLink: 'text-link hover:text-link-hover hover:underline',
+  /** The count at the left; the per-page select and the pager grouped at the right. */
+  footer: 'flex flex-wrap justify-between items-center gap-4 px-4 py-2 border-t border-line text-[0.875rem] text-faint',
+  footerEnd: 'flex flex-wrap items-center gap-4',
+  /** Previous / next page: sm-high links, underlined on hover; at either end, plain text. */
+  pager: 'inline-flex flex-wrap items-center gap-2',
+  pagerLink: 'inline-flex items-center h-[1.875rem] px-2 text-link hover:text-link-hover hover:underline',
+  pagerOff: 'inline-flex items-center h-[1.875rem] px-2',
   /** Dims the body while newer data is on its way. */
   stale: 'opacity-50',
 };
@@ -298,9 +310,8 @@ export const overlay = {
   comboboxPopup: 'oj-combobox-pop',
   /** Hidden by app.css while there are matches (Base UI keeps the element). */
   comboboxEmpty: 'block px-2.5 py-1.5 text-muted oj-combobox-empty',
-  selectTrigger:
-    'block w-auto px-[0.75rem] py-1.5 text-[1rem] leading-[1.5] bg-page text-body border border-control rounded-control oj-select text-start',
-  selectSmall: '!py-1 !pl-2 !text-[0.875rem]',
+  selectTrigger: `${inputLook} ${control.md} !w-auto oj-select text-start`,
+  selectSmall: '!h-[1.875rem] !pl-2 !text-[0.875rem]',
   selectContent: popup,
   tooltip:
     'max-w-[18rem] px-2 py-1 rounded-panel bg-raised text-body border border-line text-[0.875rem] shadow-[0_8px_24px_var(--oj-shadow)]',
@@ -312,7 +323,7 @@ export const overlay = {
   /** Underline tabs: the active one's ink line lies over the strip's hairline. */
   tabList: 'flex flex-wrap gap-x-4 -mb-px',
   tabListWrap: 'px-4 border-b border-line',
-  tab: 'py-2 border-b-2 border-transparent text-muted hover:text-strong data-[active]:text-strong data-[active]:border-ink',
+  tab: 'py-2 border-b-2 border-transparent text-muted hover:text-strong data-[active]:text-strong data-[active]:border-strong',
 };
 
 export const code = {

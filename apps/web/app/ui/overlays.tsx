@@ -129,14 +129,16 @@ export function Menu({
   label,
   children,
   align = 'end',
+  size = 'md',
 }: {
   label: ReactNode;
   children: ReactNode;
   align?: 'start' | 'end';
+  size?: 'md' | 'sm';
 }) {
   return (
     <BaseMenu.Root>
-      <BaseMenu.Trigger className={kit.button({ variant: 'secondary', size: 'sm' })}>
+      <BaseMenu.Trigger className={kit.button({ variant: 'secondary', size })}>
         {label} <span aria-hidden>▾</span>
       </BaseMenu.Trigger>
       <BaseMenu.Portal>

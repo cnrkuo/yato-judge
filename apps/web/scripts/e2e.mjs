@@ -382,6 +382,28 @@ async function checkGuestLayout(browser) {
 }
 
 /**
+ * Controls of one size are one height: every input, select and button in a
+ * listing's first toolbar shares a height, so a row of filters lines up.
+ */
+async function checkControlHeights(page) {
+  for (const path of ['/problems', '/admin']) {
+    await page.goto(`${BASE_URL}${path}`, { waitUntil: 'networkidle' });
+    const heights = await page.evaluate(() => {
+      const toolbar = document.querySelector('[data-table-toolbar]');
+      if (!toolbar) return null;
+      return [...toolbar.querySelectorAll('input:not([type=hidden]):not([type=checkbox]), select, button')]
+        .filter((control) => control.getBoundingClientRect().height > 0)
+        .map((control) => Math.round(control.getBoundingClientRect().height * 100) / 100);
+    });
+    if (heights === null || heights.length < 2) continue;
+    check(
+      Math.max(...heights) - Math.min(...heights) <= 0.5,
+      `every control in the first toolbar of ${path} is one height (heights: ${heights.join(', ')})`,
+    );
+  }
+}
+
+/**
  * A wide table scrolls inside its card instead of squeezing its rows into
  * lines or stretching the page: on a phone, pages with real tables still fit,
  * and no body cell's text wraps.
@@ -525,6 +547,7 @@ async function main() {
     check(/Online/.test(judges), 'a judge is online and listed with its languages');
 
     await checkWideTables(page, problemId);
+    await checkControlHeights(page);
     await checkTheme(page, browser);
     await checkEditorTheme(page, problemId);
     await checkLanguages(page, browser);
