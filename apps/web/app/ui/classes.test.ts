@@ -132,4 +132,10 @@ describe('the UI kit vocabulary', () => {
     const tokens = css.contestBar.split(/\s+/);
     expect([tokens.includes('flex-col'), tokens.includes('md:flex-row')]).toEqual([true, true]);
   });
+
+  it('draws the focus ring of a contest bar tab inside the tab, as the sideways scroller would clip an outer ring', () => {
+    expect(css.contestBarTabs.split(/\s+/)).toEqual(
+      expect.arrayContaining(['overflow-x-auto', '[&_a:focus-visible]:[outline-offset:-2px]']),
+    );
+  });
 });

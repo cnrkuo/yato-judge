@@ -177,8 +177,9 @@ export const css = {
   contestBarName: 'flex items-center gap-4 min-w-0 py-2',
   contestBarTitle: 'min-w-0 truncate font-medium text-strong',
   contestClock: 'shrink-0 font-mono text-[0.875rem] text-muted whitespace-nowrap',
-  /** Scrolls sideways inside the bar when the tabs do not fit. */
-  contestBarTabs: 'flex min-w-0 max-w-full overflow-x-auto [scrollbar-width:thin]',
+  /** Scrolls sideways inside the bar when the tabs do not fit, which would clip an outer focus ring: the tabs' ring is drawn inside. */
+  contestBarTabs:
+    'flex min-w-0 max-w-full overflow-x-auto [scrollbar-width:thin] [&_a:focus-visible]:[outline-offset:-2px]',
   pageTitle: 'm-0 text-[1.5rem] font-semibold leading-[1.25] text-strong',
   pageMeta: 'mt-1 text-[0.875rem] text-muted',
 
