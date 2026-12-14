@@ -6,7 +6,7 @@ import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { renderPage } from '~/testing/render';
 import { css } from './classes';
-import { Dialog, NavMenu, Popover, UserMenu } from './overlays';
+import { Dialog, dialogFocus, NavMenu, Popover, UserMenu } from './overlays';
 
 /** What a browser without script gets: the server's markup, never hydrated. */
 function serverRender(element: Parameters<typeof renderToString>[0]) {
@@ -152,6 +152,29 @@ describe('Dialog focus', () => {
     render(dialog);
     const panel = document.getElementById('new-thing');
     expect([panel?.hasAttribute('autofocus'), panel?.getAttribute('tabindex')]).toEqual([true, '-1']);
+  });
+
+  describe('with a field of its own to focus', () => {
+    const withField = (
+      <Dialog id="new-thing" trigger="New thing" title="Create a thing">
+        <form>
+          <input name="title" aria-label="Title" {...dialogFocus} />
+        </form>
+      </Dialog>
+    );
+    const state = (root: ParentNode) => [
+      root.querySelector('#new-thing')?.hasAttribute('autofocus'),
+      root.querySelector('[name=title]')?.hasAttribute('autofocus'),
+    ];
+
+    it('the field, not the panel, is the autofocus target in the server markup', () => {
+      expect(state(serverRender(withField))).toEqual([false, true]);
+    });
+
+    it('the field keeps the autofocus attribute after a client render', () => {
+      render(withField);
+      expect(state(document)).toEqual([false, true]);
+    });
   });
 
   it('is centred by explicit inset and auto margins, as the reset zeroes margins', () => {

@@ -25,7 +25,7 @@ import {
   VerdictBadge,
 } from '~/ui';
 import { type Column, DataTable, Pager } from '~/ui/data-table';
-import { Dialog } from '~/ui/overlays';
+import { Dialog, dialogFocus } from '~/ui/overlays';
 import type { Route } from './+types/problems';
 
 /**
@@ -160,6 +160,7 @@ export default function Problems({ actionData }: Route.ComponentProps) {
                     <Control>
                       <input
                         name="title"
+                        {...dialogFocus}
                         placeholder={m.problems_new_placeholder()}
                         aria-label={m.problems_new_label()}
                         maxLength={200}

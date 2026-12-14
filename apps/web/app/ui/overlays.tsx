@@ -13,7 +13,7 @@ import { Menu as BaseMenu } from '@base-ui/react/menu';
 import { Select } from '@base-ui/react/select';
 import { Tabs as BaseTabs } from '@base-ui/react/tabs';
 import { Tooltip } from '@base-ui/react/tooltip';
-import { type ReactElement, type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { Children, isValidElement, type ReactElement, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { Form, Link } from 'react-router';
 import { userPath } from '~/lib/params';
 import { m } from '~/paraglide/messages';
@@ -269,6 +269,25 @@ export function Popover({
   );
 }
 
+const FOCUS_MARK = 'data-dialog-autofocus';
+
+/**
+ * Spread onto the element of a `Dialog`'s content that opening should focus
+ * (its first field). `autoFocus` puts the attribute in the server markup,
+ * where a popover without script looks for it; the mark lets the dialog set
+ * the attribute again after a client render, where React only calls focus().
+ */
+export const dialogFocus = { autoFocus: true, [FOCUS_MARK]: '' } as const;
+
+/** Whether an element given as the dialog's content carries `dialogFocus`. */
+function suppliesFocus(node: ReactNode): boolean {
+  return Children.toArray(node).some(
+    (child) =>
+      isValidElement<Record<string, unknown>>(child) &&
+      (FOCUS_MARK in child.props || suppliesFocus(child.props.children as ReactNode)),
+  );
+}
+
 /**
  * A button that opens a centred dialog over a backdrop, for a short form.
  * Native, so it opens, closes and submits without script. `trigger` is the
@@ -288,10 +307,15 @@ export function Dialog({
 }) {
   const titleId = useId();
   const ref = useCloseOnFollow();
-  // A popover focuses only an `autofocus` element. React emits the attribute in
-  // server markup but calls focus() on a client render (a no-op while hidden),
-  // so set it here too.
-  useEffect(() => ref.current?.setAttribute('autofocus', ''), [ref]);
+  // A popover focuses only an `autofocus` element, the content's own target
+  // (`dialogFocus`) or else the panel. React emits the attribute in server
+  // markup but calls focus() on a client render (a no-op while hidden), so
+  // set it here too.
+  const ownTarget = suppliesFocus(children);
+  useEffect(() => {
+    const target = ownTarget ? ref.current?.querySelector(`[${FOCUS_MARK}]`) : ref.current;
+    target?.setAttribute('autofocus', '');
+  }, [ref, ownTarget]);
   return (
     <>
       <button type="button" popoverTarget={id} className={kit.button()}>
@@ -305,7 +329,7 @@ export function Dialog({
         aria-labelledby={titleId}
         tabIndex={-1}
         // biome-ignore lint/a11y/noAutofocus: the user opened the dialog; a popover focuses only its autofocus element
-        autoFocus
+        autoFocus={!ownTarget}
         className={css.dialogPanel}>
         <div className={css.dialogBody}>
           <div className={css.dialogHead}>
