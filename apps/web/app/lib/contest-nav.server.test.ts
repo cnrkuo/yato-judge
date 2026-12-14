@@ -1,6 +1,6 @@
 import { ORPCError } from '@orpc/client';
 import { ContestPhase } from '@yato/contract';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { contestNav } from './contest-nav.server';
 
 const api = vi.hoisted(() => ({ contest: { get: vi.fn() } }));
@@ -22,12 +22,17 @@ const contest = (overrides: Record<string, unknown> = {}) => ({
 
 const navFor = (url: string) => contestNav(new Request(url));
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 beforeEach(() => {
   api.contest.get.mockReset();
 });
 
 describe('contestNav', () => {
   it('describes the contest of ?contest=, with only the problems the viewer may open', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-14T10:00:00.000Z'), toFake: ['Date'] });
     api.contest.get.mockResolvedValue(contest());
     expect(await navFor('http://judge.test/problems/12?contest=9')).toEqual({
       id: 9,
@@ -37,6 +42,7 @@ describe('contestNav', () => {
       phase: ContestPhase.RUNNING,
       startsAt: '2026-12-14T09:00:00.000Z',
       endsAt: '2026-12-14T12:00:00.000Z',
+      serverNow: '2026-12-14T10:00:00.000Z',
     });
   });
 

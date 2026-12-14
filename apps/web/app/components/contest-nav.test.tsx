@@ -18,6 +18,7 @@ const contest: ContestNavData = {
   phase: ContestPhase.RUNNING,
   startsAt: '2026-12-14T09:00:00.000Z',
   endsAt: '2026-12-14T12:00:00.000Z',
+  serverNow: '2026-12-14T10:00:00.000Z',
 };
 
 const user = { id: 1, username: 'ann lee', level: UserLevel.USER };
@@ -72,6 +73,7 @@ describe('ContestBar', () => {
       ...contest,
       startsAt: minutesFrom(now, -60),
       endsAt: new Date(now.getTime() + 40_000).toISOString(),
+      serverNow: now.toISOString(),
     };
     await renderPage(() => <ContestBar contest={live} />);
     expect(screen.getByText('ends in 1 min')).toBeTruthy();
@@ -79,6 +81,18 @@ describe('ContestBar', () => {
     expect(screen.getByText('ends in 1 min')).toBeTruthy();
     await act(() => vi.advanceTimersByTimeAsync(30_000));
     expect(screen.getByText('ended')).toBeTruthy();
+  });
+
+  it('counts from the server time when the browser clock is hours off, before and after a tick', async () => {
+    const serverNow = at('2026-12-14T10:00:00.000Z');
+    vi.useFakeTimers({ now: at('2026-12-14T18:00:00.000Z'), toFake: ['Date', 'setInterval', 'clearInterval'] });
+    const skewed = { ...contest, startsAt: minutesFrom(serverNow, -60), endsAt: minutesFrom(serverNow, 83) };
+    await renderPage(() => <ContestBar contest={{ ...skewed, serverNow: serverNow.toISOString() }} />);
+    expect(screen.getByText('ends in 1 h 23 min')).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    expect(screen.getByText('ends in 1 h 23 min')).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(30 * 60_000));
+    expect(screen.getByText('ends in 53 min')).toBeTruthy();
   });
 });
 

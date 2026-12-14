@@ -11,13 +11,21 @@ export const inContest = (contest: { id: number } | null | undefined) => (contes
 
 const CLOCK_TICK_MS = 30_000;
 
-/** The time to the contest's start or end; the server's text, then fresh every 30 s. */
+/**
+ * The time to the contest's start or end: the server's text first, then
+ * fresh every 30 s. Every tick adds the browser's offset from the server's
+ * clock, measured when the data arrived, so a wrong lab PC clock does not
+ * show.
+ */
 function Clock({ contest }: { contest: ContestNavData }) {
-  const [now, setNow] = useState(() => new Date());
+  const [now, setNow] = useState(() => new Date(contest.serverNow));
   useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), CLOCK_TICK_MS);
+    const offset = Date.parse(contest.serverNow) - Date.now();
+    const tick = () => setNow(new Date(Date.now() + offset));
+    tick();
+    const timer = setInterval(tick, CLOCK_TICK_MS);
     return () => clearInterval(timer);
-  }, []);
+  }, [contest.serverNow]);
   return (
     <span className={css.contestClock} suppressHydrationWarning>
       {contestClock(contest, now)}

@@ -13,6 +13,11 @@ export interface ContestNavData {
   /** ISO times. */
   startsAt: string;
   endsAt: string;
+  /**
+   * The server's time when the data was built (ISO). The bar counts from it,
+   * not from the browser's clock, which a lab PC may have wrong.
+   */
+  serverNow: string;
   /** Set for a viewer who may not enter the contest, who has no submissions in it to list. */
   noSubmissions?: true;
 }
@@ -28,7 +33,7 @@ interface ContestSource {
   problems: { problemId: number; tag: string; title: string; canOpen: boolean }[];
 }
 
-export function contestNavData(id: number, contest: ContestSource): ContestNavData {
+export function contestNavData(id: number, contest: ContestSource, serverNow: string): ContestNavData {
   return {
     id,
     title: contest.title,
@@ -38,6 +43,7 @@ export function contestNavData(id: number, contest: ContestSource): ContestNavDa
     phase: contest.phase,
     startsAt: contest.startAt,
     endsAt: contest.endAt,
+    serverNow,
     ...(contest.canEnter ? {} : { noSubmissions: true as const }),
   };
 }

@@ -37,7 +37,12 @@ import type { Route } from './+types/contest';
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const contest = await load(request, (o) => api.contest.get({ id: idParam(params.id) }, o));
-  return { ...contest, description: await renderMarkdown(contest.description, { sampleLabels: sampleLabels() }) };
+  return {
+    ...contest,
+    description: await renderMarkdown(contest.description, { sampleLabels: sampleLabels() }),
+    /** For the contest bar's clock, which counts from the server's time. */
+    serverNow: new Date().toISOString(),
+  };
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -167,7 +172,7 @@ export default function Contest({ loaderData: contest, actionData }: Route.Compo
   const { user } = useRoot();
   return (
     <>
-      <ContestBar contest={contestNavData(contest.id, contest)} />
+      <ContestBar contest={contestNavData(contest.id, contest, contest.serverNow)} />
       <PageHeader
         title={contest.title}
         meta={

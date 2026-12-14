@@ -34,7 +34,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     orpc.contest.get.queryOptions({ input: { id }, context }),
     orpc.contest.scoreboard.queryOptions({ input: { id }, context }),
   ]);
-  return { id, dehydrated };
+  return { id, dehydrated, serverNow: new Date().toISOString() };
 }
 
 export const meta: Route.MetaFunction = () => [{ title: m.scoreboard_title() }];
@@ -95,7 +95,7 @@ function IoiCell({ cell, contestId }: { cell: Cell; contestId: number }) {
 }
 
 export default function Scoreboard({ loaderData }: Route.ComponentProps) {
-  const { id } = loaderData;
+  const { id, serverNow } = loaderData;
   const { user } = useRoot();
   const contest = useQuery(orpc.contest.get.queryOptions({ input: { id } })).data;
   const live = contest?.phase === ContestPhase.RUNNING;
@@ -231,7 +231,7 @@ export default function Scoreboard({ loaderData }: Route.ComponentProps) {
   if (!board || !contest) return null;
   return (
     <>
-      <ContestBar contest={contestNavData(id, contest)} current="scoreboard" />
+      <ContestBar contest={contestNavData(id, contest, serverNow)} current="scoreboard" />
       <PageHeader
         title={m.scoreboard_title()}
         meta={

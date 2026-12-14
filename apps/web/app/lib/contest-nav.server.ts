@@ -16,7 +16,7 @@ export async function contestNav(request: Request): Promise<ContestNavData | nul
   try {
     const contest = await api.contest.get({ id }, await as(request));
     if (!contest.canEnter) return null;
-    return contestNavData(id, contest);
+    return contestNavData(id, contest, new Date().toISOString());
   } catch (error) {
     if (error instanceof ORPCError) return null;
     throw error;
