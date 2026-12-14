@@ -6,6 +6,16 @@ import { renderPage } from '~/testing/render';
 import AdminUser from './admin-user';
 
 describe('admin user page', () => {
+  it('Back is a link', async () => {
+    const props = {
+      loaderData: { username: 'alice', nickname: null, allowedNetworks: [] },
+    } as unknown as ComponentProps<typeof AdminUser>;
+    await renderPage(() => <AdminUser {...props} />);
+    const back = screen.getByRole('link', { name: 'Back to administration' });
+    expect(back.getAttribute('href')).toBe('/admin');
+    expect(back.getAttribute('role')).toBeNull();
+  });
+
   it('lists the allowed addresses as the form reads them back', async () => {
     const props = {
       loaderData: { username: 'alice', nickname: null, allowedNetworks: ['192.168.222.27/32', '10.0.0.0/8'] },

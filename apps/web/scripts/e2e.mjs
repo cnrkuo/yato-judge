@@ -98,6 +98,7 @@ function check(condition, message) {
 /** The header's popover triggers: the user menu (from 768px) and the phone's Menu (below it). */
 const USER_MENU = 'button[popovertarget="user-menu"]';
 const NAV_MENU = 'button[popovertarget="nav-menu"]';
+const NEW_PROBLEM = 'button[popovertarget="new-problem"]';
 const LOG_OUT = '#user-menu form[action="/logout"] button';
 
 /** Signs in as an administrator and returns the credentials, for a second session of the same account. */
@@ -139,8 +140,9 @@ async function logOut(page) {
 
 async function createProblem(page) {
   await page.goto(`${BASE_URL}/problems`);
-  await page.fill('[name=title]', 'E2E: sum of two numbers');
-  await page.click('button:has-text("Create problem")');
+  await page.click(NEW_PROBLEM);
+  await page.fill('#new-problem [name=title]', 'E2E: sum of two numbers');
+  await page.click('#new-problem button:has-text("Create problem")');
   await page.waitForURL(/\/problems\/\d+\/edit/);
   const id = Number(/problems\/(\d+)/.exec(page.url())?.[1]);
 
@@ -175,8 +177,9 @@ async function createProblem(page) {
 
 async function createInteractiveProblem(page) {
   await page.goto(`${BASE_URL}/problems`);
-  await page.fill('[name=title]', 'E2E: guess the number');
-  await page.click('button:has-text("Create problem")');
+  await page.click(NEW_PROBLEM);
+  await page.fill('#new-problem [name=title]', 'E2E: guess the number');
+  await page.click('#new-problem button:has-text("Create problem")');
   await page.waitForURL(/\/problems\/\d+\/edit/);
   const id = Number(/problems\/(\d+)/.exec(page.url())?.[1]);
 
@@ -475,6 +478,24 @@ async function checkHeaderMenus(page, browser, credentials) {
 }
 
 /**
+ * "New problem" is a native dialog: it opens and its form posts without
+ * script, then lands on the new problem's editor.
+ */
+async function checkNewProblemDialog(browser, credentials) {
+  const noScript = await browser.newContext({ javaScriptEnabled: false });
+  const other = await noScript.newPage();
+  await logIn(other, credentials);
+  await other.waitForSelector(USER_MENU);
+  await other.goto(`${BASE_URL}/problems`);
+  await other.click(NEW_PROBLEM);
+  check(await shows(other.locator('#new-problem [name=title]')), 'without script, New problem opens its dialog');
+  await other.fill('#new-problem [name=title]', 'E2E: made without script');
+  await Promise.all([other.waitForNavigation(), other.click('#new-problem button:has-text("Create problem")')]);
+  check(/\/problems\/\d+\/edit/.test(other.url()), 'without script, the dialog creates a problem');
+  await noScript.close();
+}
+
+/**
  * Controls of one size are one height: every input, select and button in a
  * listing's first toolbar shares a height, so a row of filters lines up.
  */
@@ -645,6 +666,7 @@ async function main() {
     await checkEditorTheme(page, problemId);
     // Before checkLanguages, which logs out.
     await checkHeaderMenus(page, browser, credentials);
+    await checkNewProblemDialog(browser, credentials);
     await checkLanguages(page, browser);
     await checkGuestLayout(browser);
     check(

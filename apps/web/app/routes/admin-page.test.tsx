@@ -6,6 +6,7 @@ import { UserLevel } from '@yato/contract';
 import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderPage } from '~/testing/render';
+import { css } from '~/ui';
 import Admin from './admin';
 
 const api = vi.hoisted(() => ({
@@ -85,6 +86,55 @@ beforeEach(() => {
   api.admin.listUsers.mockResolvedValue({ items: [], page: 1, pageSize: 50, total: 0 });
 });
 
+describe('admin page layout', () => {
+  it('site settings list IP restriction and rate limits as rows', async () => {
+    await open({ user: { ...me, level: UserLevel.ROOT } });
+    const card = (await screen.findByRole('heading', { name: 'Site settings' })).closest('section') as HTMLElement;
+    const rows = within(card).getAllByRole('listitem');
+    expect(rows).toHaveLength(2);
+    expect(within(rows[0] as HTMLElement).getByRole('switch')).toBeTruthy();
+    expect(within(rows[1] as HTMLElement).getByRole('button', { name: 'Clear all rate limits' })).toBeTruthy();
+  });
+
+  it('the page header has no actions', async () => {
+    await open({ user: { ...me, level: UserLevel.ROOT } });
+    const header = (await screen.findByRole('heading', { level: 1 })).closest('header') as HTMLElement;
+    expect(within(header).queryAllByRole('button')).toEqual([]);
+    expect(within(header).queryByRole('switch')).toBeNull();
+    expect(header.textContent).toContain('Site settings, users and judge machines');
+  });
+
+  it('every user row has an Edit button in its action column', async () => {
+    api.admin.listUsers.mockResolvedValue({
+      items: [account(1, UserLevel.ADMIN), account(2, UserLevel.USER)],
+      page: 1,
+      pageSize: 50,
+      total: 2,
+    });
+    await open();
+    for (const name of ['user1', 'user2']) {
+      await screen.findByText(`${name}@example.com`);
+      const button = screen.getByRole('button', { name: `Edit ${name}` });
+      expect(button.getAttribute('href')).toBe(`/admin/users/${name}`);
+      expect(button.className).toBe(css.button({ variant: 'secondary', size: 'sm' }));
+    }
+  });
+
+  it('Import is the only primary button', async () => {
+    api.admin.listJudges.mockResolvedValue([judge()]);
+    api.admin.listUsers.mockResolvedValue({ items: [account(2, UserLevel.USER)], page: 1, pageSize: 50, total: 1 });
+    await open({ user: { ...me, level: UserLevel.ROOT } });
+    await screen.findByText('judge-01');
+    await screen.findByText('user2@example.com');
+    const primary = [css.button(), css.button({ size: 'sm' })];
+    const found = screen
+      .getAllByRole('button')
+      .filter((button) => primary.includes(button.className))
+      .map((button) => button.textContent?.trim());
+    expect(found).toEqual(['Import']);
+  });
+});
+
 describe('admin page, IP restriction', () => {
   it('shows whether the restriction is on', async () => {
     api.admin.siteSettings.mockResolvedValue({ ipRestriction: true });
@@ -115,7 +165,7 @@ describe('admin page, user import', () => {
 
   it('lists the lines a refused import must fix', async () => {
     await open({ actionData: refused });
-    expect(screen.getByRole('listitem').textContent).toBe('Line 2: the e-mail address is not valid');
+    expect(screen.getByText('Line 2: the e-mail address is not valid').tagName).toBe('LI');
   });
 
   it('keeps the lines of a refused import to fix', async () => {
@@ -224,7 +274,7 @@ describe('admin page, users', () => {
     );
     await open();
     await screen.findByText('user4@example.com');
-    const editable = screen.getAllByRole('link', { name: /^Edit / }).map((link) => link.getAttribute('aria-label'));
+    const editable = screen.getAllByRole('button', { name: /^Edit / }).map((link) => link.getAttribute('aria-label'));
     expect(editable).toEqual(['Edit user1', 'Edit user2']);
   });
 

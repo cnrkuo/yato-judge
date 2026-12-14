@@ -1,8 +1,8 @@
 import { parseNetwork } from '@yato/contract';
-import { Form, redirect } from 'react-router';
+import { Form, Link, redirect } from 'react-router';
 import { api, load, submit } from '~/lib/api.server';
 import { m } from '~/paraglide/messages';
-import { Button, ButtonLink, Card, Field, Measure, Notice, PageHeader, Stack } from '~/ui';
+import { Button, Card, Field, FormFooter, Measure, Notice, PageHeader, SettingRow, SettingsList, Stack } from '~/ui';
 import type { Route } from './+types/admin-user';
 
 export async function loader({ request, params }: Route.LoaderArgs) {
@@ -75,7 +75,7 @@ export default function AdminUser({ loaderData: user, actionData }: Route.Compon
     <Measure size="page">
       <PageHeader
         title={m.admin_edit_user({ username: user.username })}
-        actions={<ButtonLink to="/admin">{m.admin_back()}</ButtonLink>}
+        actions={<Link to="/admin">{m.admin_back()}</Link>}
       />
       <Stack gap="lg">
         <Card>
@@ -107,23 +107,26 @@ export default function AdminUser({ loaderData: user, actionData }: Route.Compon
               <Field label={m.admin_new_password()} hint={m.admin_new_password_hint()}>
                 <input name="newPassword" type="password" autoComplete="new-password" minLength={6} />
               </Field>
-              <div>
+              <FormFooter>
                 <Button>{m.admin_save_changes()}</Button>
-              </div>
+              </FormFooter>
             </Stack>
           </Form>
         </Card>
-        <Card>
-          <Form method="post">
-            <input type="hidden" name="intent" value="limits" />
-            <Stack>
-              <Notice result={cleared} />
-              <p>{m.admin_clear_limits_body()}</p>
-              <div>
-                <Button variant="secondary">{m.admin_clear_limits()}</Button>
-              </div>
-            </Stack>
-          </Form>
+        <Notice result={cleared} />
+        <Card flush title={m.admin_rate_limits()}>
+          <SettingsList>
+            <SettingRow
+              title={m.admin_clear_limits()}
+              description={m.admin_clear_limits_body()}
+              control={
+                <Form method="post">
+                  <input type="hidden" name="intent" value="limits" />
+                  <Button variant="secondary">{m.admin_clear_limits()}</Button>
+                </Form>
+              }
+            />
+          </SettingsList>
         </Card>
       </Stack>
     </Measure>

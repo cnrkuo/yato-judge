@@ -16,6 +16,7 @@ import {
   Control,
   css,
   Empty,
+  FormFooter,
   Muted,
   Notice,
   PageHeader,
@@ -24,6 +25,7 @@ import {
   VerdictBadge,
 } from '~/ui';
 import { type Column, DataTable, Pager } from '~/ui/data-table';
+import { Dialog } from '~/ui/overlays';
 import type { Route } from './+types/problems';
 
 /**
@@ -145,35 +147,37 @@ export default function Problems({ actionData }: Route.ComponentProps) {
 
   return (
     <>
-      <PageHeader title={m.problems_title()} meta={list && m.problems_count({ count: formatNumber(list.total) })} />
+      <PageHeader
+        title={m.problems_title()}
+        meta={list && m.problems_count({ count: formatNumber(list.total) })}
+        actions={
+          isAdmin && (
+            <>
+              <ButtonLink to="/problems/import">{m.problems_import_package()}</ButtonLink>
+              <Dialog id="new-problem" trigger={m.problems_new()} title={m.problems_new()}>
+                <Form method="post">
+                  <Stack gap="sm">
+                    <Control>
+                      <input
+                        name="title"
+                        placeholder={m.problems_new_placeholder()}
+                        aria-label={m.problems_new_label()}
+                        maxLength={200}
+                        required
+                      />
+                    </Control>
+                    <FormFooter>
+                      <Button>{m.problems_create()}</Button>
+                    </FormFooter>
+                  </Stack>
+                </Form>
+              </Dialog>
+            </>
+          )
+        }
+      />
       <Stack>
-        {isAdmin && (
-          <Card>
-            <Form method="post">
-              <Stack gap="sm">
-                <Notice result={actionData} />
-                <Cluster>
-                  <Control>
-                    <input
-                      className={css.grow}
-                      name="title"
-                      placeholder={m.problems_new_placeholder()}
-                      aria-label={m.problems_new_label()}
-                      maxLength={200}
-                      required
-                    />
-                  </Control>
-                  <Button>{m.problems_create()}</Button>
-                </Cluster>
-              </Stack>
-            </Form>
-            <div>
-              <ButtonLink variant="secondary" to="/problems/import">
-                {m.problems_import_package()}
-              </ButtonLink>
-            </div>
-          </Card>
-        )}
+        <Notice result={actionData} />
 
         <Card flush>
           <DataTable

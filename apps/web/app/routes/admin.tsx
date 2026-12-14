@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { UserLevel } from '@yato/contract';
 import { useMemo } from 'react';
-import { Form, Link, useNavigation, useSearchParams, useSubmit } from 'react-router';
+import { Form, useNavigation, useSearchParams, useSubmit } from 'react-router';
 import { api, prefetch, submit } from '~/lib/api.server';
 import { checkImport, parseImport } from '~/lib/import-users';
 import { orpc } from '~/lib/orpc';
@@ -12,6 +12,7 @@ import { m } from '~/paraglide/messages';
 import {
   Badge,
   Button,
+  ButtonLink,
   Callout,
   Card,
   CardBody,
@@ -23,6 +24,8 @@ import {
   Muted,
   Notice,
   PageHeader,
+  SettingRow,
+  SettingsList,
   Stack,
   Switch,
   Time,
@@ -160,7 +163,12 @@ function IpRestriction() {
     <Form method="post">
       <input type="hidden" name="intent" value="restriction" />
       <input type="hidden" name="ipRestriction" value={on ? 'off' : 'on'} />
-      <Switch label={m.admin_ip_restriction()} checked={on} onChange={(event) => submit(event.currentTarget.form)} />
+      <Switch
+        label={on ? m.admin_switch_on() : m.admin_switch_off()}
+        aria-label={m.admin_ip_restriction()}
+        checked={on}
+        onChange={(event) => submit(event.currentTarget.form)}
+      />
       <noscript>
         <Button variant="secondary" size="sm">
           {on ? m.admin_turn_off() : m.admin_turn_on()}
@@ -172,16 +180,38 @@ function IpRestriction() {
 
 /** Clears every rate-limit count, for the site owner only: a classroom locked out behind one address. */
 function RateLimitsReset() {
-  const { user: me } = useRoot();
   const pending = useNavigation().formData?.get('intent') === 'limits';
-  if ((me?.level ?? 0) < UserLevel.ROOT) return null;
   return (
     <Form method="post">
       <input type="hidden" name="intent" value="limits" />
-      <Button variant="secondary" size="sm" disabled={pending}>
+      <Button variant="secondary" disabled={pending}>
         {m.admin_clear_all_limits()}
       </Button>
     </Form>
+  );
+}
+
+/** The site-wide switches, one row each. */
+function SiteSettings() {
+  const { user: me } = useRoot();
+  const owner = (me?.level ?? 0) >= UserLevel.ROOT;
+  return (
+    <Card flush title={m.admin_site_settings_card()}>
+      <SettingsList>
+        <SettingRow
+          title={m.admin_ip_restriction()}
+          description={m.admin_ip_restriction_hint()}
+          control={<IpRestriction />}
+        />
+        {owner && (
+          <SettingRow
+            title={m.admin_rate_limits()}
+            description={m.admin_rate_limits_hint()}
+            control={<RateLimitsReset />}
+          />
+        )}
+      </SettingsList>
+    </Card>
   );
 }
 
@@ -328,7 +358,7 @@ function Judges({ actionData }: { actionData: ActionData }) {
                   required
                 />
               </Field>
-              <Button>{m.admin_register_judge()}</Button>
+              <Button variant="secondary">{m.admin_register_judge()}</Button>
             </Cluster>
           </Form>
         </Stack>
@@ -423,11 +453,12 @@ function Users() {
         kind: 'text',
         cell: (u) =>
           u.id === me?.id || u.level < myLevel ? (
-            <Link
+            <ButtonLink
+              size="sm"
               to={`/admin/users/${encodeURIComponent(u.username)}`}
               aria-label={m.admin_edit_user({ username: u.username })}>
               {m.admin_edit()}
-            </Link>
+            </ButtonLink>
           ) : null,
       },
     ],
@@ -475,22 +506,14 @@ function Users() {
 export default function Admin({ actionData }: Route.ComponentProps) {
   return (
     <>
-      <PageHeader
-        title={m.admin_title()}
-        meta={m.admin_meta()}
-        actions={
-          <>
-            <RateLimitsReset />
-            <IpRestriction />
-          </>
-        }
-      />
+      <PageHeader title={m.admin_title()} meta={m.admin_meta()} />
       <Stack gap="lg">
         {actionData?.intent === 'restriction' && !actionData.ok && <Notice result={actionData} />}
         {actionData?.intent === 'limits' && <Notice result={actionData} />}
-        <ImportUsers actionData={actionData} />
+        <SiteSettings />
         <Judges actionData={actionData} />
         <Users />
+        <ImportUsers actionData={actionData} />
       </Stack>
     </>
   );
