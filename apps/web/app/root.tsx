@@ -87,9 +87,6 @@ export function Layout({ children }: { children: ReactNode }) {
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
-        <meta name="renderer" content="webkit" />
-        <meta name="force-rendering" content="webkit" />
-        <meta name="google" content="notranslate" />
         <meta name="color-scheme" content="light dark" />
         {theme === 'auto' && root?.nonce && (
           <script nonce={root.nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: AUTO_THEME_SCRIPT }} />
