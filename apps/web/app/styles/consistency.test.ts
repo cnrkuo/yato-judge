@@ -45,9 +45,10 @@ describe('interface consistency', () => {
     expect(pages.length).toBeGreaterThan(20);
   });
 
-  it('styles with UnoCSS plus exactly one stylesheet of our own', () => {
+  it('styles with UnoCSS plus exactly one stylesheet of our own, after a reset', () => {
     expect(files(appDir, (name) => name.endsWith('.css') || name.endsWith('.css.ts')).map(rel)).toEqual([
       'styles/app.css',
+      'styles/reset.css',
     ]);
     const manifest = JSON.parse(read(join(appDir, '..', 'package.json'))) as {
       dependencies: Record<string, string>;
@@ -61,6 +62,8 @@ describe('interface consistency', () => {
     const uno = root.search(/import ['"]virtual:uno\.css['"]/);
     expect(uno).toBeGreaterThanOrEqual(0);
     expect(uno).toBeLessThan(root.search(/import ['"]\.\/styles\/app\.css['"]/));
+    // The reset comes before every other stylesheet, so any of them can override it.
+    expect(root.search(/import ['"]\.\/styles\/reset\.css['"]/)).toBe(root.search(/import ['"][^'"]+\.css['"]/));
     expect(root).not.toMatch(/(?:from|import) ['"]bootstrap[/'"]/);
   });
 
