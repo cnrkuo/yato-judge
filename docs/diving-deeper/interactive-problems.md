@@ -111,7 +111,7 @@ int main() {
 
 ## Limits
 
-**The submission** keeps the problem's time limit, memory limit and output limit. Its wall limit is the time limit doubled plus one second.
+**The submission** keeps the problem's time limit and memory limit; its output limit does not apply, because its output goes through a pipe to the interactor rather than to a file. Its wall limit is the time limit doubled plus one second.
 
 **The interactor** runs with `checker_time_ms` of CPU and `checker_memory_kb`, and with a wall limit one second past the submission's. Its output is capped like a checker's, and it may use the build syscall policy but never leave its jail.
 

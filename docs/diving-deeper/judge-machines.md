@@ -2,7 +2,7 @@
 
 ## Intent
 
-How judging capacity works on one machine and across a fleet: registering a judge, its config file, the language toolchains it probes, the long-poll protocol, and the cgroup and log details an operator meets first. Teachers running the bundled judge and operators adding machines both need this.
+How judging capacity works on one machine and across a fleet: registering a judge, its config file, the toolchains it probes and the features it announces, the long-poll protocol, and the cgroup and log details an operator meets first. Teachers running the bundled judge and operators adding machines both need this.
 
 ## Design decisions
 
@@ -10,9 +10,9 @@ How judging capacity works on one machine and across a fleet: registering a judg
 
 **Tokens are shown exactly once.** `admin.createJudge` answers with the machine and its plaintext token, and the API stores only the hash. The admin page shows the token a single time, so losing it means deleting the machine and creating a new one. The bundled judge takes its token from the environment instead.
 
-**Judges announce the languages they can run.** Each fetch carries the languages whose toolchain works, and the API stores them on the machine's row. A machine without, say, libc++, is never handed Clang submissions to fail as compile errors, and the admin page shows what each machine can run.
+**Judges announce the languages they can run.** Each fetch carries the languages whose toolchain works, and the API stores them on the machine's row. A machine without, say, libc++, is never handed Clang submissions to fail as compile errors, and the admin page shows what each machine can run. Languages are only half of what a machine announces: the same fetch carries the features it can run.
 
-**A judge also announces features, and interactive problems need one.** Every fetch carries `features: ["interactive"]` from a current daemon. The API hands an interactive submission only to a judge that announced it; an older judge, which ignores the task's `interactive` field and would run the interactor as a checker, gets the submission back in the queue for a newer machine, just as it does for a language it lacks. A mixed fleet therefore upgrades safely, and the [interactive problems](interactive-problems.md) topic describes what a judge does with one.
+**A judge also announces features, and interactive problems need one.** Every fetch carries `features: ["interactive"]` from a current daemon. The API hands an interactive submission only to a judge that announced it; an older judge, which ignores the task's `interactive` field and would run the interactor as a checker, gets the submission back in the queue for a newer machine, just as it does for a language it lacks. The list belongs to the daemon rather than to the config file, so there is nothing to switch on: a machine either runs a build that announces the feature or it does not, and until one that does polls, an interactive submission keeps waiting. A mixed fleet therefore upgrades safely, and the [interactive problems](interactive-problems.md) topic describes what a judge does with one.
 
 **Toolchain probes run at startup.** Before accepting work, the daemon compiles and runs a hello-world sample per language inside the sandbox. The C++ sample pulls in `<iostream>` and `<vector>`, which catches a missing libc++ that a bare "hello world" would miss. A language whose probe fails is dropped from the announcement with its reason logged.
 
@@ -50,7 +50,7 @@ How judging capacity works on one machine and across a fleet: registering a judg
 
 **`worker.Work`** is the loop: fetch, judge with the runner, report, repeat until stopped. An error is logged and retried after three seconds, and a fetch cut short by a stop signal counts as stopping rather than failing.
 
-**`api.Client`** implements the four procedures as JSON POSTs with the bearer token. Its timeouts are tuned so a long poll's silence is never mistaken for a failure, and a response read that stalls on a slow disk does not count as the API going quiet.
+**`api.Client`** implements the four procedures as JSON POSTs with the bearer token. A fetch's body names the languages the machine can run and the features it has, which is what the API dispatches on. Its timeouts are tuned so a long poll's silence is never mistaken for a failure, and a response read that stalls on a slow disk does not count as the API going quiet.
 
 ### Tuning a machine
 

@@ -22,6 +22,8 @@ Everything a problem setter does before students see a problem: the statement, t
 
 **A PDF can replace the Markdown statement.** The file is one of the problem's attachments, so it keeps the attachment route, the 32 MB limit and the statement's visibility. When it is set, the page shows its pages instead of the Markdown, which stays stored; clearing the setting or deleting the file brings the Markdown back.
 
+**An interactive problem's checker is an interactor.** The `interactive` flag says the checker field holds a program that talks to the submission through its standard streams, and the testcase's expected output is unused. Saving the flag with an empty checker field is refused, and a submission is handed only to a judge machine that announced the `interactive` feature, so an older judge never runs an interactor as a checker. `docs/diving-deeper/interactive-problems.md` covers writing one.
+
 **Only known-safe types display attachments inline.** The web route shows png, jpg, gif, webp, pdf and txt inline and downloads everything else, so an upload can never run a script on the site's origin. Attachments follow the statement's visibility and hold at 32 MB each.
 
 **A package moves a whole problem in and out.** The `yato/1` zip holds `problem.yaml`, the statement, the checker, the attachments and the testcases; `docs/reference/problem-package.md` documents every key. An import validates the whole package before its first write, then replaces the problem's settings, statement, checker, testcases and attachments. That differs from the editor's testdata upload, which merges by name: a package import is the "start over from this file" operation, and re-importing the same package is idempotent.
@@ -34,9 +36,9 @@ Everything a problem setter does before students see a problem: the statement, t
 
 **`problem.create`** makes an empty problem from a title and assigns it to the calling administrator. It starts hidden for both statement and code, and closed for submissions, so nothing shows students until the setter opens it.
 
-**`problem.update`** saves the statement, limits, access and scoring fields, each checked by the same schema the editor uses. A `statementPdf` must name one of the problem's own `.pdf` attachments; null returns to the Markdown statement. Switching to subtask scoring with no subtasks defined refuses the update. The checker's source goes back only to editors, since contestants could read the expected answers' logic out of it.
+**`problem.update`** saves the statement, limits, access and scoring fields, each checked by the same schema the editor uses. A `statementPdf` must name one of the problem's own `.pdf` attachments; null returns to the Markdown statement. Switching to subtask scoring with no subtasks defined refuses the update, and so does turning on `interactive` while the checker field is empty. The checker's source goes back only to editors, since contestants could read the expected answers' logic out of it.
 
-**`problem.get`** serves one problem to whoever may read it, with per-viewer fields: `canEdit`, `canSubmit`, the languages this viewer may submit in, which a running contest can restrict, and tags for administrators alone.
+**`problem.get`** serves one problem to whoever may read it, with per-viewer fields: `canEdit`, `canSubmit`, the languages this viewer may submit in, which a running contest can restrict, and tags for administrators alone. Alongside them it reports `statementPdf`, `hasChecker` and `interactive`.
 
 **The Markdown pipeline** at `apps/web/app/lib/markdown.server.ts` renders statements server-side. Remark parses GFM, remark-math and Temml turn `$...$` into MathML under hard limits that keep hostile TeX from burning CPU, rehype-sanitize strips raw HTML down to a whitelist, the asset-base rewriter points relative images and links at the problem's attachments, and rehype-highlight adds syntax highlighting.
 
@@ -70,7 +72,7 @@ Everything a problem setter does before students see a problem: the statement, t
 
 **`problem.exportPackage`** returns the problem as `problem-<id>.zip` for editors. `writeProblemPackage` writes `problem.yaml` with every key in a fixed order and the files with fixed timestamps, so the same problem gives the same bytes; a web download is `GET /problems/<id>/package.zip`.
 
-**`problem.importPackage`** reads and validates the package first (`readProblemPackage`), then writes in an order that repairs itself: settings and statement, checker, attachments, testcases, and the PDF statement last so its attachment already exists. Without a `problemId`, administrators create a new problem first; a failure after creation names the problem and tells them to import into it again, which replaces everything and finishes the job.
+**`problem.importPackage`** reads and validates the package first (`readProblemPackage`), then writes in an order that repairs itself: settings and statement, checker, attachments, testcases, and the PDF statement last so its attachment already exists. Without a `problemId`, administrators create a new problem first; a failure after creation names the problem and tells them to import into it again, which replaces everything and finishes the job. The web's import page at `/problems/import` posts a zip with no `problemId` and opens the editor of the problem it created.
 
 **Subtasks travel by name and pattern**, not by ordinal: `{ name, points, testcases: ["small-*", "sample"] }`. A subtask that matches no testcase travels too: the editor keeps and marks it, since testdata may come later, and the importer keeps it, so export and import always agree. It earns nothing until a testcase matches.
 
