@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
@@ -71,5 +71,26 @@ describe('main', () => {
       apiKey: 'secret',
     });
     expect(readFileSync(join(cwd, 'report.md'), 'utf8')).toBe('Synced a..b.\n');
+  });
+
+  it('runs from the repository root when started in a subdirectory', async () => {
+    const root = makeRepo();
+    const sub = join(root, 'packages', 'docs-sync');
+    mkdirSync(sub, { recursive: true });
+    let seen = '';
+    const fakeRun = (async (options: Parameters<typeof run>[0]) => {
+      seen = options.cwd;
+      return { changedFiles: [], report: 'r\n' };
+    }) as typeof run;
+    const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+    try {
+      await main({ OPENROUTER_API_KEY: 'secret' }, [], sub, { run: fakeRun });
+    } finally {
+      spy.mockRestore();
+    }
+
+    expect(seen).toBe(realpathSync(root));
+    expect(existsSync(join(root, 'docs-sync-report.md'))).toBe(true);
   });
 });

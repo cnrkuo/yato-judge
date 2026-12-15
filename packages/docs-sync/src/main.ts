@@ -24,17 +24,18 @@ export async function main(
     .filter(Boolean);
   const dryRun = argv.includes('--dry-run');
 
-  const { stdout } = await exec('git', ['rev-parse', 'HEAD'], { cwd, encoding: 'utf8' });
-  const to = stdout.trim();
+  // pnpm --filter starts scripts in the package directory, so find the repository root from wherever we are.
+  const { stdout } = await exec('git', ['rev-parse', '--show-toplevel', 'HEAD'], { cwd, encoding: 'utf8' });
+  const [root = cwd, to = ''] = stdout.trim().split('\n');
   const today = new Date().toISOString().slice(0, 10);
   const ask: Ask = (request) => (deps.complete ?? complete)({ model, fallbacks, apiKey }, request);
 
-  const result = await (deps.run ?? run)({ cwd, to, today, ask, dryRun });
+  const result = await (deps.run ?? run)({ cwd: root, to, today, ask, dryRun });
 
   if (dryRun) {
     console.log(result.report);
   } else {
-    await writeFile(resolve(cwd, env.DOCS_SYNC_REPORT ?? 'docs-sync-report.md'), result.report);
+    await writeFile(resolve(root, env.DOCS_SYNC_REPORT ?? 'docs-sync-report.md'), result.report);
   }
   console.log(result.changedFiles.join('\n'));
 }
