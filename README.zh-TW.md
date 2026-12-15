@@ -13,9 +13,14 @@
 
 示範網站是 <https://yato.cnrkuo.cc>，跑在一台美國洛杉磯的 Ubuntu 24.04 4C4G VPS 上。以下是截圖預覽：
 
-![首頁](https://upload.cc/i1/2026/12/10/CBI9GP.png)
-![題目頁面](https://upload.cc/i1/2026/12/10/dvMxYu.png)
-![提交頁面](https://upload.cc/i1/2026/12/10/QXALhs.png)
+![題目頁面（題敘，深色）](https://upload.cc/i1/2026/12/15/1uSOHI.png)
+![題目頁面（程式碼編輯器，深色）](https://upload.cc/i1/2026/12/15/3VicH9.png)
+![提交結果頁面（深色）](https://upload.cc/i1/2026/12/15/cjvEkS.png)
+![提交紀錄頁面（深色）](https://upload.cc/i1/2026/12/15/BEs8S6.png)
+![題目頁面（題敘，淺色）](https://upload.cc/i1/2026/12/15/j87MSF.png)
+![題目頁面（程式碼編輯器，淺色）](https://upload.cc/i1/2026/12/15/b0u7fB.png)
+![提交結果頁面（淺色）](https://upload.cc/i1/2026/12/15/9yfnBq.png)
+![提交紀錄頁面（淺色）](https://upload.cc/i1/2026/12/15/WcFvGi.png)
 
 ## 部署
 
