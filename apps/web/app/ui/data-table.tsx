@@ -43,7 +43,7 @@ export interface Column<T> {
   /** Numbers are right-aligned. */
   align?: 'left' | 'right' | 'center';
   /**
-   * The body cells' face: `numeric` is mono, `id` faint mono. Defaults to
+   * How the body cells set figures: `numeric` and `id` in digits of one width. Defaults to
    * `numeric` for a right-aligned column, otherwise `text`; a right-aligned
    * column of badges, buttons or links must say `text`.
    */
@@ -56,7 +56,7 @@ export interface Column<T> {
   hidden?: boolean;
   /** Keep out of the column menu (identifying columns). */
   fixed?: boolean;
-  /** Styles a chip that fills the cell (a scoreboard tint). */
+  /** Styles a box around the cell's content (a scoreboard tile, whose tint fills the cell). */
   cellClass?: (row: T) => string | undefined;
 }
 

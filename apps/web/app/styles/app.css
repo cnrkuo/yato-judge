@@ -13,57 +13,59 @@
     "JetBrains Mono", ui-monospace, "IBM Plex Mono", "SFMono-Regular", "SF Mono", "Menlo", "Cascadia Mono", "Consolas", "Ubuntu Mono", "Roboto Mono",
     "DejaVu Sans Mono", "Liberation Mono", "Sarasa Mono TC", "Sarasa Fixed TC", monospace;
 
-  --oj-radius-panel: 8px;
-  --oj-radius-control: 6px;
-  --oj-radius-cell: 4px;
-  --oj-radius-grid: 3px;
+  --oj-radius-panel: 2px;
+  --oj-radius-control: 2px;
+  --oj-radius-cell: 2px;
+  --oj-radius-grid: 2px;
 }
 
 /*
- * Neutral greys for cheap TN/VA lab monitors: no pure white or black, cards
- * raised from the page, and opaque surfaces so the contrast tests measure
- * exactly what is drawn. Tinted tone backgrounds and borders are the tone at
- * about 12% and 45% over the panel.
+ * GitHub's dark theme (Primer). Its translucent tints are flattened onto the
+ * page, so the contrast tests measure exactly what is drawn. Ink is the blue
+ * of what acts. The verdicts are our own: one brightness across nine hues.
  */
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --oj-page: #121212;
-  --oj-panel: #1b1b1b;
-  --oj-head: #282828;
-  --oj-hover: #2a2a2a;
-  --oj-raised: #222222;
-  --oj-own: #2f2f2f;
-  --oj-line: #363636;
-  --oj-control: #7a7a7a;
+  --oj-page: #0d1117;
+  --oj-panel: #0d1117;
+  --oj-head: #151b23;
+  --oj-hover: #212830;
+  --oj-raised: #151b23;
+  --oj-own: #13233a;
+  --oj-line: #3d444d;
+  --oj-rule: #3d444d;
+  --oj-control: #656c76;
 
-  --oj-strong: #ececec;
-  --oj-body: #dcdcdc;
-  --oj-muted: #a8a8a8;
-  --oj-faint: #969696;
-  --oj-link: #7cb7ff;
-  --oj-link-hover: #a8d0ff;
+  --oj-strong: #f0f6fc;
+  --oj-body: #d1d7e0;
+  --oj-muted: #9198a1;
+  --oj-faint: #9198a1;
+  --oj-link: #4493f8;
+  --oj-link-hover: #79c0ff;
 
-  --oj-code-bg: #141414;
-  --oj-ink: #dcdcdc;
-  --oj-on-ink: #121212;
-  --oj-ring: #9a9a9a;
-  --oj-bar: rgba(27, 27, 27, 0.92);
-  --oj-shadow: rgba(0, 0, 0, 0.5);
-  --oj-backdrop: rgba(0, 0, 0, 0.6);
+  --oj-code-bg: #151b23;
+  --oj-code: #db61a2;
+  --oj-ink: #1f6feb;
+  --oj-ink-hover: #1158c7;
+  --oj-on-ink: #ffffff;
+  --oj-ring: #1f6feb;
+  --oj-bar: #151b23;
+  --oj-shadow: rgba(1, 4, 9, 0.6);
+  --oj-backdrop: rgba(1, 4, 9, 0.6);
 
-  --oj-success: #6ee7b7;
-  --oj-success-bg: #25332e;
-  --oj-success-line: #407761;
-  --oj-danger: #fda4af;
-  --oj-danger-bg: #362b2d;
-  --oj-danger-line: #81595e;
-  --oj-warning: #fcd34d;
-  --oj-warning-bg: #363121;
-  --oj-warning-line: #806e32;
-  --oj-info: #7dd3fc;
-  --oj-info-bg: #273136;
-  --oj-info-line: #476e80;
+  --oj-success: #3fb950;
+  --oj-success-bg: #12261e;
+  --oj-success-line: #1a4a29;
+  --oj-danger: #f85149;
+  --oj-danger-bg: #24171c;
+  --oj-danger-line: #6b2b2b;
+  --oj-warning: #d29922;
+  --oj-warning-bg: #272215;
+  --oj-warning-line: #533d11;
+  --oj-info: #4493f8;
+  --oj-info-bg: #111d2e;
+  --oj-info-line: #1e4273;
 
   --oj-verdict-accepted: #31d78c; /* emerald: AC */
   /* #9ac871 Partially Correct (reserved for a future verdict) */
@@ -76,57 +78,57 @@
   --oj-verdict-restricted: #ff88d6; /* pink: RF */
   --oj-verdict-neutral: #b7b7b7; /* grey: waiting, judging, JE, SE */
 
-  --shiki-token-comment: #a3acb6;
-  --shiki-token-keyword: #d2a8ff;
-  --shiki-token-string: #7ee787;
-  --shiki-token-string-expression: #7ee787;
-  --shiki-token-constant: #f2cc60;
-  --shiki-token-function: #79c0ff;
+  --shiki-token-comment: #9198a1;
+  --shiki-token-keyword: #ff7b72;
+  --shiki-token-string: #a5d6ff;
+  --shiki-token-string-expression: #a5d6ff;
+  --shiki-token-constant: #79c0ff;
+  --shiki-token-function: #d2a8ff;
 }
 
-/*
- * The light palette: the same names as the dark block, with values dark
- * enough for the same contrast thresholds on the lighter surfaces.
- */
+/* GitHub's light theme, in the same names and held to the same contrast thresholds. */
 :root[data-theme="light"] {
   color-scheme: light;
 
-  --oj-page: #f0f0f0;
-  --oj-panel: #f9f9f9;
-  --oj-head: #e8e8e8;
-  --oj-hover: #e9e9e9;
-  --oj-raised: #f9f9f9;
-  --oj-own: #e2e2e2;
-  --oj-line: #d4d4d4;
-  --oj-control: #808080;
+  --oj-page: #ffffff;
+  --oj-panel: #ffffff;
+  --oj-head: #f6f8fa;
+  --oj-hover: #eff2f5;
+  --oj-raised: #ffffff;
+  --oj-own: #ddf4ff;
+  --oj-line: #d1d9e0;
+  --oj-rule: #d1d9e0;
+  --oj-control: #818b98;
 
-  --oj-strong: #161616;
-  --oj-body: #242424;
-  --oj-muted: #545454;
-  --oj-faint: #636363;
-  --oj-link: #1a56b8;
-  --oj-link-hover: #12408e;
+  --oj-strong: #1f2328;
+  --oj-body: #1f2328;
+  --oj-muted: #59636e;
+  --oj-faint: #59636e;
+  --oj-link: #0969da;
+  --oj-link-hover: #0550ae;
 
-  --oj-code-bg: #ededed;
-  --oj-ink: #242424;
-  --oj-on-ink: #f9f9f9;
-  --oj-ring: #707070;
-  --oj-bar: rgba(249, 249, 249, 0.92);
-  --oj-shadow: rgba(24, 24, 27, 0.12);
-  --oj-backdrop: rgba(0, 0, 0, 0.6);
+  --oj-code-bg: #f6f8fa;
+  --oj-code: #bf3989;
+  --oj-ink: #0969da;
+  --oj-ink-hover: #0550ae;
+  --oj-on-ink: #ffffff;
+  --oj-ring: #0969da;
+  --oj-bar: #f6f8fa;
+  --oj-shadow: rgba(37, 41, 46, 0.16);
+  --oj-backdrop: rgba(37, 41, 46, 0.5);
 
-  --oj-success: #047353;
-  --oj-success-bg: #dce9e5;
-  --oj-success-line: #8bbdae;
-  --oj-danger: #be123c;
-  --oj-danger-bg: #f2dde2;
-  --oj-danger-line: #de91a4;
-  --oj-warning: #a34b08;
-  --oj-warning-bg: #efe4dc;
-  --oj-warning-line: #d2ab8d;
-  --oj-info: #0369a1;
-  --oj-info-bg: #dbe8ee;
-  --oj-info-line: #8ab8d1;
+  --oj-success: #1a7f37;
+  --oj-success-bg: #dafbe1;
+  --oj-success-line: #b7e7c4;
+  --oj-danger: #d1242f;
+  --oj-danger-bg: #ffebe9;
+  --oj-danger-line: #ffcdcd;
+  --oj-warning: #9a6700;
+  --oj-warning-bg: #fff8c5;
+  --oj-warning-line: #eedcab;
+  --oj-info: #0969da;
+  --oj-info-bg: #ddf4ff;
+  --oj-info-line: #bbdfff;
 
   --oj-verdict-accepted: #1d7328; /* emerald: AC */
   /* #4a7c17 Partially Correct (reserved for a future verdict) */
@@ -139,12 +141,12 @@
   --oj-verdict-restricted: #824391; /* pink: RF */
   --oj-verdict-neutral: #616161; /* grey: waiting, judging, JE, SE */
 
-  --shiki-token-comment: #57606a;
+  --shiki-token-comment: #59636e;
   --shiki-token-keyword: #cf222e;
   --shiki-token-string: #0a3069;
   --shiki-token-string-expression: #0a3069;
-  --shiki-token-constant: #953800;
-  --shiki-token-function: #7a48d6;
+  --shiki-token-constant: #0550ae;
+  --shiki-token-function: #6639ba;
 }
 
 /*
@@ -278,7 +280,7 @@ pre {
   font-family: var(--oj-font-mono);
 }
 code {
-  background-color: var(--oj-code-bg);
+  color: var(--oj-code);
   font-size: 0.875em;
   overflow-wrap: break-word;
 }
@@ -288,7 +290,7 @@ pre {
   font-size: 0.875em;
 }
 pre code {
-  background: transparent;
+  color: inherit;
   font-size: inherit;
 }
 
@@ -315,6 +317,9 @@ button:not(:disabled),
 :focus-visible {
   outline: 2px solid var(--oj-ring);
   outline-offset: 1px;
+}
+:is(input, select, textarea):focus {
+  border-color: var(--oj-ring);
 }
 /* A label drawn as a link or button for a hidden file input (ui/code.tsx): the ring shows on the label. */
 .oj-file-button:has(:focus-visible) {
@@ -473,20 +478,13 @@ a.oj-problem-cell:hover {
   object-fit: cover;
 }
 
-/*
- * Native selects and the Base UI select trigger. The chevron is two
- * gradients rather than an image, so it takes the palette's grey.
- */
+/* Native selects and the Base UI select trigger, with Bootstrap's chevron in a grey that suits both palettes. */
 .oj-select {
   appearance: none;
   padding-right: 2.25rem;
-  background-image:
-    linear-gradient(45deg, transparent 50%, var(--oj-muted) 50%),
-    linear-gradient(135deg, var(--oj-muted) 50%, transparent 50%);
-  background-position:
-    calc(100% - 1.125rem) 50%,
-    calc(100% - 0.8125rem) 50%;
-  background-size: 0.3125rem 0.3125rem;
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%238d9298' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+  background-position: right 0.75rem center;
+  background-size: 1rem 0.75rem;
   background-repeat: no-repeat;
 }
 
@@ -546,16 +544,19 @@ a.oj-problem-cell:hover {
 .oj-table th,
 .oj-table td {
   padding: 0.25rem 0.75rem;
-  border-bottom: 1px solid var(--oj-line);
+  border-bottom: 1px solid var(--oj-rule);
   vertical-align: middle;
-  /* A table cell's height is its minimum: rows are 2.5rem, taller only for a control. */
-  height: 2.5rem;
+  /* A table cell's height is its minimum: rows are 2.125rem, taller only for a control. */
+  height: 2.125rem;
   /* A wide table scrolls in its scroller; a row never squeezes into lines. */
   white-space: nowrap;
 }
 /* Body text is 1rem (the head labels set their own, smaller size). */
 .oj-table td {
   font-size: 1rem;
+  /* The frame a scoreboard tile fills. */
+  position: relative;
+  isolation: isolate;
 }
 /* Badge rows (tags) are flex-wrap elsewhere; inside a cell they stay on one line. */
 .oj-table th [class~="flex-wrap"],
@@ -565,15 +566,23 @@ a.oj-problem-cell:hover {
 .oj-table > tbody > tr:last-child > :is(td, th) {
   border-bottom-width: 0;
 }
-/* Scoreboard cells: a tinted chip, two short lines. */
+/*
+ * Scoreboard tiles: two short lines, the tint filling the table cell edge to
+ * edge, so tiles in a row touch and only the row's rule divides them. The
+ * tint is the cell's, drawn by ::before, as tall as the row's tallest cell.
+ */
 .oj-score-cell {
   min-width: 3.5rem;
-  padding: 0.125rem 0;
-  border-radius: var(--oj-radius-cell);
-  font-family: var(--oj-font-mono);
-  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   line-height: 1.25;
   text-align: center;
+}
+.oj-score-cell::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-color: inherit;
 }
 .oj-score-cell a {
   color: inherit;
@@ -609,14 +618,14 @@ a.oj-problem-cell:hover {
 }
 /*
  * Native popovers (ui Popover, NavMenu): the browser opens and closes them,
- * with or without script, in the top layer. Each hangs under the sticky
+ * with or without script, in the top layer. Each hangs under the
  * header at the content column's end or start, where its trigger is the last
- * (or first) thing in the bar: the 3.25rem bar centres the 2.25rem trigger,
- * whose foot is 2.75rem down, and the panel starts a quarter rem below it.
+ * (or first) thing in the bar: the 3rem bar centres the 2.25rem trigger,
+ * and the panel starts a quarter rem below its foot.
  */
 .oj-popover {
-  position: fixed;
-  inset: 3rem auto auto;
+  position: absolute;
+  inset: 2.875rem auto auto;
   max-height: calc(100vh - 4rem);
   margin: 0;
 }
@@ -791,12 +800,6 @@ a.oj-problem-cell:hover {
 .oj-prose > :first-child {
   margin-top: 0;
 }
-.oj-prose :not(pre) > code {
-  padding: 0.1em 0.3em;
-  border: 1px solid var(--oj-line);
-  border-radius: var(--oj-radius-cell);
-  background-color: var(--oj-raised);
-}
 .oj-prose table {
   width: auto;
   margin-bottom: 1rem;
@@ -866,11 +869,9 @@ a.oj-problem-cell:hover {
   border-bottom: 1px solid var(--oj-line);
   background-color: var(--oj-head);
   color: var(--oj-muted);
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.05em;
+  font-size: 0.875rem;
+  font-weight: 500;
   line-height: 1.5;
-  text-transform: uppercase;
 }
 .oj-sample > pre {
   margin: 0;
