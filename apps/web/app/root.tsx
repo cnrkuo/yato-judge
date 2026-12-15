@@ -27,6 +27,8 @@ import { AUTO_THEME_SCRIPT, initialPalette } from './lib/theme';
 import { formatOffset } from './lib/time';
 import { m } from './paraglide/messages';
 import { getLocale } from './paraglide/runtime';
+// CSS Reset from https://www.joshwcomeau.com/css/custom-css-reset/
+import './styles/reset.css';
 import '@fontsource/jetbrains-mono/400.css';
 import '@fontsource/jetbrains-mono/400-italic.css';
 import '@fontsource/jetbrains-mono/600.css';
