@@ -407,7 +407,7 @@ export function PhaseBadge({ phase }: { phase: ContestPhase }) {
   return <Badge>{m.ui_phase_ended()}</Badge>;
 }
 
-/** A label and value; `mono` sets a quantity or ID in the mono face. */
+/** A label and value; `mono` sets a quantity or ID in digits of one width. */
 export type Fact = [label: string, value: ReactNode, style?: { mono?: boolean }];
 
 /** A row of headline numbers. */

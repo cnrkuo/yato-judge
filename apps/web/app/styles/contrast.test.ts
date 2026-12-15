@@ -113,8 +113,8 @@ const on = (name: string, surfaces: string[]): Pair[] =>
 describe.each(['dark', 'light'] as const)('contrast (%s palette, WCAG AA)', (palette) => {
   it(`reads the ${palette} palette`, () => {
     const vars = paletteVars(palette);
-    expect(resolve('var(--oj-page)', vars)).toBe(palette === 'dark' ? '#121212' : '#f0f0f0');
-    expect(resolve('var(--oj-panel)', vars)).toBe(palette === 'dark' ? '#1b1b1b' : '#f9f9f9');
+    expect(resolve('var(--oj-page)', vars)).toBe(palette === 'dark' ? '#0d1117' : '#ffffff');
+    expect(resolve('var(--oj-panel)', vars)).toBe(palette === 'dark' ? '#0d1117' : '#ffffff');
     expect(ratio('#ffffff', '#000000', vars)).toBe(21);
   });
 
@@ -126,12 +126,11 @@ describe.each(['dark', 'light'] as const)('contrast (%s palette, WCAG AA)', (pal
     );
   });
 
-  it('the page and cards are never pure white or near-black', () => {
+  it('the page and cards are never near-black', () => {
     const vars = paletteVars(palette);
     for (const surface of ['page', 'panel']) {
       const value = luminance(parse(`var(--oj-${surface})`, vars));
       expect(value, surface).toBeGreaterThanOrEqual(0.005);
-      expect(value, surface).toBeLessThanOrEqual(0.95);
     }
   });
 

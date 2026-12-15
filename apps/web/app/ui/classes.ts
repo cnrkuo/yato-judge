@@ -77,29 +77,25 @@ const control = { md: 'h-[2.25rem] px-[0.75rem] py-0', sm: 'h-[1.875rem] px-2 py
 const buttonSize = { md: `${control.md} text-[1rem]`, sm: `${control.sm} text-[0.875rem]` };
 const linkSize = { md: 'text-[1rem]', sm: 'text-[0.875rem]' };
 const buttonVariant: Record<ButtonVariant, string> = {
-  // Ink: monochrome, so colour is left to links and verdicts.
-  primary: 'border border-ink bg-ink text-on-ink font-semibold',
+  primary: 'border border-ink bg-ink text-on-ink hover:bg-ink-hover hover:border-ink-hover hover:no-underline',
   secondary:
-    'border border-control bg-transparent text-body font-medium hover:bg-raised hover:text-strong aria-[current=page]:bg-raised aria-[current=page]:text-strong',
-  // A grey border: the danger tone's own would not reach 3 : 1.
-  danger: 'border border-control bg-transparent text-danger font-medium hover:bg-danger-bg',
-  link: 'text-link font-medium hover:text-link-hover hover:underline',
+    'border border-control bg-transparent text-body hover:bg-hover hover:text-strong hover:no-underline aria-[current=page]:bg-hover aria-[current=page]:text-strong',
+  danger: 'border border-danger-line bg-transparent text-danger hover:bg-danger-bg',
+  link: 'text-link hover:text-link-hover hover:underline',
 };
 
 /** The input look: also the Base UI select trigger's, which sizes to its content. */
 const inputLook = 'block w-full text-[1rem] leading-[1.5] bg-page text-body border border-control rounded-control';
 const input = `${inputLook} ${control.md}`;
 const popup =
-  'min-w-[11rem] max-h-[20rem] overflow-y-auto p-1 bg-raised border border-line rounded-panel shadow-[0_8px_24px_var(--oj-shadow)]';
+  'min-w-[11rem] max-h-[20rem] overflow-y-auto py-2 bg-raised border border-line rounded-panel shadow-[0_0.5rem_1rem_var(--oj-shadow)]';
 /** A native popover's panel: the popup look, placed by `oj-popover` in app.css. */
 const popoverPanel =
-  'oj-popover min-w-[12rem] p-1 bg-raised text-body border border-line rounded-panel shadow-[0_8px_24px_var(--oj-shadow)]';
+  'oj-popover min-w-[12rem] py-2 bg-raised text-body border border-line rounded-panel shadow-[0_0.5rem_1rem_var(--oj-shadow)]';
 /**
- * A header nav item: a row in the phone menu, a pill in the bar from 768px,
- * a narrower one up to 992px so the admin's nav and the user menu fit beside the brand.
+ * A header nav item: a row in the phone menu, plain text in the bar from 768px.
  */
-const navItem =
-  'flex items-center h-[2.25rem] md:h-[2rem] px-[0.75rem] md:px-2 lg:px-[0.75rem] rounded-control whitespace-nowrap hover:no-underline';
+const navItem = 'flex items-center h-[2.25rem] px-4 md:px-2 whitespace-nowrap hover:no-underline';
 
 export const css = {
   control,
@@ -138,12 +134,11 @@ export const css = {
   /** Clips an edge-to-edge table to the card's rounded corners. */
   cardFlush:
     'flex flex-col min-w-0 bg-panel border border-line rounded-panel [overflow-wrap:break-word] overflow-hidden',
-  cardHeader: 'px-4 py-2 border-b border-line',
-  /** A label strip: small, uppercase, muted. */
-  cardTitle: 'm-0 text-[0.75rem] font-medium uppercase tracking-[0.06em] text-muted',
+  cardHeader: 'px-4 py-2 bg-head border-b border-line',
+  cardTitle: 'm-0 text-[1rem] font-medium leading-[1.5] text-strong',
   cardBody: 'p-4',
   cardSection: 'p-4 border-t border-line',
-  cardFooter: 'px-4 py-2 border-t border-line',
+  cardFooter: 'px-4 py-2 bg-head border-t border-line',
 
   // ---- settings rows, form footer
   settingsList: 'list-none m-0 p-0',
@@ -169,25 +164,25 @@ export const css = {
   /** Title and meta, then the actions top-aligned beside them; under 768px the actions wrap below. */
   pageHeaderRow: 'flex flex-wrap justify-between items-start gap-4',
   pageHeaderText: 'w-full md:w-auto md:flex-1 min-w-0',
-  /** Sub-view tabs under the header, on a hairline that the current tab's underline covers. */
-  pageHeaderTabs: 'mt-4 border-b border-line [&>nav]:-mb-px',
+  /** Sub-view tabs under the header, on a rule that the current tab opens onto the page. */
+  pageHeaderTabs: 'mt-4 border-b border-rule [&>nav]:-mb-px',
   /** A bar above the page header that places the page in a larger context (a contest). */
   contestBar:
-    'flex flex-col md:flex-row md:items-stretch md:justify-between gap-x-4 px-4 mb-6 bg-panel border border-line rounded-panel',
+    'flex flex-col md:flex-row md:items-stretch md:justify-between gap-x-4 px-4 mb-6 bg-head border border-line rounded-panel',
   contestBarName: 'flex items-center gap-4 min-w-0 py-2',
   contestBarTitle: 'min-w-0 truncate font-medium text-strong',
-  contestClock: 'shrink-0 font-mono text-[0.875rem] text-muted whitespace-nowrap',
+  contestClock: 'shrink-0 tabular-nums text-[0.875rem] text-muted whitespace-nowrap',
   /** Scrolls sideways inside the bar when the tabs do not fit, which would clip an outer focus ring: the tabs' ring is drawn inside. */
   contestBarTabs:
-    'flex min-w-0 max-w-full overflow-x-auto [scrollbar-width:thin] [&_a:focus-visible]:[outline-offset:-2px]',
-  pageTitle: 'm-0 text-[1.5rem] font-semibold leading-[1.25] text-strong',
+    'flex self-end min-w-0 max-w-full -mb-px overflow-x-auto [scrollbar-width:thin] [&_a:focus-visible]:[outline-offset:-2px]',
+  pageTitle: 'm-0 text-[2rem] font-medium leading-[1.2] text-strong',
   pageMeta: 'mt-1 text-[0.875rem] text-muted',
 
   // ---- forms
   field: 'block mb-0',
-  fieldLabel: 'block mb-2 font-medium text-strong',
+  fieldLabel: 'block mb-2 text-body',
   /** A fieldset's legend, sized like a field label. */
-  groupLabel: 'block mb-2 font-medium text-strong text-[1rem]',
+  groupLabel: 'block mb-2 text-body text-[1rem]',
   fieldHint: 'block mt-1 text-[0.875em] text-faint',
   input,
   /** A textarea has the input look but grows with its rows. */
@@ -233,21 +228,21 @@ export const css = {
     warning: 'block border rounded-panel px-4 py-2 bg-warning-bg text-warning border-warning-line',
     info: 'block border rounded-panel px-4 py-2 bg-info-bg text-info border-info-line',
   } satisfies Record<Tone, string>,
-  /** A pill; neutral is a tag with a hairline. */
+  /** A small square tag. */
   badge: {
     neutral:
-      'inline-block rounded-full border px-2 py-0.5 text-[0.75em] font-medium leading-[1.2] whitespace-nowrap bg-transparent text-muted border-line',
+      'inline-block rounded-control border px-[0.5em] py-[0.25em] text-[0.75em] font-medium leading-none whitespace-nowrap bg-head text-muted border-rule',
     success:
-      'inline-block rounded-full border px-2 py-0.5 text-[0.75em] font-medium leading-[1.2] whitespace-nowrap bg-success-bg text-success border-success-line',
+      'inline-block rounded-control border px-[0.5em] py-[0.25em] text-[0.75em] font-medium leading-none whitespace-nowrap bg-success-bg text-success border-success-line',
     danger:
-      'inline-block rounded-full border px-2 py-0.5 text-[0.75em] font-medium leading-[1.2] whitespace-nowrap bg-danger-bg text-danger border-danger-line',
+      'inline-block rounded-control border px-[0.5em] py-[0.25em] text-[0.75em] font-medium leading-none whitespace-nowrap bg-danger-bg text-danger border-danger-line',
     warning:
-      'inline-block rounded-full border px-2 py-0.5 text-[0.75em] font-medium leading-[1.2] whitespace-nowrap bg-warning-bg text-warning border-warning-line',
-    info: 'inline-block rounded-full border px-2 py-0.5 text-[0.75em] font-medium leading-[1.2] whitespace-nowrap bg-info-bg text-info border-info-line',
+      'inline-block rounded-control border px-[0.5em] py-[0.25em] text-[0.75em] font-medium leading-none whitespace-nowrap bg-warning-bg text-warning border-warning-line',
+    info: 'inline-block rounded-control border px-[0.5em] py-[0.25em] text-[0.75em] font-medium leading-none whitespace-nowrap bg-info-bg text-info border-info-line',
   } satisfies Record<Tone, string>,
-  /** A badge the reader has switched on: ink, whatever its tone. */
+  /** A badge the reader has switched on: blue, whatever its tone. */
   badgeActive:
-    'inline-block rounded-full border px-2 py-0.5 text-[0.75em] font-medium leading-[1.2] whitespace-nowrap bg-ink text-on-ink border-ink',
+    'inline-block rounded-control border px-[0.5em] py-[0.25em] text-[0.75em] font-medium leading-none whitespace-nowrap bg-ink text-on-ink border-ink',
   notice: 'block border rounded-panel px-4 py-4',
   /** Verdict text, in its kind's colour. */
   verdictText: {
@@ -296,8 +291,8 @@ export const css = {
   /** Shown only from the `md` breakpoint up, and only below it. */
   wideOnly: 'hidden md:inline',
   narrowOnly: 'md:hidden',
-  /** Numbers and IDs: JetBrains Mono, every digit the same width. */
-  mono: 'font-mono tabular-nums',
+  /** Numbers and IDs: the text face, every digit the same width. Mono is for code. */
+  mono: 'tabular-nums',
   truncate: 'truncate',
   grow: 'oj-grow',
   preWrap: 'oj-pre-wrap m-0',
@@ -308,24 +303,24 @@ export const table = {
   /** A wide table scrolls inside its card, never the page. */
   scroller: 'overflow-x-auto',
   table: 'oj-table',
-  headCell: 'bg-head text-muted text-[0.8125rem] font-medium uppercase tracking-[0.04em] whitespace-nowrap',
+  headCell: 'bg-head text-muted text-[0.8125rem] font-semibold uppercase tracking-[0.03em] whitespace-nowrap',
   sortButton:
     'inline-flex items-center gap-1 p-0 border-0 bg-transparent text-inherit [font:inherit] [letter-spacing:inherit] [text-transform:inherit] hover:text-strong',
-  sortIcon: { idle: 'opacity-25', active: 'text-ink' },
+  sortIcon: { idle: 'opacity-25', active: 'text-link' },
   row: 'hover:bg-hover',
   /** The viewer's own row on a scoreboard. */
   rowHighlight: 'bg-own',
   align: { left: 'text-start', right: 'text-end', center: 'text-center' },
-  /** Body cells' face: a number's is mono; an ID's is faint mono. */
-  kind: { text: '', numeric: 'font-mono tabular-nums', id: 'font-mono tabular-nums text-faint' },
+  /** Body cells' figures: digits of one width, in the text face. */
+  kind: { text: '', numeric: 'tabular-nums', id: 'tabular-nums' },
   /** Scoreboard cells: fixed width, two short lines. */
   scoreCell: 'oj-score-cell',
   scoreCellSub: 'oj-score-sub',
   /** A scored cell's link to the submission it counts. */
   scoreLink: 'oj-score-link',
-  toolbar: 'flex flex-wrap justify-between items-end gap-4 p-4 border-b border-line',
+  toolbar: 'flex flex-wrap justify-between items-end gap-4 p-4 border-b border-rule',
   /** The count at the left; the per-page select and the pager grouped at the right. */
-  footer: 'flex flex-wrap justify-between items-center gap-4 px-4 py-2 border-t border-line text-[0.875rem] text-faint',
+  footer: 'flex flex-wrap justify-between items-center gap-4 px-4 py-2 border-t border-rule text-[0.875rem] text-muted',
   footerEnd: 'flex flex-wrap items-center gap-4',
   /** Previous / next page: sm-high links, underlined on hover; at either end, plain text. */
   pager: 'inline-flex flex-wrap items-center gap-2',
@@ -344,17 +339,17 @@ export const overlay = {
   tooltipLayer: 'oj-tooltip-layer',
   // The highlight shows where the keyboard is, in place of the focus ring.
   menuItem:
-    'flex items-center gap-2 px-2.5 py-1.5 rounded-cell text-body cursor-pointer select-none data-[highlighted]:outline-none data-[highlighted]:bg-own data-[highlighted]:text-strong',
+    'flex items-center gap-2 px-4 py-1 text-body cursor-pointer select-none data-[highlighted]:outline-none data-[highlighted]:bg-hover data-[highlighted]:text-strong',
   menuItemDanger: '!text-danger',
-  menuIndicator: 'inline-flex w-4 justify-center text-ink',
-  menuLabel: 'px-2.5 py-1 text-[0.75rem] text-faint',
+  menuIndicator: 'inline-flex w-4 justify-center text-link',
+  menuLabel: 'px-4 py-1 text-[0.875rem] text-muted',
   /** A native popover's panel, under the header at the content column's end or start. */
   popover: { end: `${popoverPanel} oj-popover-end`, start: `${popoverPanel} oj-popover-start` },
   /** A popover's entry, link or button: one full-width row. */
   popoverItem:
-    'flex items-center w-full h-[2.25rem] px-[0.75rem] rounded-control bg-transparent text-body text-start [font:inherit] whitespace-nowrap cursor-pointer hover:bg-hover hover:text-strong hover:no-underline',
+    'flex items-center w-full h-[2rem] px-4 bg-transparent text-body text-start [font:inherit] whitespace-nowrap cursor-pointer hover:bg-hover hover:text-strong hover:no-underline',
   /** The line between a popover's groups of entries. */
-  popoverRule: 'my-1',
+  popoverRule: 'my-2',
   /** A name on a trigger: cut short with an ellipsis, so a long one never widens the header. */
   triggerName: 'max-w-[8rem] lg:max-w-[12rem] truncate',
   /** The phone menu: a popover below 768px, the bar's inline nav from there (`oj-nav-menu`). */
@@ -366,26 +361,25 @@ export const overlay = {
   /** A combobox's list: at least as wide as its input. */
   comboboxPopup: 'oj-combobox-pop',
   /** Hidden by app.css while there are matches (Base UI keeps the element). */
-  comboboxEmpty: 'block px-2.5 py-1.5 text-muted oj-combobox-empty',
+  comboboxEmpty: 'block px-4 py-1 text-muted oj-combobox-empty',
   selectTrigger: `${inputLook} ${control.md} !w-auto oj-select text-start`,
   selectSmall: css.selectSm,
   selectContent: popup,
-  tooltip:
-    'max-w-[18rem] px-2 py-1 rounded-panel bg-raised text-body border border-line text-[0.875rem] shadow-[0_8px_24px_var(--oj-shadow)]',
+  tooltip: 'max-w-[18rem] px-2 py-1 rounded-panel bg-strong text-page text-[0.875rem]',
   dialogOverlay: 'oj-dialog-backdrop',
-  dialog: 'oj-dialog bg-raised border border-line rounded-panel shadow-[0_8px_24px_var(--oj-shadow)]',
+  dialog: 'oj-dialog bg-raised border border-line rounded-panel shadow-[0_0.5rem_1rem_var(--oj-shadow)]',
   /** A native dialog: centred by the browser's popover defaults, over a `::backdrop` (app.css). */
   dialogPanel:
-    'oj-dialog-panel p-0 text-body bg-raised border border-line rounded-panel shadow-[0_8px_24px_var(--oj-shadow)]',
+    'oj-dialog-panel p-0 text-body bg-raised border border-line rounded-panel shadow-[0_0.5rem_1rem_var(--oj-shadow)]',
   dialogHead: 'flex items-start justify-between gap-4 mb-2',
   dialogBody: 'p-4',
   dialogTitle: 'm-0 text-[1.25rem] font-medium text-strong',
   dialogActions: 'flex justify-end gap-2 mt-6',
-  /** Underline tabs: the active one's ink line lies over the strip's hairline. */
-  tabList: 'flex flex-wrap gap-x-4 -mb-px',
-  tabListWrap: 'px-4 border-b border-line',
-  linkTabs: 'flex gap-x-4 whitespace-nowrap',
-  tab: 'py-2 border-b-2 border-transparent text-muted hover:text-strong data-[active]:text-strong data-[active]:border-strong',
+  /** Folder tabs: the active one is boxed and opens onto the surface below. */
+  tabList: 'flex flex-wrap -mb-px',
+  tabListWrap: 'px-2 pt-2 bg-head border-b border-line',
+  linkTabs: 'flex whitespace-nowrap',
+  tab: 'px-4 py-2 border border-transparent rounded-t-control text-muted hover:text-strong hover:no-underline data-[active]:text-strong data-[active]:bg-page data-[active]:border-rule data-[active]:!border-b-page',
 };
 
 export const code = {
@@ -420,13 +414,13 @@ export const sample = {
 
 export const shell = {
   page: 'flex flex-col min-h-screen',
-  header: 'sticky top-0 z-[900] bg-bar backdrop-blur-[8px] border-b border-line',
+  header: 'bg-bar border-b border-rule',
   /** One row at every width: the brand, the nav (a Menu below 768px), then the account. */
-  bar: 'oj-container flex items-center gap-4 h-[3.25rem]',
+  bar: 'oj-container flex items-center gap-4 h-[3rem]',
   /** A long site name gives way first, with an ellipsis. */
   brand: 'min-w-0 truncate text-[1.25rem] font-semibold text-strong hover:no-underline',
-  navLink: `${navItem} text-body md:text-muted hover:bg-hover hover:text-strong`,
-  navLinkActive: `${navItem} bg-own text-strong font-semibold`,
+  navLink: `${navItem} text-muted hover:text-strong`,
+  navLinkActive: `${navItem} text-strong font-semibold`,
   /** The user menu, or Log in and Register: from 768px, at the end of the bar. */
   navEnd: 'hidden md:flex items-center gap-2 ms-auto shrink-0',
   main: 'grow py-6',
