@@ -24,7 +24,7 @@ if (!isServer) {
 /** Each language as it calls itself, for the setting. */
 export const LOCALE_NAMES: Record<Locale, string> = {
   en: 'English',
-  'zh-TW': '繁體中文',
+  'zh-TW': '正體中文',
 };
 
 /**

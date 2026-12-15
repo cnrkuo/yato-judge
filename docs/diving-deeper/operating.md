@@ -48,7 +48,7 @@ The life of a running installation: deploying, upgrading, backing up, and the fi
 
 ### Languages
 
-**Each user chooses their language under Settings → Preferences:** Automatic, English or 繁體中文. Automatic, and every visitor who is not signed in, follows the browser's `Accept-Language`; any Chinese variant picks Traditional Chinese until another Chinese translation exists. The choice is stored per account, so it follows a student between computers; on a shared lab computer, logging out forgets it.
+**Each user chooses their language under Settings → Preferences:** Automatic, English or 正體中文. Automatic, and every visitor who is not signed in, follows the browser's `Accept-Language`; any Chinese variant picks Traditional Chinese until another Chinese translation exists. The choice is stored per account, so it follows a student between computers; on a shared lab computer, logging out forgets it.
 
 **The interface's strings live in `apps/web/messages/`**, `en.json` as the source and `zh-TW.json` for the translation. A message a translation lacks is shown in English, so a half-finished translation still works. The README in that directory explains the order to translate in, placeholders and plural forms, and the `pnpm i18n:todo` and `pnpm i18n:check` commands.
 

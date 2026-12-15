@@ -139,7 +139,7 @@ The first account registered becomes the site owner. Open `https://yato.example.
 
 ### Choosing the language and the palette
 
-The site is offered in English and 繁體中文. Every account starts on Automatic, which follows the browser's own language and falls back to English, and picks either language in its settings (`/settings`). The palette is Automatic, light or dark; Automatic follows the computer's own setting.
+The site is offered in English and 正體中文. Every account starts on Automatic, which follows the browser's own language and falls back to English, and picks either language in its settings (`/settings`). The palette is Automatic, light or dark; Automatic follows the computer's own setting.
 
 Logging in shows the account's language even on a computer another account used, and logging out hands the computer back to the browser's own language — which matters on a shared lab machine.
 

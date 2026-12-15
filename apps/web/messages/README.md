@@ -53,7 +53,7 @@ A message that changes with a count is a list of variants: one object with `decl
 ## Checking a translation
 
 1. Run the app (`pnpm dev:web`) and sign in.
-2. Choose 繁體中文 under Settings → Preferences; the page reloads in the chosen language.
+2. Choose 正體中文 under Settings → Preferences; the page reloads in the chosen language.
 3. Visit the pages that `pnpm i18n:todo` listed for the keys you translated, and look for truncated layouts, untranslated fragments and wrong values in placeholders.
 4. Switch back to English and check the same pages are unchanged.
 
@@ -66,7 +66,7 @@ Copy the prompt below into a chat, with the batch you want translated. Review ev
 ```text
 You are translating the user interface of YATO Judge, an online judge used in
 Taiwanese school computer labs, from English into Traditional Chinese as used
-in Taiwan, written in 繁體中文. Use Traditional characters throughout and the
+in Taiwan, written in 正體中文. Use Traditional characters throughout and the
 vocabulary of Taiwanese students and teachers; avoid Mainland terms.
 
 Input: a JSON object mapping message keys to English strings, or to the
