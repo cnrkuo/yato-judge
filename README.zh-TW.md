@@ -19,13 +19,19 @@
 
 ## 部署
 
-用 [Docker Compose](https://docs.docker.com/compose/) 部署 YATO 是最簡單的方式：安裝 [Git](https://git-scm.com/)、[Docker](https://www.docker.com/) 與 Docker Compose 之後，照著〈[Starting YATO on a server](docs/getting-started.md#starting-yato-on-a-server)〉一節操作。Ubuntu 24.04 以上版本在安裝前，還要先調整[一項核心設定](docs/getting-started.md#ubuntu-2404-needs-one-kernel-setting-first)，全部完成後再設定[反向代理](#反向代理)。
+在 x86_64 架構的 Ubuntu 22.04、24.04、26.04 或 Debian 12、13 上，一行指令就能安裝 YATO，安裝過程會詢問網站名稱、哪些人會連上網站，以及 HTTPS 要怎麼設定：
 
-YATO 在任何支援 Docker 的 x86_64 環境下都應該能正常運作，但筆者強力推薦 **Debian 13** 或 **Ubuntu LTS**，因為我們的開發測試與自架站台主要在這兩個發行版上進行和營運。YATO 也可以手動安裝，但專案還在開發初期，我們目前不建議這麼做，詳細的安裝指南不久後會發布。
+```sh
+curl -fsSL https://github.com/cnrkuo/yato-judge/releases/latest/download/install.sh | sh
+```
+
+安裝程式會視需要安裝 Docker，自動套用 [Ubuntu 24.04 需要的核心設定](docs/getting-started.md#ubuntu-2404-needs-one-kernel-setting-first)，把最新版 YATO 解壓縮到 `/opt/yato`，列出要建立的 DNS 紀錄，再啟動整套服務，由 Caddy 提供 HTTPS。〈[Starting YATO on a server](docs/getting-started.md#starting-yato-on-a-server)〉一節逐一說明安裝時的問題，〈[Operating the instance](docs/diving-deeper/operating.md)〉一節則說明如何重新執行安裝程式來升級或修改答案。
+
+每個問題都有對應的參數，加上 `--yes` 會全部採用預設值，所以也能在無人操作的情況下安裝，執行 `sh install.sh --help` 可以列出所有參數。YATO 在任何支援 Docker 的 x86_64 環境下都應該能正常運作，但筆者強力推薦 **Debian 13** 或 **Ubuntu LTS**，因為我們的開發測試與自架站台主要在這兩個發行版上進行和營運。
 
 ### 從發布包安裝
 
-x86_64 架構的 Linux 伺服器只需要 Docker 來安裝發布的版本，不必 clone 專案，也不必自行建置。請從 [Releases 頁面](https://github.com/cnrkuo/yato-judge/releases)下載 `yato-vX.Y.Z.tar.gz`，再[執行發布包內附的指令稿](docs/getting-started.md#running-the-script)。指令裡出現 `compose.prod.yaml` 或 `.env.production` 時，請在 `yato/` 目錄內執行。
+發布的映像檔只支援 `linux/amd64`。如果想改用手動方式執行發布版本，請從 [Releases 頁面](https://github.com/cnrkuo/yato-judge/releases)下載 `yato-vX.Y.Z.tar.gz`，再[手動執行發布包內附的指令稿](docs/getting-started.md#running-a-downloaded-bundle-by-hand)。指令裡出現 `compose.prod.yaml` 或 `.env.production` 時，請在 `yato/` 目錄內執行。
 
 升級之前請先備份資料庫，因為系統啟動時會執行資料庫遷移。〈[Operating the instance](docs/diving-deeper/operating.md#design-decisions)〉一節說明升級流程，以及其他需要備份的項目。
 
