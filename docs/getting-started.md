@@ -26,7 +26,7 @@ It checks the system, installs Docker when it is missing (from Docker's apt repo
 
 For a domain behind a public address it prints the `A` (and `AAAA`) records and waits until a public resolver answers with the server's address; press Enter to skip, or re-run with `--yes`. When the public address is not on the machine, it explains the router's port forwarding to the LAN address. It also prints the record for the school's DNS and a `nslookup` check to run on one lab machine.
 
-The installer starts the stack, with Caddy in front for HTTPS unless you chose `proxy`, and opens ports 80 and 443 when `ufw` is active. Every question has a flag (`--site-name`, `--access`, `--domain`, `--tls`, …; `sh install.sh --help` lists them) and `--yes` takes the defaults, so unattended installs never need a terminal.
+The installer starts the stack, with Caddy in front for HTTPS unless you chose `proxy`, and opens ports 80 and 443 when `ufw` is active. Every question has a flag (`--site-name`, `--access`, `--domain`, `--tls`, …; `sh install.sh --help` lists them), `--bundle` points the installer at a bundle you already downloaded, `--dir` chooses the directory to install into, and `--yes` takes the defaults, so unattended installs never need a terminal.
 
 ### Ubuntu 24.04 needs one kernel setting first
 
@@ -41,7 +41,7 @@ sudo sysctl --system
 
 ### Running a downloaded bundle by hand
 
-The script brings up the whole site on one machine. Five services come up together: `web` shows the pages, `api` handles every request, PostgreSQL stores problems and submissions, RabbitMQ carries work between them, and `judge` runs student code; Caddy joins them when it serves HTTPS. The first run takes a few minutes while Docker downloads the images.
+The script brings up the whole site on one machine. Five services come up together: `web` shows the pages, `api` handles every request, PostgreSQL stores problems and submissions, RabbitMQ carries work between them, and `judge` runs student code. Caddy is a sixth when it serves HTTPS, and the check below lists it with the rest. The first run takes a few minutes while Docker downloads the images.
 
 From a published release, download `yato-vX.Y.Z.tar.gz` from the [Releases page](https://github.com/cnrkuo/yato-judge/releases) and run its script. The installer normally does this for you.
 
@@ -60,7 +60,7 @@ sh docker/prod.sh
 
 ### Keeping the secrets file
 
-The script writes every secret into one file on the first run; the installer runs it before it asks anything, so the file is in place from the start. `.env.production` holds the database and queue passwords, the session secret, the proxy secret and the judge's token, generated from random bytes and written with owner-only permissions. In an installer install it is `/opt/yato/yato/.env.production` and also holds the installer's answers, such as `SITE_NAME`, the `YATO_*` keys and Caddy's settings. An upgrade reuses the file, so keep a copy beside your database backups. `docker/prod.sh` refuses to write new secrets over a database that already exists, so a lost file forces a fresh start with an empty database.
+The script writes every secret into one file on the first run; the installer runs it before it asks anything, so the file is in place from the start. `docker/prod.sh --env-only` does the same and stops without starting the stack. `.env.production` holds the database and queue passwords, the session secret, the proxy secret and the judge's token, generated from random bytes and written with owner-only permissions. In an installer install it is `/opt/yato/yato/.env.production` and also holds the installer's answers, such as `SITE_NAME`, the `YATO_*` keys and Caddy's settings. An upgrade reuses the file, so keep a copy beside your database backups. `docker/prod.sh` refuses to write new secrets over a database that already exists, so a lost file forces a fresh start with an empty database.
 
 ```dotenv
 # .env.production, generated on the first run. Keep it: it holds every
@@ -98,7 +98,7 @@ docker compose -f compose.prod.yaml --env-file .env.production ps
 
 Visitors must reach the site over HTTPS. Students log in with passwords and keep a session cookie, and neither should ever travel in the clear. YATO serves plain HTTP to the web server on `127.0.0.1:3000` and leaves encryption to the proxy in front. The generated `.env.production` already sets `COOKIE_SECURE=true`, which marks the session cookie HTTPS-only.
 
-The installer's Caddy service does this for you in `auto`, `files` and `internal` mode: it runs on the host's network, binds ports 80 and 443, and forwards to `127.0.0.1:3000`. Choose `proxy` when an existing proxy terminates TLS; the installer then publishes the web port and names that proxy in `TRUSTED_PROXIES`.
+The installer's Caddy service does this for you in `auto`, `files` and `internal` mode: it runs on the host's network, binds ports 80 and 443, and forwards to `127.0.0.1:3000`. It belongs to the `caddy` compose profile, which the installer switches on in `.env.production` with `COMPOSE_PROFILES=caddy`; without that the service stays stopped. Choose `proxy` when an existing proxy terminates TLS; the installer then publishes the web port and names that proxy in `TRUSTED_PROXIES`.
 
 ### Pointing a domain at the site
 
@@ -129,12 +129,19 @@ TRUSTED_PROXIES=10.0.0.5
 ## Creating the owner account
 
 - You learn that the first registered account becomes the site owner.
+- You learn that each account picks the interface language and the palette.
 - You learn what the admin page offers: users, judge machines, site settings.
 - You learn where the IP-restriction switch lives.
 
 ### Registering the first account
 
 The first account registered becomes the site owner. Open `https://yato.example.net/register` and create it. The owner is an administrator who can manage users, contests, judge machines and the site itself. Later registrations follow the rules you set afterward.
+
+### Choosing the language and the palette
+
+The site is offered in English and 繁體中文. Every account starts on Automatic, which follows the browser's own language and falls back to English, and picks either language in its settings (`/settings`). The palette is Automatic, light or dark; Automatic follows the computer's own setting.
+
+Logging in shows the account's language even on a computer another account used, and logging out hands the computer back to the browser's own language — which matters on a shared lab machine.
 
 ### Touring the admin page
 
@@ -143,13 +150,17 @@ The admin page manages users, judge machines and site settings. `/admin` lists e
 ## Writing the first problem
 
 - You learn the parts of a problem: statement, limits, testdata, attachments.
-- You learn to write the statement in Markdown with TeX math.
+- You learn to write the statement in Markdown with TeX math, or to show a PDF instead.
+- You learn how a problem's score is averaged or split into subtasks.
 - You learn the testdata zip format and how an upload merges into the problem.
 - You learn to preview a testcase's input and expected output.
+- You learn to export a problem as a package, and to import one from a file.
 
 ### Writing the statement
 
 The statement is Markdown with TeX math. Write it in the problem editor's statement field. Markdown renders on the problem page, including code blocks, which get syntax highlighting, and TeX like `$a + b$`, which renders as real mathematics. Raw HTML is stripped, so a statement cannot inject scripts into the page. Relative links and images resolve to the problem's attachments.
+
+A statement can also be a PDF. Upload the file as an attachment and choose it as the statement; the problem page then draws the PDF's pages itself instead of the Markdown, with a link to open the file below it that stays even when the renderer cannot load. Only the problem's own PDF attachments can be chosen, and deleting the attachment leaves the statement as Markdown again.
 
 ### Setting the limits
 
@@ -163,6 +174,14 @@ The limits decide every verdict the problem gives. Every submission runs against
 ```
 
 Output comparison comes in two strictness levels. By default the judge compares your output with the expected answer byte for byte, spaces and line breaks included. Turn strict comparison off and trailing spaces and blank lines stop counting. When the words match but the layout differs, the verdict is Presentation Error (PE) rather than Wrong Answer.
+
+### Scoring a problem
+
+A problem's score is the average over its testcases, or the sum of its subtasks. Subtask scoring lists each subtask with the points it is worth and the testcases it selects by name, where `*` stands for any run of characters. A subtask earns its points times the weakest of its testcases' results, so one failed testcase costs the subtask its points, and testcases outside every subtask earn nothing. Subtask scoring needs at least one subtask.
+
+### Interactive problems
+
+A problem marked interactive has no expected output to compare with: its checker is an interactor, a program that talks to the student's program through its standard streams. Marking a problem interactive needs the interactor's source, and such a submission is offered only to a judge machine that says it can run interactors. [Writing an interactive problem](diving-deeper/interactive-problems.md) covers the interactor's streams and a complete example.
 
 ### Uploading testdata
 
@@ -185,6 +204,10 @@ Preview shows the start of each testcase file. The editor lists every testcase w
 Create a problem with **New problem** in the header of the Problems page; it opens a dialog for the title. A new problem refuses submissions until you open it. Students see the statement when its access level allows, but the submit button stays off until you open submissions on the edit page (the **Edit** tab of the problem page). Two access levels guard the rest: who may read the statement, and who may read the code of accepted submissions.
 
 Attachments are files the statement can link to. Upload figures and supplementary data on the edit page and link to them from the statement with a relative path. Images, PDFs and text files display in the browser. Everything else downloads, so an upload can never run a script on your site.
+
+### Moving a problem between sites
+
+Every problem can be exported as a package, a zip of the whole problem, and imported back. Whoever may edit the problem may export it, and the download is `problem-<id>.zip`. Importing replaces everything of an existing problem with the package, or creates a new problem owned by you when no problem is chosen, and creating one needs an administrator. The import page is at `/problems/import`.
 
 ## Adding students
 

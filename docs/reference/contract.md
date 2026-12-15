@@ -72,6 +72,9 @@ A submission's overall verdict is the maximum of its per-testcase verdicts, so t
 | `TeamState` | `NOT_REGISTERED` 0, `PENDING` 1, `ACCEPTED` 2, `HIDDEN` 3, `REJECTED` 4, `UNOFFICIAL` 5, `DROPPED` 99 | Where a participant stands |
 | `ContestProblemState` | `HIDDEN` 0, `NORMAL` 1, `READONLY` 2 | A problem's state inside a contest |
 | `ContestPhase` | `preparing`, `running`, `ended` | Derived from the contest's window |
+| `LOCALES` / `Locale` | `en`, `zh-TW` | The languages the web interface is offered in; English is the base |
+| `LOCALE_PREFERENCES` / `LocalePreference` | `auto`, then every locale | A user's stored language choice; `auto` follows the browser |
+| `THEME_PREFERENCES` / `ThemePreference` | `auto`, `light`, `dark` | A user's stored palette; `auto` follows the system's setting |
 
 `PARTICIPATING_STATES` is `[ACCEPTED, HIDDEN, UNOFFICIAL]`, the states allowed to take part.
 
@@ -128,7 +131,7 @@ ArkType schemas; every one validates at runtime on both sides. A `valuesOf(Enum)
 | `PasswordSchema` | 6–128 chars |
 | `EmailSchema` | Valid e-mail, ≤ 64 chars |
 | `UserRefSchema` | `{ id, username }` |
-| `SessionUserSchema` | `UserRef & { email, level }` |
+| `SessionUserSchema` | `UserRef & { email, level, locale, theme }`; `locale` and `theme` are the account's stored interface preferences |
 | `UserProfileSchema` | `UserRef & { level, nickname, introduction, avatarUrl, createdAt, stats }`; stats carry submission counts, solved and tried problem ids, and `lastProblemId` (where the profile's problem grid ends) |
 | `AdminUserSchema` | `SessionUser & { nickname, createdAt, allowedNetworks }` |
 | `RegisterInputSchema` | `{ email, username, password }` |
@@ -154,9 +157,9 @@ ArkType schemas; every one validates at runtime on both sides. A `valuesOf(Enum)
 | `normalizeTag(text)` / `splitTags(text)` | String helpers behind the schemas |
 | `TagCountSchema` | `{ tag, problems }`; problems counted only among those the administrator may see |
 | `ProblemSummarySchema` | `{ id, title, contentAccess, tags (admin only), acceptedUsers, accepted, submissions, myVerdict }` |
-| `ProblemSchema` | Summary plus owner, content, submitOpen, codeviewAccess, timeLimitMs, memoryLimitKb, scoreMode, subtasks, hasChecker, interactive, strictOutput, languages, checker (editor only), testcaseCount, timestamps, canEdit, canSubmit |
+| `ProblemSchema` | Summary plus owner, content, statementPdf (the PDF attachment drawn as the statement; null when the statement is Markdown), submitOpen, codeviewAccess, timeLimitMs, memoryLimitKb, scoreMode, subtasks, hasChecker, interactive, strictOutput, languages, checker (editor only), testcaseCount, timestamps, canEdit, canSubmit |
 | `ProblemTitleSchema` | Trimmed, 1–200 chars |
-| `ProblemUpdateInputSchema` | `{ id, title?, content? ≤ 200000, contentAccess?, tags?, submitOpen?, codeviewAccess?, timeLimitMs? 100..60000, memoryLimitKb? 4096..4194304, scoreMode?, subtasks?, strictOutput?, interactive?, checker? ≤ CODE_MAX_LENGTH }` |
+| `ProblemUpdateInputSchema` | `{ id, title?, content? ≤ 200000, statementPdf?, contentAccess?, tags?, submitOpen?, codeviewAccess?, timeLimitMs? 100..60000, memoryLimitKb? 4096..4194304, scoreMode?, subtasks?, strictOutput?, interactive?, checker? ≤ CODE_MAX_LENGTH }` |
 | `ProblemFindInputSchema` | `{ query? ≤ 100, like? IdSchema[] ≤ 50 }`; contest editor search |
 | `FoundProblemSchema` | `{ id, title, contentAccess, tags, shared }`; shared counts tags in common with `like` |
 | `TestcaseSchema` | `{ id, ordinal, name, inputSize, outputSize }`; ids change whenever testdata is uploaded |
@@ -222,7 +225,7 @@ A failed procedure throws an oRPC error with its `code` (for example `FORBIDDEN`
 { "key": "login_too_many", "params": { "minutes": 3 } }
 ```
 
-`ERROR_PARAMS` names every key and the parameters its message takes, and `errorDetail(data)` returns the detail only when both the key and the parameters belong to this version of the contract. The keys are the API's own names: the web reads the message `error_<key>` from its catalogues, and its placeholders are exactly that key's parameters.
+`ERROR_PARAMS` names every key and the parameters its message takes, `ERROR_PARAM_NAMES` lists those parameter names per key, `ErrorDataSchema` is the `{ key, params }` shape a client receives, and `errorDetail(data)` returns the detail only when both the key and the parameters belong to this version of the contract. The keys are the API's own names: the web reads the message `error_<key>` from its catalogues, and its placeholders are exactly that key's parameters.
 
 - **The English `message` is always present.** Clients that do not translate — the CLI, an older web, another API consumer — read it as before; `data` is only an addition.
 - **`data` is absent for a plain error.** Unexpected errors, and validation failures, keep their own shape: `data.issues` lists field messages.

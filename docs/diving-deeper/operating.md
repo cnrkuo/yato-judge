@@ -16,17 +16,19 @@ The life of a running installation: deploying, upgrading, backing up, and the fi
 
 **Migrations run when the API starts.** The database module waits for PostgreSQL for up to `DATABASE_WAIT_SEC`, applies the bundled migrations, logs that they are up to date, and only then serves. An upgrade that changes the schema migrates at startup, which is why the upgrade instructions say to back up the database first.
 
-**Upgrades reuse the same directory.** Back up the database, unpack the new bundle in the same place, keep `.env.production`, and run `sh yato/docker/prod.sh` again. The compose file then runs the new tag.
+**Upgrades reuse the same directory.** Back up the database and run the installer again in the same directory: it keeps `.env.production`, and the bundle's compose file carries the new image tag. A directory you set up by hand still upgrades with `sh yato/docker/prod.sh`.
 
-**Releases ship tested images.** The release workflow builds the stack, runs it through a full-stack test, packages exactly the images that test passed, smoke-runs the packaged bundle as a fresh server would, and only then publishes. A version that was never run is never shipped.
+**Releases ship tested images.** The release workflow builds the stack, runs it through a full-stack test, packages exactly the images that test passed, smoke-runs the packaged bundle through its installer as a fresh server would, and only then publishes. A version that was never run is never shipped.
 
 **The web server is the only public surface.** The web container binds to `WEB_BIND`, loopback by default, and the reverse proxy talks to it alone. The API binds to loopback or an internal network, the judge sits on an internal network with no egress, and PostgreSQL and RabbitMQ are never published.
+
+**Caddy is part of the stack.** `compose.prod.yaml` carries a `caddy` service, off unless `COMPOSE_PROFILES=caddy` enables it. Host networking lets it bind 80 and 443 on the machine itself and reach the web container on loopback. It mounts `./caddy/Caddyfile` read-only, keeps its own `caddy_data` and `caddy_config` volumes, and takes `YATO_EAB_HMAC` and `YATO_CERT_DIR`: the first is the key an ACME authority asks for at enrolment, the second the directory the Caddyfile names the certificate files by.
 
 **Stuck submissions re-queue themselves.** The sweeper puts a submission that stayed JUDGING past `JUDGE_TIMEOUT_SEC` back to waiting, and it re-queues waiting submissions whose queue messages were lost while the judge queue is empty. Submissions that stay in Q mean no judge is connected, and the admin page says so.
 
 **Rate-limit counts live in the database.** Login, registration, password-change and contest-password counts are kept in the `rate_limits` table, so every API instance shares them and a restart keeps them. The API deletes counts whose window ended every ten minutes. Letting a locked-out administrator back in is an action on the admin pages, not a restart.
 
-**A backup covers three things.** The PostgreSQL volume, the `DATA_DIR` blobs, and `.env.production`. Everything else rebuilds: the judge's cache re-downloads by content hash, and the queues' lost work returns through the sweeper.
+**A backup covers three things.** The PostgreSQL volume, the `DATA_DIR` blobs, and `.env.production`. With the `caddy` service enabled, also its `caddy_data` and `caddy_config` volumes, which hold what Caddy obtained and remembers. Everything else rebuilds: the judge's cache re-downloads by content hash, and the queues' lost work returns through the sweeper.
 
 **Health checks gate the startup.** PostgreSQL answers `pg_isready`, the API answers an authenticated probe, the web server answers `/`, and the judge self-tests its sandbox before accepting work. `prod.sh` waits for all of them, so a failed start is visible immediately instead of at the first student.
 
@@ -42,7 +44,7 @@ The life of a running installation: deploying, upgrading, backing up, and the fi
 
 **The installer upgrades in place.** Re-run the `curl … | sh` command on the server with the same `--dir`. It downloads the newest bundle, unpacks it over the old one, keeps `.env.production` and offers the earlier answers as the defaults at every prompt. Back up the database first; the reminder appears before the stack starts.
 
-**An upgrade reruns the script in place.** The bundle's compose file carries the new image tag, so the same directory moves from the old version to the new one with one command, secrets untouched.
+**An upgrade reruns the installer in place.** The bundle's compose file carries the new image tag, so the same directory moves from the old version to the new one with one run, secrets untouched.
 
 ### Languages
 
@@ -78,7 +80,7 @@ The life of a running installation: deploying, upgrading, backing up, and the fi
 
 ### Troubleshooting a stuck site
 
-**`docker compose ps`** shows the state of all five services, and `docker compose logs api` or `logs judge` explains a failure. The judge also writes its log to a file when its config names a log directory, rotated and kept.
+**`docker compose ps`** shows the state of every service — five, or six with `caddy` enabled — and `docker compose logs api`, `logs judge` or `logs caddy` explains a failure. The judge also writes its log to a file when its config names a log directory, rotated and kept.
 
 **`JUDGE_TIMEOUT_SEC`** bounds a claim's life, 600 seconds by default. A submission still JUDGING past it goes back to waiting automatically, so a dead judge delays work instead of swallowing it.
 
@@ -88,8 +90,8 @@ The life of a running installation: deploying, upgrading, backing up, and the fi
 
 ### Releasing a version
 
-**Pushing a version tag starts the release workflow.** CI runs the linters, typechecks, unit tests, compose validation, judge coverage and a full-stack test on a fresh runner, and exports the images that passed.
+**Pushing a version tag starts the release workflow.** CI runs the linters, the message checks, typechecks, unit tests, compose validation, the installer and Caddyfile tests, judge coverage and a full-stack test on a fresh runner, and exports the images that passed.
 
-**The release job runs the bundle like a server.** It strips the build sections from the compose file, packs the bundle with `prod.sh`, the seccomp profile and an empty certificate mount, stamps `install.sh` with the version, runs the installer unattended on a fresh runner, and asserts that six services come up before anything is published. The release uploads `install.sh` next to the bundle, and its notes carry the one-line install command.
+**The release job runs the bundle like a server.** It strips the build sections from the compose file, packs the bundle with `prod.sh`, the seccomp profile and the empty certificate directory the `caddy` service mounts, stamps `install.sh` with the version, runs the installer unattended on a fresh runner with `--tls internal`, and asserts that six services come up before anything is published. The release uploads `install.sh` next to the bundle, and its notes carry the one-line install command.
 
 **Only tested images get published.** The workflow pushes exactly the images CI stack-tested, tags them with the version, and moves `latest` only to the highest version. The GitHub release carries the bundle and the upgrade instructions.

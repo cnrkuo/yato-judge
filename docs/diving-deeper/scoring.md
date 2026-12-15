@@ -14,9 +14,9 @@ What the verdict codes mean, how outputs get compared, and how testcases become 
 
 **Average scoring counts accepted testcases.** Average mode is 100 times the accepted count over the total. Accepted means the verdict AC, so a testcase with a partial-credit checker still counts as fully accepted only when the checker awarded a full mark.
 
-**Subtask scoring caps a subtask at its weakest testcase.** Group-min mode walks the subtasks, and each earns `points × min(testcase score)` over the testcases it selects. One weak testcase pulls its whole subtask down to what it earned, and testcases outside every subtask earn nothing. Subtasks may overlap: a testcase that fails takes every subtask containing it down with it. This models the classic subtask: a subtask's points arrive together.
+**Subtask scoring caps a subtask at its weakest testcase.** Each subtask carries a name, a point value and a list of testcase name patterns (`*`), and earns `points × min(testcase score)` over the testcases those patterns select. One weak testcase pulls its whole subtask down to what it earned, a subtask whose testcases have no results earns nothing, and testcases outside every subtask earn nothing. Subtasks may overlap: a testcase that fails takes every subtask containing it down with it. This models the classic subtask: a subtask's points arrive together.
 
-**A broken score configuration becomes a Score Error.** An unknown score mode, or subtask mode that lost its groups, throws `ScoreError`, and `judgedResult` stores verdict SE with the reason in the message. The service refuses the broken configuration at edit time, but a row that reaches scoring broken becomes one SE submission instead of a crash inside the write consumer.
+**A broken score configuration becomes a Score Error.** An unknown score mode, or subtask mode that lost its subtasks, throws `ScoreError`, and `judgedResult` stores verdict SE with the reason in the message. The service refuses the broken configuration at edit time, but a row that reaches scoring broken becomes one SE submission instead of a crash inside the write consumer.
 
 **Whitespace decides between Presentation Error and Wrong Answer.** When the tokens match but the layout differs, the verdict is PE, which sits between AC and WA in severity. A submission with right content and wrong formatting therefore ranks above one with wrong content. The token test splits both texts on C-locale whitespace and compares the sequences.
 
@@ -46,7 +46,7 @@ What the verdict codes mean, how outputs get compared, and how testcases become 
 
 ### Awarding a score
 
-**`computeScore`** turns the per-testcase results into the submission's score. Average mode is 100 times accepted over total. Group-min mode flattens each subtask's patterns into testcase ordinals (`resolveSubtasks`), then sums each subtask's `points × min(fraction)` over the results it selects, ignoring testcases outside every subtask.
+**`computeScore`** turns the per-testcase results into the submission's score. Average mode is 100 times accepted over total. Group-min mode adds up the rows `subtaskBreakdown` produces: each subtask earns `points × min(fraction)` over the results its patterns select, ignoring testcases outside every subtask.
 
 **`ScoreError`** carries a broken configuration out of scoring. The write consumer lets it escape to `judgedResult`, which stores the SE verdict and keeps processing the queue.
 
@@ -54,7 +54,7 @@ What the verdict codes mean, how outputs get compared, and how testcases become 
 
 ### Storing the result
 
-**`judgedResult`** assembles the stored outcome. A report carrying its own verdict becomes that verdict with a zero score. Otherwise the results are filtered to the testcases the problem still has, re-sorted by ordinal, summed for time and peaked for memory, and passed to the score computation. The totals follow the sandbox: a testcase's time never exceeds its limit, and the submission's memory is the peak of any single testcase.
+**`judgedResult`** assembles the stored outcome. A report carrying its own verdict becomes that verdict with a zero score. Otherwise the results are filtered to the testcases the problem still has, re-sorted by ordinal, summed for time and peaked for memory, and passed to the score computation together with the problem's subtasks already resolved against those same testcases by `resolveSubtasks`, so the breakdown matches subtasks to results by position. The totals follow the sandbox: a testcase's time never exceeds its limit, and the submission's memory is the peak of any single testcase.
 
 **`JudgeTestResultSchema`** bounds what a judge may report: a testcase id, a verdict, non-negative time and memory, a score from 0 to 1, and a message of at most 4096 characters. A malformed report fails contract validation before it reaches any of the scoring code.
 

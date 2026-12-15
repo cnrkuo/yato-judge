@@ -8,13 +8,15 @@ How an untrusted program runs without touching the machine: the jail's filesyste
 
 **Every run gets a fresh jail.** nsjail builds the mount, PID, network, IPC, UTS, cgroup and user namespaces for each run, and nothing survives it. A program that wrote to /tmp or left processes behind dies with its jail. The judge also starts nsjail with a parent-death signal, so a judge that crashes takes every jail down with it instead of orphaning them.
 
+**An interactive testcase runs two jails.** The submission and its interactor each get a jail of their own, and the only thing crossing between them is the bytes on two pipes. Neither program sees the other's files or memory, and each stays inside its own limits.
+
 **The program never runs as PID 1 of its namespace.** yato-init is the PID 1, and the submission is its child. The kernel ignores most signals sent to PID 1, so a program that is PID 1 itself would turn an output-limit kill into a plain exit and look like a clean finish. The init also reaps orphans and reports the run's exact usage.
 
 **The jail sees only the work directory and the system's /usr.** The filesystem is built from scratch: /usr and its merged-/usr links, the dynamic-linker cache, /etc/alternatives, three device nodes, a private tmpfs /tmp, and the task's box as /box. The testdata cache, the captured outputs, the judge's config and its token do not exist inside. There is no network and no other process.
 
 **Solutions pass a narrow syscall whitelist.** The solution policy allows the calls traced from programs in every language the judge runs: threads, the clock, randomness, much memory and crashes included. Everything else fails with ENOSYS, the same failure a kernel without the call returns, which runtimes cope with. Creating a namespace or ptracing another process does more than fail. It kills the program, and that kill is the Restricted Function verdict.
 
-**Toolchains run under a broader trusted policy.** Compilers, linkers and checkers are trusted code: the build policy allows everything except what would leave the jail. They fork and exec freely, which is why compilation uses every CPU while a solution run is pinned to one, keeping judged timings comparable across machines.
+**Toolchains run under a broader trusted policy.** Compilers, linkers, checkers and interactors are trusted code: the build policy allows everything except what would leave the jail. They fork and exec freely, which is why compilation uses every CPU while a solution run is pinned to one, keeping judged timings comparable across machines.
 
 **Memory is kernel-enforced when a cgroup exists.** When the judge can prepare a cgroup v2 subtree, every jail gets a hard memory.max of the limit plus its private /tmp plus 32 MiB of headroom for the init, page tables and page cache, and swap is capped at zero so it is not an escape. At startup the judge proves the setup by running a trivial program through the jail, and when jails fail with the cgroup it releases it and carries on with rlimits only, saying why in the log. Without a cgroup the address-space rlimit is the only backstop, and a program exceeding its limit with one huge allocation may be judged RE instead of MLE.
 
@@ -30,13 +32,13 @@ How an untrusted program runs without touching the machine: the jail's filesyste
 
 ### Running one program
 
-**`Sandbox.Run`** runs a spec's program to completion in a fresh jail. It opens the stream files, creates two pipes (the init's status report on fd 3, nsjail's log on fd 4), starts nsjail, drains both pipes in the background so neither can fill up and stall the jail, and arms the wall-clock timer. When the run ends it reads the init's report and returns the classified `Result`: status, exit code, signal, CPU milliseconds, wall milliseconds and peak memory.
+**`Sandbox.Run`** runs a spec's program to completion in a fresh jail. It opens the stream files, creates two pipes (the init's status report on fd 3, nsjail's log on fd 4), starts nsjail, closes its own copies of any open stdin and stdout files the spec handed it — so a jail whose peer has exited sees end-of-file rather than waiting on an end the judge still holds — drains both pipes in the background so neither can fill up and stall the jail, and arms the wall-clock timer. When the run ends it reads the init's report and returns the classified `Result`: status, exit code, signal, CPU milliseconds, wall milliseconds and peak memory.
 
-**`RunSpec`** describes one run: the argv resolved inside the jail, the environment, the host directory that becomes /box, the host files for the three standard streams, the `Limits`, whether the box is read-only, and which syscall policy applies.
+**`RunSpec`** describes one run: the argv resolved inside the jail, the environment, the host directory that becomes /box, the host files for the three standard streams, the `Limits`, whether the box is read-only, and which syscall policy applies. `StdinFile` and `StdoutFile` stand in for the stdin and stdout paths: they are files the caller already opened, which is how two jails are joined by a pipe pair.
 
 **`Limits`** bound one run. CPUMs is CPU time, user plus system. WallMs is real time and guards against sleeping programs. MemoryKb is peak resident memory. OutputKb bounds the stdout and stderr files, rounded up to whole MiB. MaxProcesses counts processes and threads at once. TmpKb sizes the private /tmp.
 
-**`openStreams`** opens the files for the standard streams, and an empty spec path means /dev/null. stdout and stderr sent to one file share a file description, so the two interleave exactly as the program writes them.
+**`openStreams`** opens the files for the standard streams, and an empty spec path means /dev/null. An open stdin or stdout file on the spec is used as it stands instead of opening a path. stdout and stderr sent to one file share a file description, so the two interleave exactly as the program writes them.
 
 **`stop`** ends a jail that ran past its wall-clock limit: SIGTERM first, so nsjail kills the jail and removes its cgroup, then SIGKILL after a one-second grace, then the judge removes any cgroup the killed jail left behind.
 

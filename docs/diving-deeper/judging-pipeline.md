@@ -12,7 +12,7 @@ The path a submission travels from the submit click to the stored verdict and to
 
 **A queued command names every column it writes.** The consumer destructures the command field by field and inserts only those. A key the command should not carry, such as a verdict or a score, cannot reach the row, where no judge would correct it.
 
-**The database holds the claims that the queue hints at.** Messages on `yato.judge` carry a submission id and nothing else. A judge's fetch pulls one message and then attempts a conditional update that succeeds only while the submission still waits. A duplicate hint, an outdated hint or a hint in the wrong language claims nothing, so one submission never reaches two judges.
+**The database holds the claims that the queue hints at.** Messages on `yato.judge` carry a submission id and nothing else. A judge's fetch pulls one message and then attempts a conditional update that succeeds only while the submission still waits. A duplicate hint, an outdated hint, a hint in the wrong language, or a hint for an interactive problem on a judge that did not announce the `interactive` feature claims nothing, so one submission never reaches two judges, and an interactive one never reaches a machine that would have to run its interactor as a checker.
 
 **The sweeper re-queues claims that expired without a result.** A submission that stays JUDGING past `JUDGE_TIMEOUT_SEC`, 600 seconds by default, has lost its judge, and the sweeper puts it back to waiting every 30 seconds. When the judge queue is empty yet submissions still wait, their hints were lost, and the sweeper issues them again. Checking that the queue is empty first keeps duplicates from piling up while no judge is connected.
 
@@ -42,9 +42,9 @@ The path a submission travels from the submit click to the stored verdict and to
 
 ### Handing work to a judge
 
-**`judge.fetch`** claims the next waiting submission for one judge. The API holds the request open for up to 30 seconds while the queue stays empty, and marks the judge seen with the languages its toolchain probe found. The admin page calls a judge offline after 30 seconds of silence, so that touch is also how online status works.
+**`judge.fetch`** claims the next waiting submission for one judge. The API holds the request open for up to 30 seconds while the queue stays empty, and marks the judge seen with the languages its toolchain probe found and the `features` it announced. The judge daemon announces `interactive`; a submission for an interactive problem is not handed to a judge that announced no such feature. The admin page calls a judge offline after 30 seconds of silence, so that touch is also how online status works.
 
-**`SubmissionRepository.claim`** takes the claim with one conditional update that sets verdict JUDGING, the judge id and the start time only where the submission still waits in Q. Nothing claimed means the hint was a duplicate, an outdated one, or in a language this judge does not run.
+**`SubmissionRepository.claim`** takes the claim with one conditional update that sets verdict JUDGING, the judge id and the start time only where the submission still waits in Q. Nothing claimed means the hint was a duplicate, an outdated one, in a language this judge does not run, or for an interactive problem this judge announced no `interactive` feature for.
 
 **`claimNext`** defers a task in a language the judge cannot run by pushing the submission back onto the queue with its language, so a machine holding the right toolchain gets it. The loop gives up once the queue has gone round with nothing for this judge, which keeps a fleet of mixed machines from spinning.
 
@@ -54,11 +54,11 @@ The path a submission travels from the submit click to the stored verdict and to
 
 **`judge.report`** queues the judge's results for the consumer. The report carries either a verdict for a run that never reached the testcases, such as CE or JE, or per-testcase results with their time, memory, awarded score fraction and message.
 
-**`SubmissionResultService.record`** turns a report into a stored result. It loads the submission and the problem's current scoring rules and testcases, hands the arithmetic to `judgedResult`, and writes through `saveResult`.
+**`SubmissionResultService.record`** turns a report into a stored result. It loads the submission, resolves the problem's named subtasks against its current testcases, hands the arithmetic to `judgedResult`, and writes through `saveResult`.
 
 **`judgedResult`** drops results the problem no longer has and re-sorts the rest by ordinal. The submission's total time is the sum over its testcases, and its memory is the peak of any one of them. A score configuration the problem no longer satisfies raises a `ScoreError`, which becomes an SE verdict instead of a crash.
 
-**`computeScore`** awards the score. Average mode is 100 times accepted over total. Group-min mode walks the subtask groups and gives each one `score × min(testcase score)`, so a group with a single weak testcase earns what that testcase earned.
+**`computeScore`** awards the score. Average mode is 100 times accepted over total. Group-min mode walks the problem's named subtasks, each of which selects testcases by name pattern, and gives each one `points × min(testcase score)` over the testcases it selects, so a subtask with a single weak testcase earns what that testcase earned. Testcases outside every subtask earn nothing.
 
 **`overallVerdict`** takes the worst testcase verdict by code order.
 
