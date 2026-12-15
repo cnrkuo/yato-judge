@@ -80,7 +80,8 @@ const buttonVariant: Record<ButtonVariant, string> = {
   primary: 'border border-ink bg-ink text-on-ink hover:bg-ink-hover hover:border-ink-hover hover:no-underline',
   secondary:
     'border border-control bg-transparent text-body hover:bg-hover hover:text-strong hover:no-underline aria-[current=page]:bg-hover aria-[current=page]:text-strong',
-  danger: 'border border-danger-line bg-transparent text-danger hover:bg-danger-bg',
+  // A grey border: the danger tone's own would not reach 3 : 1.
+  danger: 'border border-control bg-transparent text-danger hover:bg-danger-bg',
   link: 'text-link hover:text-link-hover hover:underline',
 };
 
