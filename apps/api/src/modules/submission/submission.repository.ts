@@ -362,11 +362,20 @@ export class SubmissionRepository {
       .orderBy(submissions.verdict);
   }
 
+  /**
+   * The problem's ranking: the first `limit` users by their best accepted
+   * submission, the one with the least time, then memory, then the oldest.
+   */
   fastestAccepted(viewer: Actor, problemId: number, limit: number) {
-    return this.selectSummaries()
+    const best = this.db
+      .selectDistinctOn([submissions.userId], summaryColumns)
+      .from(submissions)
+      .innerJoin(problems, eq(problems.id, submissions.problemId))
+      .innerJoin(users, eq(users.id, submissions.userId))
       .where(and(eq(submissions.problemId, problemId), eq(submissions.verdict, Verdict.AC), unfrozenFor(viewer)))
-      .orderBy(asc(submissions.timeMs), asc(submissions.memoryKb), asc(submissions.id))
-      .limit(limit);
+      .orderBy(asc(submissions.userId), asc(submissions.timeMs), asc(submissions.memoryKb), asc(submissions.id))
+      .as('best');
+    return this.db.select().from(best).orderBy(asc(best.timeMs), asc(best.memoryKb), asc(best.id)).limit(limit);
   }
 
   /**

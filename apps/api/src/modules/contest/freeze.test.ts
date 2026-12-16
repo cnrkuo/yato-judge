@@ -116,4 +116,18 @@ describe('the scoreboard freeze', () => {
     const setup = await rivalSubmits();
     expect([await count(setup.viewer, setup), await count(setup.admin, setup)]).toEqual([0, 1]);
   });
+
+  it('ranks a participant by their best submission from before it, except for administrators', async () => {
+    const { viewer, admin, rival, problem, submission } = await rivalSubmits({ submission: { timeMs: 1 } });
+    const earlier = await insertSubmission(db(), {
+      problemId: problem.id,
+      userId: rival.id,
+      verdict: Verdict.AC,
+      timeMs: 9,
+      createdAt: beforeFreeze,
+    });
+    const ranked = async (actor: Actor) =>
+      (await repository().fastestAccepted(actor, problem.id, 5)).map((row) => row.id);
+    expect([await ranked(viewer), await ranked(admin)]).toEqual([[earlier.id], [submission.id]]);
+  });
 });

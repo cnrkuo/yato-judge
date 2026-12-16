@@ -327,10 +327,12 @@ describe('SubmissionRepository statistics', () => {
     ]);
   });
 
-  it('ranks accepted submissions by time, then memory, then age', async () => {
+  it('ranks users by the time, then memory, then age of their accepted submission', async () => {
     const { author, problem } = await authorWithProblem();
-    const accepted = (timeMs: number, memoryKb: number) =>
-      insertSubmission(db(), { problemId: problem.id, userId: author.id, verdict: Verdict.AC, timeMs, memoryKb });
+    const accepted = async (timeMs: number, memoryKb: number) => {
+      const user = await insertUser(db());
+      return insertSubmission(db(), { problemId: problem.id, userId: user.id, verdict: Verdict.AC, timeMs, memoryKb });
+    };
     const slow = await accepted(9, 100);
     const lean = await accepted(1, 100);
     const heavy = await accepted(1, 900);
@@ -339,6 +341,27 @@ describe('SubmissionRepository statistics', () => {
 
     const ranked = await repository().fastestAccepted(guest, problem.id, 10);
     expect(ranked.map((row) => row.id)).toEqual([lean.id, tie.id, heavy.id, slow.id]);
+  });
+
+  it('ranks each user once, by their best accepted submission', async () => {
+    const { author: slowest, problem } = await authorWithProblem();
+    const second = await insertUser(db());
+    const first = await insertUser(db());
+    const accepted = (userId: number, timeMs: number, memoryKb: number) =>
+      insertSubmission(db(), { problemId: problem.id, userId, verdict: Verdict.AC, timeMs, memoryKb });
+    await accepted(slowest.id, 9, 100);
+    await accepted(first.id, 5, 100);
+    await accepted(first.id, 2, 900);
+    const best = await accepted(first.id, 2, 100);
+    await accepted(first.id, 2, 100);
+    const runnerUp = await accepted(second.id, 3, 100);
+
+    // The limit counts users, and cuts off the slowest rather than the newest account.
+    const ranked = await repository().fastestAccepted(guest, problem.id, 2);
+    expect(ranked.map((row) => [row.username, row.id])).toEqual([
+      [first.username, best.id],
+      [second.username, runnerUp.id],
+    ]);
   });
 });
 

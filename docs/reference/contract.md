@@ -170,7 +170,7 @@ ArkType schemas; every one validates at runtime on both sides. A `valuesOf(Enum)
 | `TestcaseFileKindSchema` | `'input' \| 'output'` |
 | `AttachmentSchema` | `{ name, size }` |
 | `AttachmentNameSchema` | `^[a-zA-Z0-9._-]{1,64}$` |
-| `ProblemStatsSchema` | `{ verdicts: [{ verdict, count }], fastest: [{ submissionId, user, timeMs, memoryKb, language }] }` |
+| `ProblemStatsSchema` | `{ verdicts: [{ verdict, count }], fastest: [{ submissionId, user, timeMs, memoryKb, language }] }`; `fastest` ranks up to 20 users, each by their best accepted submission: least time, then least memory, then oldest |
 | `ProblemManifestSchema` | `problem.yaml` of a `yato/1` package, after defaults: `{ format, title, tags, time_limit_ms, memory_limit_mb, strict_output, statement_pdf, visibility: { statement, source_code }, submit_open, scoring, subtasks }` |
 | `PACKAGE_FORMAT` / `matchesTestcase(pattern, name)` / `resolveSubtasks(subtasks, testcases)` | `'yato/1'`; literal patterns with `*`; resolved `{ name, points, ordinals }[]` |
 

@@ -432,6 +432,7 @@ export const AttachmentSchema = type({
 
 export const ProblemStatsSchema = type({
   verdicts: type({ verdict: VerdictSchema, count: 'number.integer' }).array(),
+  /** The problem's ranking, one entry per user: their best accepted submission. */
   fastest: type({
     submissionId: 'number.integer',
     user: UserRefSchema,
