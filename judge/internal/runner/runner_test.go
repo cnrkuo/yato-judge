@@ -853,6 +853,16 @@ func TestJudge_PyPy3_InLessMemoryThanItNeeds_IsAMemoryLimit(t *testing.T) {
 	}
 }
 
+func TestJudge_PyPy3_Nursery_IsTheSameOnEveryMachine(t *testing.T) {
+	b := jailBench(t)
+	// Left alone, PyPy makes it half of the CPU's last-level cache, and the
+	// memory a solution uses would depend on the judge's hardware.
+	report := b.judge(b.task("pypy3", "import gc\nprint(gc.get_stats().nursery_size)\n", []io{{"", "4.0MB\n"}}))
+	if got := verdicts(report); !slices.Equal(got, []judge.Verdict{judge.Accepted}) {
+		t.Errorf("report %+v", report)
+	}
+}
+
 func TestJudge_PyPy3_InteractiveSolutionThatFlushes_IsAccepted(t *testing.T) {
 	b := jailBench(t)
 	task := b.interactiveTask(`low, high = 1, 1000000

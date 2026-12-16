@@ -75,8 +75,10 @@ func DefaultLanguages() map[string]LanguageSpec {
 		"clang-cpp17": {"main.cpp", []string{"/usr/bin/clang++", "-std=c++17", "-stdlib=libc++", "-O2", "-o", "main", "main.cpp"}, []string{"./main"}},
 		"clang-cpp23": {"main.cpp", []string{"/usr/bin/clang++", "-std=c++23", "-stdlib=libc++", "-O2", "-o", "main", "main.cpp"}, []string{"./main"}},
 		// Byte-compiling surfaces syntax errors as a compile error.
-		"py3":   {"main.py", []string{"/usr/bin/python3", "-m", "py_compile", "main.py"}, []string{"/usr/bin/python3", "main.py"}},
-		"pypy3": {"main.py", []string{"/usr/bin/pypy3", "-m", "py_compile", "main.py"}, []string{"/usr/bin/pypy3", "main.py"}},
+		"py3": {"main.py", []string{"/usr/bin/python3", "-m", "py_compile", "main.py"}, []string{"/usr/bin/python3", "main.py"}},
+		// PyPy sizes its nursery from the CPU's cache, so a solution could pass on
+		// one judge and exceed its memory limit on another; 4 MB everywhere.
+		"pypy3": {"main.py", []string{"/usr/bin/pypy3", "-m", "py_compile", "main.py"}, []string{"/usr/bin/env", "PYPY_GC_NURSERY=4M", "/usr/bin/pypy3", "main.py"}},
 	}
 }
 
