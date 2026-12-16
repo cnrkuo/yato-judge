@@ -328,6 +328,11 @@ print(a + b)
 func TestJudge_SolutionsUsingThreadsClockRandomnessAndMemory_AreAcceptedInEveryLanguage(t *testing.T) {
 	b := jailBench(t)
 	solutions := map[string]string{"c": busyC, "cpp": busyCpp, "cpp23": busyCpp, "py3": busyPython}
+	// PyPy reserves over 1 GiB of address space for busyPython's recursion
+	// limit, which only a judge with a memory cgroup leaves uncapped.
+	if b.settings.MemoryCgroup != nil {
+		solutions["pypy3"] = busyPython
+	}
 	if _, err := os.Stat("/usr/bin/clang"); err == nil {
 		solutions["clang-c"] = busyC
 	}
@@ -767,7 +772,7 @@ func TestJudge_SameSubmissionAnotherJudgeWithOurPIDIsJudging_IsLeftAlone(t *test
 
 func TestCheckToolchain_WorkingLanguages_Pass(t *testing.T) {
 	r := jailBench(t).runner()
-	for _, language := range []string{"c", "cpp", "py3"} {
+	for _, language := range []string{"c", "cpp", "py3", "pypy3"} {
 		if err := r.CheckToolchain(language); err != nil {
 			t.Errorf("%s: %v", language, err)
 		}
@@ -827,6 +832,55 @@ func TestJudge_CPP23_CompilesWithEachStandardLibrary(t *testing.T) {
 		if got := verdicts(b.judge(b.task(language, cpp23Program, []io{{"", output}}))); !slices.Equal(got, []judge.Verdict{judge.Accepted}) {
 			t.Errorf("%s: verdicts %v", language, got)
 		}
+	}
+}
+
+func TestJudge_PyPy3_SyntaxNewerThanItsPython_IsACompileError(t *testing.T) {
+	b := jailBench(t)
+	// Type aliases came with Python 3.12; Debian's PyPy implements 3.11.
+	report := b.judge(b.task("pypy3", "type Number = int\n", sums))
+	if report.Verdict == nil || *report.Verdict != judge.CompileError || !strings.Contains(report.CompileMessage, "SyntaxError") {
+		t.Errorf("report %+v", report)
+	}
+}
+
+func TestJudge_PyPy3_InLessMemoryThanItNeeds_IsAMemoryLimit(t *testing.T) {
+	b := jailBench(t)
+	task := b.task("pypy3", "print(3)", []io{{"", "3\n"}})
+	task.MemoryLimitKb = 32768
+	if got := verdicts(b.judge(task)); !slices.Equal(got, []judge.Verdict{judge.MemoryLimitExceeded}) {
+		t.Errorf("verdicts %v", got)
+	}
+}
+
+func TestJudge_PyPy3_Nursery_IsTheSameOnEveryMachine(t *testing.T) {
+	b := jailBench(t)
+	// Left alone, PyPy makes it half of the CPU's last-level cache, and the
+	// memory a solution uses would depend on the judge's hardware.
+	report := b.judge(b.task("pypy3", "import gc\nprint(gc.get_stats().nursery_size)\n", []io{{"", "4.0MB\n"}}))
+	if got := verdicts(report); !slices.Equal(got, []judge.Verdict{judge.Accepted}) {
+		t.Errorf("report %+v", report)
+	}
+}
+
+func TestJudge_PyPy3_InteractiveSolutionThatFlushes_IsAccepted(t *testing.T) {
+	b := jailBench(t)
+	task := b.interactiveTask(`low, high = 1, 1000000
+while True:
+    mid = (low + high) // 2
+    print("?", mid, flush=True)
+    answer = input()
+    if answer == "=":
+        print("!", mid, flush=True)
+        break
+    if answer == ">":
+        low = mid + 1
+    else:
+        high = mid - 1
+`)
+	task.Language = "pypy3"
+	if got := verdicts(b.judge(task)); !slices.Equal(got, []judge.Verdict{judge.Accepted}) {
+		t.Errorf("verdicts %v", got)
 	}
 }
 

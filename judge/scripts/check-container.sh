@@ -92,7 +92,7 @@ case_selftest() {
   elif printf '%s\n' "$out" | grep -q '^--- SKIP'; then
     fail selftest "tests were skipped: $(printf '%s\n' "$out" | grep -A1 '^--- SKIP' | head -4)"
   elif ! printf '%s\n' "$out" | grep -q '^judge-selftest: 0 failed$'; then
-    fail selftest "$(printf '%s\n' "$out" | tail -5)"
+    fail selftest "$(printf '%s\n' "$out" | grep -E '^--- FAIL|_test\.go:' | head -10; printf '%s\n' "$out" | tail -5)"
   else
     pass selftest
   fi

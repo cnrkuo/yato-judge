@@ -50,6 +50,7 @@ const ALIASES: Record<string, string> = {
   cc: 'cpp',
   py: 'python',
   py3: 'python',
+  pypy3: 'python',
   python: 'python',
   python3: 'python',
   java: 'java',

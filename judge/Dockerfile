@@ -32,7 +32,7 @@ RUN go build -o /out/yato-judge ./cmd/yato-judge \
 
 FROM base AS exec
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
-  gcc g++ libc6-dev clang libc++-dev libc++abi-dev python3 \
+  gcc g++ libc6-dev clang libc++-dev libc++abi-dev python3 pypy3 \
   libprotobuf32t64 libnl-route-3-200 ca-certificates \
   && rm -rf /var/lib/apt/lists/*
 RUN groupadd --system --gid 10001 judge \
