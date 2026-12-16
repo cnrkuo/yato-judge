@@ -99,6 +99,7 @@ const LANGUAGE_ORDER: Record<string, number> = {
   [Language.CLANG_CPP17]: 1,
   [Language.CLANG_CPP23]: 1,
   [Language.PYTHON3]: 2,
+  [Language.PYPY3]: 2,
 };
 const LANGUAGE_GROUPS = 3;
 

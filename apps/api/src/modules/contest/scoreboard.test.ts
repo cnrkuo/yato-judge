@@ -228,6 +228,17 @@ describe('buildScoreboard: ties', () => {
     ]);
   });
 
+  it('ranks Python the same whichever interpreter ran it', () => {
+    const board = buildScoreboard(icpc, problems, users.slice(0, 2), [
+      sub(1, 10, Verdict.AC, 5, 0, { language: Language.PYTHON3 }),
+      sub(2, 20, Verdict.AC, 5, 0, { language: Language.PYPY3 }),
+    ]);
+    expect(order(board)).toEqual([
+      ['alice', 1],
+      ['bob', 1],
+    ]);
+  });
+
   it('shares a rank only when every criterion is equal', () => {
     const board = buildScoreboard(icpc, problems, users.slice(0, 2), [
       sub(1, 10, Verdict.AC, 5),

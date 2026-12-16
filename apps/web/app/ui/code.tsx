@@ -63,6 +63,7 @@ export const EDITOR_LANGUAGE: Record<Language, EditorLanguage> = {
   'clang-cpp17': 'cpp',
   'clang-cpp23': 'cpp',
   py3: 'python',
+  pypy3: 'python',
 };
 
 interface EditorInputProps {
