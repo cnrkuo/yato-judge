@@ -327,7 +327,12 @@ print(a + b)
 
 func TestJudge_SolutionsUsingThreadsClockRandomnessAndMemory_AreAcceptedInEveryLanguage(t *testing.T) {
 	b := jailBench(t)
-	solutions := map[string]string{"c": busyC, "cpp": busyCpp, "cpp23": busyCpp, "py3": busyPython, "pypy3": busyPython}
+	solutions := map[string]string{"c": busyC, "cpp": busyCpp, "cpp23": busyCpp, "py3": busyPython}
+	// PyPy reserves over 1 GiB of address space for busyPython's recursion
+	// limit, which only a judge with a memory cgroup leaves uncapped.
+	if b.settings.MemoryCgroup != nil {
+		solutions["pypy3"] = busyPython
+	}
 	if _, err := os.Stat("/usr/bin/clang"); err == nil {
 		solutions["clang-c"] = busyC
 	}
