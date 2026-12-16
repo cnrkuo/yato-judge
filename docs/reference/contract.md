@@ -60,6 +60,7 @@ A submission's overall verdict is the maximum of its per-testcase verdicts, so t
 | `clang-cpp17` | Clang C++17 (clang++ -std=c++17 -stdlib=libc++ -O2) |
 | `clang-cpp23` | Clang C++23 (clang++ -std=c++23 -stdlib=libc++ -O2) |
 | `py3` | Python 3 |
+| `pypy3` | PyPy3 |
 
 `LANGUAGES` lists every language in menu order. `languageName(language)` returns the label without its compiler command.
 

@@ -56,7 +56,9 @@ How judging capacity works on one machine and across a fleet: registering a judg
 
 **`Config`** carries every setting of one machine: the API address and token, the work, cache and log directories, the poll timings, the run uid and gid, the nsjail and init paths, the cgroup options, the output, compile and checker limits, and the language map.
 
-**`languages`** maps each contract language id to its source filename, compile command and run command. The defaults cover C, C++17 and C++23 with both GCC and Clang, and Python 3 with a byte-compile step that surfaces syntax errors as compile errors. A config file overrides or extends the map.
+**`languages`** maps each contract language id to its source filename, compile command and run command. The defaults cover C, C++17 and C++23 with both GCC and Clang, and Python 3 and PyPy3 with a byte-compile step that surfaces syntax errors as compile errors. A config file overrides or extends the map.
+
+**PyPy3 trades memory for speed.** It runs long loops many times faster than Python 3, but a trivial program already uses about 52 MB, so it cannot pass a problem limited to 50 MB or less. Debian's PyPy implements Python 3.11, so newer syntax is a compile error there.
 
 **`WorkDir`** holds one directory per task, with the box, the io files and the checker's box, and is removed after the task. Judges sharing a volume use uniquely named temporary directories, so two machines with the same pid never collide.
 
