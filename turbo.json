@@ -1,0 +1,24 @@
+{
+  "$schema": "./node_modules/turbo/schema.json",
+  // Changing either runs every task again: package.json pins Node and pnpm in devEngines.
+  "globalDependencies": ["package.json", "tsconfig.base.json"],
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**"]
+    },
+    "typecheck": {
+      "dependsOn": ["^build"]
+    },
+    "test": {
+      "dependsOn": ["^build"]
+    },
+    "dev": {
+      "dependsOn": ["^build"],
+      // The servers read their settings from the shell; other tasks only see what is declared here.
+      "passThroughEnv": ["*"],
+      "cache": false,
+      "persistent": true
+    }
+  }
+}

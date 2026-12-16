@@ -1,0 +1,13 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    "test": {
+      // judge-sync.test.ts compares the contract with the judge's Go sources.
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/judge/internal/**"]
+    },
+    "dev": {
+      // So that the build and the watcher never write dist at the same time.
+      "dependsOn": ["build"]
+    }
+  }
+}

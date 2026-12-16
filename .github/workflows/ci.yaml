@@ -29,7 +29,6 @@ jobs:
       - run: pnpm i --frozen-lockfile
       - run: pnpm lint
       - run: pnpm i18n:check
-      - run: pnpm --filter @yato/contract build
       - run: pnpm typecheck
       - run: pnpm test:coverage
       - if: ${{ !cancelled() }}

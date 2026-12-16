@@ -14,15 +14,16 @@
     }
   },
   "scripts": {
-    "build": "pnpm -r run build",
-    "typecheck": "pnpm -r run typecheck",
-    "test": "pnpm -r run test",
-    "test:coverage": "vitest run --coverage",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test --concurrency=1",
+    "test:coverage": "turbo run build --filter=@yato/contract && vitest run --coverage",
     "test:judge": "go test -C judge ./...",
     "test:coverage:judge": "sh judge/scripts/coverage.sh",
-    "dev:contract": "pnpm --filter @yato/contract dev",
-    "dev:api": "pnpm --filter @yato/api dev",
-    "dev:web": "pnpm --filter @yato/web dev",
+    "dev": "turbo run dev",
+    "dev:contract": "turbo run dev --filter=@yato/contract --",
+    "dev:api": "turbo run dev --filter=@yato/api --",
+    "dev:web": "turbo run dev --filter=@yato/web --",
     "db:generate": "pnpm --filter @yato/api db:generate",
     "build:judge": "go build -C judge -o build/ ./cmd/yato-judge && cc -static -O2 -Wall -Wextra -o judge/build/yato-init judge/init/yato-init.c",
     "docker:dev": "docker compose up --build",
@@ -40,6 +41,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
     "@vitest/coverage-v8": "^5.1.2",
+    "turbo": "^2.11.14",
     "vitest": "^5.1.2"
   }
 }

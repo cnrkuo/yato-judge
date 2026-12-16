@@ -1,0 +1,17 @@
+{
+  "extends": ["//"],
+  // Paraglide generates app/paraglide from the messages while these run, so it is never an input.
+  "tasks": {
+    "build": {
+      "inputs": ["$TURBO_DEFAULT$", "!app/paraglide/**"],
+      "outputs": ["build/**", "app/paraglide/**"]
+    },
+    "typecheck": {
+      "inputs": ["$TURBO_DEFAULT$", "!app/paraglide/**"],
+      "outputs": [".react-router/**", "app/paraglide/**"]
+    },
+    "test": {
+      "inputs": ["$TURBO_DEFAULT$", "!app/paraglide/**"]
+    }
+  }
+}

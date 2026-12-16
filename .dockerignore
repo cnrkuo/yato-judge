@@ -2,6 +2,7 @@
 **/dist
 **/build
 **/.react-router
+**/.turbo
 **/data
 **/.env
 .env.*
