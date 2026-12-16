@@ -130,6 +130,6 @@ Four of the answers have a flag that supplies them without asking:
 | `testlib_path` | `/usr/local/share/yato-judge/testlib.h` | testlib.h for checkers that include it |
 | `checker_time_ms` | `10000` | CPU time for a checker run |
 | `checker_memory_kb` | `1048576` | Memory for a checker run |
-| `languages` | six built-ins | Language id to `{ source, compile, run }`; see `DefaultLanguages()` in `judge/internal/config/config.go` |
+| `languages` | seven built-ins | Language id to `{ source, compile, run }`; see `DefaultLanguages()` in `judge/internal/config/config.go` |
 
-The built-in languages cover `c` (gcc c11), `cpp` (gnu++17), `cpp23` (gnu++23), `clang-cpp17` and `clang-cpp23` (LLVM libc++), and `py3` (byte-compile step then run). A language whose toolchain probe fails at startup is dropped from the announcement.
+The built-in languages cover `c` (gcc c11), `cpp` (gnu++17), `cpp23` (gnu++23), `clang-c` (clang c11), `clang-cpp17` and `clang-cpp23` (LLVM libc++), and `py3` (byte-compile step then run). A language whose toolchain probe fails at startup is dropped from the announcement.

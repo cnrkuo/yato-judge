@@ -67,9 +67,10 @@ type Config struct {
 // DefaultLanguages are the languages available out of the box; a config file may override or extend them.
 func DefaultLanguages() map[string]LanguageSpec {
 	return map[string]LanguageSpec{
-		"c":     {"main.c", []string{"/usr/bin/gcc", "-std=c11", "-O2", "-o", "main", "main.c", "-lm"}, []string{"./main"}},
-		"cpp":   {"main.cpp", []string{"/usr/bin/g++", "-std=gnu++17", "-O2", "-o", "main", "main.cpp"}, []string{"./main"}},
-		"cpp23": {"main.cpp", []string{"/usr/bin/g++", "-std=gnu++23", "-O2", "-o", "main", "main.cpp"}, []string{"./main"}},
+		"c":       {"main.c", []string{"/usr/bin/gcc", "-std=c11", "-O2", "-o", "main", "main.c", "-lm"}, []string{"./main"}},
+		"cpp":     {"main.cpp", []string{"/usr/bin/g++", "-std=gnu++17", "-O2", "-o", "main", "main.cpp"}, []string{"./main"}},
+		"cpp23":   {"main.cpp", []string{"/usr/bin/g++", "-std=gnu++23", "-O2", "-o", "main", "main.cpp"}, []string{"./main"}},
+		"clang-c": {"main.c", []string{"/usr/bin/clang", "-std=c11", "-O2", "-o", "main", "main.c", "-lm"}, []string{"./main"}},
 		// Clang with LLVM's libc++ instead of libstdc++ (apt: clang libc++-dev libc++abi-dev).
 		"clang-cpp17": {"main.cpp", []string{"/usr/bin/clang++", "-std=c++17", "-stdlib=libc++", "-O2", "-o", "main", "main.cpp"}, []string{"./main"}},
 		"clang-cpp23": {"main.cpp", []string{"/usr/bin/clang++", "-std=c++23", "-stdlib=libc++", "-O2", "-o", "main", "main.cpp"}, []string{"./main"}},

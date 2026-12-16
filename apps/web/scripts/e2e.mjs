@@ -78,6 +78,7 @@ const CASES = [
   { language: 'c', code: C_SUM, verdict: 'Accepted' },
   { language: 'cpp', code: CPP_SUM, verdict: 'Accepted' },
   { language: 'cpp23', code: CPP_SUM, verdict: 'Accepted' },
+  { language: 'clang-c', code: C_SUM, verdict: 'Accepted' },
   { language: 'clang-cpp17', code: CPP_SUM, verdict: 'Accepted' },
   { language: 'clang-cpp23', code: CPP23_SUM, verdict: 'Accepted' },
   { language: 'py3', code: PY_SUM, verdict: 'Accepted' },

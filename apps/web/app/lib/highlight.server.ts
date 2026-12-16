@@ -43,6 +43,7 @@ const ALIASES: Record<string, string> = {
   c: 'c',
   cpp: 'cpp',
   cpp23: 'cpp',
+  'clang-c': 'c',
   'clang-cpp17': 'cpp',
   'clang-cpp23': 'cpp',
   'c++': 'cpp',

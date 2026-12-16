@@ -18,6 +18,7 @@ describe('languages', () => {
       [Language.C]: 'c',
       [Language.CPP]: 'cpp',
       [Language.CPP23]: 'cpp',
+      [Language.CLANG_C]: 'c',
       [Language.CLANG_CPP17]: 'cpp',
       [Language.CLANG_CPP23]: 'cpp',
       [Language.PYTHON3]: 'python',

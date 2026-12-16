@@ -328,6 +328,9 @@ print(a + b)
 func TestJudge_SolutionsUsingThreadsClockRandomnessAndMemory_AreAcceptedInEveryLanguage(t *testing.T) {
 	b := jailBench(t)
 	solutions := map[string]string{"c": busyC, "cpp": busyCpp, "cpp23": busyCpp, "py3": busyPython}
+	if _, err := os.Stat("/usr/bin/clang"); err == nil {
+		solutions["clang-c"] = busyC
+	}
 	if _, err := os.Stat("/usr/lib/x86_64-linux-gnu/libc++.so"); err == nil {
 		solutions["clang-cpp17"] = busyCpp
 	}

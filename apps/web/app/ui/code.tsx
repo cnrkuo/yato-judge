@@ -59,6 +59,7 @@ export const EDITOR_LANGUAGE: Record<Language, EditorLanguage> = {
   c: 'c',
   cpp: 'cpp',
   cpp23: 'cpp',
+  'clang-c': 'c',
   'clang-cpp17': 'cpp',
   'clang-cpp23': 'cpp',
   py3: 'python',

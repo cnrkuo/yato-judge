@@ -53,9 +53,10 @@ A submission's overall verdict is the maximum of its per-testcase verdicts, so t
 
 | Id | Label |
 |---|---|
-| `c` | C (gcc -std=c11 -O2) |
+| `c` | GCC C (gcc -std=c11 -O2) |
 | `cpp` | GCC C++17 (g++ -std=gnu++17 -O2) |
 | `cpp23` | GCC C++23 (g++ -std=gnu++23 -O2) |
+| `clang-c` | Clang C (clang -std=c11 -O2) |
 | `clang-cpp17` | Clang C++17 (clang++ -std=c++17 -stdlib=libc++ -O2) |
 | `clang-cpp23` | Clang C++23 (clang++ -std=c++23 -stdlib=libc++ -O2) |
 | `py3` | Python 3 |

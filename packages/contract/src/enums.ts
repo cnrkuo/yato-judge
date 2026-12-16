@@ -97,6 +97,7 @@ export const Language = {
   C: 'c',
   CPP: 'cpp',
   CPP23: 'cpp23',
+  CLANG_C: 'clang-c',
   CLANG_CPP17: 'clang-cpp17',
   CLANG_CPP23: 'clang-cpp23',
   PYTHON3: 'py3',
@@ -104,9 +105,10 @@ export const Language = {
 export type Language = (typeof Language)[keyof typeof Language];
 
 export const LANGUAGE_LABEL: Record<Language, string> = {
-  c: 'C (gcc -std=c11 -O2)',
+  c: 'GCC C (gcc -std=c11 -O2)',
   cpp: 'GCC C++17 (g++ -std=gnu++17 -O2)',
   cpp23: 'GCC C++23 (g++ -std=gnu++23 -O2)',
+  'clang-c': 'Clang C (clang -std=c11 -O2)',
   'clang-cpp17': 'Clang C++17 (clang++ -std=c++17 -stdlib=libc++ -O2)',
   'clang-cpp23': 'Clang C++23 (clang++ -std=c++23 -stdlib=libc++ -O2)',
   py3: 'Python 3',

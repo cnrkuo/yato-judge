@@ -217,6 +217,17 @@ describe('buildScoreboard: ties', () => {
     ]);
   });
 
+  it('ranks C the same whichever compiler built it', () => {
+    const board = buildScoreboard(icpc, problems, users.slice(0, 2), [
+      sub(1, 10, Verdict.AC, 5, 0, { language: Language.C }),
+      sub(2, 20, Verdict.AC, 5, 0, { language: Language.CLANG_C }),
+    ]);
+    expect(order(board)).toEqual([
+      ['alice', 1],
+      ['bob', 1],
+    ]);
+  });
+
   it('shares a rank only when every criterion is equal', () => {
     const board = buildScoreboard(icpc, problems, users.slice(0, 2), [
       sub(1, 10, Verdict.AC, 5),

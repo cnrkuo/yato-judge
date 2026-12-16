@@ -93,6 +93,7 @@ const IGNORED = new Set<number>([Verdict.Q, Verdict.JUDGING, Verdict.CE, Verdict
 /** Last tie-break: solutions in C rank before C++, C++ before Python. */
 const LANGUAGE_ORDER: Record<string, number> = {
   [Language.C]: 0,
+  [Language.CLANG_C]: 0,
   [Language.CPP]: 1,
   [Language.CPP23]: 1,
   [Language.CLANG_CPP17]: 1,
