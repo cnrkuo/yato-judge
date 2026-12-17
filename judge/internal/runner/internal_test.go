@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/cnrkuo/yato-judge/judge/internal/sandbox"
 )
 
 func TestPlace_ExecutableCopiedAcrossFilesystems_StaysExecutable(t *testing.T) {
@@ -37,5 +39,23 @@ func TestReadOutput_HugeCompilerOutput_KeepsOnlyItsStart(t *testing.T) {
 	}
 	if got := readOutput(path); len(got) != 32*1024 || !strings.HasPrefix(huge, got) {
 		t.Errorf("read %d bytes; want the first 32 KiB", len(got))
+	}
+}
+
+func TestJavaHeapMb_LeavesTheJVMItsShare(t *testing.T) {
+	for limitMb, want := range map[int64]int64{32: 16, 64: 16, 128: 80, 256: 208, 1024: 976} {
+		if got := javaHeapMb(limitMb * 1024); got != want {
+			t.Errorf("limit %d MB: heap %d MB, want %d", limitMb, got, want)
+		}
+	}
+}
+
+func TestProgramResult_ExitStatus3_IsAMemoryLimitOnlyInJava(t *testing.T) {
+	run := sandbox.Result{Status: sandbox.Exited, ExitCode: 3, MemoryKb: 36000}
+	if got := programResult("java", run, 262144); got.Status != sandbox.MemoryLimit || got.MemoryKb != 262144 {
+		t.Errorf("java: %+v", got)
+	}
+	if got := programResult("py3", run, 262144); got != run {
+		t.Errorf("py3: %+v", got)
 	}
 }

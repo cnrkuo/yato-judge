@@ -362,7 +362,8 @@ func (r *Runner) Judge(task judge.Task, progress func(judge.Testcase, judge.Test
 		return judge.Report{}, fmt.Errorf("cannot prepare the work directory: %w", err)
 	}
 	defer os.RemoveAll(root)
-	if failed := r.build(spec, task.Code, root, ""); failed != nil {
+	failed := checkMainClass(task.Language, filepath.Join(root, "box"), r.build(spec, task.Code, root, ""))
+	if failed != nil {
 		return judge.Failed(task.SubmissionID, failed.verdict, failed.message), nil
 	}
 	io := filepath.Join(root, "io")
@@ -432,7 +433,7 @@ func (r *Runner) Judge(task judge.Task, progress func(judge.Testcase, judge.Test
 			result = r.interact(task, spec, root, interactorBox, testcase, inputPath, expectedPath)
 		} else {
 			run := r.baseSpec(root)
-			run.Argv = spec.Run
+			run.Argv, run.Env = spec.Run, programEnvironment(task.Language, task.MemoryLimitKb)
 			run.Stdin, run.Stdout = stdinPath, outputPath
 			run.ReadonlyCwd = true
 			run.Limits.CPUMs = task.TimeLimitMs
@@ -440,7 +441,8 @@ func (r *Runner) Judge(task judge.Task, progress func(judge.Testcase, judge.Test
 			run.Limits.MemoryKb = task.MemoryLimitKb
 			run.Limits.OutputKb = r.config.OutputLimitKb
 
-			result = toResult(testcase, r.sandbox.Run(run), task.TimeLimitMs, func() checker.Outcome {
+			ended := programResult(task.Language, r.sandbox.Run(run), task.MemoryLimitKb)
+			result = toResult(testcase, ended, task.TimeLimitMs, func() checker.Outcome {
 				if task.Checker == nil {
 					return checker.CompareFiles(expectedPath, outputPath, comparison)
 				}
@@ -493,6 +495,7 @@ func (r *Runner) CheckToolchain(language string) error {
 	outputPath := filepath.Join(root, "io", "stdout")
 	run := r.baseSpec(root)
 	run.Argv, run.Stdout, run.ReadonlyCwd = spec.Run, outputPath, true
+	run.Env = programEnvironment(language, run.Limits.MemoryKb)
 	run.Limits.CPUMs, run.Limits.WallMs = 5000, 10000
 	result := r.sandbox.Run(run)
 	switch {
