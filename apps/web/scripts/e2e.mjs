@@ -568,6 +568,77 @@ async function checkWideTables(page, problemId) {
   }
 }
 
+/** Zoomed in, the PDF on the open page is drawn again rather than stretched, also where its column keeps its width. */
+async function checkPdfZoom(page) {
+  const original = page.viewportSize();
+  const session = await page.context().newCDPSession(page);
+  const isSharp = () => {
+    const canvas = document.querySelector('figure canvas');
+    const onScreen = canvas.getBoundingClientRect().width * devicePixelRatio * visualViewport.scale;
+    return canvas.style.visibility !== 'hidden' && canvas.width > 0.98 * onScreen;
+  };
+  const sharp = () =>
+    page.waitForFunction(isSharp, null, { timeout: 10_000 }).then(
+      () => true,
+      () => false,
+    );
+  try {
+    await page.setViewportSize({ width: 1920, height: 1000 });
+    await session.send('Emulation.setDeviceMetricsOverride', {
+      width: 1536,
+      height: 800,
+      deviceScaleFactor: 1.25,
+      mobile: false,
+    });
+    check(await sharp(), 'the PDF statement is sharp at 125% browser zoom');
+    await session.send('Emulation.setPageScaleFactor', { pageScaleFactor: 3 });
+    check(await sharp(), 'the PDF statement is sharp in a pinch zoom');
+  } finally {
+    await session.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 });
+    await session.send('Emulation.clearDeviceMetricsOverride');
+    await session.detach();
+    if (original) await page.setViewportSize(original);
+  }
+}
+
+/**
+ * Lab computers lag behind Chrome's releases, so the PDF must draw without
+ * the newest built-ins: these are removed from the page and pdf.js's worker.
+ */
+async function checkPdfInOlderBrowser(browser, page, problemId) {
+  const removeBuiltIns = `
+    delete Map.prototype.getOrInsertComputed;
+    delete WeakMap.prototype.getOrInsertComputed;
+    delete Math.sumPrecise;
+    delete Promise.try;
+    delete Uint8Array.fromBase64;
+    delete Uint8Array.prototype.toHex;
+  `;
+  const context = await browser.newContext({ storageState: await page.context().storageState() });
+  try {
+    await context.addInitScript(removeBuiltIns);
+    let workers = 0;
+    await context.route(/\/pdf\.worker[^/]*\.mjs$/, async (route) => {
+      const response = await route.fetch();
+      workers++;
+      await route.fulfill({ response, body: `${removeBuiltIns}\n${await response.text()}` });
+    });
+    const older = await context.newPage();
+    const missing = [];
+    older.on('console', (message) => {
+      if (/is not (a function|defined)/.test(message.text())) missing.push(message.text());
+    });
+    await older.goto(`${BASE_URL}/problems/${problemId}`);
+    // The canvas stays hidden until pdf.js has drawn it.
+    const drawn = await older.waitForSelector('figure canvas', { timeout: 30_000 }).catch(() => null);
+    check(drawn !== null, 'the PDF statement renders in a browser without the newest built-ins');
+    check(workers > 0, "pdf.js's worker ran without them too");
+    check(missing.length === 0, `pdf.js misses no built-in there${missing.length ? `: ${missing.join('; ')}` : ''}`);
+  } finally {
+    await context.close();
+  }
+}
+
 async function main() {
   const browser = await chromium.launch();
   const page = await browser.newPage();
@@ -624,6 +695,8 @@ async function main() {
     await page.waitForSelector('figure canvas', { timeout: 30_000 });
     check(true, 'the PDF statement renders on the problem page');
     check(((await page.textContent('main')) ?? '').includes('Print') === false, 'the Markdown statement is hidden');
+    await checkPdfZoom(page);
+    await checkPdfInOlderBrowser(browser, page, problemId);
     check(
       failedPdfjs.length === 0,
       `every pdf.js resource loaded${failedPdfjs.length ? `: ${failedPdfjs.join('; ')}` : ''}`,

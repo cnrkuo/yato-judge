@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { Component, lazy, type ReactNode, Suspense, useEffect, useState } from 'react';
 import { m } from '~/paraglide/messages';
 import { pdf as css } from './classes';
 
@@ -16,6 +16,20 @@ export function PdfViewer(props: { src: string; title: string }) {
   return <PdfCard key={props.src} {...props} />;
 }
 
+/** Keeps an error thrown while loading or drawing the pages from replacing the whole problem page. */
+class PdfBoundary extends Component<{ onError: () => void; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch() {
+    this.props.onError();
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
 function PdfCard({ src, title }: { src: string; title: string }) {
   const [mounted, setMounted] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -24,9 +38,11 @@ function PdfCard({ src, title }: { src: string; title: string }) {
   return (
     <figure className={css.viewer} aria-label={title}>
       {mounted && !failed && (
-        <Suspense fallback={null}>
-          <PdfPages src={src} onError={() => setFailed(true)} />
-        </Suspense>
+        <PdfBoundary onError={() => setFailed(true)}>
+          <Suspense fallback={null}>
+            <PdfPages src={src} onError={() => setFailed(true)} />
+          </Suspense>
+        </PdfBoundary>
       )}
       {failed && <p>{m.ui_pdf_failed()}</p>}
       <figcaption>

@@ -106,6 +106,8 @@ A statement can be a PDF instead of Markdown. In the editor's **PDF statement** 
 
 Only an existing `.pdf` attachment can be the statement (the extension is checked without case), and the file goes through the same attachment route, 32 MB limit and visibility as any other attachment. Deleting the attachment clears the statement, so the problem never shows a broken viewer. pdf.js and its worker, character maps, standard fonts, wasm decoders and ICC profiles are served from this site under `/pdfjs/`, so the CSP needs no CDN and no `unsafe-eval`.
 
+The pages are drawn again when a reader zooms, so the text stays sharp; a long PDF may stay a little soft in a pinch zoom, to bound the memory it takes. The viewer uses pdf.js's legacy build, for lab computers whose browser is some versions behind. If a PDF still cannot be drawn, the page says so and keeps the link to the file.
+
 ### Controlling visibility
 
 **`contentAccess`** decides who may read the statement: OPEN for everyone including guests, ADMIN for administrators only, HIDDEN for the owner and higher-ranked administrators. The rule runs in SQL for list queries, so hidden problems never leak through a list page.

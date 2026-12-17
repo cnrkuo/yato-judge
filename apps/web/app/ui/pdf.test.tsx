@@ -10,17 +10,21 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PdfViewer } from './pdf';
 
 // pdf.js cannot run in jsdom; the pages are replaced by a fake that reports
-// an error for a corrupt file, as pdf.js would.
+// an error for a corrupt file, and throws while drawing another, as pdf.js would.
 vi.mock('./pdf-viewer.client', () => ({
   default: ({ src, onError }: { src: string; onError: () => void }) => {
     useEffect(() => {
       if (src.endsWith('broken.pdf')) onError();
+      if (src.endsWith('undrawable.pdf')) throw new TypeError('getOrInsertComputed is not a function');
     }, [src, onError]);
     return <canvas data-testid="pdf-page" />;
   },
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 const source = '/problems/1/attachments/s.pdf';
 
@@ -41,6 +45,19 @@ describe('PdfViewer', () => {
     render(<PdfViewer src="/x/broken.pdf" title="A" />);
     expect(await screen.findByText('The PDF could not be shown here.')).toBeDefined();
     expect(screen.getByRole('link', { name: 'Open the PDF' }).getAttribute('href')).toBe('/x/broken.pdf');
+  });
+
+  it('keeps an error thrown while drawing from reaching the page around it', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(
+      <main>
+        <PdfViewer src="/x/undrawable.pdf" title="A" />
+        <button type="submit">Submit</button>
+      </main>,
+    );
+    expect(await screen.findByText('The PDF could not be shown here.')).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Open the PDF' }).getAttribute('href')).toBe('/x/undrawable.pdf');
+    expect(screen.getByRole('button', { name: 'Submit' })).toBeDefined();
   });
 
   it('tries the next PDF afresh after one that could not be shown', async () => {

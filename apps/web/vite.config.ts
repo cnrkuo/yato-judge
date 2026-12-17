@@ -33,6 +33,14 @@ export default defineConfig({
       ],
     }),
   ],
-  resolve: { tsconfigPaths: true },
+  resolve: {
+    tsconfigPaths: true,
+    // pdf.js's modern build needs built-ins of the newest browsers; lab
+    // computers lag behind. Its legacy build brings its own.
+    alias: [
+      { find: /^pdfjs-dist$/, replacement: 'pdfjs-dist/legacy/build/pdf.mjs' },
+      { find: /^pdfjs-dist\/web\/pdf_viewer\.mjs$/, replacement: 'pdfjs-dist/legacy/web/pdf_viewer.mjs' },
+    ],
+  },
   server: { port: 3000 },
 });
