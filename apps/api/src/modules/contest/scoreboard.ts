@@ -90,7 +90,7 @@ export interface Scoreboard {
 /** Verdicts that do not count as an attempt. */
 const IGNORED = new Set<number>([Verdict.Q, Verdict.JUDGING, Verdict.CE, Verdict.JE, Verdict.SE]);
 
-/** Last tie-break: solutions in C rank before C++, C++ before Python. */
+/** Last tie-break: solutions in C rank before C++, C++ before Java, Java before Python. */
 const LANGUAGE_ORDER: Record<string, number> = {
   [Language.C]: 0,
   [Language.CLANG_C]: 0,
@@ -98,10 +98,11 @@ const LANGUAGE_ORDER: Record<string, number> = {
   [Language.CPP23]: 1,
   [Language.CLANG_CPP17]: 1,
   [Language.CLANG_CPP23]: 1,
-  [Language.PYTHON3]: 2,
-  [Language.PYPY3]: 2,
+  [Language.JAVA]: 2,
+  [Language.PYTHON3]: 3,
+  [Language.PYPY3]: 3,
 };
-const LANGUAGE_GROUPS = 3;
+const LANGUAGE_GROUPS = 4;
 
 /** How many counted solutions a row has in each language group, C first. */
 function languageCounts(row: ScoreboardRow): number[] {
@@ -114,7 +115,7 @@ function languageCounts(row: ScoreboardRow): number[] {
   return counts;
 }
 
-/** More solutions in C first; with as many, more in C++; then Python. */
+/** More solutions in C first; with as many, more in C++; then Java; then Python. */
 function compareLanguages(a: ScoreboardRow, b: ScoreboardRow): number {
   const [countsA, countsB] = [languageCounts(a), languageCounts(b)];
   for (let group = 0; group < LANGUAGE_GROUPS; group++) {
@@ -132,7 +133,7 @@ function compareLanguages(a: ScoreboardRow, b: ScoreboardRow): number {
  * 2. first bloods (more first),
  * 3. rejected attempts (fewer first),
  * 4. total run time, 5. total memory (less first),
- * 6. languages (C, then C++, then Python).
+ * 6. languages (C, then C++, then Java, then Python).
  */
 function compare(style: string, a: ScoreboardRow, b: ScoreboardRow): number {
   const main = style === ContestStyle.IOI ? b.score - a.score : b.solved - a.solved || a.penalty - b.penalty;

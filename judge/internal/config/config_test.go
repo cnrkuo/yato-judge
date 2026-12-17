@@ -85,8 +85,8 @@ func TestLoad_EmptyEnvironmentVariable_IsIgnored(t *testing.T) {
 
 func TestLoad_WithoutAFile_UsesTheDefaultLanguages(t *testing.T) {
 	config := load(t, "", env(map[string]string{"YATO_JUDGE_TOKEN": "t"}))
-	if len(config.Languages) != 8 {
-		t.Errorf("%d languages, want the 8 built-in ones", len(config.Languages))
+	if len(config.Languages) != 9 {
+		t.Errorf("%d languages, want the 9 built-in ones", len(config.Languages))
 	}
 }
 
