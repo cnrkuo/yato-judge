@@ -102,6 +102,11 @@ func keep(megabytes int) string {
 `, megabytes)
 }
 
+// startThreads is Java code that starts more threads than a program may have.
+const startThreads = `    for (int i = 0; i < 100; i++) {
+      new Thread(() -> { try { Thread.sleep(1000); } catch (InterruptedException e) {} }).start();
+    }`
+
 func TestJudge_Java_Program_GetsTheVerdictItWouldInOtherLanguages(t *testing.T) {
 	b := javaBench(t)
 	const addOne = `    System.out.println(new Scanner(System.in).nextInt() + 1);`
@@ -123,15 +128,18 @@ func TestJudge_Java_Program_GetsTheVerdictItWouldInOtherLanguages(t *testing.T) 
       if (i % 30000 == 0) kept[i / 30000] = new int[1 << 18];
     }
     System.out.println(sum > 0 ? kept.length : 0);`), "", "100\n", 256, judge.Accepted},
-		"one array past the limit":   {javaMain(`    System.out.println(new int[300000000].length);`), "", "", 256, judge.MemoryLimitExceeded},
-		"growing past the limit":     {javaMain(`    List<int[]> all = new ArrayList<>(); while (true) all.add(new int[1 << 18]);`), "", "", 256, judge.MemoryLimitExceeded},
-		"600 MB kept within 1 GB":    {javaMain(keep(600) + `    System.out.println(kept.length);`), "", "600\n", 1024, judge.Accepted},
-		"a small program in 64 MB":   {javaMain(addOne), "2\n", "3\n", 64, judge.Accepted},
-		"a small program in 32 MB":   {javaMain(addOne), "2\n", "3\n", 32, judge.MemoryLimitExceeded},
-		"helper classes beside Main": {helpersJava, "", "9\n", 256, judge.Accepted},
-		"more threads than allowed": {javaMain(`    for (int i = 0; i < 100; i++) {
-      new Thread(() -> { try { Thread.sleep(1000); } catch (InterruptedException e) {} }).start();
-    }`), "", "", 256, judge.RuntimeError},
+		"one array past the limit": {javaMain(`    System.out.println(new int[300000000].length);`), "", "", 256, judge.MemoryLimitExceeded},
+		"growing past the limit":   {javaMain(`    List<int[]> all = new ArrayList<>(); while (true) all.add(new int[1 << 18]);`), "", "", 256, judge.MemoryLimitExceeded},
+		"600 MB kept within 1 GB":  {javaMain(keep(600) + `    System.out.println(kept.length);`), "", "600\n", 1024, judge.Accepted},
+		// One array must fit in one generation of the heap.
+		"one array of 160 MB":         {javaMain(`    System.out.println(new long[20000000].length);`), "", "20000000\n", 256, judge.Accepted},
+		"one array of 12 MB in 64 MB": {javaMain(`    System.out.println(new int[3000000].length);`), "", "3000000\n", 64, judge.Accepted},
+		"a small program in 64 MB":    {javaMain(addOne), "2\n", "3\n", 64, judge.Accepted},
+		"a small program in 32 MB":    {javaMain(addOne), "2\n", "3\n", 32, judge.MemoryLimitExceeded},
+		"helper classes beside Main":  {helpersJava, "", "9\n", 256, judge.Accepted},
+		"more threads than allowed":   {javaMain(startThreads), "", "", 256, judge.RuntimeError},
+		// The JVM warns about the thread, which must not end up in the output.
+		"a thread refused, and caught": {javaMain("    try {\n" + startThreads + "\n    } catch (OutOfMemoryError e) {}\n    System.out.println(3);"), "", "3\n", 256, judge.Accepted},
 	} {
 		t.Run(name, func(t *testing.T) {
 			task := b.javaTask(c.code, c.input, c.output)
@@ -194,6 +202,8 @@ func TestJudge_Java_Interactive(t *testing.T) {
     }`, judge.Accepted},
 		// The JVM's own message about it must not reach the interactor.
 		"out of memory": {`    System.out.println(new int[300000000].length);`, judge.MemoryLimitExceeded},
+		// As for any program that crashes before it answers.
+		"more threads than allowed": {startThreads, judge.PresentationError},
 	} {
 		t.Run(name, func(t *testing.T) {
 			task := b.interactiveTask(javaMain(c.body))

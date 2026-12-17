@@ -81,12 +81,14 @@ func DefaultLanguages() map[string]LanguageSpec {
 		"pypy3": {"main.py", []string{"/usr/bin/pypy3", "-m", "py_compile", "main.py"}, []string{"/usr/bin/env", "PYPY_GC_NURSERY=4M", "/usr/bin/pypy3", "main.py"}},
 		// Azul Zulu OpenJDK 21. The runner adds the heap limit, which follows the
 		// problem's memory limit (runner/java.go). Left alone, the JVM sizes its
-		// first heap from the machine's memory: 16 MB everywhere. 64 MB of stack
+		// first heap from the machine's memory: 16 MB everywhere. An array must
+		// fit in one generation of the heap, and by default the larger has only
+		// two thirds of it: with NewRatio=8 it has eight ninths. 64 MB of stack
 		// allows recursion hundreds of thousands of calls deep. The jail has no
 		// /dev/random, without which SecureRandom and UUID hang.
 		"java": {"Main.java",
 			[]string{"/usr/lib/jvm/zulu21/bin/javac", "-J-XX:+UseSerialGC", "-J-Xmx1g", "-J-XX:TieredStopAtLevel=1", "-proc:none", "-encoding", "UTF-8", "-d", ".", "Main.java"},
-			[]string{"/usr/lib/jvm/zulu21/bin/java", "-XX:+UseSerialGC", "-XX:-UsePerfData", "-Xms16m", "-Xss64m", "-Djava.security.egd=file:/dev/urandom", "Main"}},
+			[]string{"/usr/lib/jvm/zulu21/bin/java", "-XX:+UseSerialGC", "-XX:NewRatio=8", "-XX:-UsePerfData", "-Xms16m", "-Xss64m", "-Djava.security.egd=file:/dev/urandom", "Main"}},
 	}
 }
 

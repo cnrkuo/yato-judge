@@ -40,13 +40,14 @@ func javaHeapMb(memoryLimitKb int64) int64 {
 // garbage. So it is told, in the variable the java launcher reads options
 // from; those on its command line come later and win. A program that needs
 // more heap then ends with javaOutOfMemoryExit. The JVM says so on standard
-// output unless told otherwise, where an interactor would read it.
+// output, and logs warnings there, unless told otherwise: an interactor or a
+// checker would read them as the program's.
 func programEnvironment(language string, memoryLimitKb int64) []string {
 	if language != javaLanguage {
 		return environment
 	}
-	options := fmt.Sprintf("JDK_JAVA_OPTIONS=-Xmx%dm -XX:+ExitOnOutOfMemoryError -XX:+DisplayVMOutputToStderr", javaHeapMb(memoryLimitKb))
-	return append(slices.Clone(environment), options)
+	options := fmt.Sprintf("-Xmx%dm -XX:+ExitOnOutOfMemoryError -XX:+DisplayVMOutputToStderr -Xlog:disable", javaHeapMb(memoryLimitKb))
+	return append(slices.Clone(environment), "JDK_JAVA_OPTIONS="+options)
 }
 
 // programResult is how a submission's run ended, with the JVM's
