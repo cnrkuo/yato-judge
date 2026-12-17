@@ -837,8 +837,8 @@ func TestJudge_CPP23_CompilesWithEachStandardLibrary(t *testing.T) {
 
 func TestJudge_PyPy3_SyntaxNewerThanItsPython_IsACompileError(t *testing.T) {
 	b := jailBench(t)
-	// Type aliases came with Python 3.12; Debian's PyPy implements 3.11.
-	report := b.judge(b.task("pypy3", "type Number = int\n", sums))
+	// Template strings came with Python 3.14; Debian's PyPy implements 3.12.
+	report := b.judge(b.task("pypy3", "print(t\"{1 + 1}\")\n", sums))
 	if report.Verdict == nil || *report.Verdict != judge.CompileError || !strings.Contains(report.CompileMessage, "SyntaxError") {
 		t.Errorf("report %+v", report)
 	}

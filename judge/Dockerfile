@@ -1,7 +1,12 @@
-FROM docker.io/library/debian:trixie-20261123@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2 AS base
-RUN sed -i 's|http://deb.debian.org/debian$|http://opensource.nchc.org.tw/debian|' \
-  /etc/apt/sources.list.d/debian.sources \
-  && echo 'Acquire::Retries "5";' > /etc/apt/apt.conf.d/80-retries
+FROM docker.io/library/debian:sid-20261123@sha256:06889db0e48042b40d026b4505858812e4cb29f5cf7822189bb5be6522b4bee0 AS base
+# sid changes daily: installing from a dated snapshot keeps the compilers and
+# interpreters the same in every build. Change the date to upgrade them.
+ARG DEBIAN_SNAPSHOT=20261215T000000Z
+# A snapshot's Release file is past its Valid-Until, and snapshot.debian.org
+# mixes up pipelined responses.
+RUN sed -i -e "s|^URIs: .*|URIs: http://snapshot.debian.org/archive/debian/$DEBIAN_SNAPSHOT|" \
+  -e '/^URIs: /a Check-Valid-Until: no' /etc/apt/sources.list.d/debian.sources \
+  && printf '%s\n' 'Acquire::Retries "5";' 'Acquire::http::Pipeline-Depth "0";' > /etc/apt/apt.conf.d/80-snapshot
 
 # nsjail and testlib.h, fetched by pinned commit.
 FROM base AS fetch
