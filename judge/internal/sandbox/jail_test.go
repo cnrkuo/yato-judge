@@ -364,6 +364,19 @@ func TestRun_Build_MayCallOutsideTheSolutionsWhitelist(t *testing.T) {
 	}
 }
 
+func TestRun_SolutionAskingHowMuchAPipeHolds_IsAnswered(t *testing.T) {
+	j := newJail(t)
+	// Java asks this when it reads a pipe, and its System.in fails without an answer.
+	code := `import fcntl, os, struct, termios
+reader, writer = os.pipe()
+os.write(writer, b'abc')
+print(struct.unpack('i', fcntl.ioctl(reader, termios.FIONREAD, bytes(4)))[0])
+`
+	if result := j.run(j.python(code)); result.Status != sandbox.Exited || j.out() != "3\n" {
+		t.Errorf("result %+v, output %q", result, j.out())
+	}
+}
+
 func TestRun_Program_SeesOnlyUsrItsBoxAndTmp(t *testing.T) {
 	j := newJail(t)
 	jailtest.WriteFile(t, filepath.Join(j.dir, "secret"), "expected answer\n")

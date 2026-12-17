@@ -223,8 +223,9 @@ func solutionPolicy() string {
 		legacyCalls() +
 		// Threads and plain processes; namespaces are killed above.
 		"    clone { (clone_flags & 0x7e020000) == 0 }," +
-		// Terminal checks (TCGETS, TIOCGWINSZ) and close-on-exec (FIONCLEX, FIOCLEX).
-		"    ioctl { cmd == 0x5401 || cmd == 0x5413 || cmd == 0x5450 || cmd == 0x5451 }," +
+		// Terminal checks (TCGETS, TIOCGWINSZ), close-on-exec (FIONCLEX, FIOCLEX),
+		// and how much waits in a pipe (FIONREAD), without which Java cannot read one.
+		"    ioctl { cmd == 0x5401 || cmd == 0x5413 || cmd == 0x541b || cmd == 0x5450 || cmd == 0x5451 }," +
 		// PR_GET_DUMPABLE, PR_SET_DUMPABLE (the init), PR_SET_NAME, PR_GET_NAME, PR_CAPBSET_READ.
 		"    prctl { option == 3 || option == 4 || option == 15 || option == 16 || option == 23 }" +
 		"  }" +
