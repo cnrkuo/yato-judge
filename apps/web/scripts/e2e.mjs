@@ -67,6 +67,8 @@ const CPP_SUM = '#include <iostream>\nint main(){long long a,b;std::cin>>a>>b;st
 const CPP23_SUM =
   '#include <iostream>\n#include <print>\nint main(){long long a,b;std::cin>>a>>b;std::println("{}",a+b);}';
 const PY_SUM = 'print(sum(map(int, input().split())))';
+const JAVA_SUM =
+  'import java.util.Scanner;\npublic class Main { public static void main(String[] args) { Scanner in = new Scanner(System.in); System.out.println(in.nextLong() + in.nextLong()); } }';
 
 // The guessing game's interactor and two solutions, shared with the judge's tests.
 const TESTDATA_DIR = new URL('../../../judge/internal/runner/testdata/', import.meta.url);
@@ -83,6 +85,7 @@ const CASES = [
   { language: 'clang-cpp23', code: CPP23_SUM, verdict: 'Accepted' },
   { language: 'py3', code: PY_SUM, verdict: 'Accepted' },
   { language: 'pypy3', code: PY_SUM, verdict: 'Accepted' },
+  { language: 'java', code: JAVA_SUM, verdict: 'Accepted' },
   { language: 'py3', code: 'print(1 + sum(map(int, input().split())))', verdict: 'Wrong Answer' },
   { language: 'cpp', code: 'int main() { return undefined_name; }', verdict: 'Compile Error' },
   { language: 'py3', code: 'raise SystemExit(3)', verdict: 'Runtime Error' },

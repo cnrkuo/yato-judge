@@ -306,7 +306,7 @@ Each contest sets its own submission rules. The language list restricts what stu
 
 ### Submitting a solution
 
-Students submit their code from the problem page. They pick a language from the menu, which offers C, C++17 and C++23 with both GCC and Clang, Python 3, and PyPy3, then write or paste code in the editor. The editor is a full code editor with syntax highlighting, and it degrades to a plain textarea when JavaScript is unavailable. During a contest the submission cooldown applies.
+Students submit their code from the problem page. They pick a language from the menu, which offers C, C++17 and C++23 with both GCC and Clang, Python 3, PyPy3, and Java 21, then write or paste code in the editor. A Java solution's class is called `Main` and has no `package` line; anything else is a compile error that says so. The editor is a full code editor with syntax highlighting, and it degrades to a plain textarea when JavaScript is unavailable. During a contest the submission cooldown applies.
 
 ```c
 /* What a student submits, in C: */

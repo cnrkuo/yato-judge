@@ -50,7 +50,7 @@ How an untrusted program runs without touching the machine: the jail's filesyste
 
 **`restricted`** holds the seccomp rules both policies share: KILL_PROCESS for ptrace, the mount and namespace calls, bpf, module loading and clock setting, ERRNO(1) for socket and socketpair so runtimes probe them and cope, and ERRNO(38) for clone3, since glibc falls back to clone and its flags are inspectable.
 
-**`solutionPolicy`** allows only what a solution needs, traced from programs in every language the judge runs: file I/O, memory mapping, execve, threads through clone without namespace flags, clocks, randomness, signals, and a few ioctls and prctls. Anything else fails with ENOSYS.
+**`solutionPolicy`** allows only what a solution needs, traced from programs in every language the judge runs: file I/O, memory mapping, execve, threads through clone without namespace flags, clocks, randomness, signals, and a few ioctls and prctls. One of the ioctls, FIONREAD, says how much waits in a pipe: Java asks before it reads one, and an interactive solution in Java could not read its input without the answer. Anything else fails with ENOSYS.
 
 **`buildPolicy`** allows a trusted toolchain everything but the restricted set. Compilers and checkers fork, exec and probe freely, and they may use every CPU, which is what compilation gets.
 
@@ -60,7 +60,7 @@ How an untrusted program runs without touching the machine: the jail's filesyste
 
 **`parseReport`** reads that one line into a wait status and the usage numbers.
 
-**`classify`** judges a reported run against its limits, in order: CPU past the limit or SIGXCPU means TLE, memory past the limit means MLE, SIGXFSZ means OLE, SIGSYS means the seccomp filter killed it (RF), SIGKILL just under the CPU limit means TLE, SIGKILL with a memory cgroup means the OOM killer fired (MLE), a file past the output limit means OLE, any other signal means RE, and a clean exit leaves the verdict to the checker.
+**`classify`** judges a reported run against its limits, in order: CPU past the limit or SIGXCPU means TLE, memory past the limit means MLE, SIGXFSZ means OLE, SIGSYS means the seccomp filter killed it (RF), SIGKILL just under the CPU limit means TLE, SIGKILL with a memory cgroup means the OOM killer fired (MLE), a file past the output limit means OLE, any other signal means RE, and a clean exit leaves the verdict to the checker. The runner then reads exit status 3 of a Java program as MLE, because that is how the JVM ends when its heap is full.
 
 **`classifyUnreported`** judges a run whose init never reported, because the jail was killed or never came up: killed without a time limit under a cgroup means MLE, killed or timed out otherwise means TLE, and anything else means Judge Error with the error lines summarized from nsjail's log.
 

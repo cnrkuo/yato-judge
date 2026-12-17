@@ -18,7 +18,7 @@ How a contest runs from schedule to scoreboard: phases, registration, the proble
 
 **The freeze survives the contest's end.** The frozen window is the contest's last `freezeSec` seconds, and once it opens, viewers who are not administrators see only the submissions before it. That stays true after the contest ends, so results can be revealed at a ceremony: setting the freeze to zero publishes the final standings.
 
-**The scoreboard ranks by the contest's style.** IOI ranks by total score, the sum of each cell's best fraction. ICPC ranks by problems solved, then by penalty: the minutes from the start to each accepted submission, plus a fixed charge per earlier rejected attempt on that problem. Both styles then share one tie-break chain: summed solving seconds, first bloods, rejected attempts, run time, memory, and finally language, with C ahead of C++ ahead of Python.
+**The scoreboard ranks by the contest's style.** IOI ranks by total score, the sum of each cell's best fraction. ICPC ranks by problems solved, then by penalty: the minutes from the start to each accepted submission, plus a fixed charge per earlier rejected attempt on that problem. Both styles then share one tie-break chain: summed solving seconds, first bloods, rejected attempts, run time, memory, and finally language, with C ahead of C++ ahead of Java ahead of Python.
 
 **Equal rows share one rank.** Rows that tie on every criterion share a rank, and the next rank follows directly, as 1, 1, 2, the way the legacy scoreboard ranked.
 
