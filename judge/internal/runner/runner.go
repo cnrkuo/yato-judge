@@ -461,7 +461,8 @@ var samples = map[string]string{
 	// <iostream> and <vector> catch a missing standard library (libc++).
 	".cpp": "#include <iostream>\n#include <vector>\n" +
 		"int main() { std::vector<const char*> v{\"ok\"}; std::cout << v[0] << '\\n'; }\n",
-	".py": "print('ok')\n",
+	".java": "public class Main { public static void main(String[] args) { System.out.println(\"ok\"); } }\n",
+	".py":   "print('ok')\n",
 }
 
 func init() {
