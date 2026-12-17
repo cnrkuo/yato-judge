@@ -7,6 +7,7 @@ describe('languages', () => {
     expect(languageName(Language.CLANG_CPP23)).toBe('Clang C++23');
     expect(languageName(Language.PYTHON3)).toBe('Python 3');
     expect(languageName(Language.PYPY3)).toBe('PyPy3');
+    expect(languageName(Language.JAVA)).toBe('Java 21');
   });
 
   it('reads a submitted language, defaulting to C++', () => {
@@ -24,6 +25,7 @@ describe('languages', () => {
       [Language.CLANG_CPP23]: 'cpp',
       [Language.PYTHON3]: 'python',
       [Language.PYPY3]: 'python',
+      [Language.JAVA]: 'java',
     });
   });
 });

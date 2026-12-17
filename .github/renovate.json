@@ -1,15 +1,26 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Judge dependencies: Go, nsjail and testlib.h",
+  "description": "Judge dependencies: Go, Java, nsjail and testlib.h",
   "extends": ["config:recommended"],
   "enabledManagers": ["custom.regex", "gomod", "dockerfile"],
   "schedule": ["* 0-5 * * 1"],
   "packageRules": [
     {
-      "description": "Of the Dockerfiles' images, only the judge's Go toolchain",
+      "description": "Of the Dockerfiles' images, only the judge's Go toolchain and JDK",
       "matchManagers": ["dockerfile"],
-      "matchPackageNames": ["!golang", "!docker.io/library/golang"],
+      "matchPackageNames": [
+        "!golang",
+        "!docker.io/library/golang",
+        "!azul/zulu-openjdk",
+        "!docker.io/azul/zulu-openjdk"
+      ],
       "enabled": false
+    },
+    {
+      "description": "The judge's JDK stays on Java 21, in plain version tags",
+      "matchPackageNames": ["azul/zulu-openjdk", "docker.io/azul/zulu-openjdk"],
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(\\.(?<build>\\d+))?$",
+      "allowedVersions": "/^21\\./"
     },
     {
       "description": "Raise the go directive with the toolchain",

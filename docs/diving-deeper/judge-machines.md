@@ -56,9 +56,13 @@ How judging capacity works on one machine and across a fleet: registering a judg
 
 **`Config`** carries every setting of one machine: the API address and token, the work, cache and log directories, the poll timings, the run uid and gid, the nsjail and init paths, the cgroup options, the output, compile and checker limits, and the language map.
 
-**`languages`** maps each contract language id to its source filename, compile command and run command. The defaults cover C, C++17 and C++23 with both GCC and Clang, and Python 3 and PyPy3 with a byte-compile step that surfaces syntax errors as compile errors. A config file overrides or extends the map.
+**`languages`** maps each contract language id to its source filename, compile command and run command. The defaults cover C, C++17 and C++23 with both GCC and Clang, Python 3 and PyPy3 with a byte-compile step that surfaces syntax errors as compile errors, and Java 21 from Azul Zulu. A config file overrides or extends the map.
 
 **PyPy3 trades memory for speed.** It runs long loops many times faster than Python 3, but a trivial program already uses about 52 MB, so it cannot pass a problem limited to 50 MB or less. The default command sets `PYPY_GC_NURSERY=4M`, because PyPy otherwise sizes that buffer from the CPU's cache and the same program would use more memory on some machines than on others; keep it in a command of your own. Debian's PyPy implements Python 3.12, so newer syntax is a compile error there. On a judge without a memory cgroup, `sys.setrecursionlimit(10**6)` fails in PyPy3 under the default memory limit, because PyPy reserves over 1 GB of address space for it and rlimits cap that; the submission is judged RE. With a cgroup only memory in use counts, so the same program runs.
+
+**Java gets a heap that fits the problem.** The JVM cannot see the memory limit, so the judge sets the heap through `JDK_JAVA_OPTIONS`: the limit minus 48 MB, which is left for the JVM itself, and at least 16 MB; a `-Xmx` in a command of your own wins. A trivial program already uses about 40 MB, so Java cannot pass a problem limited to 32 MB. A program that runs out of heap exits with status 3, which the judge reads as MLE, so one that calls `System.exit(3)` itself gets the same verdict. Endless recursion is MLE as well at the default limit, because reporting an overflow of its 64 MB stack takes the JVM about 320 MB.
+
+**A judge without a memory cgroup does not offer Java.** The JVM reserves more address space than rlimits allow, so its probe fails at startup and the log says so. Java submissions then wait in the queue until a judge that offers Java polls.
 
 **`WorkDir`** holds one directory per task, with the box, the io files and the checker's box, and is removed after the task. Judges sharing a volume use uniquely named temporary directories, so two machines with the same pid never collide.
 

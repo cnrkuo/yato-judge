@@ -18,13 +18,13 @@ How a contest runs from schedule to scoreboard: phases, registration, the proble
 
 **The freeze survives the contest's end.** The frozen window is the contest's last `freezeSec` seconds, and once it opens, viewers who are not administrators see only the submissions before it. That stays true after the contest ends, so results can be revealed at a ceremony: setting the freeze to zero publishes the final standings.
 
-**The scoreboard ranks by the contest's style.** IOI ranks by total score, the sum of each cell's best fraction. ICPC ranks by problems solved, then by penalty: the minutes from the start to each accepted submission, plus a fixed charge per earlier rejected attempt on that problem. Both styles then share one tie-break chain: summed solving seconds, first bloods, rejected attempts, run time, memory, and finally language, with C ahead of C++ ahead of Python.
+**The scoreboard ranks by the contest's style.** IOI ranks by total score, the sum of each cell's best fraction. ICPC ranks by problems solved, then by penalty: the minutes from the start to each accepted submission, plus a fixed charge per earlier rejected attempt on that problem. Both styles then share one tie-break chain: summed solving seconds, first bloods, rejected attempts, run time, memory, and finally language, with C ahead of C++ ahead of Java ahead of Python.
 
 **Equal rows share one rank.** Rows that tie on every criterion share a rank, and the next rank follows directly, as 1, 1, 2, the way the legacy scoreboard ranked.
 
 **Variants are dealt by host number.** A slot with several problems is one column, and each participant gets the variant at `host mod N`, where the host number is the last part of their first allowed network. A participant without allowed networks gets the first variant. Hidden problems still count as variants, because they decide who gets which, but they score nothing.
 
-**Only the contest's languages count.** Submissions in a language the contest does not allow are refused at submission time. The scoreboard's own filter also covers submissions made before their author registered, or before the language list changed, so the board never counts what the rules never allowed.
+**Only the contest's languages count.** Submissions in a language the contest does not allow are refused at submission time. The scoreboard's own filter also covers submissions made before their author registered, or before the language list changed, so the board never counts what the rules never allowed. A contest that allows every language also offers one that an upgrade adds, at once and even while it runs; a contest with a list of its own does not until the list is edited.
 
 ## API walkthrough
 

@@ -102,6 +102,7 @@ export const Language = {
   CLANG_CPP23: 'clang-cpp23',
   PYTHON3: 'py3',
   PYPY3: 'pypy3',
+  JAVA: 'java',
 } as const;
 export type Language = (typeof Language)[keyof typeof Language];
 
@@ -114,6 +115,7 @@ export const LANGUAGE_LABEL: Record<Language, string> = {
   'clang-cpp23': 'Clang C++23 (clang++ -std=c++23 -stdlib=libc++ -O2)',
   py3: 'Python 3',
   pypy3: 'PyPy3',
+  java: 'Java 21 (Azul Zulu OpenJDK)',
 };
 
 /** Every language, in the order menus list them. */

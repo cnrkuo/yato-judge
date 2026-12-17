@@ -107,6 +107,8 @@ int main() {
 
 **Python:** `print(..., flush=True)` or `sys.stdout.flush()` after every prompt. Without it the text stays in the interpreter's buffer until the program ends, which is too late.
 
+**Java:** `System.out` needs no flush. A `PrintWriter` or `BufferedWriter` around it does: call `flush()` after every prompt.
+
 **The interactor:** every message to the submission flushes; testlib's `cout << ... << std::endl` does so.
 
 ## Limits

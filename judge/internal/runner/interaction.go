@@ -51,7 +51,7 @@ func (r *Runner) interact(
 	}
 
 	programRun := r.baseSpec(root)
-	programRun.Argv = spec.Run
+	programRun.Argv, programRun.Env = spec.Run, programEnvironment(task.Language, task.MemoryLimitKb)
 	programRun.StdinFile, programRun.StdoutFile = programIn, programOut
 	programRun.ReadonlyCwd = true
 	programRun.Limits.CPUMs = task.TimeLimitMs
@@ -72,12 +72,12 @@ func (r *Runner) interact(
 		},
 	}
 
-	var programResult, interactorResult sandbox.Result
+	var program, interactorResult sandbox.Result
 	var runs sync.WaitGroup
 	runs.Add(2)
 	go func() {
 		defer runs.Done()
-		programResult = r.sandbox.Run(programRun)
+		program = programResult(task.Language, r.sandbox.Run(programRun), task.MemoryLimitKb)
 	}()
 	go func() {
 		defer runs.Done()
@@ -85,14 +85,14 @@ func (r *Runner) interact(
 	}()
 	runs.Wait()
 
-	result := toResult(testcase, programResult, task.TimeLimitMs, func() checker.Outcome {
+	result := toResult(testcase, program, task.TimeLimitMs, func() checker.Outcome {
 		return checker.Outcome{Verdict: judge.Accepted, Score: 1}
 	})
-	if programResult.Status == sandbox.InternalError {
+	if program.Status == sandbox.InternalError {
 		return result
 	}
 	outcome := interactorOutcome(interactorResult, logPath)
-	verdict := combine(programResult, result.Verdict, interactorResult, outcome)
+	verdict := combine(program, result.Verdict, interactorResult, outcome)
 	result.Verdict, result.Score, result.Message = verdict.Verdict, verdict.Score, verdict.Message
 	return result
 }

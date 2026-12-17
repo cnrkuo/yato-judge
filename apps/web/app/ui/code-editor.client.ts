@@ -14,6 +14,7 @@ import { shikiToMonaco, textmateThemeToMonacoTheme } from '@shikijs/monaco';
 import * as monaco from 'monaco-editor/editor';
 import 'monaco-editor/features/register.all';
 import 'monaco-editor/languages/definitions/cpp/register';
+import 'monaco-editor/languages/definitions/java/register';
 import 'monaco-editor/languages/definitions/markdown/register';
 import 'monaco-editor/languages/definitions/python/register';
 import EditorWorker from 'monaco-editor/editor/editor.worker?worker';
@@ -131,6 +132,7 @@ function setUpHighlighting(frame: HTMLElement, palette: Palette): Promise<Highli
         import('shiki/langs/c.mjs'),
         import('shiki/langs/cpp.mjs'),
         import('shiki/langs/python.mjs'),
+        import('shiki/langs/java.mjs'),
         import('shiki/langs/markdown.mjs'),
       ],
       // The Oniguruma engine, as on the server: Shiki's JavaScript engine
@@ -179,10 +181,10 @@ const plainBrackets = {
 } as monaco.editor.IStandaloneEditorConstructionOptions;
 
 /**
- * Monaco's language (Shiki's names too): `c`, `cpp` or `python` for a judge
- * language, `markdown` for statements and other Markdown text.
+ * Monaco's language (Shiki's names too): `c`, `cpp`, `python` or `java` for a
+ * judge language, `markdown` for statements and other Markdown text.
  */
-export type EditorLanguage = 'c' | 'cpp' | 'python' | 'markdown';
+export type EditorLanguage = 'c' | 'cpp' | 'python' | 'java' | 'markdown';
 
 /**
  * Prose is not code: long lines wrap, words typed are not offered back as
