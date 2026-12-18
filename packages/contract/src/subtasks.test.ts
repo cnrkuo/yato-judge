@@ -1,9 +1,48 @@
+import { type } from 'arktype';
 import { describe, expect, it } from 'vitest';
 import { Verdict } from './enums.js';
-import { formatOrdinals, type ResolvedSubtask, subtaskBreakdown, subtasksOf } from './subtasks.js';
+import {
+  formatOrdinals,
+  MAX_PATTERN_LENGTH,
+  MAX_PATTERNS_PER_SUBTASK,
+  MAX_SUBTASKS,
+  type ResolvedSubtask,
+  SubtaskSchema,
+  SubtasksSchema,
+  subtaskBreakdown,
+  subtasksOf,
+} from './subtasks.js';
 
 const result = (ordinal: number, score: number, verdict: Verdict = Verdict.AC) => ({ ordinal, verdict, score });
 const subtask = (name: string, points: number, ordinals: number[]): ResolvedSubtask => ({ name, points, ordinals });
+
+const subtaskInput = (name: string, points: number, patterns: string[]) => ({ name, points, testcases: patterns });
+
+describe('SubtaskSchema', () => {
+  it('accepts the limits themselves', () => {
+    const patterns = Array.from({ length: MAX_PATTERNS_PER_SUBTASK }, () => 'a'.repeat(MAX_PATTERN_LENGTH));
+    expect(SubtaskSchema(subtaskInput('A', 10, patterns))).not.toBeInstanceOf(type.errors);
+    expect(
+      SubtasksSchema(Array.from({ length: MAX_SUBTASKS }, (_, index) => subtaskInput(`S${index}`, 1, []))),
+    ).not.toBeInstanceOf(type.errors);
+  });
+
+  it('refuses more than the allowed subtasks, patterns or pattern length', () => {
+    expect(
+      SubtasksSchema(Array.from({ length: MAX_SUBTASKS + 1 }, (_, index) => subtaskInput(`S${index}`, 1, []))),
+    ).toBeInstanceOf(type.errors);
+    expect(
+      SubtaskSchema(
+        subtaskInput(
+          'A',
+          10,
+          Array.from({ length: MAX_PATTERNS_PER_SUBTASK + 1 }, () => '*'),
+        ),
+      ),
+    ).toBeInstanceOf(type.errors);
+    expect(SubtaskSchema(subtaskInput('A', 10, ['a'.repeat(MAX_PATTERN_LENGTH + 1)]))).toBeInstanceOf(type.errors);
+  });
+});
 
 describe('subtaskBreakdown', () => {
   it('gives one row per subtask: its name, its testcases, its worst verdict, and what it earned', () => {

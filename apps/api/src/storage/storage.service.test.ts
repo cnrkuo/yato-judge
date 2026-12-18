@@ -30,3 +30,15 @@ describe('StorageService.head', () => {
     await expect(storage.head('../outside', 4)).rejects.toThrow(/Invalid storage key/);
   });
 });
+
+describe('StorageService.attachmentKey', () => {
+  it('names a file in the problem attachments folder', () => {
+    expect(StorageService.attachmentKey(12, 'figure.png')).toBe(join('problems', '12', 'attachments', 'figure.png'));
+  });
+
+  it('refuses names that are not a single plain path segment', () => {
+    for (const name of ['', '.', '..', 'a/b', 'a\\b']) {
+      expect(() => StorageService.attachmentKey(12, name), name).toThrow(/Invalid attachment name/);
+    }
+  });
+});

@@ -30,7 +30,7 @@ import (
 
 // Testdata downloads testcase files; api.Client in production.
 type Testdata interface {
-	DownloadTestdata(ctx context.Context, testcaseID int, kind, hash, destination string) error
+	DownloadTestdata(ctx context.Context, submissionID, testcaseID int, kind, hash, destination string) error
 }
 
 // Runner judges tasks.
@@ -158,12 +158,12 @@ func toResult(testcase judge.Testcase, run sandbox.Result, timeLimitMs int64, ch
 }
 
 // testdata returns the cached path of a testdata file, downloading it on a miss.
-func (r *Runner) testdata(testcase judge.Testcase, kind, hash string) (string, error) {
+func (r *Runner) testdata(submissionID int, testcase judge.Testcase, kind, hash string) (string, error) {
 	path := filepath.Join(r.config.CacheDir, hash)
 	if _, err := os.Stat(path); err == nil {
 		return path, nil
 	}
-	if err := r.api.DownloadTestdata(context.Background(), testcase.ID, kind, hash, path); err != nil {
+	if err := r.api.DownloadTestdata(context.Background(), submissionID, testcase.ID, kind, hash, path); err != nil {
 		return "", err
 	}
 	return path, nil
@@ -405,11 +405,11 @@ func (r *Runner) Judge(task judge.Task, progress func(judge.Testcase, judge.Test
 		comparison = checker.Exact
 	}
 	for _, testcase := range task.Testcases {
-		inputPath, err := r.testdata(testcase, "input", testcase.InputSHA256)
+		inputPath, err := r.testdata(task.SubmissionID, testcase, "input", testcase.InputSHA256)
 		if err != nil {
 			return judge.Report{}, err
 		}
-		expectedPath, err := r.testdata(testcase, "output", testcase.OutputSHA256)
+		expectedPath, err := r.testdata(task.SubmissionID, testcase, "output", testcase.OutputSHA256)
 		if err != nil {
 			return judge.Report{}, err
 		}

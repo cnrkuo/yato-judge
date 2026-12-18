@@ -434,4 +434,6 @@ export const prose = 'oj-prose';
 export const pdf = {
   viewer: 'oj-pdf',
   page: 'oj-pdf-page',
+  /** Holds the place of a page that is not drawn. */
+  slot: 'oj-pdf-slot',
 };

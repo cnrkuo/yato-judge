@@ -56,8 +56,8 @@ config() { # config <compose file> <jq filter>: fails if Compose cannot read it
     jq -S "$2" "$tmp/config"
 }
 files() { [ "$(cd "$tmp/x" && find . -type f | LC_ALL=C sort | tr '\n' ' ')" = \
-  "./yato/LICENSE ./yato/caddy/no-certs/.keep ./yato/compose.prod.yaml ./yato/docker/prod.sh ./yato/judge/seccomp.json " ]; }
-empty_cert_mount() { [ -f "$tmp/x/yato/caddy/no-certs/.keep" ] && [ ! -s "$tmp/x/yato/caddy/no-certs/.keep" ]; }
+  "./yato/LICENSE ./yato/caddy/certs/.keep ./yato/compose.prod.yaml ./yato/docker/prod.sh ./yato/judge/seccomp.json " ]; }
+empty_cert_mount() { [ -f "$tmp/x/yato/caddy/certs/.keep" ] && [ ! -s "$tmp/x/yato/caddy/certs/.keep" ]; }
 installer_stamped() {
   [ -x "$tmp/dist/install.sh" ] &&
     grep -qx 'version=1.2.3' "$tmp/dist/install.sh" &&
@@ -75,6 +75,14 @@ published() {
     ["ghcr.io/cnrkuo/yato-judge/api:1.2.3","ghcr.io/cnrkuo/yato-judge/web:1.2.3","ghcr.io/cnrkuo/yato-judge/judge:1.2.3"]' |
     grep -qx true
 }
+caddy_cert_mount() {
+  { cat "$tmp/env"; echo COMPOSE_PROFILES=caddy; } > "$tmp/env-caddy"
+  env -u YATO_IMAGES -u YATO_TAG docker compose -f "$tmp/x/yato/compose.prod.yaml" \
+    --env-file "$tmp/env-caddy" config --format json > "$tmp/config" &&
+    jq -S '.services.caddy.volumes | map(select(.target == "/certs")) |
+      length == 1 and .[0].read_only == true and
+      (.[0].source | endswith("/caddy/certs") or . == "./caddy/certs")' "$tmp/config" | grep -qx true
+}
 otherwise_unchanged() {
   config compose.prod.yaml 'del(.services[].image, .services[].build, .secrets)' > "$tmp/want" &&
     config "$tmp/x/yato/compose.prod.yaml" 'del(.services[].image)' > "$tmp/got" &&
@@ -83,6 +91,7 @@ otherwise_unchanged() {
 
 ok "bundle: contents, are the five files a server needs" files
 ok "bundle: has an empty certificate mount" empty_cert_mount
+ok "bundle: Caddy mounts only its own certificate directory" caddy_cert_mount
 ok "bundle: writes install.sh for the version" installer_stamped
 ok "bundle: compose runs Caddy only in its profile" caddy_only_in_profile
 ok "bundle: its compose file, names the published images of that version" published

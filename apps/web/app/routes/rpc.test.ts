@@ -29,8 +29,8 @@ const call = (procedure: string, headers: HeadersInit = {}) =>
   } as never);
 
 describe('the /rpc gateway', () => {
-  it.each(['problem/uploadTestdata', 'problem/uploadAttachment'])(
-    'does not relay %s: uploads go through the problem editor',
+  it.each(['problem/uploadTestdata', 'problem/uploadAttachment', 'problem/importPackage'])(
+    'does not relay %s: files go through form actions',
     async (procedure) => {
       const response = await call(procedure);
       expect(response.status).toBe(404);

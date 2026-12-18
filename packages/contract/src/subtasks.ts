@@ -1,19 +1,30 @@
 import { type Type, type } from 'arktype';
 import { Verdict } from './enums.js';
 
+/** Most subtasks one problem may have, which bounds resolution work per submission. */
+export const MAX_SUBTASKS = 100;
+
+/** Most patterns one subtask may name, which bounds resolution work per testcase. */
+export const MAX_PATTERNS_PER_SUBTASK = 200;
+
+/** Longest testcase-name pattern, which bounds the matcher's per-pattern work. */
+export const MAX_PATTERN_LENGTH = 100;
+
 /** A subtask in a problem's package or editor: named, worth points, and selecting testcases by pattern. */
 export const SubtaskSchema = type({
   name: type('string.trim').to('1 <= string <= 60'),
   points: 'number >= 0',
-  testcases: 'string[]',
+  testcases: type(`string <= ${MAX_PATTERN_LENGTH}`).array().atMostLength(MAX_PATTERNS_PER_SUBTASK),
 });
 
 /** Subtasks whose names are unique within the problem. */
-export const SubtasksSchema = SubtaskSchema.array().narrow(
-  (subtasks, ctx) =>
-    new Set(subtasks.map((subtask) => subtask.name)).size === subtasks.length ||
-    ctx.mustBe('subtasks with unique names'),
-) as unknown as Type<{ name: string; points: number; testcases: string[] }[]>;
+export const SubtasksSchema = SubtaskSchema.array()
+  .atMostLength(MAX_SUBTASKS)
+  .narrow(
+    (subtasks, ctx) =>
+      new Set(subtasks.map((subtask) => subtask.name)).size === subtasks.length ||
+      ctx.mustBe('subtasks with unique names'),
+  ) as unknown as Type<{ name: string; points: number; testcases: string[] }[]>;
 
 /** A subtask once its patterns name concrete testcases. */
 export const ResolvedSubtaskSchema = type({

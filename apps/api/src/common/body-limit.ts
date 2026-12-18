@@ -4,7 +4,7 @@ import { ORPCError } from '@orpc/nest';
 export interface BodyLimits {
   /** Every procedure not listed below. */
   defaultBytes: number;
-  /** `problem.uploadTestdata` and `problem.uploadAttachment`. */
+  /** `problem.uploadTestdata`, `problem.uploadAttachment` and `problem.importPackage`. */
   uploadBytes: number;
   /** `judge.report`: the results of every testcase of a run. */
   judgeReportBytes: number;
@@ -14,6 +14,7 @@ function limitOf(path: string, limits: BodyLimits): number {
   switch (path) {
     case '/problem/uploadTestdata':
     case '/problem/uploadAttachment':
+    case '/problem/importPackage':
       return limits.uploadBytes;
     case '/judge/report':
       return limits.judgeReportBytes;

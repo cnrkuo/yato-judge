@@ -274,7 +274,7 @@ The registration type decides how students join. Open admits any logged-in user 
 
 ### Listing the problems
 
-Each line of the problems box lists one problem. A line is a slot name, a problem id and an optional state: `pA 12` puts problem 12 in column A. The search box finds problems by title, tag or number and suggests similar problems by shared tags. Marking a problem `readonly` shows its statement but closes submissions. `hidden` keeps participants out of it entirely.
+Each line of the problems box lists one problem. A line is a slot name, a problem id and an optional state: `pA 12` puts problem 12 in column A. You can add only problems you may see yourself. A problem the contest already holds stays when the list is saved again, even one only its owner may see. The search box finds problems by title, tag or number and suggests similar problems by shared tags. Marking a problem `readonly` shows its statement but closes submissions. `hidden` keeps participants out of it entirely.
 
 ```text
 # The contest form's problems text box, one problem per line as

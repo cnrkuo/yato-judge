@@ -77,6 +77,16 @@ export class ProblemRepository {
     return row;
   }
 
+  /** Several problems with their owners, in one query; missing ids are left out. */
+  async findByIds(ids: readonly number[]): Promise<ProblemWithOwner[]> {
+    if (ids.length === 0) return [];
+    return this.db
+      .select({ problem: problems, owner: { id: users.id, username: users.username, level: users.level } })
+      .from(problems)
+      .innerJoin(users, eq(users.id, problems.ownerId))
+      .where(inArray(problems.id, [...ids]));
+  }
+
   /** The ids among `ids` that name no problem. */
   async missingIds(ids: readonly number[]): Promise<number[]> {
     if (ids.length === 0) return [];

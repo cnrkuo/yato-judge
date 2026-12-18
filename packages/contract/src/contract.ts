@@ -175,8 +175,10 @@ const judge = {
    * answer is immediate.
    */
   fetch: base.input(s.JudgeFetchInputSchema).output(type({ task: s.JudgeTaskSchema.or('null') })),
-  /** Raw bytes of one testcase file. */
-  testdata: base.input(type({ testcaseId: 'number.integer', kind: "'input' | 'output'" })).output(s.FileSchema),
+  /** Raw bytes of one testcase file of a submission the judge holds. */
+  testdata: base
+    .input(type({ submissionId: s.IdSchema, testcaseId: 'number.integer', kind: "'input' | 'output'" }))
+    .output(s.FileSchema),
   /**
    * Optional, after each testcase: lets pages watching the submission show
    * it at once. Nothing is stored; a judge may skip it or ignore its failure.

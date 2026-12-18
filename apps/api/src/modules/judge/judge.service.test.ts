@@ -1,10 +1,10 @@
 import { Verdict } from '@yato/contract';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sha256 } from '../../common/crypto.js';
-import { UnauthorizedError } from '../../common/errors.js';
+import { ForbiddenError, NotFoundError, UnauthorizedError } from '../../common/errors.js';
 import type { JudgeTaskMessage } from '../../messaging/commands.js';
 import type { MessageBroker } from '../../messaging/message-broker.js';
-import type { StorageService } from '../../storage/storage.service.js';
+import { StorageService } from '../../storage/storage.service.js';
 import { localEvents, localJudgeQueue } from '../../testing/fixtures.js';
 import type { ProblemRepository } from '../problem/problem.repository.js';
 import type { SubmissionBusEvent } from '../submission/submission.events.js';
@@ -361,6 +361,66 @@ describe('JudgeService.progress', () => {
     await service.progress({ id: 8 } as JudgeRow, { submissionId: 1, total: 3, result });
     await service.progress(judge, { submissionId: 99, total: 3, result });
     expect(log).toEqual([{ kind: 'changed' }]);
+  });
+});
+
+describe('JudgeService.testdata', () => {
+  type Submission = { id: number; problemId: number; verdict: number; judgeId: number };
+  const submission: Submission = { id: 1, problemId: 10, verdict: Verdict.JUDGING, judgeId: 7 };
+  const testcase = { id: 5, problemId: 10, inputSha256: 'input-hash', outputSha256: 'output-hash' };
+
+  function service(row: Submission | null = submission, testcaseRow: typeof testcase | null = testcase) {
+    const blobs = new Map([
+      [StorageService.testdataKey(10, 'input-hash'), new TextEncoder().encode('1 2\n')],
+      [StorageService.testdataKey(10, 'output-hash'), new TextEncoder().encode('3\n')],
+    ]);
+    return new JudgeService(
+      {} as JudgeRepository,
+      { findById: async () => row ?? undefined } as unknown as SubmissionRepository,
+      { findTestcase: async () => testcaseRow ?? undefined } as unknown as ProblemRepository,
+      { get: async (key: string) => blobs.get(key)! } as unknown as StorageService,
+      {} as MessageBroker,
+      localEvents(),
+      localJudgeQueue().queue,
+    );
+  }
+
+  it('serves a file of a submission the judge holds', async () => {
+    const file = await service().testdata(judge, { submissionId: 1, testcaseId: 5, kind: 'input' });
+    expect(file.name).toBe('5.input');
+    expect(await file.text()).toBe('1 2\n');
+  });
+
+  it('refuses a judge that does not hold the submission', async () => {
+    await expect(
+      service().testdata({ id: 8 } as JudgeRow, { submissionId: 1, testcaseId: 5, kind: 'input' }),
+    ).rejects.toThrow(new ForbiddenError('This judge does not hold submission 1'));
+  });
+
+  it('refuses a submission that is no longer judging', async () => {
+    const finished = { ...submission, verdict: Verdict.AC };
+    await expect(service(finished).testdata(judge, { submissionId: 1, testcaseId: 5, kind: 'input' })).rejects.toThrow(
+      new ForbiddenError('This judge does not hold submission 1'),
+    );
+  });
+
+  it('refuses a submission that does not exist', async () => {
+    await expect(service(null).testdata(judge, { submissionId: 1, testcaseId: 5, kind: 'input' })).rejects.toThrow(
+      new ForbiddenError('This judge does not hold submission 1'),
+    );
+  });
+
+  it('refuses a testcase of another problem', async () => {
+    const other = { ...testcase, problemId: 11 };
+    await expect(
+      service(submission, other).testdata(judge, { submissionId: 1, testcaseId: 5, kind: 'input' }),
+    ).rejects.toThrow(new NotFoundError('Testcase'));
+  });
+
+  it('refuses a testcase that does not exist', async () => {
+    await expect(
+      service(submission, null).testdata(judge, { submissionId: 1, testcaseId: 5, kind: 'input' }),
+    ).rejects.toThrow(new NotFoundError('Testcase'));
   });
 });
 

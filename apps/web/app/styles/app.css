@@ -941,6 +941,11 @@ a.oj-problem-cell:hover {
   border: 1px solid var(--oj-line);
   border-radius: var(--oj-radius-control);
 }
+.oj-pdf-slot {
+  display: block;
+  width: 100%;
+  height: auto;
+}
 
 /* The sidebar is 20rem wide: its tables (statistics) give up some padding so no column clips. */
 .oj-split-narrow .oj-table th,

@@ -36,7 +36,12 @@ const contestRow = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-function service(contest = contestRow(), repo: Partial<Record<keyof ContestRepository, unknown>> = {}, extra = {}) {
+function service(
+  contest = contestRow(),
+  repo: Partial<Record<keyof ContestRepository, unknown>> = {},
+  extra = {},
+  problemRepo: Partial<Record<keyof ProblemRepository, unknown>> = {},
+) {
   const calls: { setParticipant: unknown[][]; create: unknown[][]; forScoreboard: unknown[][] } = {
     setParticipant: [],
     create: [],
@@ -60,7 +65,16 @@ function service(contest = contestRow(), repo: Partial<Record<keyof ContestRepos
       return [];
     },
   });
-  const problems = fake<ProblemRepository>({ missingIds: async (ids: number[]) => ids.filter((id) => id > 100) });
+  const problems = fake<ProblemRepository>({
+    findByIds: async (ids: number[]) =>
+      ids
+        .filter((id) => id <= 100)
+        .map((id) => ({
+          problem: { id, contentAccess: AccessLevel.OPEN },
+          owner: { id: admin.id, username: admin.username, level: admin.level },
+        })),
+    ...problemRepo,
+  });
   return {
     service: new ContestService(
       contests,
@@ -155,6 +169,47 @@ describe('ContestService.create', () => {
     await expect(service().service.create(user, input)).rejects.toThrow(ForbiddenError);
   });
 
+  it('refuses a problem the creator may not see', async () => {
+    const { service: contests, calls } = service(
+      contestRow(),
+      {},
+      {},
+      {
+        findByIds: async () => [{ problem: { id: 7, contentAccess: AccessLevel.HIDDEN }, owner: root }],
+      },
+    );
+    await expect(
+      contests.create(admin, { ...input, problems: [{ problemId: 7, tag: 'A', state: ContestProblemState.NORMAL }] }),
+    ).rejects.toThrow(new ForbiddenError('You may not add problem 7 to a contest: you cannot see it'));
+    expect(calls.create).toEqual([]);
+  });
+
+  it('lets administrators list their own hidden problems and ones open to their level', async () => {
+    const allowed = [
+      {
+        problem: { id: 11, contentAccess: AccessLevel.HIDDEN },
+        owner: { id: admin.id, username: admin.username, level: admin.level },
+      },
+      { problem: { id: 12, contentAccess: AccessLevel.ADMIN }, owner: root },
+      { problem: { id: 13, contentAccess: AccessLevel.OPEN }, owner: root },
+    ];
+    const { service: contests, calls } = service(
+      contestRow(),
+      {},
+      {},
+      {
+        findByIds: async (ids: number[]) => allowed.filter((row) => ids.includes(row.problem.id)),
+      },
+    );
+    const problems = [11, 12, 13].map((problemId) => ({
+      problemId,
+      tag: 'A',
+      state: ContestProblemState.NORMAL,
+    }));
+    await expect(contests.create(admin, { ...input, problems })).resolves.toEqual({ id: 9 });
+    expect(calls.create[0]?.[1]).toEqual(problems);
+  });
+
   it('lets problems share a tag, as variants of one slot', async () => {
     const { service: contests, calls } = service();
     const variants = [...input.problems, { problemId: 3, tag: 'A', state: ContestProblemState.NORMAL }];
@@ -190,6 +245,57 @@ describe('ContestService.update', () => {
     expect(updates[0]?.[1]).toEqual({ languages: [Language.C, Language.CPP23] });
     await contests.update(admin, 1, { title: 'Renamed' });
     expect(updates[1]?.[1]).toEqual({ title: 'Renamed' });
+  });
+
+  it('refuses adding a problem the editor may not see', async () => {
+    const calls: unknown[][] = [];
+    const contests = service(
+      contestRow(),
+      { update: async (...args: unknown[]) => void calls.push(args) },
+      {},
+      { findByIds: async () => [{ problem: { id: 7, contentAccess: AccessLevel.HIDDEN }, owner: root }] },
+    ).service;
+    await expect(
+      contests.update(admin, 1, { problems: [{ problemId: 7, tag: 'A', state: ContestProblemState.NORMAL }] }),
+    ).rejects.toThrow('You may not add problem 7 to a contest: you cannot see it');
+    expect(calls).toEqual([]);
+  });
+
+  it('keeps a hidden problem another administrator listed when the list is saved back', async () => {
+    const calls: unknown[][] = [];
+    const listed = {
+      problemId: 7,
+      tag: 'A',
+      state: ContestProblemState.NORMAL,
+      title: 'Hidden',
+      contentAccess: AccessLevel.HIDDEN,
+      ownerId: root.id,
+      ownerLevel: root.level,
+    };
+    const contests = service(
+      contestRow(),
+      { listProblems: async () => [listed], update: async (...args: unknown[]) => void calls.push(args) },
+      {},
+      {
+        findByIds: async (ids: number[]) =>
+          [7, 8]
+            .filter((id) => ids.includes(id))
+            .map((id) =>
+              id === 7
+                ? { problem: { id, contentAccess: AccessLevel.HIDDEN }, owner: root }
+                : {
+                    problem: { id, contentAccess: AccessLevel.HIDDEN },
+                    owner: { id: admin.id, username: admin.username, level: admin.level },
+                  },
+            ),
+      },
+    ).service;
+    const problems = [
+      { problemId: 7, tag: 'B', state: ContestProblemState.NORMAL },
+      { problemId: 8, tag: 'C', state: ContestProblemState.NORMAL },
+    ];
+    await expect(contests.update(admin, 1, { problems })).resolves.toBeUndefined();
+    expect(calls[0]?.[2]).toEqual(problems);
   });
 });
 

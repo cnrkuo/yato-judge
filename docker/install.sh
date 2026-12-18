@@ -722,7 +722,7 @@ render_caddyfile() {
 
   printf '%s {\n' "$_site"
   case $tls_mode in
-    files) printf '\ttls %s %s\n' "$cert" "$key" ;;
+    files) printf '\ttls /certs/cert.pem /certs/key.pem\n' ;;
     internal) printf '\ttls internal\n' ;;
   esac
   cat <<EOF
@@ -763,26 +763,18 @@ resolved_path() {
   printf '%s\n' "$_resolved"
 }
 
-common_dir() { # common_dir <dir> <dir>: the deepest directory holding both
-  _a=$1 _b=$2
-  while :; do
-    case $_b in
-      "$_a"|"$_a"/*) printf '%s\n' "$_a"; return 0 ;;
-    esac
-    [ "$_a" != / ] || { printf '/\n'; return 0; }
-    _a=$(dirname "$_a")
-  done
-}
-
 write_units() {
+  unset_env YATO_CERT_DIR
   if [ "$tls_mode" = files ]; then
-    YATO_CERT_DIR=$(common_dir "$(dirname "$cert")" "$(dirname "$(resolved_path "$cert")")")
-    YATO_CERT_DIR=$(common_dir "$YATO_CERT_DIR" "$(dirname "$key")")
-    YATO_CERT_DIR=$(common_dir "$YATO_CERT_DIR" "$(dirname "$(resolved_path "$key")")")
-    set_env YATO_CERT_DIR "$YATO_CERT_DIR"
+    # Caddy sees only these two files, not the host directory holding them.
+    # install follows symlinks, so the copies get the content they point at.
+    $sudo install -d -m 0755 "$install_dir/yato/caddy/certs"
+    $sudo install -m 0644 "$cert" "$install_dir/yato/caddy/certs/cert.pem"
+    $sudo install -m 0600 "$key" "$install_dir/yato/caddy/certs/key.pem"
 
     # Directories, not the files: a renewal swaps a live/ symlink for another and writes
     # new archive/ files, and a watch on the symlink keeps following the old target.
+    # The service copies the current targets into caddy/certs before reloading Caddy.
     _watch=
     for _f in "$cert" "$key"; do
       for _d in "$(dirname "$_f")" "$(dirname "$(resolved_path "$_f")")"; do
@@ -812,6 +804,8 @@ Description=Reload Caddy with the renewed YATO certificate
 
 [Service]
 Type=oneshot
+ExecStartPre=/usr/bin/install -m 0644 "$cert" $install_dir/yato/caddy/certs/cert.pem
+ExecStartPre=/usr/bin/install -m 0600 "$key" $install_dir/yato/caddy/certs/key.pem
 ExecStart=/usr/bin/docker compose -f $install_dir/yato/compose.prod.yaml --env-file $install_dir/yato/.env.production exec -T caddy caddy reload --config /etc/caddy/Caddyfile --force
 EOF
     $sudo cp "$_tmp" "$YATO_SYSTEMD_DIR/yato-tls-reload.service"
@@ -820,7 +814,7 @@ EOF
     $sudo systemctl daemon-reload
     $sudo systemctl enable --now yato-tls-reload.path
   else
-    unset_env YATO_CERT_DIR
+    $sudo rm -f "$install_dir/yato/caddy/certs/cert.pem" "$install_dir/yato/caddy/certs/key.pem"
     if $sudo test -f "$YATO_SYSTEMD_DIR/yato-tls-reload.path"; then
       $sudo systemctl disable --now yato-tls-reload.path
       $sudo rm -f "$YATO_SYSTEMD_DIR/yato-tls-reload.path" "$YATO_SYSTEMD_DIR/yato-tls-reload.service"

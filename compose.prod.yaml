@@ -92,9 +92,9 @@ services:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
-      # The certificate directory appears at its own host path, so the
-      # Caddyfile can name the files the way the host does.
-      - ${YATO_CERT_DIR:-./caddy/no-certs}:${YATO_CERT_DIR:-/no-certs}:ro
+      # The installer copies the certificate files here and the Caddyfile
+      # names them at /certs; the directory exists in every mode.
+      - ./caddy/certs:/certs:ro
     depends_on:
       web: { condition: service_started }
 

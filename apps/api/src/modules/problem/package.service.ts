@@ -87,6 +87,9 @@ export class PackageService {
    * The whole package is validated before the first write.
    */
   async importPackage(actor: Actor, file: File, problemId?: number): Promise<{ id: number }> {
+    requireAdmin(actor);
+    if (problemId !== undefined) await this.problems.editable(actor, problemId);
+
     if (file.size > config.maxUploadBytes) {
       throw new BadRequestError(`The package is too large; the limit is ${config.maxUploadBytes / 1024 / 1024} MB`);
     }
@@ -95,11 +98,8 @@ export class PackageService {
     let id = problemId;
     let created = false;
     if (id === undefined) {
-      requireAdmin(actor);
       id = (await this.problems.create(actor, pkg.manifest.title)).id;
       created = true;
-    } else {
-      await this.problems.editable(actor, id);
     }
 
     try {

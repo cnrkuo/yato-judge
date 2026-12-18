@@ -64,7 +64,7 @@ Everything a problem setter does before students see a problem: the statement, t
 
 **`scoreMode`** chooses how the testcases become a score. Average is 100 times accepted over total. Group-min walks the subtasks, and each subtask earns `points × min(testcase score)`, so one weak testcase caps its whole subtask.
 
-**`subtasks`** describes the subtasks by name: `{ name, points, testcases }`, where each entry of `testcases` is a pattern matched against testcase names. `*` matches any run of characters and everything else matches literally, so `small-*` covers `small-01` and `small-big`, while `a.b` matches only `a.b`. Names are unique within the problem, 1–60 characters. A testcase may belong to several subtasks, and testcases in no subtask earn nothing. In the editor, one line is one subtask: `Small | 30 | small-* sample`. A pattern that matches no testcase is kept and marked in the editor, since testdata may not be uploaded yet; a package import keeps it too, so an exported problem always imports again.
+**`subtasks`** describes the subtasks by name: `{ name, points, testcases }`, where each entry of `testcases` is a pattern matched against testcase names. `*` matches any run of characters and everything else matches literally, so `small-*` covers `small-01` and `small-big`, while `a.b` matches only `a.b`. Names are unique within the problem, 1–60 characters; a problem holds at most 100 subtasks, each with at most 200 patterns of at most 100 characters. A testcase may belong to several subtasks, and testcases in no subtask earn nothing. In the editor, one line is one subtask: `Small | 30 | small-* sample`. A pattern that matches no testcase is kept and marked in the editor, since testdata may not be uploaded yet; a package import keeps it too, so an exported problem always imports again.
 
 **`strictOutput`** chooses the comparison strictness. When true, the default, every space and line break must match, with CRLF read as LF. When false, trailing spaces and trailing blank lines stop counting. Either way, tokens that match with a different layout earn Presentation Error.
 
@@ -72,7 +72,7 @@ Everything a problem setter does before students see a problem: the statement, t
 
 **`problem.exportPackage`** returns the problem as `problem-<id>.zip` for editors. `writeProblemPackage` writes `problem.yaml` with every key in a fixed order and the files with fixed timestamps, so the same problem gives the same bytes; a web download is `GET /problems/<id>/package.zip`.
 
-**`problem.importPackage`** reads and validates the package first (`readProblemPackage`), then writes in an order that repairs itself: settings and statement, checker, attachments, testcases, and the PDF statement last so its attachment already exists. Without a `problemId`, administrators create a new problem first; a failure after creation names the problem and tells them to import into it again, which replaces everything and finishes the job. The web's import page at `/problems/import` posts a zip with no `problemId` and opens the editor of the problem it created.
+**`problem.importPackage`** checks the caller may import, reads and validates the package (`readProblemPackage`, including the statement and attachment limits), then writes in an order that repairs itself: settings and statement, checker, attachments, testcases, and the PDF statement last so its attachment already exists. Without a `problemId`, administrators create a new problem first; a failure after creation names the problem and tells them to import into it again, which replaces everything and finishes the job. The web's import page at `/problems/import` posts a zip with no `problemId` and opens the editor of the problem it created.
 
 **Subtasks travel by name and pattern**, not by ordinal: `{ name, points, testcases: ["small-*", "sample"] }`. A subtask that matches no testcase travels too: the editor keeps and marks it, since testdata may come later, and the importer keeps it, so export and import always agree. It earns nothing until a testcase matches.
 
@@ -106,13 +106,13 @@ A statement can be a PDF instead of Markdown. In the editor's **PDF statement** 
 
 Only an existing `.pdf` attachment can be the statement (the extension is checked without case), and the file goes through the same attachment route, 32 MB limit and visibility as any other attachment. Deleting the attachment clears the statement, so the problem never shows a broken viewer. pdf.js and its worker, character maps, standard fonts, wasm decoders and ICC profiles are served from this site under `/pdfjs/`, so the CSP needs no CDN and no `unsafe-eval`.
 
-The pages are drawn again when a reader zooms, so the text stays sharp; a long PDF may stay a little soft in a pinch zoom, to bound the memory it takes. The viewer uses pdf.js's legacy build, for lab computers whose browser is some versions behind. If a PDF still cannot be drawn, the page says so and keeps the link to the file.
+The pages are drawn again when a reader zooms, so the text stays sharp. Only the pages near the screen are drawn at a time, so a long PDF takes no more memory than a short one; a pinch zoom may stay a little soft, to keep those pages within the memory budget. The viewer uses pdf.js's legacy build, for lab computers whose browser is some versions behind. If a PDF still cannot be drawn, the page says so and keeps the link to the file.
 
 ### Controlling visibility
 
 **`contentAccess`** decides who may read the statement: OPEN for everyone including guests, ADMIN for administrators only, HIDDEN for the owner and higher-ranked administrators. The rule runs in SQL for list queries, so hidden problems never leak through a list page.
 
-**`codeviewAccess`** applies the same levels to reading submitted source code. Whoever may see the problem sees its solutions when this level allows.
+**`codeviewAccess`** applies the same levels to reading submitted source code. Whoever may see the problem sees its solutions when this level allows, and an editor always sees them. An administrator who may not see the problem cannot read its code either.
 
 **`submitOpen`** opens or closes submissions for everyone but the editors and the contest participants a running contest grants.
 

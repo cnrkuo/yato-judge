@@ -86,11 +86,16 @@ A submission's overall verdict is the maximum of its per-testcase verdicts, so t
 | Name | Value | Meaning |
 |---|---|---|
 | `CODE_MAX_LENGTH` | 100 000 | Longest submission or checker source |
+| `ATTACHMENT_MAX_BYTES` | 33 554 432 | Largest attachment, direct or in a package |
+| `STATEMENT_MAX_LENGTH` | 200 000 | Longest problem statement, edited or imported |
 | `SUBMIT_COOLDOWN_MAX_SEC` | 3600 | Longest contest submission cooldown |
 | `TESTDATA_PREVIEW_BYTES` | 65 536 | Shown start of a testcase preview |
 | `INTRODUCTION_MAX_LENGTH` | 2000 | Longest profile self-introduction |
 | `TAG_MAX_LENGTH` | 40 | Longest single tag |
 | `TAGS_PER_PROBLEM` | 20 | Most tags on a problem |
+| `MAX_SUBTASKS` | 100 | Most subtasks on a problem |
+| `MAX_PATTERNS_PER_SUBTASK` | 200 | Most patterns in one subtask |
+| `MAX_PATTERN_LENGTH` | 100 | Longest testcase-name pattern |
 
 ## `networks`
 
@@ -152,7 +157,7 @@ ArkType schemas; every one validates at runtime on both sides. A `valuesOf(Enum)
 
 | Schema | Shape |
 |---|---|
-| `SubtaskSchema` | `{ name 1..60 (trimmed), points ≥ 0, testcases: string[] }`; names unique across a problem's `SubtasksSchema` |
+| `SubtaskSchema` | `{ name 1..60 (trimmed), points ≥ 0, testcases: string[] ≤ 200 patterns of ≤ 100 chars }`; names unique across a problem's `SubtasksSchema`, which holds at most 100 subtasks |
 | `SubtaskRow` | One subtask measured against results: `{ index, name, points, ordinals, done, earned, verdict }` |
 | `subtaskBreakdown(subtasks, results)` / `subtasksOf(subtasks, ordinal)` / `formatOrdinals(ordinals)` | Subtask rows, the names a testcase belongs to, and ordinals as `1–3, 7` |
 | `TagSchema` | Normalized (trimmed, whitespace collapsed, lowercased), 1–40 chars, no commas or control characters |
@@ -162,7 +167,7 @@ ArkType schemas; every one validates at runtime on both sides. A `valuesOf(Enum)
 | `ProblemSummarySchema` | `{ id, title, contentAccess, tags (admin only), acceptedUsers, accepted, submissions, myVerdict }` |
 | `ProblemSchema` | Summary plus owner, content, statementPdf (the PDF attachment drawn as the statement; null when the statement is Markdown), submitOpen, codeviewAccess, timeLimitMs, memoryLimitKb, scoreMode, subtasks, hasChecker, interactive, strictOutput, languages, checker (editor only), testcaseCount, timestamps, canEdit, canSubmit |
 | `ProblemTitleSchema` | Trimmed, 1–200 chars |
-| `ProblemUpdateInputSchema` | `{ id, title?, content? ≤ 200000, statementPdf?, contentAccess?, tags?, submitOpen?, codeviewAccess?, timeLimitMs? 100..60000, memoryLimitKb? 4096..4194304, scoreMode?, subtasks?, strictOutput?, interactive?, checker? ≤ CODE_MAX_LENGTH }` |
+| `ProblemUpdateInputSchema` | `{ id, title?, content? ≤ STATEMENT_MAX_LENGTH (200 000), statementPdf?, contentAccess?, tags?, submitOpen?, codeviewAccess?, timeLimitMs? 100..60000, memoryLimitKb? 4096..4194304, scoreMode?, subtasks?, strictOutput?, interactive?, checker? ≤ CODE_MAX_LENGTH }` |
 | `ProblemFindInputSchema` | `{ query? ≤ 100, like? IdSchema[] ≤ 50 }`; contest editor search |
 | `FoundProblemSchema` | `{ id, title, contentAccess, tags, shared }`; shared counts tags in common with `like` |
 | `TestcaseSchema` | `{ id, ordinal, name, inputSize, outputSize }`; ids change whenever testdata is uploaded |
@@ -170,7 +175,7 @@ ArkType schemas; every one validates at runtime on both sides. A `valuesOf(Enum)
 | `TestcasePreviewSchema` | `{ testcase, input, output }` |
 | `TestcaseFileKindSchema` | `'input' \| 'output'` |
 | `AttachmentSchema` | `{ name, size }` |
-| `AttachmentNameSchema` | `^[a-zA-Z0-9._-]{1,64}$` |
+| `AttachmentNameSchema` | `^[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,63}$`; may not start with a dot |
 | `ProblemStatsSchema` | `{ verdicts: [{ verdict, count }], fastest: [{ submissionId, user, timeMs, memoryKb, language }] }`; `fastest` ranks up to 20 users, each by their best accepted submission: least time, then least memory, then oldest |
 | `ProblemManifestSchema` | `problem.yaml` of a `yato/1` package, after defaults: `{ format, title, tags, time_limit_ms, memory_limit_mb, strict_output, statement_pdf, visibility: { statement, source_code }, submit_open, scoring, subtasks }` |
 | `PACKAGE_FORMAT` / `matchesTestcase(pattern, name)` / `resolveSubtasks(subtasks, testcases)` | `'yato/1'`; literal patterns with `*`; resolved `{ name, points, ordinals }[]` |
@@ -272,11 +277,11 @@ Every procedure may raise the shared errors `BAD_REQUEST`, `UNAUTHORIZED`, `FORB
 | `previewTestcase` | `{ problemId, testcaseId }` | `TestcasePreviewSchema`; editors |
 | `getTestcaseFile` | `{ problemId, testcaseId, kind }` | `FileSchema`; editors |
 | `listAttachments` | `{ problemId }` | `AttachmentSchema[]` |
-| `uploadAttachment` | `{ problemId, file: File }` | `AttachmentSchema`; editors |
+| `uploadAttachment` | `{ problemId, file: File }` | `AttachmentSchema`; editors; ≤ 32 MB |
 | `deleteAttachment` | `{ problemId, name }` | `OkSchema`; editors |
 | `getAttachment` | `{ problemId, name }` | `FileSchema` |
 | `exportPackage` | `{ problemId }` | `FileSchema`; editors; the problem as a `yato/1` zip |
-| `importPackage` | `{ file, problemId? }` | `{ id }`; without `problemId`, administrators create a new problem; with it, editors replace everything |
+| `importPackage` | `{ file, problemId? }` | `{ id }`; without `problemId`, administrators create a new problem; with it, editors replace everything; uses the upload body limit |
 
 ### `submission`
 
@@ -341,6 +346,6 @@ Authenticated with a judge token (`Authorization: Bearer <token>`), not a user s
 | Procedure | Input | Output |
 |---|---|---|
 | `fetch` | `{ languages?, features?, waitSec? }` | `{ task: JudgeTaskSchema \| null }`; long polling, held ≤ 30 s. `features: ["interactive"]` says the judge can run an interactive problem's interactor |
-| `testdata` | `{ testcaseId, kind }` | `FileSchema`; raw bytes of one testcase file |
+| `testdata` | `{ submissionId, testcaseId, kind }` | `FileSchema`; raw bytes of one testcase file of a submission the judge holds |
 | `progress` | `JudgeProgressInputSchema` | `OkSchema`; best effort, watched pages only |
 | `report` | `JudgeReportInputSchema` | `OkSchema`; durable once returned |

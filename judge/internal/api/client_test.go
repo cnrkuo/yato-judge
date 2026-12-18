@@ -278,12 +278,12 @@ func TestProgress_SendsTheResultWithItsOrdinalAndTheTotal(t *testing.T) {
 func TestDownloadTestdata_SavesTheFileAskedFor(t *testing.T) {
 	api := newFakeAPI(t, reply("1 2\n"))
 	destination := filepath.Join(t.TempDir(), "hash")
-	if err := client(t, api.server.URL, 0).DownloadTestdata(context.Background(), 7, "input", sha("1 2\n"), destination); err != nil {
+	if err := client(t, api.server.URL, 0).DownloadTestdata(context.Background(), 41, 7, "input", sha("1 2\n"), destination); err != nil {
 		t.Fatal(err)
 	}
 	saved, _ := os.ReadFile(destination)
 	asked, _ := json.Marshal(api.body)
-	if string(saved) != "1 2\n" || string(asked) != `{"kind":"input","testcaseId":7}` {
+	if string(saved) != "1 2\n" || string(asked) != `{"kind":"input","submissionId":41,"testcaseId":7}` {
 		t.Errorf("saved %q after asking %s", saved, asked)
 	}
 }
@@ -293,7 +293,7 @@ func TestDownloadTestdata_Failure_LeavesNothingInTheCache(t *testing.T) {
 		http.Error(w, "gone", http.StatusNotFound)
 	})
 	dir := t.TempDir()
-	err := client(t, api.server.URL, 0).DownloadTestdata(context.Background(), 7, "input", sha("1 2\n"), filepath.Join(dir, "hash"))
+	err := client(t, api.server.URL, 0).DownloadTestdata(context.Background(), 41, 7, "input", sha("1 2\n"), filepath.Join(dir, "hash"))
 	entries, _ := os.ReadDir(dir)
 	if err == nil || len(entries) != 0 {
 		t.Errorf("error = %v, %d files left", err, len(entries))
@@ -307,7 +307,7 @@ func TestDownloadTestdata_AnotherJudgesPartialFile_IsLeftAlone(t *testing.T) {
 	if err := os.WriteFile(destination+".part", []byte("1 "), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := client(t, api.server.URL, 0).DownloadTestdata(context.Background(), 7, "input", sha("1 2\n"), destination); err != nil {
+	if err := client(t, api.server.URL, 0).DownloadTestdata(context.Background(), 41, 7, "input", sha("1 2\n"), destination); err != nil {
 		t.Fatal(err)
 	}
 	if theirs, err := os.ReadFile(destination + ".part"); string(theirs) != "1 " {
@@ -335,7 +335,7 @@ func TestDownloadTestdata_SlowButSteadyFile_IsNotCutOff(t *testing.T) {
 	api := newFakeAPI(t, trickle("0123456789", 50*time.Millisecond))
 	destination := filepath.Join(t.TempDir(), "hash")
 	c := newClient(api.server.URL, "secret", 0, 200*time.Millisecond)
-	if err := c.DownloadTestdata(context.Background(), 7, "input", sha("0123456789"), destination); err != nil {
+	if err := c.DownloadTestdata(context.Background(), 41, 7, "input", sha("0123456789"), destination); err != nil {
 		t.Error(err)
 	}
 }
@@ -345,7 +345,7 @@ func TestDownloadTestdata_FileThatStalls_FailsAndLeavesNothingInTheCache(t *test
 	api := newFakeAPI(t, trickle("01", 5*time.Second))
 	dir := t.TempDir()
 	c := newClient(api.server.URL, "secret", 0, 200*time.Millisecond)
-	err := c.DownloadTestdata(context.Background(), 7, "input", sha("01"), filepath.Join(dir, "hash"))
+	err := c.DownloadTestdata(context.Background(), 41, 7, "input", sha("01"), filepath.Join(dir, "hash"))
 	entries, _ := os.ReadDir(dir)
 	if err == nil || !strings.Contains(err.Error(), "no answer from the API") || len(entries) != 0 {
 		t.Errorf("error = %v, %d files left", err, len(entries))
@@ -376,7 +376,7 @@ func TestDownloadTestdata_SlowHeadersThenSlowBody_IsNotCutOff(t *testing.T) {
 	})
 	destination := filepath.Join(t.TempDir(), "hash")
 	c := newClient(api.server.URL, "secret", 0, 200*time.Millisecond)
-	if err := c.DownloadTestdata(context.Background(), 7, "input", sha("01"), destination); err != nil {
+	if err := c.DownloadTestdata(context.Background(), 41, 7, "input", sha("01"), destination); err != nil {
 		t.Error(err)
 	}
 }
@@ -418,7 +418,7 @@ func TestPost_TimeSpentBetweenReads_DoesNotCountAsSilence(t *testing.T) {
 func TestDownloadTestdata_FileThatDoesNotMatchItsHash_FailsAndLeavesNothingInTheCache(t *testing.T) {
 	api := newFakeAPI(t, reply("1 2\n"))
 	dir := t.TempDir()
-	err := client(t, api.server.URL, 0).DownloadTestdata(context.Background(), 7, "input", sha("3 4\n"), filepath.Join(dir, "hash"))
+	err := client(t, api.server.URL, 0).DownloadTestdata(context.Background(), 41, 7, "input", sha("3 4\n"), filepath.Join(dir, "hash"))
 	entries, _ := os.ReadDir(dir)
 	if err == nil || !strings.Contains(err.Error(), "SHA-256") || len(entries) != 0 {
 		t.Errorf("error = %v, %d files left", err, len(entries))

@@ -1,9 +1,10 @@
 import { type } from 'arktype';
 import { describe, expect, it } from 'vitest';
-import { CODE_MAX_LENGTH, INTRODUCTION_MAX_LENGTH, Language } from './enums.js';
+import { CODE_MAX_LENGTH, INTRODUCTION_MAX_LENGTH, Language, STATEMENT_MAX_LENGTH } from './enums.js';
 import {
   AdminUsernameSchema,
   AllowedNetworksSchema,
+  AttachmentNameSchema,
   accepts,
   IdSchema,
   ImportUsersInputSchema,
@@ -237,6 +238,18 @@ describe('tags', () => {
   });
 });
 
+describe('AttachmentNameSchema', () => {
+  it('accepts plain names, including ones starting with _ or -', () => {
+    for (const name of ['a.png', '_x', '-y', 'figure-1.png'])
+      expect(accepts(AttachmentNameSchema, name), name).toBe(true);
+  });
+
+  it('refuses names starting with a dot, path separators and overlong names', () => {
+    for (const name of ['.', '..', '.hidden', 'a/b', 'a\\b', 'x'.repeat(65)])
+      expect(accepts(AttachmentNameSchema, name), name).toBe(false);
+  });
+});
+
 describe('ProblemUpdateInputSchema PDF statement', () => {
   it('clears the PDF statement with null', () => {
     expect(ok(ProblemUpdateInputSchema({ id: 1, statementPdf: null }))).toEqual({ id: 1, statementPdf: null });
@@ -248,6 +261,12 @@ describe('ProblemUpdateInputSchema PDF statement', () => {
 
   it('refuses a name that could escape the problem folder', () => {
     rejects(ProblemUpdateInputSchema({ id: 1, statementPdf: '../x.pdf' }));
+    rejects(ProblemUpdateInputSchema({ id: 1, statementPdf: '.hidden.pdf' }));
+  });
+
+  it('takes a statement up to its length limit', () => {
+    expect(accepts(ProblemUpdateInputSchema, { id: 1, content: 'x'.repeat(STATEMENT_MAX_LENGTH) })).toBe(true);
+    rejects(ProblemUpdateInputSchema({ id: 1, content: 'x'.repeat(STATEMENT_MAX_LENGTH + 1) }));
   });
 });
 
