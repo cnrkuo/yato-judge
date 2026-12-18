@@ -24,7 +24,18 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 
 const maintainerColumns: Column<Maintainer>[] = [
-  { id: 'name', header: () => m.about_column_name(), cell: (maintainer) => maintainer.name },
+  {
+    id: 'name',
+    header: () => m.about_column_name(),
+    cell: (maintainer) =>
+      maintainer.website ? (
+        <a href={maintainer.website} target="_blank" rel="noreferrer noopener">
+          {maintainer.name}
+        </a>
+      ) : (
+        maintainer.name
+      ),
+  },
   { id: 'role', header: () => m.about_column_role(), cell: (maintainer) => maintainer.role },
   {
     id: 'affiliation',

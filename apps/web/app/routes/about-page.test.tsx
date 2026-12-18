@@ -47,6 +47,26 @@ describe('about page', () => {
     ).toEqual(['Ada Lovelace', 'Maintainer', 'Analytical Engine']);
   });
 
+  it('AboutView_WithMaintainerWebsite_LinksNameToPersonalSite', async () => {
+    await renderView({
+      maintainers: [
+        {
+          name: 'Ada Lovelace',
+          role: 'Maintainer',
+          affiliation: 'Analytical Engine',
+          website: 'https://example.com/ada',
+        },
+      ],
+    });
+
+    const link = screen.getByRole('link', { name: 'Ada Lovelace' });
+    expect([link.getAttribute('href'), link.getAttribute('target'), link.getAttribute('rel')]).toEqual([
+      'https://example.com/ada',
+      '_blank',
+      'noreferrer noopener',
+    ]);
+  });
+
   it('AboutView_WithoutMaintainers_ShowsPendingMessage', async () => {
     await renderView();
 
