@@ -191,7 +191,7 @@ export class ContestService {
     const { problems, startAt, endAt, languages, ...fields } = input;
     const { window } = resolveWindow({ startAt, endAt });
     checkWindow(window);
-    await this.checkProblems(problems);
+    await this.checkProblems(actor, problems);
     const id = await this.contests.create(
       { ...fields, ...window, languages: normalizeLanguages(languages), ownerId: actor.id },
       problems,
@@ -205,7 +205,10 @@ export class ContestService {
     const { problems, startAt, endAt, languages, ...fields } = input;
     const { patch, window } = resolveWindow({ startAt, endAt }, contest);
     checkWindow(window);
-    if (problems) await this.checkProblems(problems);
+    if (problems) {
+      const listed = (await this.contests.listProblems(id)).map((problem) => problem.problemId);
+      await this.checkProblems(actor, problems, listed);
+    }
     await this.contests.update(
       id,
       { ...fields, ...patch, ...(languages && { languages: normalizeLanguages(languages) }) },
@@ -214,12 +217,29 @@ export class ContestService {
   }
 
   /** A tag on several problems is a slot with variants: each participant gets one by their host number. */
-  private async checkProblems(problems: ContestProblemInput[]): Promise<void> {
+  private async checkProblems(
+    actor: Actor,
+    problems: ContestProblemInput[],
+    listed: readonly number[] = [],
+  ): Promise<void> {
     if (hasDuplicates(problems.map((p) => p.problemId))) {
       throw new BadRequestError('A problem can only appear once in a contest');
     }
-    const [missing] = await this.problems.missingIds(problems.map((p) => p.problemId));
+    // Problems the contest already lists are not checked again, so another
+    // administrator can still edit a contest holding a problem only its owner
+    // can see: the editor sends the whole list back on every save.
+    const existing = new Set(listed);
+    const added = problems.map((p) => p.problemId).filter((id) => !existing.has(id));
+    const found = await this.problems.findByIds(added);
+    const byId = new Map(found.map((row) => [row.problem.id, row]));
+    const [missing] = added.filter((id) => !byId.has(id));
     if (missing !== undefined) throw new BadRequestError(`Problem ${missing} does not exist`);
+    for (const id of added) {
+      const row = byId.get(id)!;
+      if (!satisfies(actor, row.owner, row.problem.contentAccess)) {
+        throw new ForbiddenError(`You may not add problem ${id} to a contest: you cannot see it`);
+      }
+    }
   }
 
   async register(

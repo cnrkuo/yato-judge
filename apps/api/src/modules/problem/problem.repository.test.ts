@@ -176,6 +176,33 @@ describe('ProblemRepository.missingIds', () => {
   });
 });
 
+describe('ProblemRepository.findByIds', () => {
+  it('loads each problem with its owner, skipping ids that name none', async () => {
+    const owner = await insertUser(db(), { username: 'alice', level: UserLevel.ADMIN });
+    const one = await insertProblem(db(), owner.id, { title: 'One' });
+    const two = await insertProblem(db(), owner.id, { title: 'Two', contentAccess: AccessLevel.HIDDEN });
+    const found = await repository().findByIds([two.id, 404, one.id]);
+    const rows = found
+      .map(({ problem, owner }) => [
+        problem.id,
+        problem.title,
+        problem.contentAccess,
+        owner.id,
+        owner.username,
+        owner.level,
+      ])
+      .sort((a, b) => Number(a[0]) - Number(b[0]));
+    expect(rows).toEqual([
+      [one.id, 'One', AccessLevel.OPEN, owner.id, 'alice', UserLevel.ADMIN],
+      [two.id, 'Two', AccessLevel.HIDDEN, owner.id, 'alice', UserLevel.ADMIN],
+    ]);
+  });
+
+  it('returns nothing for no ids', async () => {
+    expect(await repository().findByIds([])).toEqual([]);
+  });
+});
+
 describe('ProblemRepository.update', () => {
   it('marks the problem as updated', async () => {
     const owner = await insertUser(db());
