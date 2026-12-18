@@ -300,7 +300,6 @@
   "problems_tags": "Tags",
   "problems_tag_option": "{tag} ({count})",
   "boards_title": "Scoreboards",
-  "boards_meta": "Progress of a group of users on a set of problems.",
   "boards_new": "New scoreboard",
   "boards_caption": "Scoreboards",
   "boards_empty": "No scoreboards yet.",

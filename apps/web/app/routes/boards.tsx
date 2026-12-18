@@ -73,7 +73,6 @@ export default function Boards() {
     <>
       <PageHeader
         title={m.boards_title()}
-        meta={m.boards_meta()}
         actions={
           (user?.level ?? 0) >= UserLevel.ADMIN && (
             <ButtonLink to="/scoreboards/new" variant="primary">
