@@ -125,6 +125,16 @@ export default function PdfPages({ src, onError }: { src: string; onError: () =>
     mountedPages.map((pageNumber) => ratios[pageNumber] ?? fallbackRatio),
   );
 
+  // Holds a page's place while it is not drawn, or still loading: an SVG is as
+  // wide as the column and as tall as its viewBox's aspect ratio makes it.
+  const spacer = (pageNumber: number) => (
+    <svg
+      className={css.slot}
+      viewBox={`0 0 1000 ${Math.round(1000 * (ratios[pageNumber] ?? fallbackRatio))}`}
+      aria-hidden="true"
+    />
+  );
+
   // Without Suspense, a corrupt file arrives through onLoadError instead of
   // throwing past the card and into the route's error boundary.
   return (
@@ -136,16 +146,14 @@ export default function PdfPages({ src, onError }: { src: string; onError: () =>
         onLoadError={onError}
         onLoadSuccess={({ numPages }) => setNumPages(numPages)}>
         {Array.from({ length: numPages }, (_, index) => index + 1).map((pageNumber) => (
-          <div
-            key={pageNumber}
-            data-pdf-page={pageNumber}
-            style={width ? { minHeight: width * (ratios[pageNumber] ?? fallbackRatio) } : undefined}>
-            {mountedSet.has(pageNumber) && (
+          <div key={pageNumber} data-pdf-page={pageNumber}>
+            {mountedSet.has(pageNumber) ? (
               <Page
                 pageNumber={pageNumber}
                 width={width || undefined}
                 devicePixelRatio={ratio}
                 className={css.page}
+                loading={spacer(pageNumber)}
                 onLoadSuccess={({ width: pageWidth, height: pageHeight }) => {
                   const pageRatio = pageWidth ? pageHeight / pageWidth : PAGE_RATIO;
                   setRatios((current) =>
@@ -153,6 +161,8 @@ export default function PdfPages({ src, onError }: { src: string; onError: () =>
                   );
                 }}
               />
+            ) : (
+              spacer(pageNumber)
             )}
           </div>
         ))}

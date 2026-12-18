@@ -172,6 +172,10 @@ describe('PdfPages', () => {
     await renderPages('/problems/1/attachments/long.pdf');
     expect(shownPages()).toEqual(['1', '2', '3']);
     expect(document.querySelectorAll('[data-pdf-page]')).toHaveLength(40);
+    // The other pages keep their place with a spacer of a page's shape.
+    const spacers = document.querySelectorAll('[data-pdf-page] svg');
+    expect(spacers).toHaveLength(37);
+    expect(spacers[0]?.getAttribute('viewBox')).toBe(`0 0 1000 ${Math.round(1000 * Math.SQRT2)}`);
   });
 
   it('mounts a page that scrolls into view and unmounts one that scrolls away', async () => {
