@@ -112,7 +112,7 @@ The pages are drawn again when a reader zooms, so the text stays sharp; a long P
 
 **`contentAccess`** decides who may read the statement: OPEN for everyone including guests, ADMIN for administrators only, HIDDEN for the owner and higher-ranked administrators. The rule runs in SQL for list queries, so hidden problems never leak through a list page.
 
-**`codeviewAccess`** applies the same levels to reading submitted source code. Whoever may see the problem sees its solutions when this level allows.
+**`codeviewAccess`** applies the same levels to reading submitted source code. Whoever may see the problem sees its solutions when this level allows, and an editor always sees them. An administrator who may not see the problem cannot read its code either.
 
 **`submitOpen`** opens or closes submissions for everyone but the editors and the contest participants a running contest grants.
 

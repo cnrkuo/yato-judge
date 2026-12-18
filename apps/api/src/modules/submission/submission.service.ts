@@ -167,10 +167,10 @@ export class SubmissionService {
     if (!found) throw new NotFoundError('Problem');
 
     const own = actor.id === row.userId;
-    const admin = isAdmin(actor);
+    const editor = mayEdit(actor, found);
     // Whoever may read the problem — including contest participants — may see
     // how others did on it (the scoreboard links here); the code has its own rule.
-    if (!own && !admin) {
+    if (!own && !editor) {
       await this.problemService.access(actor, row.problemId).catch((error: unknown) => {
         throw error instanceof ForbiddenError
           ? new ForbiddenError('You may not view this submission', { key: 'submission_forbidden', params: {} })
@@ -183,12 +183,12 @@ export class SubmissionService {
         });
       }
     }
-    const canReadCode = own || admin || found.problem.codeviewAccess === AccessLevel.OPEN;
+    const canReadCode = own || editor || found.problem.codeviewAccess === AccessLevel.OPEN;
 
     return {
       ...toSummary(summary),
       code: canReadCode ? row.code : null,
-      compileMessage: own || admin ? row.compileMessage : '',
+      compileMessage: own || editor ? row.compileMessage : '',
       comment: row.comment,
       results: row.results.map(asResult),
       subtasks:
@@ -196,8 +196,8 @@ export class SubmissionService {
           ? resolveSubtasks(found.problem.subtasks, await this.problems.listTestcases(row.problemId))
           : null,
       judgedAt: row.judgedAt?.toISOString() ?? null,
-      canRejudge: admin,
-      canInspectTestdata: mayEdit(actor, found),
+      canRejudge: isAdmin(actor),
+      canInspectTestdata: editor,
     };
   }
 

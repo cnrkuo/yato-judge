@@ -20,7 +20,7 @@ import { config } from '../../config.js';
 import type { JudgeQueue } from '../../messaging/judge-queue.js';
 import type { MessageBroker } from '../../messaging/message-broker.js';
 import { Queue } from '../../messaging/message-broker.js';
-import { actor, admin, fake, guest, localEvents, user } from '../../testing/fixtures.js';
+import { actor, admin, fake, guest, localEvents, root, user } from '../../testing/fixtures.js';
 import type { ContestRepository } from '../contest/contest.repository.js';
 import type { ProblemRepository } from '../problem/problem.repository.js';
 import type { ProblemService } from '../problem/problem.service.js';
@@ -70,6 +70,7 @@ function service(
   readable = problem.contentAccess === AccessLevel.OPEN,
   languages: readonly Language[] = LANGUAGES,
   cooldowns: readonly (number | null)[] = [],
+  problemOwner = owner,
 ) {
   const published: [string, unknown][] = [];
   const filters: SubmissionFilter[] = [];
@@ -120,7 +121,7 @@ function service(
     fake<ProblemRepository>({
       findById: async () => ({
         problem: { scoreMode: ScoreMode.AVERAGE, subtasks: [], ...problem },
-        owner,
+        owner: problemOwner,
       }),
       listTestcases: async () => [
         { name: 'sample', ordinal: 0 },
@@ -394,15 +395,28 @@ describe('SubmissionService.get', () => {
     await expect(service(hidden).submissions.get(admin, 5)).resolves.toMatchObject({ canRejudge: true });
   });
 
+  it('refuses an administrator a submission on a hidden problem owned by a higher rank', async () => {
+    const hidden = { contentAccess: AccessLevel.HIDDEN, codeviewAccess: AccessLevel.OPEN };
+    await expect(service(hidden, true, false, LANGUAGES, [], root).submissions.get(admin, 5)).rejects.toMatchObject({
+      message: 'You may not view this submission',
+      detail: { key: 'submission_forbidden', params: {} },
+    });
+  });
+
+  it('still shows administrators the code and compiler messages on a problem they may see', async () => {
+    const seen = await service(privateCode, true, true, LANGUAGES, [], root).submissions.get(admin, 5);
+    expect(seen).toMatchObject({ code: row.code, compileMessage: row.compileMessage });
+  });
+
   it('links results to testdata only for those who may edit the problem, a stricter rule than rejudging', async () => {
     const hidden = { contentAccess: AccessLevel.HIDDEN, codeviewAccess: AccessLevel.OPEN };
     const peer = actor(31, UserLevel.ADMIN);
-    // The problem's owner is an administrator too; a peer may not see their hidden problem.
+    // The problem's owner is an administrator too; a peer may not edit their hidden problem.
     expect(await service(hidden).submissions.get(admin, 5)).toMatchObject({
       canRejudge: true,
       canInspectTestdata: true,
     });
-    expect(await service(hidden).submissions.get(peer, 5)).toMatchObject({
+    expect(await service(hidden, true, true).submissions.get(peer, 5)).toMatchObject({
       canRejudge: true,
       canInspectTestdata: false,
     });
@@ -597,6 +611,15 @@ describe('SubmissionService.watch', () => {
     access.readable = false;
     events.changed(5);
     await expect(stream.next()).rejects.toThrow(ForbiddenError);
+  });
+
+  it('refuses an administrator a hidden problem they may not see, like get', async () => {
+    const hidden = { contentAccess: AccessLevel.HIDDEN, codeviewAccess: AccessLevel.OPEN };
+    const { submissions } = service(hidden, true, false, LANGUAGES, [], root);
+    await expect(submissions.watch(admin, 5).next()).rejects.toMatchObject({
+      message: 'You may not view this submission',
+      detail: { key: 'submission_forbidden', params: {} },
+    });
   });
 
   it('stops listening when the viewer leaves', async () => {
