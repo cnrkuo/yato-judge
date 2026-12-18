@@ -12,9 +12,31 @@ export function parseLanguage(value: FormDataEntryValue | null): Language {
   return LANGUAGES.find((language) => language === value) ?? Language.CPP;
 }
 
+/** Where the browser remembers the language last chosen for a submission. */
+const LANGUAGE_STORAGE_KEY = 'yato_submission_language';
+
+function rememberedLanguage(): Language | null {
+  try {
+    const stored = localStorage.getItem(LANGUAGE_STORAGE_KEY);
+    return LANGUAGES.find((language) => language === stored) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function rememberLanguage(language: Language) {
+  try {
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
+  } catch {
+    // Storage denied: the select still works for this page.
+  }
+}
+
 /**
  * Picks the language of a submission among `languages` (by default every
- * one); `defaultValue` starts selected when it is among them.
+ * one); `defaultValue` starts selected when it is among them. On the
+ * client it restores the language last chosen for a submission when the
+ * current problem allows it.
  */
 export function LanguageSelect({
   languages = LANGUAGES,
@@ -23,12 +45,23 @@ export function LanguageSelect({
   languages?: readonly Language[];
   defaultValue?: Language;
 }) {
+  const select = useRef<HTMLSelectElement>(null);
+  useEffect(() => {
+    const field = select.current;
+    const remembered = rememberedLanguage();
+    if (!field || !remembered || !languages.includes(remembered) || field.value === remembered) return;
+    field.value = remembered;
+    // The code editor follows the select through this event.
+    field.dispatchEvent(new Event('change', { bubbles: true }));
+  }, [languages]);
   return (
     <select
+      ref={select}
       className={`${kit.select} ${kit.inputWidth.auto}`}
       name="language"
       defaultValue={languages.includes(defaultValue) ? defaultValue : languages[0]}
-      aria-label={m.ui_language()}>
+      aria-label={m.ui_language()}
+      onChange={(event) => rememberLanguage(event.currentTarget.value as Language)}>
       {languages.map((language) => (
         <option key={language} value={language}>
           {LANGUAGE_LABEL[language]}

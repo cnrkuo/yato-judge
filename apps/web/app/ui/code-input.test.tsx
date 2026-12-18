@@ -47,6 +47,27 @@ const textarea = () => {
 
 beforeEach(() => {
   vi.mocked(mountCodeEditor).mockReset();
+  localStorage.clear();
+});
+
+describe('LanguageSelect', () => {
+  it('defaults to the language last chosen for a submission', async () => {
+    const first = render(<LanguageSelect />);
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Language' }), Language.PYTHON3);
+    first.unmount();
+
+    render(<LanguageSelect />);
+    expect((screen.getByRole('combobox', { name: 'Language' }) as HTMLSelectElement).value).toBe(Language.PYTHON3);
+  });
+
+  it('ignores a remembered language the problem does not allow', async () => {
+    const first = render(<LanguageSelect />);
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Language' }), Language.PYTHON3);
+    first.unmount();
+
+    render(<LanguageSelect languages={[Language.CPP, Language.JAVA]} />);
+    expect((screen.getByRole('combobox', { name: 'Language' }) as HTMLSelectElement).value).toBe(Language.CPP);
+  });
 });
 
 describe('CodeInput', () => {
