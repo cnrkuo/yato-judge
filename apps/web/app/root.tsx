@@ -132,7 +132,6 @@ const navLinks = [
   { to: '/submissions', label: () => m.nav_submissions() },
   { to: '/contests', label: () => m.nav_contests() },
   { to: '/scoreboards', label: () => m.nav_scoreboards() },
-  { to: '/about', label: () => m.nav_about() },
 ];
 
 export default function App({ loaderData }: Route.ComponentProps) {
@@ -215,6 +214,8 @@ export default function App({ loaderData }: Route.ComponentProps) {
                   ),
                   version: build.version,
                 })}
+            {' · '}
+            <Link to="/about">{m.nav_about()}</Link>
           </footer>
         </div>
       </TooltipProvider>
