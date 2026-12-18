@@ -101,7 +101,7 @@ describe('admin page layout', () => {
     const header = (await screen.findByRole('heading', { level: 1 })).closest('header') as HTMLElement;
     expect(within(header).queryAllByRole('button')).toEqual([]);
     expect(within(header).queryByRole('switch')).toBeNull();
-    expect(header.textContent).toContain('Site settings, users and judge machines');
+    expect(header.textContent).not.toContain('Site settings, users and judge machines');
   });
 
   it('every user row has an Edit button in its action column', async () => {

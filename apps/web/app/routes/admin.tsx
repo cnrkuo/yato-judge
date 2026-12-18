@@ -507,7 +507,7 @@ function Users() {
 export default function Admin({ actionData }: Route.ComponentProps) {
   return (
     <>
-      <PageHeader title={m.admin_title()} meta={m.admin_meta()} />
+      <PageHeader title={m.admin_title()} />
       <Stack gap="lg">
         {actionData?.intent === 'restriction' && !actionData.ok && <Notice result={actionData} />}
         {actionData?.intent === 'limits' && <Notice result={actionData} />}

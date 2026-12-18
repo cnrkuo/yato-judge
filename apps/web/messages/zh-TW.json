@@ -667,7 +667,6 @@
   "settings_password_mismatch": "兩次輸入的新密碼不符",
   "settings_password_changed": "已變更密碼。您的其他工作階段已登出。",
   "admin_title": "控制台",
-  "admin_meta": "網站設定、使用者與判題機",
   "admin_site_settings_card": "網站設定",
   "admin_ip_restriction_hint": "開啟 IP 限制後，設有允許 IP 的帳號只能從那些位址使用。",
   "admin_rate_limits": "速率限制",

@@ -667,7 +667,6 @@
   "settings_password_mismatch": "The two new passwords do not match",
   "settings_password_changed": "Password changed. Your other sessions have been signed out.",
   "admin_title": "Administration",
-  "admin_meta": "Site settings, users and judge machines",
   "admin_site_settings_card": "Site settings",
   "admin_ip_restriction_hint": "When IP restriction is on, an account with allowed IP addresses can only be used from those addresses.",
   "admin_rate_limits": "Rate limits",
