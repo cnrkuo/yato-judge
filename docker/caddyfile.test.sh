@@ -16,9 +16,9 @@ ok() { # ok <name> <command…>: the command succeeds
 
 sed '$d' docker/install.sh > "$tmp/lib.sh"
 printf 'WEB_PORT=3000\n' > "$tmp/env"
-mkdir -p "$tmp/tls"
+mkdir -p "$tmp/certs"
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=judge.example.edu.tw' \
-  -keyout "$tmp/tls/privkey.pem" -out "$tmp/tls/fullchain.pem" > /dev/null 2>&1
+  -keyout "$tmp/certs/key.pem" -out "$tmp/certs/cert.pem" > /dev/null 2>&1
 
 render() { # render <mode> <domain> <lan address> <acme ca> <eab kid> <cert> <key>
   (
@@ -42,8 +42,8 @@ auto_eab() {
 }
 files() {
   render files judge.example.edu.tw 192.168.10.5 '' '' \
-    "$tmp/tls/fullchain.pem" "$tmp/tls/privkey.pem" &&
-    validate --security-opt label=disable -v "$tmp/tls:$tmp/tls:ro"
+    "$tmp/certs/cert.pem" "$tmp/certs/key.pem" &&
+    validate --security-opt label=disable -v "$tmp/certs:/certs:ro"
 }
 internal() { render internal '' 192.168.10.5 '' '' '' '' && validate; }
 

@@ -22,7 +22,7 @@ The life of a running installation: deploying, upgrading, backing up, and the fi
 
 **The web server is the only public surface.** The web container binds to `WEB_BIND`, loopback by default, and the reverse proxy talks to it alone. The API binds to loopback or an internal network, the judge sits on an internal network with no egress, and PostgreSQL and RabbitMQ are never published.
 
-**Caddy is part of the stack.** `compose.prod.yaml` carries a `caddy` service, off unless `COMPOSE_PROFILES=caddy` enables it. Host networking lets it bind 80 and 443 on the machine itself and reach the web container on loopback. It mounts `./caddy/Caddyfile` read-only, keeps its own `caddy_data` and `caddy_config` volumes, and takes `YATO_EAB_HMAC` and `YATO_CERT_DIR`: the first is the key an ACME authority asks for at enrolment, the second the directory the Caddyfile names the certificate files by.
+**Caddy is part of the stack.** `compose.prod.yaml` carries a `caddy` service, off unless `COMPOSE_PROFILES=caddy` enables it. Host networking lets it bind 80 and 443 on the machine itself and reach the web container on loopback. It mounts `./caddy/Caddyfile` and `./caddy/certs` read-only, keeps its own `caddy_data` and `caddy_config` volumes, and takes `YATO_EAB_HMAC`, the key an ACME authority asks for at enrolment. The installer copies the certificate and key into `./caddy/certs`, where the Caddyfile names them at `/certs`.
 
 **Stuck submissions re-queue themselves.** The sweeper puts a submission that stayed JUDGING past `JUDGE_TIMEOUT_SEC` back to waiting, and it re-queues waiting submissions whose queue messages were lost while the judge queue is empty. Submissions that stay in Q mean no judge is connected, and the admin page says so.
 
