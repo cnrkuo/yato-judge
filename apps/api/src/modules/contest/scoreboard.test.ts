@@ -231,6 +231,20 @@ describe('buildScoreboard: ties', () => {
     ]);
   });
 
+  it('ranks Java 25 the same as Java 21', () => {
+    const three = [...problems, { problemId: 30, tag: 'C' }];
+    const board = buildScoreboard(icpc, three, users, [
+      sub(1, 10, Verdict.AC, 5, 0, { language: Language.PYTHON3 }),
+      sub(2, 20, Verdict.AC, 5, 0, { language: Language.JAVA25 }),
+      sub(3, 30, Verdict.AC, 5, 0, { language: Language.CPP }),
+    ]);
+    expect(order(board)).toEqual([
+      ['carol', 1],
+      ['bob', 2],
+      ['alice', 3],
+    ]);
+  });
+
   it('ranks C the same whichever compiler built it', () => {
     const board = buildScoreboard(icpc, problems, users.slice(0, 2), [
       sub(1, 10, Verdict.AC, 5, 0, { language: Language.C }),

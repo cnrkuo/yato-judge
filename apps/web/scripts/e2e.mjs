@@ -86,6 +86,7 @@ const CASES = [
   { language: 'py3', code: PY_SUM, verdict: 'Accepted' },
   { language: 'pypy3', code: PY_SUM, verdict: 'Accepted' },
   { language: 'java', code: JAVA_SUM, verdict: 'Accepted' },
+  { language: 'java25', code: JAVA_SUM, verdict: 'Accepted' },
   { language: 'py3', code: 'print(1 + sum(map(int, input().split())))', verdict: 'Wrong Answer' },
   { language: 'cpp', code: 'int main() { return undefined_name; }', verdict: 'Compile Error' },
   { language: 'py3', code: 'raise SystemExit(3)', verdict: 'Runtime Error' },

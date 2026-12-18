@@ -103,6 +103,7 @@ export const Language = {
   PYTHON3: 'py3',
   PYPY3: 'pypy3',
   JAVA: 'java',
+  JAVA25: 'java25',
 } as const;
 export type Language = (typeof Language)[keyof typeof Language];
 
@@ -116,6 +117,7 @@ export const LANGUAGE_LABEL: Record<Language, string> = {
   py3: 'Python 3',
   pypy3: 'PyPy3',
   java: 'Java 21 (OpenJDK)',
+  java25: 'Java 25 (OpenJDK)',
 };
 
 /** Every language, in the order menus list them. */

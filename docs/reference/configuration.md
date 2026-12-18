@@ -129,6 +129,6 @@ Four of the answers have a flag that supplies them without asking:
 | `testlib_path` | `/usr/local/share/yato-judge/testlib.h` | testlib.h for checkers that include it |
 | `checker_time_ms` | `10000` | CPU time for a checker run |
 | `checker_memory_kb` | `1048576` | Memory for a checker run |
-| `languages` | nine built-ins | Language id to `{ source, compile, run }`; see `DefaultLanguages()` in `judge/internal/config/config.go` |
+| `languages` | ten built-ins | Language id to `{ source, compile, run }`; see `DefaultLanguages()` in `judge/internal/config/config.go` |
 
-The built-in languages cover `c` (gcc c11), `cpp` (gnu++17), `cpp23` (gnu++23), `clang-c` (clang c11), `clang-cpp17` and `clang-cpp23` (LLVM libc++), `py3` (byte-compile step then run), `pypy3` (PyPy, byte-compile step then run), and `java` (Azul Zulu OpenJDK 21, `javac` then run). A language whose toolchain probe fails at startup is dropped from the announcement.
+The built-in languages cover `c` (gcc c11), `cpp` (gnu++17), `cpp23` (gnu++23), `clang-c` (clang c11), `clang-cpp17` and `clang-cpp23` (LLVM libc++), `py3` (byte-compile step then run), `pypy3` (PyPy, byte-compile step then run), `java` (OpenJDK 21, `javac` then run), and `java25` (OpenJDK 25, `javac` then run). A language whose toolchain probe fails at startup is dropped from the announcement.

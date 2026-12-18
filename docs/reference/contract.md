@@ -62,6 +62,7 @@ A submission's overall verdict is the maximum of its per-testcase verdicts, so t
 | `py3` | Python 3 |
 | `pypy3` | PyPy3 |
 | `java` | Java 21 (OpenJDK) |
+| `java25` | Java 25 (OpenJDK) |
 
 `LANGUAGES` lists every language in menu order. `languageName(language)` returns the label without its compiler command.
 

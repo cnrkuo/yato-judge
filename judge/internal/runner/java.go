@@ -14,8 +14,9 @@ import (
 )
 
 const (
-	// javaLanguage is Java's id in the API contract.
-	javaLanguage = "java"
+	// javaLanguage and java25Language are the Java ids in the API contract.
+	javaLanguage   = "java"
+	java25Language = "java25"
 	// javaOutOfMemoryExit is the JVM's exit status under -XX:+ExitOnOutOfMemoryError.
 	javaOutOfMemoryExit = 3
 	// javaOwnMemoryMb is what the JVM itself uses beside the heap: its code,
@@ -27,6 +28,10 @@ const (
 	javaNameHint = "Your code is saved as Main.java: name the class with the main method Main, " +
 		"make no other class public, and leave out any package line."
 )
+
+func isJavaLanguage(language string) bool {
+	return language == javaLanguage || language == java25Language
+}
 
 // javaHeapMb is the largest heap a Java program gets: the JVM needs the rest of the memory limit for itself.
 func javaHeapMb(memoryLimitKb int64) int64 {
@@ -43,7 +48,7 @@ func javaHeapMb(memoryLimitKb int64) int64 {
 // output, and logs warnings there, unless told otherwise: an interactor or a
 // checker would read them as the program's.
 func programEnvironment(language string, memoryLimitKb int64) []string {
-	if language != javaLanguage {
+	if !isJavaLanguage(language) {
 		return environment
 	}
 	options := fmt.Sprintf("-Xmx%dm -XX:+ExitOnOutOfMemoryError -XX:+DisplayVMOutputToStderr -Xlog:disable", javaHeapMb(memoryLimitKb))
@@ -54,7 +59,7 @@ func programEnvironment(language string, memoryLimitKb int64) []string {
 // out-of-memory exit read as a memory limit. The memory is then the limit:
 // what the program used is less, as the JVM refused what it asked for.
 func programResult(language string, run sandbox.Result, memoryLimitKb int64) sandbox.Result {
-	if language == javaLanguage && run.Status == sandbox.Exited && run.ExitCode == javaOutOfMemoryExit {
+	if isJavaLanguage(language) && run.Status == sandbox.Exited && run.ExitCode == javaOutOfMemoryExit {
 		run.Status, run.MemoryKb = sandbox.MemoryLimit, memoryLimitKb
 	}
 	return run
@@ -64,7 +69,7 @@ func programResult(language string, run sandbox.Result, memoryLimitKb int64) san
 // without a class Main in box, which would fail every testcase without a
 // reason. Either says how to name the class when that is what is wrong.
 func checkMainClass(language, box string, failed *failure) *failure {
-	if language != javaLanguage {
+	if !isJavaLanguage(language) {
 		return failed
 	}
 	if failed == nil {

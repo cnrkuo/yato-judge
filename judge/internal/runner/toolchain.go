@@ -36,7 +36,8 @@ func detectToolchains(ctx context.Context, probe toolchainProbe) []judge.Toolcha
 		{name: "Clang", command: "clang", args: []string{"--version"}, parse: parseClangVersion},
 		{name: "CPython", command: "python3", args: []string{"-c", "import platform; print(platform.python_version())"}, parse: parseCPythonVersion},
 		{name: "PyPy", command: "pypy3", args: []string{"--version"}, parse: parsePyPyVersion},
-		{name: "Azul Zulu", command: "/usr/lib/jvm/zulu21/bin/java", args: []string{"-version"}, parse: parseZuluVersion},
+		{name: "OpenJDK 21", command: "/usr/lib/jvm/java-21-openjdk-amd64/bin/java", args: []string{"-version"}, parse: parseOpenJDKVersion},
+		{name: "OpenJDK 25", command: "/usr/lib/jvm/java-25-openjdk-amd64/bin/java", args: []string{"-version"}, parse: parseOpenJDKVersion},
 	}
 	toolchains := make([]judge.Toolchain, 0, len(specs))
 	for _, spec := range specs {
@@ -110,18 +111,18 @@ func parsePyPyVersion(output []byte) (judge.Toolchain, error) {
 }
 
 var (
-	zuluImplementorPattern = regexp.MustCompile(`Zulu([0-9]+\.[0-9]+[0-9A-Za-z.+-]*)`)
-	openJDKBuildPattern    = regexp.MustCompile(`\(build ([0-9][0-9A-Za-z.+-]*)`)
+	openJDKVersionPattern = regexp.MustCompile(`(?m)^openjdk version "([0-9][0-9A-Za-z.+-]*)"`)
+	openJDKBuildPattern   = regexp.MustCompile(`(?m)^OpenJDK Runtime Environment \(build ([0-9][0-9A-Za-z.+-]*)\)`)
 )
 
-func parseZuluVersion(output []byte) (judge.Toolchain, error) {
-	implementor := zuluImplementorPattern.FindSubmatch(output)
+func parseOpenJDKVersion(output []byte) (judge.Toolchain, error) {
+	release := openJDKVersionPattern.FindSubmatch(output)
 	build := openJDKBuildPattern.FindSubmatch(output)
-	if implementor == nil || build == nil {
-		return judge.Toolchain{}, fmt.Errorf("unrecognized Azul Zulu version output")
+	if release == nil || build == nil {
+		return judge.Toolchain{}, fmt.Errorf("unrecognized OpenJDK version output")
 	}
-	openJDKBuild := strings.TrimSuffix(string(build[1]), "-LTS")
+	major, _, _ := strings.Cut(string(release[1]), ".")
 	return judge.Toolchain{
-		Name: "Azul Zulu", Version: string(implementor[1]), Standard: "OpenJDK " + openJDKBuild,
+		Name: "OpenJDK " + major, Version: string(release[1]), Standard: "Java SE " + major,
 	}, nil
 }

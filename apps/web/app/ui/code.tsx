@@ -100,6 +100,7 @@ export const EDITOR_LANGUAGE: Record<Language, EditorLanguage> = {
   py3: 'python',
   pypy3: 'python',
   java: 'java',
+  java25: 'java',
 };
 
 interface EditorInputProps {

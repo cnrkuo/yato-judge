@@ -35,20 +35,16 @@ RUN go build -o /out/yato-judge ./cmd/yato-judge \
   && for package in cmd/yato-judge internal/cgroup internal/runner internal/sandbox; do \
     go test -c -o "/out/tests/${package##*/}.test" "./$package" || exit 1; done
 
-# The JDK for Java submissions, without what only builds other JDKs and the manual.
-FROM docker.io/azul/zulu-openjdk:21.0.13.1@sha256:6cbf9b3a206a9ce212505a0ed36b5b082915642acf8fdf7071b2e5f82a8ee554 AS zulu
-RUN rm -rf /usr/lib/jvm/zulu21/jmods /usr/lib/jvm/zulu21/man
-
 FROM base AS exec
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
   gcc g++ libc6-dev clang libc++-dev libc++abi-dev python3 pypy3 \
+  openjdk-21-jdk-headless openjdk-25-jdk-headless \
   libprotobuf32t64 libnl-route-3-200 ca-certificates \
   && rm -rf /var/lib/apt/lists/*
 RUN groupadd --system --gid 10001 judge \
   && useradd --system --uid 10001 --gid 10001 --create-home --home-dir /home/judge --shell /usr/sbin/nologin judge \
   && mkdir -p /var/lib/yato-judge /usr/local/share/yato-judge \
   && chown judge:judge /var/lib/yato-judge
-COPY --from=zulu /usr/lib/jvm /usr/lib/jvm
 COPY --from=fetch /opt/nsjail/bin/nsjail /usr/local/bin/nsjail
 COPY --from=fetch /opt/testlib.h /usr/local/share/yato-judge/testlib.h
 COPY --from=build /out/yato-judge /usr/local/bin/yato-judge

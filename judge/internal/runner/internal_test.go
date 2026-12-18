@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/cnrkuo/yato-judge/judge/internal/judge"
 	"github.com/cnrkuo/yato-judge/judge/internal/sandbox"
 )
 
@@ -50,12 +51,40 @@ func TestJavaHeapMb_LeavesTheJVMItsShare(t *testing.T) {
 	}
 }
 
+func TestProgramEnvironment_JavaLanguages_GetTheHeapOptions(t *testing.T) {
+	const want = "JDK_JAVA_OPTIONS=-Xmx208m -XX:+ExitOnOutOfMemoryError -XX:+DisplayVMOutputToStderr -Xlog:disable"
+	for _, language := range []string{"java", "java25"} {
+		env := programEnvironment(language, 256*1024)
+		if got := env[len(env)-1]; got != want {
+			t.Errorf("%s: last env %q, want %q", language, got, want)
+		}
+	}
+	if got := programEnvironment("py3", 256*1024); len(got) != len(environment) {
+		t.Errorf("py3 got a heap option: %q", got)
+	}
+}
+
 func TestProgramResult_ExitStatus3_IsAMemoryLimitOnlyInJava(t *testing.T) {
 	run := sandbox.Result{Status: sandbox.Exited, ExitCode: 3, MemoryKb: 36000}
-	if got := programResult("java", run, 262144); got.Status != sandbox.MemoryLimit || got.MemoryKb != 262144 {
-		t.Errorf("java: %+v", got)
+	for _, language := range []string{"java", "java25"} {
+		if got := programResult(language, run, 262144); got.Status != sandbox.MemoryLimit || got.MemoryKb != 262144 {
+			t.Errorf("%s: %+v", language, got)
+		}
 	}
 	if got := programResult("py3", run, 262144); got != run {
 		t.Errorf("py3: %+v", got)
+	}
+}
+
+func TestCheckMainClass_JavaLanguages_RequireAMainClass(t *testing.T) {
+	box := t.TempDir()
+	for _, language := range []string{"java", "java25"} {
+		failed := checkMainClass(language, box, nil)
+		if failed == nil || failed.verdict != judge.CompileError || failed.message != javaNameHint {
+			t.Errorf("%s: failure %+v, want compile error with hint", language, failed)
+		}
+	}
+	if failed := checkMainClass("py3", box, nil); failed != nil {
+		t.Errorf("py3: failure %+v, want none", failed)
 	}
 }

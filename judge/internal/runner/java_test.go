@@ -32,17 +32,21 @@ func (b *bench) javaTask(code, input, output string) judge.Task {
 }
 
 func TestCheckToolchain_Java_Passes(t *testing.T) {
-	if err := javaBench(t).runner().CheckToolchain("java"); err != nil {
-		t.Error(err)
+	for _, language := range []string{"java", "java25"} {
+		if err := javaBench(t).runner().CheckToolchain(language); err != nil {
+			t.Errorf("%s: %v", language, err)
+		}
 	}
 }
 
 func TestCheckToolchain_JavaWithoutAMemoryCgroup_Fails(t *testing.T) {
-	b := jailBench(t)
-	b.settings.MemoryCgroup = nil
-	// The address-space limit that stands in for the cgroup is too small for a JVM.
-	if err := b.runner().CheckToolchain("java"); err == nil {
-		t.Error("Java passed the probe without a memory cgroup")
+	for _, language := range []string{"java", "java25"} {
+		b := jailBench(t)
+		b.settings.MemoryCgroup = nil
+		// The address-space limit that stands in for the cgroup is too small for a JVM.
+		if err := b.runner().CheckToolchain(language); err == nil {
+			t.Errorf("%s passed the probe without a memory cgroup", language)
+		}
 	}
 }
 
@@ -148,6 +152,39 @@ func TestJudge_Java_Program_GetsTheVerdictItWouldInOtherLanguages(t *testing.T) 
 				t.Errorf("report %+v, want %v", report, c.want)
 			}
 		})
+	}
+}
+
+func TestJudge_Java25_RunsProgramsAndReadsItsMemoryLikeJava21(t *testing.T) {
+	b := javaBench(t)
+	const addOne = `    System.out.println(new Scanner(System.in).nextInt() + 1);`
+	for name, c := range map[string]struct {
+		code, input, output string
+		memoryLimitMb       int64
+		want                judge.Verdict
+	}{
+		"accepted":                 {javaMain(addOne), "2\n", "3\n", 256, judge.Accepted},
+		"one array past the limit": {javaMain(`    System.out.println(new int[300000000].length);`), "", "", 256, judge.MemoryLimitExceeded},
+		"a small program in 32 MB": {javaMain(addOne), "2\n", "3\n", 32, judge.MemoryLimitExceeded},
+	} {
+		t.Run(name, func(t *testing.T) {
+			task := b.task("java25", c.code, []io{{c.input, c.output}})
+			task.TimeLimitMs, task.MemoryLimitKb = 5000, c.memoryLimitMb*1024
+			if report := b.judge(task); !slices.Equal(verdicts(report), []judge.Verdict{c.want}) {
+				t.Errorf("report %+v, want %v", report, c.want)
+			}
+		})
+	}
+}
+
+func TestJudge_Java25_ClassNotCalledMain_IsACompileErrorWithAHint(t *testing.T) {
+	b := javaBench(t)
+	const hint = "Your code is saved as Main.java: name the class with the main method Main, make no other class public, and leave out any package line."
+	task := b.task("java25", "public class Solution { public static void main(String[] args) {} }", []io{{"", ""}})
+	task.TimeLimitMs = 5000
+	report := b.judge(task)
+	if report.Verdict == nil || *report.Verdict != judge.CompileError || !strings.HasSuffix(report.CompileMessage, hint) {
+		t.Errorf("report %+v, want a compile error with hint", report)
 	}
 }
 
