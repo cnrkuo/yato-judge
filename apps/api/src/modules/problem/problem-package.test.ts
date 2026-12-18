@@ -266,11 +266,12 @@ describe('problem packages', () => {
   });
 
   it('refuses an attachment larger than the attachment limit', () => {
-    const big = archive({
-      'problem.yaml': stringify(manifest()),
-      'attachments/big.bin': new Uint8Array(ATTACHMENT_MAX_BYTES + 1),
-      'tests/1.in': '1',
-      'tests/1.ans': '2',
+    // Stored, not deflated: 32 MiB through deflate and inflate is slow under coverage.
+    const big = zipSync({
+      'problem.yaml': strToU8(stringify(manifest())),
+      'attachments/big.bin': [new Uint8Array(ATTACHMENT_MAX_BYTES + 1), { level: 0 }],
+      'tests/1.in': strToU8('1'),
+      'tests/1.ans': strToU8('2'),
     });
     expect(() => readProblemPackage(big, 1e9)).toThrow(
       `attachments/big.bin: the attachment is larger than ${ATTACHMENT_MAX_BYTES / 1024 / 1024} MB`,
