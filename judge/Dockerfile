@@ -41,6 +41,11 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-
   openjdk-21-jdk-headless openjdk-25-jdk-headless \
   libprotobuf32t64 libnl-route-3-200 ca-certificates \
   && rm -rf /var/lib/apt/lists/*
+# Debian links the JDKs' conf files into /etc, which a jail does not see.
+RUN for version in 21 25; do \
+    find "/usr/lib/jvm/java-$version-openjdk-amd64/conf" -type l -exec sh -c \
+      'for link; do cp --remove-destination "$(readlink -f "$link")" "$link"; done' sh {} +; \
+  done
 RUN groupadd --system --gid 10001 judge \
   && useradd --system --uid 10001 --gid 10001 --create-home --home-dir /home/judge --shell /usr/sbin/nologin judge \
   && mkdir -p /var/lib/yato-judge /usr/local/share/yato-judge \
