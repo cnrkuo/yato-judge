@@ -217,6 +217,34 @@ describe('submission page, once judged', () => {
     expect(await screen.findByText('Only the author and administrators can see this source code.')).toBeTruthy();
   });
 
+  it('copies the source code from the source tab', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    api.submission.get.mockResolvedValue(submission({ verdict: Verdict.AC, results: [result(0)] }));
+    await open();
+    await userEvent.click(await screen.findByRole('tab', { name: 'Source code' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Copy code' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('print(3)'));
+  });
+
+  it('says Copied after copying the source', async () => {
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    api.submission.get.mockResolvedValue(submission({ verdict: Verdict.AC, results: [result(0)] }));
+    await open();
+    await userEvent.click(await screen.findByRole('tab', { name: 'Source code' }));
+    const button = await screen.findByRole('button', { name: 'Copy code' });
+    await userEvent.click(button);
+    await waitFor(() =>
+      expect([button.textContent, screen.getByRole('status').textContent]).toEqual(['Copied', 'Copied']),
+    );
+  });
+
   it.each([
     [true, '/problems/3/testcases/100'],
     [false, null],

@@ -303,7 +303,7 @@ export default function Submission({ loaderData, actionData }: Route.ComponentPr
       label: m.submission_source_tab(),
       content: (
         <CardBody>
-          {codeHtml === null ? <Muted>{m.submission_source_hidden()}</Muted> : <CodeView html={codeHtml} />}
+          {codeHtml === null ? <Muted>{m.submission_source_hidden()}</Muted> : <CodeView html={codeHtml} copy />}
         </CardBody>
       ),
     },

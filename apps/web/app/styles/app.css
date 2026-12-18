@@ -821,11 +821,14 @@ a.oj-problem-cell:hover {
   margin-bottom: 1rem;
 }
 /*
- * A code box with its Copy button (components/markdown), added once the page has hydrated. The
- * frame takes over the box's spacing, as much as the server's HTML gave it, so nothing moves.
+ * A code box with its Copy button (components/markdown, ui/code), added once the page has
+ * hydrated. The frame takes over the box's spacing in prose, as much as the server's HTML gave
+ * it, so nothing moves.
  */
-.oj-prose .oj-code-frame {
+.oj-code-frame {
   position: relative;
+}
+.oj-prose .oj-code-frame {
   margin-bottom: 1rem;
 }
 .oj-prose .oj-code-frame > .oj-code {

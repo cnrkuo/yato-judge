@@ -1,9 +1,10 @@
 import { CODE_MAX_LENGTH, LANGUAGE_LABEL, LANGUAGES, Language, languageName } from '@yato/contract';
-import type { ChangeEvent } from 'react';
+import type { ChangeEvent, RefObject } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { formatNumber } from '~/lib/time';
 import { m } from '~/paraglide/messages';
 import { code as css, css as kit } from './classes';
+import { COPIED_MS, copyText } from './clipboard';
 import type { CodeEditor, EditorLanguage } from './code-editor.client';
 
 export { languageName };
@@ -329,21 +330,63 @@ export function MarkdownInput({
 /**
  * Shows the server's `highlight()` output (lib/highlight.server).
  * The HTML comes from Shiki, never from the author directly.
+ * With `copy`, it offers a Copy button for the code once hydrated.
  */
 export function CodeView({
   html,
   lineNumbers = true,
   scroll = false,
+  copy = false,
 }: {
   html: string;
   lineNumbers?: boolean;
   /** Scroll long content inside a block of limited height. */
   scroll?: boolean;
+  /** Offer a Copy button for the code. */
+  copy?: boolean;
 }) {
-  return (
+  const source = useRef<HTMLDivElement>(null);
+  const box = (
     <div
+      ref={source}
       className={[css.code, lineNumbers && css.numbered, scroll && css.scroll].filter(Boolean).join(' ')}
       dangerouslySetInnerHTML={{ __html: html }}
     />
+  );
+  if (!copy) return box;
+  return (
+    <div className={css.frame}>
+      {box}
+      <CopyButton source={source} />
+    </div>
+  );
+}
+
+/** A Copy button for the text of `source`, shown once the page has hydrated. */
+function CopyButton({ source }: { source: RefObject<HTMLElement | null> }) {
+  const [copied, setCopied] = useState(false);
+  const [ready, setReady] = useState(false);
+  const reset = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => {
+    setReady(true);
+    return () => clearTimeout(reset.current);
+  }, []);
+  if (!ready) return null;
+  const copy = async () => {
+    const target = source.current;
+    if (!target || !(await copyText(target))) return;
+    setCopied(true);
+    clearTimeout(reset.current);
+    reset.current = setTimeout(() => setCopied(false), COPIED_MS);
+  };
+  return (
+    <>
+      <button type="button" className={css.copy} aria-label={m.ui_copy_code()} onClick={() => void copy()}>
+        {copied ? m.ui_copied() : m.ui_copy()}
+      </button>
+      <span className={kit.srOnly} role="status">
+        {copied ? m.ui_copied() : ''}
+      </span>
+    </>
   );
 }
