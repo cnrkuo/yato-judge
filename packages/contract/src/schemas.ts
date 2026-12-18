@@ -745,6 +745,14 @@ export const JudgeMachineSchema = type({
   createdAt: TimestampSchema,
 });
 
+/** A compiler or interpreter toolchain a judge reported on its latest fetch. */
+export const ToolchainSchema = type({
+  name: '1 <= string <= 32',
+  version: '1 <= string <= 64',
+  standard: '1 <= string <= 128',
+});
+export type Toolchain = typeof ToolchainSchema.infer;
+
 /** A judge machine's unit of work. */
 /**
  * What a judge asks `/judge/fetch` for. `features` are what it can run
@@ -756,6 +764,7 @@ export const JudgeMachineSchema = type({
 export const JudgeFetchInputSchema = type({
   'languages?': LanguageSchema.array().atMostLength(64),
   'features?': type('0 < string <= 32').array().atMostLength(16),
+  'toolchains?': ToolchainSchema.array().atMostLength(16),
   'waitSec?': 'number.integer >= 0',
 });
 

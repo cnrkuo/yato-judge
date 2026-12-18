@@ -73,6 +73,8 @@ interface DataTableProps<T extends RowData> {
   rowKey: (row: T) => string | number;
   /** Shown instead of the table when there are no rows. */
   empty: ReactNode;
+  /** Keeps the headers visible and shows `empty` below them when there are no rows. */
+  showEmptyTable?: boolean;
   /** Filters at the left of the toolbar. */
   toolbar?: ReactNode;
   columnMenu?: boolean;
@@ -89,6 +91,7 @@ export function DataTable<T extends RowData>({
   columns,
   rowKey,
   empty,
+  showEmptyTable = false,
   toolbar,
   columnMenu = false,
   footer,
@@ -151,7 +154,7 @@ export function DataTable<T extends RowData>({
         </div>
       )}
 
-      {data.length === 0 ? (
+      {data.length === 0 && !showEmptyTable ? (
         empty
       ) : (
         <div className={css.scroller}>
@@ -208,6 +211,7 @@ export function DataTable<T extends RowData>({
           </table>
         </div>
       )}
+      {data.length === 0 && showEmptyTable && empty}
       {footer}
     </>
   );

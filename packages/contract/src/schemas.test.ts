@@ -21,6 +21,7 @@ import {
   TagSchema,
   ThemePreferenceSchema,
   TimestampSchema,
+  ToolchainSchema,
   UpdateProfileInputSchema,
   UsernameSchema,
 } from './schemas.js';
@@ -280,5 +281,31 @@ describe('JudgeFetchInputSchema', () => {
     expect(accepts(JudgeFetchInputSchema, { features: [''] })).toBe(false);
     expect(accepts(JudgeFetchInputSchema, { features: ['x'.repeat(33)] })).toBe(false);
     expect(accepts(JudgeFetchInputSchema, { features: Array.from({ length: 17 }, (_, i) => `f${i}`) })).toBe(false);
+  });
+});
+
+describe('ToolchainSchema and judge manifests', () => {
+  const toolchain = { name: 'gcc', version: '15.2', standard: 'c++23' };
+
+  it('accepts a toolchain within the field bounds and an omitted manifest', () => {
+    expect(accepts(ToolchainSchema, toolchain)).toBe(true);
+    expect(accepts(ToolchainSchema, { name: 'n'.repeat(32), version: 'v'.repeat(64), standard: 's'.repeat(128) })).toBe(
+      true,
+    );
+    expect(accepts(JudgeFetchInputSchema, {})).toBe(true);
+    expect(accepts(JudgeFetchInputSchema, { toolchains: [toolchain] })).toBe(true);
+  });
+
+  it('rejects empty or overlong toolchain fields and oversized manifests', () => {
+    for (const value of [
+      { ...toolchain, name: '' },
+      { ...toolchain, name: 'n'.repeat(33) },
+      { ...toolchain, version: '' },
+      { ...toolchain, version: 'v'.repeat(65) },
+      { ...toolchain, standard: '' },
+      { ...toolchain, standard: 's'.repeat(129) },
+    ])
+      expect(accepts(ToolchainSchema, value)).toBe(false);
+    expect(accepts(JudgeFetchInputSchema, { toolchains: Array.from({ length: 17 }, () => toolchain) })).toBe(false);
   });
 });

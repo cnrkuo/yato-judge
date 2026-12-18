@@ -24,6 +24,23 @@ describe('JudgeRepository.touch', () => {
   });
 });
 
+describe('JudgeRepository.touch toolchains', () => {
+  const toolchains = [{ name: 'gcc', version: '15.2', standard: 'c++23' }];
+
+  it('stores the latest manifest the judge reports', async () => {
+    const judge = await repository().create('one', 'hash');
+    await repository().touch(judge.id, undefined, toolchains);
+    expect((await repository().findByName('one'))?.toolchains).toEqual(toolchains);
+  });
+
+  it('preserves the stored manifest when a fetch omits it', async () => {
+    const judge = await repository().create('one', 'hash');
+    await repository().touch(judge.id, ['c'], toolchains);
+    await repository().touch(judge.id, ['cpp']);
+    expect((await repository().findByName('one'))?.toolchains).toEqual(toolchains);
+  });
+});
+
 describe('JudgeRepository.setEnabled', () => {
   it('says whether the judge exists', async () => {
     const judge = await repository().create('one', 'hash');

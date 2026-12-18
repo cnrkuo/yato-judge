@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { type Language, Verdict } from '@yato/contract';
+import { type Language, type Toolchain, Verdict } from '@yato/contract';
 import { sha256 } from '../../common/crypto.js';
 import { ForbiddenError, NotFoundError, UnauthorizedError } from '../../common/errors.js';
+import { config } from '../../config.js';
 import type { WriteCommand } from '../../messaging/commands.js';
 import { JudgeQueue } from '../../messaging/judge-queue.js';
 import { MessageBroker, Queue } from '../../messaging/message-broker.js';
@@ -38,6 +39,8 @@ export interface FetchOptions {
   signal?: AbortSignal;
   /** Features the judge announces; interactive submissions need `interactive`. */
   features?: readonly string[];
+  /** Compiler and interpreter versions reported with this fetch. */
+  toolchains?: readonly Toolchain[];
 }
 
 /**
@@ -64,6 +67,11 @@ export class JudgeService {
     return judge;
   }
 
+  /** The latest manifest reported by the configured bundled judge, if it exists. */
+  async defaultToolchains(): Promise<Toolchain[]> {
+    return (await this.judges.findByName(config.bundledJudgeName))?.toolchains ?? [];
+  }
+
   /**
    * Hands the next queued submission to a judge, or `{ task: null }`.
    *
@@ -75,13 +83,17 @@ export class JudgeService {
    *
    * A judge that lists its `languages` only gets submissions in those.
    */
-  async fetch(judge: JudgeRow, languages?: readonly string[], { waitSec = 0, signal, features }: FetchOptions = {}) {
+  async fetch(
+    judge: JudgeRow,
+    languages?: readonly string[],
+    { waitSec = 0, signal, features, toolchains }: FetchOptions = {},
+  ) {
     const deadline = Date.now() + Math.min(Math.max(waitSec, 0), MAX_FETCH_WAIT_SEC) * 1000;
     let touchedAt = Number.NEGATIVE_INFINITY;
     for (;;) {
       if (signal?.aborted) return { task: null };
       if (Date.now() - touchedAt >= TOUCH_EVERY_MS) {
-        await this.judges.touch(judge.id, languages);
+        await this.judges.touch(judge.id, languages, toolchains);
         touchedAt = Date.now();
       }
       // Listen before looking, so a task that arrives in between is not missed.

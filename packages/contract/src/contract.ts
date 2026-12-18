@@ -187,6 +187,11 @@ const judge = {
   report: base.input(s.JudgeReportInputSchema).output(s.OkSchema),
 };
 
+/** Public information about the judge capacity this API offers. */
+const about = {
+  toolchains: base.output(s.ToolchainSchema.array().atMostLength(16)),
+};
+
 /**
  * The single source of truth for the HTTP API. Every procedure is exposed as
  * `POST /<namespace>/<name>`; the NestJS controllers implement it with
@@ -201,6 +206,7 @@ export const contract = populateContractRouterPaths({
   board,
   admin,
   judge,
+  about,
 });
 
 export type Contract = typeof contract;

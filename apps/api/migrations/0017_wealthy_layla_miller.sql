@@ -1,0 +1,1 @@
+ALTER TABLE "judges" ADD COLUMN "toolchains" jsonb DEFAULT '[]'::jsonb NOT NULL;

@@ -14,7 +14,7 @@ import (
 
 // API is the part of the API the loop uses; api.Client in production.
 type API interface {
-	Fetch(ctx context.Context, languages, features []string) (*judge.Task, error)
+	Fetch(ctx context.Context, languages, features []string, toolchains []judge.Toolchain) (*judge.Task, error)
 	Progress(ctx context.Context, submissionID, ordinal, total int, result judge.TestResult) error
 	Report(ctx context.Context, report judge.Report) error
 }
@@ -39,6 +39,8 @@ type Clock interface {
 type Options struct {
 	// Languages to ask the API for: those with a working toolchain.
 	Languages []string
+	// Toolchains are the detected default tool versions, sent on every fetch.
+	Toolchains []judge.Toolchain
 	// PollInterval is the least time between two fetches that come back empty.
 	PollInterval time.Duration
 	// RetryDelay is the wait after the API failed, before asking again.
@@ -83,7 +85,7 @@ var errDone = errors.New("done")
 // step fetches and judges at most one submission.
 func step(ctx context.Context, api API, runner Runner, options Options, clock Clock) error {
 	asked := clock.Now()
-	task, err := api.Fetch(ctx, options.Languages, []string{"interactive"})
+	task, err := api.Fetch(ctx, options.Languages, []string{"interactive"}, options.Toolchains)
 	if err != nil {
 		return err
 	}

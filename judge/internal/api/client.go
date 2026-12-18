@@ -135,13 +135,17 @@ func (c *Client) call(ctx context.Context, procedure string, body any) ([]byte, 
 
 // Fetch claims the next queued submission in one of languages, or returns
 // nil when none is queued. features says what this judge can run; an
-// interactive submission goes only to a judge that names it. When long
-// polling, the API answers as soon as one is queued, or empty once fetchWaitSec
-// is up. Cancelling ctx cuts it short.
-func (c *Client) Fetch(ctx context.Context, languages, features []string) (*judge.Task, error) {
+// interactive submission goes only to a judge that names it. toolchains are
+// the detected default tool versions. When long polling, the API answers as
+// soon as one is queued, or empty once fetchWaitSec is up. Cancelling ctx cuts
+// it short.
+func (c *Client) Fetch(ctx context.Context, languages, features []string, toolchains []judge.Toolchain) (*judge.Task, error) {
 	body := map[string]any{"languages": languages}
 	if len(features) > 0 {
 		body["features"] = features
+	}
+	if len(toolchains) > 0 {
+		body["toolchains"] = toolchains
 	}
 	if c.fetchWaitSec > 0 {
 		body["waitSec"] = c.fetchWaitSec

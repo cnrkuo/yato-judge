@@ -226,6 +226,7 @@ func run(args []string, getenv func(string) string) int {
 	}
 	return worker.Work(ctx, client, judges, worker.Options{
 		Languages:    languages,
+		Toolchains:   runner.DetectToolchains(ctx),
 		PollInterval: time.Duration(cfg.PollIntervalMs) * time.Millisecond,
 		RetryDelay:   retryDelay,
 		Once:         parsed.once,

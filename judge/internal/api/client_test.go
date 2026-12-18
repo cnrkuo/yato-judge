@@ -75,7 +75,7 @@ func TestNew_URLWithoutHTTPScheme_IsRefused(t *testing.T) {
 
 func TestClient_EveryCall_CarriesTheTokenUnderTheBasePath(t *testing.T) {
 	api := newFakeAPI(t, reply(noTask))
-	if _, err := client(t, api.server.URL+"/api/", 0).Fetch(context.Background(), nil, nil); err != nil {
+	if _, err := client(t, api.server.URL+"/api/", 0).Fetch(context.Background(), nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if api.path != "/api/judge/fetch" || api.auth != "Bearer secret" {
@@ -85,7 +85,7 @@ func TestClient_EveryCall_CarriesTheTokenUnderTheBasePath(t *testing.T) {
 
 func TestFetch_LongPolling_AsksTheAPIToWaitForTheJudgesLanguages(t *testing.T) {
 	api := newFakeAPI(t, reply(noTask))
-	if _, err := client(t, api.server.URL, 25).Fetch(context.Background(), []string{"cpp", "py3"}, nil); err != nil {
+	if _, err := client(t, api.server.URL, 25).Fetch(context.Background(), []string{"cpp", "py3"}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := json.Marshal(api.body)
@@ -96,7 +96,7 @@ func TestFetch_LongPolling_AsksTheAPIToWaitForTheJudgesLanguages(t *testing.T) {
 
 func TestFetch_WithoutLongPolling_DoesNotAskTheAPIToWait(t *testing.T) {
 	api := newFakeAPI(t, reply(noTask))
-	if _, err := client(t, api.server.URL, 0).Fetch(context.Background(), []string{"cpp"}, nil); err != nil {
+	if _, err := client(t, api.server.URL, 0).Fetch(context.Background(), []string{"cpp"}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, asked := api.body["waitSec"]; asked {
@@ -106,7 +106,7 @@ func TestFetch_WithoutLongPolling_DoesNotAskTheAPIToWait(t *testing.T) {
 
 func TestFetch_AnnouncesTheFeaturesItCanRun(t *testing.T) {
 	api := newFakeAPI(t, reply(noTask))
-	if _, err := client(t, api.server.URL, 0).Fetch(context.Background(), []string{"cpp"}, []string{"interactive"}); err != nil {
+	if _, err := client(t, api.server.URL, 0).Fetch(context.Background(), []string{"cpp"}, []string{"interactive"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := json.Marshal(api.body)
@@ -115,9 +115,21 @@ func TestFetch_AnnouncesTheFeaturesItCanRun(t *testing.T) {
 	}
 }
 
+func TestFetch_AnnouncesTheReportedToolchainVersions(t *testing.T) {
+	api := newFakeAPI(t, reply(noTask))
+	toolchains := []judge.Toolchain{{Name: "GCC", Version: "16.2.1", Standard: "C11, C++17, C++23"}}
+	if _, err := client(t, api.server.URL, 0).Fetch(context.Background(), []string{"cpp"}, nil, toolchains); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := json.Marshal(api.body)
+	if string(got) != `{"languages":["cpp"],"toolchains":[{"name":"GCC","standard":"C11, C++17, C++23","version":"16.2.1"}]}` {
+		t.Errorf("body = %s", got)
+	}
+}
+
 func TestFetch_NothingQueued_ReturnsNoTask(t *testing.T) {
 	api := newFakeAPI(t, reply(noTask))
-	task, err := client(t, api.server.URL, 0).Fetch(context.Background(), []string{"cpp"}, nil)
+	task, err := client(t, api.server.URL, 0).Fetch(context.Background(), []string{"cpp"}, nil, nil)
 	if task != nil || err != nil {
 		t.Errorf("Fetch = %v, %v; want nil, nil", task, err)
 	}
@@ -125,7 +137,7 @@ func TestFetch_NothingQueued_ReturnsNoTask(t *testing.T) {
 
 func TestFetch_Task_IsReadWithItsTestcasesAndChecker(t *testing.T) {
 	api := newFakeAPI(t, reply(`{"task":{`+taskFields+`,"checker":{"sha256":"abc","source":"src"},"strictOutput":true}}`))
-	task, err := client(t, api.server.URL, 0).Fetch(context.Background(), []string{"cpp"}, nil)
+	task, err := client(t, api.server.URL, 0).Fetch(context.Background(), []string{"cpp"}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +162,7 @@ func TestFetch_TaskWithARequiredFieldNull_IsAnError(t *testing.T) {
 		name := field[:strings.Index(field, ":")]
 		body := `{"task":{` + strings.Replace(taskFields, field, name+`:null`, 1) + `}}`
 		api := newFakeAPI(t, reply(body))
-		_, err := client(t, api.server.URL, 0).Fetch(context.Background(), []string{"cpp"}, nil)
+		_, err := client(t, api.server.URL, 0).Fetch(context.Background(), []string{"cpp"}, nil, nil)
 		if err == nil || !strings.Contains(err.Error(), "malformed /judge/fetch response") {
 			t.Errorf("%s null: error = %v", name, err)
 		}
@@ -159,7 +171,7 @@ func TestFetch_TaskWithARequiredFieldNull_IsAnError(t *testing.T) {
 
 func TestFetch_TaskFromAnOlderAPI_HasNoCheckerAndLenientOutput(t *testing.T) {
 	api := newFakeAPI(t, reply(`{"task":{`+taskFields+`}}`))
-	task, err := client(t, api.server.URL, 0).Fetch(context.Background(), []string{"cpp"}, nil)
+	task, err := client(t, api.server.URL, 0).Fetch(context.Background(), []string{"cpp"}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +183,7 @@ func TestFetch_TaskFromAnOlderAPI_HasNoCheckerAndLenientOutput(t *testing.T) {
 func TestFetch_MalformedAnswer_IsAnError(t *testing.T) {
 	for _, body := range []string{`not json`, `{}`, `{"task":{}}`, `{"task":{"submissionId":"forty-one"}}`} {
 		api := newFakeAPI(t, reply(body))
-		_, err := client(t, api.server.URL, 0).Fetch(context.Background(), []string{"cpp"}, nil)
+		_, err := client(t, api.server.URL, 0).Fetch(context.Background(), []string{"cpp"}, nil, nil)
 		if err == nil || !strings.Contains(err.Error(), "malformed /judge/fetch response") {
 			t.Errorf("%s: error = %v", body, err)
 		}
@@ -182,7 +194,7 @@ func TestClient_HTTPError_SaysWhatTheAPIAnswered(t *testing.T) {
 	api := newFakeAPI(t, func(w http.ResponseWriter, _ *http.Request) {
 		http.Error(w, "judge disabled", http.StatusForbidden)
 	})
-	_, err := client(t, api.server.URL, 0).Fetch(context.Background(), []string{"cpp"}, nil)
+	_, err := client(t, api.server.URL, 0).Fetch(context.Background(), []string{"cpp"}, nil, nil)
 	if err == nil || !strings.Contains(err.Error(), "403") || !strings.Contains(err.Error(), "judge disabled") {
 		t.Errorf("error = %v", err)
 	}
@@ -200,7 +212,7 @@ func TestFetch_CancelledContext_CutsAHeldFetchShort(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	time.AfterFunc(100*time.Millisecond, cancel)
 	started := time.Now()
-	_, err := client(t, api.server.URL, 25).Fetch(ctx, []string{"cpp"}, nil)
+	_, err := client(t, api.server.URL, 25).Fetch(ctx, []string{"cpp"}, nil, nil)
 	// The worker tells a stop from a failure by context.Canceled.
 	if !errors.Is(err, context.Canceled) || time.Since(started) > 2*time.Second {
 		t.Errorf("Fetch returned %v after %v; want a cancellation within 2 s", err, time.Since(started))
@@ -359,7 +371,7 @@ func TestFetch_APISilentPastTheTimeout_IsAnError(t *testing.T) {
 		case <-r.Context().Done():
 		}
 	})
-	_, err := newClient(api.server.URL, "secret", 0, 200*time.Millisecond).Fetch(context.Background(), []string{"cpp"}, nil)
+	_, err := newClient(api.server.URL, "secret", 0, 200*time.Millisecond).Fetch(context.Background(), []string{"cpp"}, nil, nil)
 	if err == nil || !strings.Contains(err.Error(), "no answer from the API") {
 		t.Errorf("error = %v", err)
 	}
