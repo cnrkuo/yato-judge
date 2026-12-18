@@ -34,9 +34,9 @@ func detectToolchains(ctx context.Context, probe toolchainProbe) []judge.Toolcha
 	specs := []toolchainSpec{
 		{name: "GCC", command: "gcc", args: []string{"-dumpfullversion"}, parse: parseGCCVersion},
 		{name: "Clang", command: "clang", args: []string{"--version"}, parse: parseClangVersion},
-		{name: "Azul Zulu", command: "/usr/lib/jvm/zulu21/bin/java", args: []string{"-version"}, parse: parseZuluVersion},
 		{name: "CPython", command: "python3", args: []string{"-c", "import platform; print(platform.python_version())"}, parse: parseCPythonVersion},
 		{name: "PyPy", command: "pypy3", args: []string{"--version"}, parse: parsePyPyVersion},
+		{name: "Azul Zulu", command: "/usr/lib/jvm/zulu21/bin/java", args: []string{"-version"}, parse: parseZuluVersion},
 	}
 	toolchains := make([]judge.Toolchain, 0, len(specs))
 	for _, spec := range specs {

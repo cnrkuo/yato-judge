@@ -33,9 +33,9 @@ func TestDetectToolchains_ActualVersionOutput_BecomesManifestRows(t *testing.T) 
 	want := []judge.Toolchain{
 		{Name: "GCC", Version: "16.2.0", Standard: "C11, C++17, C++23"},
 		{Name: "Clang", Version: "23.1.7", Standard: "C11, C++17, C++23"},
-		{Name: "Azul Zulu", Version: "21.54+21-CA", Standard: "OpenJDK 21.0.13.1+2"},
 		{Name: "CPython", Version: "3.14.11", Standard: "Python 3.14"},
 		{Name: "PyPy", Version: "8.1.1", Standard: "Python 3.12"},
+		{Name: "Azul Zulu", Version: "21.54+21-CA", Standard: "OpenJDK 21.0.13.1+2"},
 	}
 	if got := detectToolchains(context.Background(), probe); !reflect.DeepEqual(got, want) {
 		t.Errorf("toolchains = %#v, want %#v", got, want)
