@@ -1,11 +1,11 @@
 import { CODE_MAX_LENGTH, LANGUAGE_LABEL, LANGUAGES, Language, languageName } from '@yato/contract';
-import type { ChangeEvent, RefObject } from 'react';
+import type { ChangeEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { formatNumber } from '~/lib/time';
 import { m } from '~/paraglide/messages';
 import { code as css, css as kit } from './classes';
-import { COPIED_MS, copyText } from './clipboard';
 import type { CodeEditor, EditorLanguage } from './code-editor.client';
+import { createCopyButton } from './copy-button';
 
 export { languageName };
 
@@ -47,14 +47,15 @@ export function LanguageSelect({
   defaultValue?: Language;
 }) {
   const select = useRef<HTMLSelectElement>(null);
+  const allowed = languages.join(',');
   useEffect(() => {
     const field = select.current;
     const remembered = rememberedLanguage();
-    if (!field || !remembered || !languages.includes(remembered) || field.value === remembered) return;
+    if (!field || !remembered || !allowed.split(',').includes(remembered) || field.value === remembered) return;
     field.value = remembered;
     // The code editor follows the select through this event.
     field.dispatchEvent(new Event('change', { bubbles: true }));
-  }, [languages]);
+  }, [allowed]);
   return (
     <select
       ref={select}
@@ -346,6 +347,21 @@ export function CodeView({
   copy?: boolean;
 }) {
   const source = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!copy || !frame.current || !source.current) return;
+    const button = createCopyButton({
+      className: css.copy,
+      label: m.ui_copy_code(),
+      source: () => source.current,
+    });
+    frame.current.append(button.button, button.status);
+    return () => {
+      button.dispose();
+      button.button.remove();
+      button.status.remove();
+    };
+  }, [copy]);
   const box = (
     <div
       ref={source}
@@ -355,38 +371,8 @@ export function CodeView({
   );
   if (!copy) return box;
   return (
-    <div className={css.frame}>
+    <div ref={frame} className={css.frame}>
       {box}
-      <CopyButton source={source} />
     </div>
-  );
-}
-
-/** A Copy button for the text of `source`, shown once the page has hydrated. */
-function CopyButton({ source }: { source: RefObject<HTMLElement | null> }) {
-  const [copied, setCopied] = useState(false);
-  const [ready, setReady] = useState(false);
-  const reset = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => {
-    setReady(true);
-    return () => clearTimeout(reset.current);
-  }, []);
-  if (!ready) return null;
-  const copy = async () => {
-    const target = source.current;
-    if (!target || !(await copyText(target))) return;
-    setCopied(true);
-    clearTimeout(reset.current);
-    reset.current = setTimeout(() => setCopied(false), COPIED_MS);
-  };
-  return (
-    <>
-      <button type="button" className={css.copy} aria-label={m.ui_copy_code()} onClick={() => void copy()}>
-        {copied ? m.ui_copied() : m.ui_copy()}
-      </button>
-      <span className={kit.srOnly} role="status">
-        {copied ? m.ui_copied() : ''}
-      </span>
-    </>
   );
 }

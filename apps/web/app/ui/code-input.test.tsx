@@ -68,6 +68,17 @@ describe('LanguageSelect', () => {
     render(<LanguageSelect languages={[Language.CPP, Language.JAVA]} />);
     expect((screen.getByRole('combobox', { name: 'Language' }) as HTMLSelectElement).value).toBe(Language.CPP);
   });
+
+  it('opens the editor in the language last chosen for a submission', async () => {
+    const first = render(<LanguageSelect />);
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Language' }), Language.PYTHON3);
+    first.unmount();
+    vi.mocked(mountCodeEditor).mockResolvedValue(fakeEditor());
+
+    renderForm();
+    await waitFor(() => expect(textarea().getAttribute('aria-hidden')).toBe('true'));
+    expect(vi.mocked(mountCodeEditor).mock.calls[0]?.[2]).toBe('python');
+  });
 });
 
 describe('CodeInput', () => {

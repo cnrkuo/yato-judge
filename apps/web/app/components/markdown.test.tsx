@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { stubClipboard } from '~/testing/clipboard';
 import { Markdown } from './markdown';
 
 afterEach(cleanup);
@@ -48,13 +49,12 @@ describe('Markdown', () => {
   });
 
   it('announces Copied politely, and clears it again', async () => {
-    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
+    stubClipboard(vi.fn().mockResolvedValue(undefined));
     render(<Markdown html={statement} />);
     fireEvent.click(screen.getByRole('button', { name: 'Copy code' }));
     await waitFor(() =>
       expect(screen.getAllByRole('status').map((status) => status.textContent)).toEqual(['', '', 'Copied']),
     );
-    vi.unstubAllGlobals();
   });
 
   it('reserves the Copy chip width at the end of a code box, so the chip never covers its longest first line', () => {
@@ -65,14 +65,13 @@ describe('Markdown', () => {
 
   it('copies the text of its own box, and says so', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    stubClipboard(writeText);
     render(<Markdown html={statement} />);
     const output = screen.getByRole('button', { name: 'Copy output' });
     fireEvent.click(output);
     fireEvent.click(screen.getByRole('button', { name: 'Copy code' }));
     await waitFor(() => expect(writeText.mock.calls).toEqual([['3'], ['int x;']]));
     expect(output?.textContent).toBe('Copied');
-    vi.unstubAllGlobals();
   });
 
   it('starts over when the HTML changes', () => {

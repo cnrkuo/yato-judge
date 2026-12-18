@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { Verdict } from '@yato/contract';
 import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { stubClipboard } from '~/testing/clipboard';
 import { renderPage } from '~/testing/render';
 import { css } from '~/ui';
 import Submission from './submission';
@@ -219,10 +220,7 @@ describe('submission page, once judged', () => {
 
   it('copies the source code from the source tab', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
-    onTestFinished(() => {
-      vi.unstubAllGlobals();
-    });
+    stubClipboard(writeText);
     api.submission.get.mockResolvedValue(submission({ verdict: Verdict.AC, results: [result(0)] }));
     await open();
     await userEvent.click(await screen.findByRole('tab', { name: 'Source code' }));
@@ -231,17 +229,16 @@ describe('submission page, once judged', () => {
   });
 
   it('says Copied after copying the source', async () => {
-    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
-    onTestFinished(() => {
-      vi.unstubAllGlobals();
-    });
+    stubClipboard(vi.fn().mockResolvedValue(undefined));
     api.submission.get.mockResolvedValue(submission({ verdict: Verdict.AC, results: [result(0)] }));
     await open();
     await userEvent.click(await screen.findByRole('tab', { name: 'Source code' }));
-    const button = await screen.findByRole('button', { name: 'Copy code' });
-    await userEvent.click(button);
+    await userEvent.click(await screen.findByRole('button', { name: 'Copy code' }));
     await waitFor(() =>
-      expect([button.textContent, screen.getByRole('status').textContent]).toEqual(['Copied', 'Copied']),
+      expect([
+        screen.getByRole('button', { name: 'Copied' }).textContent,
+        screen.getByRole('status').textContent,
+      ]).toEqual(['Copied', 'Copied']),
     );
   });
 

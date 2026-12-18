@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { m } from '~/paraglide/messages';
 import { code, prose, sample } from '~/ui/classes';
-import { COPIED_MS, copyText } from '~/ui/clipboard';
+import { type CopyButton, createCopyButton } from '~/ui/copy-button';
 
 /**
  * Gives each sample's caption, and each code box, a Copy button. Called
@@ -9,32 +9,13 @@ import { COPIED_MS, copyText } from '~/ui/clipboard';
  * that does nothing. Returns what puts the HTML back as it was.
  */
 function addCopyButtons(root: HTMLElement): () => void {
-  const added: HTMLElement[] = [];
+  const added: CopyButton[] = [];
   const labelled: HTMLElement[] = [];
   const frames: [frame: HTMLElement, box: HTMLElement][] = [];
-  /** The button, which says what it copies, and a polite status after it that announces "Copied". */
   const copyButton = (className: string, label: string, source: HTMLElement) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = className;
-    button.textContent = m.ui_copy();
-    button.setAttribute('aria-label', label);
-    const status = document.createElement('span');
-    status.className = 'sr-only';
-    status.setAttribute('role', 'status');
-    let reset: ReturnType<typeof setTimeout> | undefined;
-    button.addEventListener('click', async () => {
-      if (!(await copyText(source))) return;
-      button.textContent = m.ui_copied();
-      status.textContent = m.ui_copied();
-      clearTimeout(reset);
-      reset = setTimeout(() => {
-        button.textContent = m.ui_copy();
-        status.textContent = '';
-      }, COPIED_MS);
-    });
-    added.push(button, status);
-    return [button, status] as const;
+    const copy = createCopyButton({ className, label, source: () => source });
+    added.push(copy);
+    return [copy.button, copy.status] as const;
   };
 
   for (const figure of root.querySelectorAll<HTMLElement>(`figure.${sample.box}`)) {
@@ -57,7 +38,11 @@ function addCopyButtons(root: HTMLElement): () => void {
   }
 
   return () => {
-    for (const item of added) item.remove();
+    for (const copy of added) {
+      copy.dispose();
+      copy.button.remove();
+      copy.status.remove();
+    }
     for (const figure of labelled) figure.removeAttribute('aria-label');
     for (const [frame, box] of frames) frame.replaceWith(box);
   };
