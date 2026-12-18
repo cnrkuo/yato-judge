@@ -7,6 +7,7 @@ import { renderToPipeableStream } from 'react-dom/server';
 import type { EntryContext, RouterContextProvider } from 'react-router';
 import { ServerRouter } from 'react-router';
 import { currentNonce } from './lib/csp.server';
+import { setDocumentCacheControl } from './lib/document-cache-control.server';
 
 export const streamTimeout = 5_000;
 
@@ -17,6 +18,11 @@ export default function handleRequest(
   routerContext: EntryContext,
   _loadContext: RouterContextProvider,
 ) {
+  // react-router-hono-server's public-file cache wrapper gives any path that
+  // looks like a file a public one-hour cache, even when the path falls through
+  // to a rendered page (usernames may contain dots); the header keeps it off.
+  setDocumentCacheControl(responseHeaders);
+
   // https://httpwg.org/specs/rfc9110.html#HEAD
   if (request.method.toUpperCase() === 'HEAD') {
     return new Response(null, {
