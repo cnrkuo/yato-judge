@@ -16,19 +16,22 @@ const options = {
   iccUrl: '/pdfjs/iccs/',
 };
 
-/** The most pixels all pages may take together in a pinch zoom: 256 MB of canvas. */
+/** The most pixels all mounted pages may take together: 256 MB of canvas. */
 const MAX_PIXELS = 2 ** 26;
 
+/** A4's height divided by its width, for pages whose own ratio is not known yet. */
+const PAGE_RATIO = Math.SQRT2;
+
 /**
- * Canvas pixels per CSS pixel at the current zoom, for pages of this width. A
- * pinch zoom of a long PDF may stay a little soft, to bound the memory.
+ * Canvas pixels per CSS pixel at the current zoom, for the mounted pages. The
+ * memory budget is shared by those pages, so a pinch zoom on a long PDF may
+ * stay a little soft; it never goes past the device's zoom.
  */
-function resolution(width: number, numPages: number) {
+function resolution(width: number, ratios: readonly number[]) {
   const pinch = window.visualViewport?.scale ?? 1;
-  // Pages are about as tall as A4.
-  const pixels = numPages * width * width * Math.SQRT2;
+  const pixels = width * width * ratios.reduce((total, ratio) => total + ratio, 0);
   const most = pixels ? Math.sqrt(MAX_PIXELS / pixels) : 1;
-  return Math.max(devicePixelRatio, Math.min(devicePixelRatio * pinch, most));
+  return Math.min(devicePixelRatio * pinch, most);
 }
 
 /**
@@ -59,6 +62,8 @@ export default function PdfPages({ src, onError }: { src: string; onError: () =>
   const host = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [numPages, setNumPages] = useState(0);
+  const [mounted, setMounted] = useState<ReadonlySet<number>>(() => new Set());
+  const [ratios, setRatios] = useState<Record<number, number>>({});
   useZoomChanges();
 
   useEffect(() => {
@@ -71,6 +76,55 @@ export default function PdfPages({ src, onError }: { src: string; onError: () =>
     return () => observer.disconnect();
   }, []);
 
+  // Mount a page only while its placeholder is within a screen of the viewport,
+  // so memory stays bounded however long the PDF is. Not before the width is
+  // known: placeholders have no height until then, and all of them would count
+  // as on screen at once.
+  const measured = width > 0;
+  useEffect(() => {
+    const element = host.current;
+    if (!element || numPages === 0 || !measured) return;
+    const placeholders = element.querySelectorAll<HTMLElement>('[data-pdf-page]');
+    if (typeof IntersectionObserver === 'undefined') {
+      // Very old lab browsers cannot track scroll position. Mount every page
+      // and let the shared pixel budget keep their canvases within memory.
+      setMounted(new Set(Array.from({ length: numPages }, (_, index) => index + 1)));
+      return;
+    }
+    setMounted(new Set());
+    const observer = new IntersectionObserver(
+      (entries) => {
+        setMounted((current) => {
+          const next = new Set(current);
+          let changed = false;
+          for (const entry of entries) {
+            const pageNumber = Number(entry.target.getAttribute('data-pdf-page'));
+            if (entry.isIntersecting) {
+              if (!next.has(pageNumber)) {
+                next.add(pageNumber);
+                changed = true;
+              }
+            } else if (next.delete(pageNumber)) {
+              changed = true;
+            }
+          }
+          return changed ? next : current;
+        });
+      },
+      { rootMargin: '100% 0px' },
+    );
+    for (const placeholder of placeholders) observer.observe(placeholder);
+    return () => observer.disconnect();
+  }, [numPages, measured]);
+
+  const fallbackRatio = ratios[1] ?? PAGE_RATIO;
+  const mountedPages = [...mounted].filter((pageNumber) => pageNumber >= 1 && pageNumber <= numPages);
+  const mountedSet = new Set(mountedPages);
+  const ratio = resolution(
+    width,
+    mountedPages.map((pageNumber) => ratios[pageNumber] ?? fallbackRatio),
+  );
+
   // Without Suspense, a corrupt file arrives through onLoadError instead of
   // throwing past the card and into the route's error boundary.
   return (
@@ -82,13 +136,25 @@ export default function PdfPages({ src, onError }: { src: string; onError: () =>
         onLoadError={onError}
         onLoadSuccess={({ numPages }) => setNumPages(numPages)}>
         {Array.from({ length: numPages }, (_, index) => index + 1).map((pageNumber) => (
-          <Page
+          <div
             key={pageNumber}
-            pageNumber={pageNumber}
-            width={width || undefined}
-            devicePixelRatio={resolution(width, numPages)}
-            className={css.page}
-          />
+            data-pdf-page={pageNumber}
+            style={width ? { minHeight: width * (ratios[pageNumber] ?? fallbackRatio) } : undefined}>
+            {mountedSet.has(pageNumber) && (
+              <Page
+                pageNumber={pageNumber}
+                width={width || undefined}
+                devicePixelRatio={ratio}
+                className={css.page}
+                onLoadSuccess={({ width: pageWidth, height: pageHeight }) => {
+                  const pageRatio = pageWidth ? pageHeight / pageWidth : PAGE_RATIO;
+                  setRatios((current) =>
+                    current[pageNumber] === pageRatio ? current : { ...current, [pageNumber]: pageRatio },
+                  );
+                }}
+              />
+            )}
+          </div>
         ))}
       </Document>
     </div>
