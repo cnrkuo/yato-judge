@@ -22,7 +22,7 @@ jobs:
       - run: pnpm --filter @yato/docs-sync start
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          DOCS_SYNC_MODEL: ${{ vars.DOCS_SYNC_MODEL || 'qwen/qwen4-35b-a3b' }}
+          DOCS_SYNC_MODEL: ${{ vars.DOCS_SYNC_MODEL || 'anthropic/claude-haiku-5.5' }}
           DOCS_SYNC_FALLBACKS: ${{ vars.DOCS_SYNC_FALLBACKS || 'openai/gpt-6-luna' }}
           DOCS_SYNC_REPORT: ${{ runner.temp }}/docs-sync-report.md
       - uses: peter-evans/create-pull-request@v8
