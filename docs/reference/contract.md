@@ -335,7 +335,7 @@ All procedures require administrator level.
 | `deleteJudge` | `{ id }` | `OkSchema` |
 | `importUsers` | `ImportUsersInputSchema` | `ImportUsersResultSchema`; all-or-nothing |
 | `siteSettings` | — | `SiteSettingsSchema` |
-| `updateSiteSettings` | `SiteSettingsSchema` | `OkSchema`; applies from the next request |
+| `updateSiteSettings` | `Partial<SiteSettingsSchema>` | `OkSchema`; omitted settings are preserved |
 | `resetUserRateLimits` | `{ userId }` | `OkSchema`; own account or ranks below the caller only |
 | `resetAllRateLimits` | — | `OkSchema`; site owner only |
 
@@ -357,3 +357,4 @@ Public; no user or judge token required.
 | Procedure | Input | Output |
 |---|---|---|
 | `toolchains` | — | `ToolchainSchema[]`; latest `{ name, version, standard }` manifest reported by the configured bundled judge, or `[]` if none has reported |
+| `introduction` | — | `IntroductionsSchema`; localized Markdown source keyed by `en` and `zh-TW` |

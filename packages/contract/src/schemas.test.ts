@@ -8,6 +8,7 @@ import {
   accepts,
   IdSchema,
   ImportUsersInputSchema,
+  IntroductionsSchema,
   JudgeFetchInputSchema,
   LocalePreferenceSchema,
   normalizeTag,
@@ -16,6 +17,7 @@ import {
   ProblemTagsSchema,
   ProblemUpdateInputSchema,
   SessionUserSchema,
+  SiteSettingsSchema,
   SubmitInputSchema,
   splitTags,
   TagSchema,
@@ -71,6 +73,37 @@ describe('account fields', () => {
   it('needs passwords of at least six characters', () => {
     rejects(PasswordSchema('12345'));
     expect(ok(PasswordSchema('123456'))).toBe('123456');
+  });
+});
+
+describe('IntroductionsSchema', () => {
+  it('accepts either optional locale and both together', () => {
+    expect(ok(IntroductionsSchema({}))).toEqual({});
+    expect(ok(IntroductionsSchema({ en: 'Welcome' }))).toEqual({ en: 'Welcome' });
+    expect(ok(IntroductionsSchema({ 'zh-TW': '歡迎' }))).toEqual({ 'zh-TW': '歡迎' });
+    expect(ok(IntroductionsSchema({ en: 'Welcome', 'zh-TW': '歡迎' }))).toEqual({
+      en: 'Welcome',
+      'zh-TW': '歡迎',
+    });
+  });
+
+  it('bounds each locale by the introduction length limit', () => {
+    for (const locale of ['en', 'zh-TW'] as const) {
+      expect(ok(IntroductionsSchema({ [locale]: 'x'.repeat(INTRODUCTION_MAX_LENGTH) }))).toEqual({
+        [locale]: 'x'.repeat(INTRODUCTION_MAX_LENGTH),
+      });
+      rejects(IntroductionsSchema({ [locale]: 'x'.repeat(INTRODUCTION_MAX_LENGTH + 1) }));
+    }
+  });
+});
+
+describe('SiteSettingsSchema', () => {
+  it('requires introductions alongside the IP restriction', () => {
+    expect(ok(SiteSettingsSchema({ ipRestriction: false, introductions: {} }))).toEqual({
+      ipRestriction: false,
+      introductions: {},
+    });
+    rejects(SiteSettingsSchema({ ipRestriction: false }));
   });
 });
 

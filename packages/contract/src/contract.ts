@@ -149,7 +149,7 @@ const admin = {
   /** Creates every account, or none when any entry is wrong or already registered. */
   importUsers: base.input(s.ImportUsersInputSchema).output(s.ImportUsersResultSchema),
   siteSettings: base.output(s.SiteSettingsSchema),
-  updateSiteSettings: base.input(s.SiteSettingsSchema).output(s.OkSchema),
+  updateSiteSettings: base.input(s.SiteSettingsSchema.partial()).output(s.OkSchema),
   /**
    * Clears the rate-limit counts kept on one account: its failed logins and
    * wrong passwords, from any address. Own account or lower-ranked only.
@@ -190,6 +190,7 @@ const judge = {
 /** Public information about the judge capacity this API offers. */
 const about = {
   toolchains: base.output(s.ToolchainSchema.array().atMostLength(16)),
+  introduction: base.output(s.IntroductionsSchema),
 };
 
 /**

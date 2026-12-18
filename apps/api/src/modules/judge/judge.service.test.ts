@@ -2,7 +2,6 @@ import { Verdict } from '@yato/contract';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sha256 } from '../../common/crypto.js';
 import { ForbiddenError, NotFoundError, UnauthorizedError } from '../../common/errors.js';
-import { config } from '../../config.js';
 import type { JudgeTaskMessage } from '../../messaging/commands.js';
 import type { MessageBroker } from '../../messaging/message-broker.js';
 import { StorageService } from '../../storage/storage.service.js';
@@ -55,7 +54,6 @@ function setup(waiting: { id: number; language: string }[], checker = '', strict
   const judges = {
     touch: async (judgeId: number, languages?: readonly string[], toolchains?: readonly unknown[]) =>
       void seen.push({ judgeId, languages, ...(toolchains ? { toolchains } : {}) }),
-    findByName: async () => undefined,
   } as unknown as JudgeRepository;
   const problems = {
     findById: async () => {
@@ -80,7 +78,7 @@ function setup(waiting: { id: number; language: string }[], checker = '', strict
     if (announce) await judgeQueue.push(id, language);
     else queue.push({ submissionId: id });
   };
-  return { service, queue, seen, events, rows, submit, judgeQueue, announced, hooks, judges };
+  return { service, queue, seen, events, rows, submit, judgeQueue, announced, hooks };
 }
 
 const judge = { id: 7 } as JudgeRow;
@@ -170,28 +168,6 @@ describe('JudgeService.fetch toolchain manifests', () => {
     const toolchains = [{ name: 'gcc', version: '15.2', standard: 'c++23' }];
     await service.fetch(judge, ['cpp'], { toolchains });
     expect(seen).toEqual([{ judgeId: 7, languages: ['cpp'], toolchains }]);
-  });
-});
-
-describe('JudgeService.defaultToolchains', () => {
-  afterEach(() => {
-    config.bundledJudgeName = 'bundled';
-    vi.restoreAllMocks();
-  });
-
-  it("returns the configured bundled judge's latest manifest", async () => {
-    const { service, judges } = setup([]);
-    const toolchains = [{ name: 'gcc', version: '15.2', standard: 'c++23' }];
-    config.bundledJudgeName = 'lab-judge';
-    const findByName = vi.spyOn(judges, 'findByName').mockResolvedValue({ toolchains } as JudgeRow);
-    expect(await service.defaultToolchains()).toEqual(toolchains);
-    expect(findByName).toHaveBeenCalledWith('lab-judge');
-  });
-
-  it('returns an empty manifest when the bundled judge is missing', async () => {
-    const { service, judges } = setup([]);
-    vi.spyOn(judges, 'findByName').mockResolvedValue(undefined);
-    expect(await service.defaultToolchains()).toEqual([]);
   });
 });
 

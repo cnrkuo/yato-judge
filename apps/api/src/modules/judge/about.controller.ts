@@ -1,18 +1,19 @@
 import { Controller } from '@nestjs/common';
 import { Implement, implement } from '@orpc/nest';
 import { contract } from '@yato/contract';
-import { JudgeService } from './judge.service.js';
+import { AboutService } from './about.service.js';
 
 const os = implement(contract.about);
 
 @Controller()
 export class AboutController {
-  constructor(private readonly judge: JudgeService) {}
+  constructor(private readonly about: AboutService) {}
 
   @Implement(contract.about)
   routes() {
     return {
-      toolchains: os.toolchains.handler(() => this.judge.defaultToolchains()),
+      toolchains: os.toolchains.handler(() => this.about.defaultToolchains()),
+      introduction: os.introduction.handler(() => this.about.introduction()),
     };
   }
 }

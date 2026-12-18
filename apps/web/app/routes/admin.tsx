@@ -1,9 +1,10 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { UserLevel } from '@yato/contract';
-import { useMemo } from 'react';
+import { INTRODUCTION_MAX_LENGTH, LOCALES, type Locale, UserLevel } from '@yato/contract';
+import { useMemo, useRef, useState } from 'react';
 import { Form, useNavigation, useSearchParams, useSubmit } from 'react-router';
 import { api, prefetch, submit } from '~/lib/api.server';
 import { checkImport, parseImport } from '~/lib/import-users';
+import { LOCALE_NAMES } from '~/lib/locale';
 import { orpc } from '~/lib/orpc';
 import { paging } from '~/lib/params';
 import { unlessOnlySearchChanged } from '~/lib/revalidate';
@@ -21,6 +22,8 @@ import {
   css,
   Empty,
   Field,
+  Fieldset,
+  FormFooter,
   Muted,
   Notice,
   PageHeader,
@@ -32,7 +35,7 @@ import {
   UserLink,
   useRoot,
 } from '~/ui';
-import { languageName } from '~/ui/code';
+import { languageName, MarkdownInput } from '~/ui/code';
 import { type Column, DataTable, Pager } from '~/ui/data-table';
 import { Confirm, SelectBox } from '~/ui/overlays';
 import type { Route } from './+types/admin';
@@ -78,6 +81,21 @@ type Problem = { line: number; message: string };
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
   const intent = form.get('intent');
+
+  if (intent === 'introduction') {
+    const result = await submit(request, (o) =>
+      api.admin.updateSiteSettings(
+        {
+          introductions: {
+            en: String(form.get('introduction-en') ?? '').trim(),
+            'zh-TW': String(form.get('introduction-zh-TW') ?? '').trim(),
+          },
+        },
+        o,
+      ),
+    );
+    return { intent: 'introduction' as const, ...result, message: m.admin_introduction_saved() };
+  }
 
   if (intent === 'restriction') {
     const on = form.get('ipRestriction') === 'on';
@@ -212,6 +230,74 @@ function SiteSettings() {
           />
         )}
       </SettingsList>
+    </Card>
+  );
+}
+
+function IntroductionSettings({ actionData }: { actionData: ActionData }) {
+  const { data: settings } = useQuery(orpc.admin.siteSettings.queryOptions());
+  const navigation = useNavigation();
+  const [locale, setLocale] = useState<Locale>('en');
+  const form = useRef<HTMLFormElement>(null);
+  const drafts = useRef<Record<Locale, string> | null>(null);
+  if (settings && drafts.current === null) {
+    drafts.current = { en: settings.introductions.en ?? '', 'zh-TW': settings.introductions['zh-TW'] ?? '' };
+  }
+  const saved = drafts.current;
+  if (!saved) return null;
+
+  // Monaco updates its textarea without a React change event. Copy that text
+  // on locale switches and before the browser constructs the submitted data.
+  const sync = () => {
+    const element = form.current;
+    if (!element) return;
+    saved[locale] = String(new FormData(element).get(`editor-${locale}`) ?? '');
+    for (const each of LOCALES) {
+      const field = element.elements.namedItem(`introduction-${each}`);
+      if (field instanceof HTMLInputElement) field.value = saved[each];
+    }
+  };
+
+  return (
+    <Card title={m.admin_introduction()}>
+      <Form ref={form} method="post" onSubmit={sync}>
+        <Stack>
+          <input type="hidden" name="intent" value="introduction" />
+          {LOCALES.map((each) => (
+            <input key={each} type="hidden" name={`introduction-${each}`} defaultValue={saved[each]} readOnly />
+          ))}
+          {actionData?.intent === 'introduction' && <Notice result={actionData} />}
+          <Field label={m.admin_introduction_language()}>
+            <select
+              value={locale}
+              onChange={(event) => {
+                sync();
+                setLocale(event.currentTarget.value as Locale);
+              }}>
+              {LOCALES.map((each) => (
+                <option key={each} value={each}>
+                  {LOCALE_NAMES[each]}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Fieldset label={m.admin_introduction()} hint={m.admin_introduction_hint()}>
+            <MarkdownInput
+              key={locale}
+              name={`editor-${locale}`}
+              label={m.admin_introduction()}
+              rows={10}
+              defaultValue={saved[locale]}
+              maxLength={INTRODUCTION_MAX_LENGTH}
+            />
+          </Fieldset>
+          <FormFooter>
+            <Button variant="secondary" busy={navigation.formData?.get('intent') === 'introduction'}>
+              {m.admin_save_introduction()}
+            </Button>
+          </FormFooter>
+        </Stack>
+      </Form>
     </Card>
   );
 }
@@ -512,6 +598,7 @@ export default function Admin({ actionData }: Route.ComponentProps) {
         {actionData?.intent === 'restriction' && !actionData.ok && <Notice result={actionData} />}
         {actionData?.intent === 'limits' && <Notice result={actionData} />}
         <SiteSettings />
+        <IntroductionSettings actionData={actionData} />
         <Judges actionData={actionData} />
         <Users />
         <ImportUsers actionData={actionData} />

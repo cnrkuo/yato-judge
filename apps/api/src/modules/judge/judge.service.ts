@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { type Language, type Toolchain, Verdict } from '@yato/contract';
 import { sha256 } from '../../common/crypto.js';
 import { ForbiddenError, NotFoundError, UnauthorizedError } from '../../common/errors.js';
-import { config } from '../../config.js';
 import type { WriteCommand } from '../../messaging/commands.js';
 import { JudgeQueue } from '../../messaging/judge-queue.js';
 import { MessageBroker, Queue } from '../../messaging/message-broker.js';
@@ -65,11 +64,6 @@ export class JudgeService {
     const judge = token ? await this.judges.findByTokenHash(sha256(token)) : undefined;
     if (!judge?.enabled) throw new UnauthorizedError('Invalid judge token');
     return judge;
-  }
-
-  /** The latest manifest reported by the configured bundled judge, if it exists. */
-  async defaultToolchains(): Promise<Toolchain[]> {
-    return (await this.judges.findByName(config.bundledJudgeName))?.toolchains ?? [];
   }
 
   /**

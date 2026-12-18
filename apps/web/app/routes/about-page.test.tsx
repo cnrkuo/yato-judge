@@ -22,10 +22,10 @@ function tableNamed(name: string) {
 }
 
 describe('about page', () => {
-  it('AboutView_WithProse_RendersLocalizedText', async () => {
-    await renderView({ prose: '這是關於本站的簡介。' });
+  it('AboutView_WithProse_RendersSanitizedMarkdown', async () => {
+    await renderView({ prose: '<p>這是<strong>簡介</strong>。</p>' });
 
-    expect(screen.getByText('這是關於本站的簡介。').tagName).toBe('P');
+    expect(screen.getByText('簡介').tagName).toBe('STRONG');
   });
 
   it('AboutView_WithoutProse_ShowsPendingMessage', async () => {
@@ -76,6 +76,7 @@ describe('about page', () => {
           { name: 'GCC', version: '99.0.1', standard: 'C11, C++17, C++23' },
           { name: 'CPython', version: '3.99.1', standard: 'Python 3.99' },
         ],
+        prose: null,
       },
     } as ComponentProps<typeof About>;
     await renderPage(() => <About {...props} />);

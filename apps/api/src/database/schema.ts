@@ -1,4 +1,4 @@
-import type { Toolchain } from '@yato/contract';
+import type { Introductions, Toolchain } from '@yato/contract';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -301,6 +301,8 @@ export const siteSettings = pgTable(
     id: integer().primaryKey().default(1),
     /** Accounts with allowed networks may be used only from them. */
     ipRestriction: boolean().notNull().default(false),
+    /** Public introduction text in each offered locale. */
+    introductions: jsonb().$type<Introductions>().notNull().default({}),
   },
   (t) => [check('site_settings_single_row', sql`${t.id} = 1`)],
 );

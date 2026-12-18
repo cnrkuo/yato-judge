@@ -310,6 +310,8 @@ Students submit their code from the problem page. They pick a language from the 
 
 The **About** page in the header lists the compiler and interpreter versions reported by the bundled judge, alongside the site's introduction and maintainer details. Students and organizers can check there what a submission will run on. The page updates from the judge's latest report automatically. Other judge machines can be configured differently.
 
+Administrators edit the introduction in English and Traditional Chinese from **About introduction** on the admin page. The editor accepts Markdown, and each language appears independently on the About page.
+
 ```c
 /* What a student submits, in C: */
 #include <stdio.h>

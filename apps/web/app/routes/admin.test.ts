@@ -34,6 +34,22 @@ describe('admin action: IP restriction', () => {
   });
 });
 
+describe('admin action: introduction', () => {
+  it('saves both locales without changing the IP restriction', async () => {
+    api.admin.updateSiteSettings.mockResolvedValue({ ok: true });
+
+    const result = await post({
+      intent: 'introduction',
+      'introduction-en': '  **Hello**  ',
+      'introduction-zh-TW': '  **你好**  ',
+    });
+    expect(api.admin.updateSiteSettings.mock.calls[0]?.[0]).toEqual({
+      introductions: { en: '**Hello**', 'zh-TW': '**你好**' },
+    });
+    expect(result).toMatchObject({ intent: 'introduction', ok: true });
+  });
+});
+
 describe('admin action: import', () => {
   it('imports the users of a chosen file instead of the pasted text', async () => {
     api.admin.importUsers.mockResolvedValue({ created: 1, errors: [] });

@@ -11,9 +11,9 @@ const teacher = { level: UserLevel.ADMIN, allowedNetworks: ['192.168.222.2/32'] 
 function gate(on: boolean) {
   const reads = { count: 0 };
   const settings = fake<SiteSettingsRepository>({
-    ipRestriction: async () => {
+    get: async () => {
       reads.count++;
-      return on;
+      return { ipRestriction: on, introductions: {} };
     },
   });
   return { gate: new IpGate(settings), reads };

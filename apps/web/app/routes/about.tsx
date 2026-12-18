@@ -1,7 +1,10 @@
 import type { Toolchain } from '@yato/contract';
+import { Markdown } from '~/components/markdown';
 import { type Maintainer, maintainers } from '~/lib/about-content';
 import { api, load } from '~/lib/api.server';
+import { renderMarkdown, sampleLabels } from '~/lib/markdown.server';
 import { m } from '~/paraglide/messages';
+import { getLocale } from '~/paraglide/runtime';
 import { Card, Empty, Muted, PageHeader, Split, Stack } from '~/ui';
 import { type Column, DataTable } from '~/ui/data-table';
 import type { Route } from './+types/about';
@@ -9,7 +12,15 @@ import type { Route } from './+types/about';
 export const meta: Route.MetaFunction = () => [{ title: m.about_title() }];
 
 export async function loader({ request }: Route.LoaderArgs) {
-  return { toolchains: await load(request, (options) => api.about.toolchains(undefined, options)) };
+  const [toolchains, introductions] = await Promise.all([
+    load(request, (options) => api.about.toolchains(undefined, options)),
+    load(request, (options) => api.about.introduction(undefined, options)),
+  ]);
+  const source = introductions[getLocale()] ?? '';
+  return {
+    toolchains,
+    prose: source ? await renderMarkdown(source, { sampleLabels: sampleLabels() }) : null,
+  };
 }
 
 const maintainerColumns: Column<Maintainer>[] = [
@@ -29,7 +40,7 @@ const toolchainColumns: Column<Toolchain>[] = [
 ];
 
 interface AboutViewProps {
-  prose: string;
+  prose: string | null;
   maintainers: Maintainer[];
   toolchains: Toolchain[];
 }
@@ -39,7 +50,9 @@ export function AboutView({ prose, maintainers, toolchains }: AboutViewProps) {
     <>
       <PageHeader title={m.about_title()} />
       <Split aside="wide">
-        <Card title={m.about_introduction()}>{prose ? <p>{prose}</p> : <Empty>{m.about_prose_empty()}</Empty>}</Card>
+        <Card title={m.about_introduction()}>
+          {prose ? <Markdown html={prose} /> : <Empty>{m.about_prose_empty()}</Empty>}
+        </Card>
         <Stack gap="lg">
           <Card flush title={m.about_maintainers()}>
             <DataTable
@@ -68,5 +81,5 @@ export function AboutView({ prose, maintainers, toolchains }: AboutViewProps) {
 }
 
 export default function About({ loaderData }: Route.ComponentProps) {
-  return <AboutView prose={m.about_prose()} maintainers={maintainers} toolchains={loaderData.toolchains} />;
+  return <AboutView prose={loaderData.prose} maintainers={maintainers} toolchains={loaderData.toolchains} />;
 }

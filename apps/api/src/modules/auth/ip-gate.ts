@@ -38,7 +38,7 @@ export class IpGate {
 
   private async switchedOn(now: number): Promise<boolean> {
     if (!this.switched || now - this.switched.at >= SWITCH_CACHE_MS) {
-      this.switched = { at: now, on: await this.settings.ipRestriction() };
+      this.switched = { at: now, on: (await this.settings.get()).ipRestriction };
     }
     return this.switched.on;
   }

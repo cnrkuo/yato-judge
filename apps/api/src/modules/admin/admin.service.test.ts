@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { UserLevel } from '@yato/contract';
+import { type SiteSettings, UserLevel } from '@yato/contract';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sha256 } from '../../common/crypto.js';
 import { ConflictError, ForbiddenError, NotFoundError, TooManyRequestsError } from '../../common/errors.js';
@@ -35,7 +35,11 @@ function service(stored = target, repo: Partial<Record<keyof UserRepository, unk
     level: number;
     allowedNetworks?: string[];
   }[][] = [];
-  const site = { ipRestriction: false, forgotten: 0 };
+  const site: { ipRestriction: boolean; introductions: { en?: string; 'zh-TW'?: string }; forgotten: number } = {
+    ipRestriction: false,
+    introductions: {},
+    forgotten: 0,
+  };
   const limits = new AuthLimits(new MemoryRateLimitStore());
   const admin = new AdminService(
     fake<UserRepository>({
@@ -59,10 +63,8 @@ function service(stored = target, repo: Partial<Record<keyof UserRepository, unk
       },
     }),
     fake<SiteSettingsRepository>({
-      ipRestriction: async () => site.ipRestriction,
-      setIpRestriction: async (on: boolean) => {
-        site.ipRestriction = on;
-      },
+      get: async () => ({ ipRestriction: site.ipRestriction, introductions: site.introductions }),
+      update: async (patch: Partial<SiteSettings>) => Object.assign(site, patch),
     }),
     fake<IpGate>({ forget: () => void site.forgotten++ }),
     limits,
@@ -227,12 +229,20 @@ describe('AdminService.importUsers at the same moment as another', () => {
 });
 
 describe('AdminService site settings', () => {
-  it('reads and turns the IP restriction on and off, and the gate reads it afresh', async () => {
+  it('reads full settings and turns the IP restriction on, refreshing the gate', async () => {
     const { admin: service_, site } = service();
-    await expect(service_.siteSettings(admin)).resolves.toEqual({ ipRestriction: false });
+    await expect(service_.siteSettings(admin)).resolves.toEqual({ ipRestriction: false, introductions: {} });
     await service_.updateSiteSettings(admin, { ipRestriction: true });
-    expect(site).toEqual({ ipRestriction: true, forgotten: 1 });
-    await expect(service_.siteSettings(admin)).resolves.toEqual({ ipRestriction: true });
+    expect(site).toEqual({ ipRestriction: true, introductions: {}, forgotten: 1 });
+    await expect(service_.siteSettings(admin)).resolves.toEqual({ ipRestriction: true, introductions: {} });
+  });
+
+  it('updates introductions without changing the IP restriction or refreshing its gate', async () => {
+    const { admin: service_, site } = service();
+    const introductions = { en: 'Welcome', 'zh-TW': '歡迎' };
+    await service_.updateSiteSettings(admin, { introductions });
+    expect(site).toEqual({ ipRestriction: false, introductions, forgotten: 0 });
+    await expect(service_.siteSettings(admin)).resolves.toEqual({ ipRestriction: false, introductions });
   });
 
   it('is for administrators only', async () => {

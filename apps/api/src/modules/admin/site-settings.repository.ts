@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { SiteSettings } from '@yato/contract';
 import { type Database, DB } from '../../database/database.module.js';
 import { siteSettings } from '../../database/schema.js';
 
@@ -7,15 +8,19 @@ import { siteSettings } from '../../database/schema.js';
 export class SiteSettingsRepository {
   constructor(@Inject(DB) private readonly db: Database) {}
 
-  async ipRestriction(): Promise<boolean> {
-    const [row] = await this.db.select({ on: siteSettings.ipRestriction }).from(siteSettings).limit(1);
-    return row?.on ?? false;
+  async get(): Promise<SiteSettings> {
+    const [row] = await this.db
+      .select({ ipRestriction: siteSettings.ipRestriction, introductions: siteSettings.introductions })
+      .from(siteSettings)
+      .limit(1);
+    return row ?? { ipRestriction: false, introductions: {} };
   }
 
-  async setIpRestriction(on: boolean): Promise<void> {
+  async update(patch: Partial<SiteSettings>): Promise<void> {
+    if (Object.keys(patch).length === 0) return;
     await this.db
       .insert(siteSettings)
-      .values({ id: 1, ipRestriction: on })
-      .onConflictDoUpdate({ target: siteSettings.id, set: { ipRestriction: on } });
+      .values({ id: 1, ...patch })
+      .onConflictDoUpdate({ target: siteSettings.id, set: patch });
   }
 }

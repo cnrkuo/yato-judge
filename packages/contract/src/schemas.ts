@@ -252,11 +252,20 @@ export const ImportUsersResultSchema = type({
   errors: type({ index: 'number.integer', message: 'string' }).array(),
 });
 
+/** Public site introductions, keyed by the locales the site offers. */
+export const IntroductionsSchema = type({
+  'en?': `string <= ${INTRODUCTION_MAX_LENGTH}`,
+  'zh-TW?': `string <= ${INTRODUCTION_MAX_LENGTH}`,
+});
+export type Introductions = typeof IntroductionsSchema.infer;
+
 /** Site-wide settings administrators change on the admin page. */
 export const SiteSettingsSchema = type({
   /** Accounts with allowed IP addresses may be used only from them. */
   ipRestriction: 'boolean',
+  introductions: IntroductionsSchema,
 });
+export type SiteSettings = typeof SiteSettingsSchema.infer;
 
 export const ChangePasswordInputSchema = type({
   oldPassword: 'string <= 128',

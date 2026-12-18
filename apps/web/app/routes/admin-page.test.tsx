@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { UserLevel } from '@yato/contract';
 import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { renderPage } from '~/testing/render';
+import { formRecorder, renderPage } from '~/testing/render';
 import { css } from '~/ui';
 import Admin from './admin';
 
@@ -81,7 +81,7 @@ const rowOf = (name: string) => {
 
 beforeEach(() => {
   for (const procedure of Object.values(api.admin)) procedure.mockReset();
-  api.admin.siteSettings.mockResolvedValue({ ipRestriction: false });
+  api.admin.siteSettings.mockResolvedValue({ ipRestriction: false, introductions: {} });
   api.admin.listJudges.mockResolvedValue([]);
   api.admin.listUsers.mockResolvedValue({ items: [], page: 1, pageSize: 50, total: 0 });
 });
@@ -137,13 +137,13 @@ describe('admin page layout', () => {
 
 describe('admin page, IP restriction', () => {
   it('shows whether the restriction is on', async () => {
-    api.admin.siteSettings.mockResolvedValue({ ipRestriction: true });
+    api.admin.siteSettings.mockResolvedValue({ ipRestriction: true, introductions: {} });
     await open();
     await waitFor(() => expect((screen.getByRole('switch') as HTMLInputElement).checked).toBe(true));
   });
 
   it('names the switch "IP restriction" and keeps its visible On or Off out of the accessible name', async () => {
-    api.admin.siteSettings.mockResolvedValue({ ipRestriction: true });
+    api.admin.siteSettings.mockResolvedValue({ ipRestriction: true, introductions: {} });
     await open();
     await waitFor(() => expect((screen.getByRole('switch') as HTMLInputElement).checked).toBe(true));
     const state = screen.getByText('On');
@@ -162,6 +162,42 @@ describe('admin page, IP restriction', () => {
     await open({ action: action as never });
     await userEvent.click(screen.getByRole('switch'));
     await waitFor(() => expect(submitted).toEqual({ intent: 'restriction', ipRestriction: 'on' }));
+  });
+});
+
+describe('admin page, introduction', () => {
+  it('AdminIntroduction_WhenLocaleChanges_PreservesDraftsInBothLanguages', async () => {
+    api.admin.siteSettings.mockResolvedValue({
+      ipRestriction: false,
+      introductions: { en: 'Hello', 'zh-TW': '你好' },
+    });
+    await open();
+    const editor = await screen.findByRole('textbox', { name: 'About introduction' });
+    await userEvent.clear(editor);
+    await userEvent.type(editor, 'Draft');
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Introduction language' }), 'zh-TW');
+    expect((screen.getByRole('textbox', { name: 'About introduction' }) as HTMLTextAreaElement).value).toBe('你好');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Introduction language' }), 'en');
+    expect((screen.getByRole('textbox', { name: 'About introduction' }) as HTMLTextAreaElement).value).toBe('Draft');
+  });
+
+  it('AdminIntroduction_OnSave_SubmitsBothLocales', async () => {
+    api.admin.siteSettings.mockResolvedValue({
+      ipRestriction: false,
+      introductions: { en: 'Hello', 'zh-TW': '你好' },
+    });
+    const { posted, action } = formRecorder();
+    await open({ action: action as never });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Save introduction' }));
+    await waitFor(() =>
+      expect(posted[0]).toMatchObject({
+        intent: 'introduction',
+        'introduction-en': 'Hello',
+        'introduction-zh-TW': '你好',
+      }),
+    );
   });
 });
 
@@ -261,7 +297,9 @@ describe('admin page, users', () => {
     users(account(2, UserLevel.USER));
     await open();
     await userEvent.click(await screen.findByRole('combobox', { name: 'Level of user2' }));
-    const offered = (await screen.findAllByRole('option')).map((option) => option.textContent?.replace('✓', ''));
+    const offered = within(await screen.findByRole('listbox'))
+      .getAllByRole('option')
+      .map((option) => option.textContent?.replace('✓', ''));
     expect(offered).toEqual(['Banned', 'Unverified', 'User']);
   });
 

@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Language, parseNetwork, UserLevel } from '@yato/contract';
+import { Language, parseNetwork, type SiteSettings, UserLevel } from '@yato/contract';
 import { type Actor, requireAdmin } from '../../common/actor.js';
 import { hashPassword, randomToken, sha256 } from '../../common/crypto.js';
 import { isUniqueViolation } from '../../common/database-errors.js';
@@ -259,15 +259,15 @@ export class AdminService {
     return errors;
   }
 
-  async siteSettings(actor: Actor) {
+  async siteSettings(actor: Actor): Promise<SiteSettings> {
     requireAdmin(actor);
-    return { ipRestriction: await this.settings.ipRestriction() };
+    return this.settings.get();
   }
 
-  /** Applies from the next request. */
-  async updateSiteSettings(actor: Actor, input: { ipRestriction: boolean }): Promise<void> {
+  /** Applies IP restriction changes from the next request. */
+  async updateSiteSettings(actor: Actor, input: Partial<SiteSettings>): Promise<void> {
     requireAdmin(actor);
-    await this.settings.setIpRestriction(input.ipRestriction);
-    this.gate.forget();
+    await this.settings.update(input);
+    if (input.ipRestriction !== undefined) this.gate.forget();
   }
 }
