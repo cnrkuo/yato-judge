@@ -93,6 +93,9 @@ A submission's overall verdict is the maximum of its per-testcase verdicts, so t
 | `INTRODUCTION_MAX_LENGTH` | 2000 | Longest profile self-introduction |
 | `TAG_MAX_LENGTH` | 40 | Longest single tag |
 | `TAGS_PER_PROBLEM` | 20 | Most tags on a problem |
+| `MAX_SUBTASKS` | 100 | Most subtasks on a problem |
+| `MAX_PATTERNS_PER_SUBTASK` | 200 | Most patterns in one subtask |
+| `MAX_PATTERN_LENGTH` | 100 | Longest testcase-name pattern |
 
 ## `networks`
 
@@ -154,7 +157,7 @@ ArkType schemas; every one validates at runtime on both sides. A `valuesOf(Enum)
 
 | Schema | Shape |
 |---|---|
-| `SubtaskSchema` | `{ name 1..60 (trimmed), points ≥ 0, testcases: string[] }`; names unique across a problem's `SubtasksSchema` |
+| `SubtaskSchema` | `{ name 1..60 (trimmed), points ≥ 0, testcases: string[] ≤ 200 patterns of ≤ 100 chars }`; names unique across a problem's `SubtasksSchema`, which holds at most 100 subtasks |
 | `SubtaskRow` | One subtask measured against results: `{ index, name, points, ordinals, done, earned, verdict }` |
 | `subtaskBreakdown(subtasks, results)` / `subtasksOf(subtasks, ordinal)` / `formatOrdinals(ordinals)` | Subtask rows, the names a testcase belongs to, and ordinals as `1–3, 7` |
 | `TagSchema` | Normalized (trimmed, whitespace collapsed, lowercased), 1–40 chars, no commas or control characters |

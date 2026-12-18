@@ -78,6 +78,38 @@ describe('matchesTestcase', () => {
     expect(matchesTestcase('a.b', 'a.b')).toBe(true);
     expect(matchesTestcase('1', '10')).toBe(false);
   });
+
+  it('accepts leading, trailing and repeated stars', () => {
+    expect(matchesTestcase('*03', 'small-03')).toBe(true);
+    expect(matchesTestcase('small-*', 'small-')).toBe(true);
+    expect(matchesTestcase('*small*03*', 'small-03')).toBe(true);
+    expect(matchesTestcase('a**b', 'ab')).toBe(true);
+    expect(matchesTestcase('a**b', 'axxb')).toBe(true);
+    expect(matchesTestcase('*', 'anything')).toBe(true);
+    expect(matchesTestcase('*', '')).toBe(true);
+  });
+
+  it('matches the empty pattern only against the empty name', () => {
+    expect(matchesTestcase('', '')).toBe(true);
+    expect(matchesTestcase('', 'a')).toBe(false);
+    expect(matchesTestcase('*', '')).toBe(true);
+  });
+
+  it('treats regex metacharacters in names literally', () => {
+    expect(matchesTestcase('a+b', 'a+b')).toBe(true);
+    expect(matchesTestcase('a+b', 'aab')).toBe(false);
+    expect(matchesTestcase('(1)', '(1)')).toBe(true);
+    expect(matchesTestcase('(1)', '1')).toBe(false);
+    expect(matchesTestcase('a[0]', 'a[0]')).toBe(true);
+  });
+
+  it('rejects a pathological pattern against a long name without backtracking', () => {
+    const pattern = `${'a*'.repeat(30)}b`;
+    const name = 'a'.repeat(5000);
+    const started = Date.now();
+    expect(matchesTestcase(pattern, name)).toBe(false);
+    expect(Date.now() - started).toBeLessThan(250);
+  });
 });
 
 describe('resolveSubtasks', () => {

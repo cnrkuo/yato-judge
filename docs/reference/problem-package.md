@@ -61,7 +61,7 @@ Every key except `format` and `title` may be omitted; the value shown is the def
 | `scoring` | `per-testcase` or `subtasks`. |
 | `subtasks` | Required and non-empty when `scoring` is `subtasks`; may be omitted otherwise. |
 
-A subtask has a unique `name` (1–60 characters, trimmed), `points` (a number ≥ 0), and `testcases`: a list of patterns. A pattern is a testcase name in which `*` matches any run of characters; everything else, including `.`, matches literally. A testcase may belong to several subtasks; one in no subtask earns nothing. A subtask whose patterns match no testcase is kept, at import as in the editor (which marks it), because testdata may not be uploaded yet; it earns nothing until a testcase matches.
+A subtask has a unique `name` (1–60 characters, trimmed), `points` (a number ≥ 0), and `testcases`: a list of at most 200 patterns, each at most 100 characters; a problem holds at most 100 subtasks. A pattern is a testcase name in which `*` matches any run of characters; everything else, including `.`, matches literally. A testcase may belong to several subtasks; one in no subtask earns nothing. A subtask whose patterns match no testcase is kept, at import as in the editor (which marks it), because testdata may not be uploaded yet; it earns nothing until a testcase matches.
 
 The scoring rule is unchanged: a subtask earns `points × min(testcase score)` over the testcases it selects.
 

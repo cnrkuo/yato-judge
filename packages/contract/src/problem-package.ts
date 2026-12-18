@@ -39,15 +39,35 @@ export const ProblemManifestSchema = type({
 
 export type ProblemManifest = typeof ProblemManifestSchema.infer;
 
-/** Escapes everything a regular expression treats specially. */
-const escapePattern = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
 /**
  * Whether a testcase name matches a pattern: `*` matches any run of
  * characters and everything else matches literally, `.` included.
+ *
+ * This walks the strings with two pointers instead of building a regular
+ * expression: a pattern with many stars makes a backtracking regular
+ * expression take polynomial time, which would stall the API and editor.
  */
 export function matchesTestcase(pattern: string, name: string): boolean {
-  return new RegExp(`^(?:${pattern.split('*').map(escapePattern).join('.*')})$`).test(name);
+  let p = 0;
+  let n = 0;
+  let star = -1;
+  let mark = 0;
+  while (n < name.length) {
+    if (pattern[p] === '*') {
+      star = p++;
+      mark = n;
+    } else if (p < pattern.length && pattern[p] === name[n]) {
+      p++;
+      n++;
+    } else if (star >= 0) {
+      p = star + 1;
+      n = ++mark;
+    } else {
+      return false;
+    }
+  }
+  while (pattern[p] === '*') p++;
+  return p === pattern.length;
 }
 
 /**
