@@ -21,7 +21,7 @@ Read by `apps/api/src/config.ts`. Secrets must be at least 32 characters when se
 | `BUNDLED_JUDGE_TOKEN` | unset | At 32+ characters, registers or re-keys the bundled judge at boot |
 | `BUNDLED_JUDGE_NAME` | `bundled` | Name of the bundled judge |
 | `PROXY_SECRET` | unset | Shared with the web server; unset means forwarded addresses are believed from loopback only |
-| `MAX_UPLOAD_MB` | `256` | Upload limit for testdata and attachments |
+| `MAX_UPLOAD_MB` | `256` | Upload limit for testdata, attachments and problem packages |
 
 ## Web server environment
 

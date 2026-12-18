@@ -2,10 +2,10 @@ import { AccessLevel, type ProblemManifest, ProblemManifestSchema, ScoreMode } f
 import { strToU8 } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { sha256 } from '../../common/crypto.js';
-import { ForbiddenError } from '../../common/errors.js';
+import { ForbiddenError, UnauthorizedError } from '../../common/errors.js';
 import type { StorageService } from '../../storage/storage.service.js';
 import { StorageService as Storage } from '../../storage/storage.service.js';
-import { admin, fake, user } from '../../testing/fixtures.js';
+import { admin, fake, guest, user } from '../../testing/fixtures.js';
 import { PackageService } from './package.service.js';
 import type { ProblemRepository } from './problem.repository.js';
 import type { ProblemService } from './problem.service.js';
@@ -20,7 +20,7 @@ const fileOf = (pkg: ProblemPackage) =>
   new File([new Uint8Array(writeProblemPackage(pkg))], 'problem.zip', { type: 'application/zip' });
 
 /** An in-memory problem, testcase and attachment store behind the services the package service uses. */
-function harness() {
+function harness(editable?: (actor: unknown, id: number) => Promise<unknown>) {
   let nextId = 1;
   let failingKey: string | undefined;
   const problems = new Map<number, Record<string, unknown>>();
@@ -83,11 +83,13 @@ function harness() {
 
   const service = new PackageService(
     fake<ProblemService>({
-      editable: async (_actor: unknown, id: number) => {
-        const problem = problems.get(id);
-        if (!problem) throw new Error(`no problem ${id}`);
-        return { problem, owner };
-      },
+      editable:
+        editable ??
+        (async (_actor: unknown, id: number) => {
+          const problem = problems.get(id);
+          if (!problem) throw new Error(`no problem ${id}`);
+          return { problem, owner };
+        }),
       create: async (_actor: unknown, title: string) => {
         const id = nextId++;
         addProblem(id, { title });
@@ -280,6 +282,28 @@ describe('PackageService.importPackage', () => {
       ),
     ).rejects.toThrow(ForbiddenError);
     expect(h.problems.size).toBe(0);
+  });
+
+  it('refuses an anonymous visitor before reading the package', async () => {
+    const h = harness();
+    const notZip = new File([strToU8('not a zip')], 'not-a-zip.zip');
+    await expect(h.service.importPackage(guest, notZip)).rejects.toThrow(UnauthorizedError);
+    expect(h.problems.size).toBe(0);
+  });
+
+  it('refuses an ordinary user before reading the package', async () => {
+    const h = harness();
+    const notZip = new File([strToU8('not a zip')], 'not-a-zip.zip');
+    await expect(h.service.importPackage(user, notZip)).rejects.toThrow(ForbiddenError);
+    expect(h.problems.size).toBe(0);
+  });
+
+  it('refuses an administrator who may not edit the problem before reading the package', async () => {
+    const h = harness(async () => {
+      throw new ForbiddenError('You may not edit this problem');
+    });
+    const notZip = new File([strToU8('not a zip')], 'not-a-zip.zip');
+    await expect(h.service.importPackage(admin, notZip, 2)).rejects.toThrow('You may not edit this problem');
   });
 
   it('validates the package before writing anything', async () => {

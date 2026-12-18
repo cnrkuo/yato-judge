@@ -14,14 +14,14 @@ A problem moves in and out of YATO as one zip file: its settings, statement, che
 | `statement.md` | no | Markdown statement; empty when absent. |
 | `checker.cpp` | no | C++ checker with `testlib.h`; absent means compare with the expected output. |
 | `interactor.cpp` | no | C++ **interactor** with `testlib.h`; its presence makes the problem interactive, and it takes the checker field. |
-| `attachments/<name>` | no | Files the statement links to. `<name>` matches `^[a-zA-Z0-9._-]{1,64}$`. |
+| `attachments/<name>` | no | Files the statement links to. `<name>` matches `^[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,63}$` and may not start with a dot. |
 | `tests/<name>.in` | yes | A testcase's input, paired with `tests/<name>.ans` (or `.out`). |
 
 Testcases are paired by basename, directories inside `tests/` are flattened, and unpaired files are ignored, exactly like a testdata upload. They run in natural order of their names (`2` before `10`), and that order gives their ordinals. Names are cut to 64 characters.
 
 A package may hold `checker.cpp` or `interactor.cpp`, not both; a package with both is refused. An interactive problem's `.ans` files may be empty, since only the interactor decides.
 
-The zip may be at most `MAX_UPLOAD_MB` (256 MB by default) and at most four times that once extracted; a package over either limit is refused.
+The zip may be at most `MAX_UPLOAD_MB` (256 MB by default) and at most four times that once extracted, counted by the bytes it actually unpacks; a package over either limit is refused.
 
 ## `problem.yaml`
 
@@ -76,8 +76,11 @@ An import validates the whole package before writing anything, so a failed impor
 | `problem.yaml: <schema error>` | A key is missing or out of range, or subtask names repeat. |
 | `The package has no testcases (tests/<name>.in with tests/<name>.ans)` | No complete `.in`/answer pair. |
 | `statement_pdf names attachments/<x>, which the package doesn't have` | The manifest points at a missing PDF. |
-| `attachments/<x>: file names may only contain letters, digits, ".", "_" and "-" (max 64 characters)` | An invalid attachment name. |
+| `attachments/<x>: file names may only contain letters, digits, ".", "_" and "-" (max 64 characters) and may not start with a dot` | An invalid attachment name. |
+| `attachments/<x>: the attachment is larger than 32 MB` | An attachment exceeds the attachment size limit. |
+| `statement.md: the statement is longer than 200000 characters` | `statement.md` exceeds the statement limit. |
 | `The package is too large when extracted` | The zip exceeds the extraction budget. |
+| `The archive has too many files` | The zip holds more than 10 000 entries. |
 | `checker.cpp: the checker is longer than 100000 characters` | `checker.cpp` exceeds the checker limit. |
 | `A package has either checker.cpp or interactor.cpp, not both` | The package holds both kinds of source. |
 | `interactor.cpp: the interactor is empty` | `interactor.cpp` holds nothing but whitespace. |

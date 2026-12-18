@@ -1,6 +1,5 @@
 import { basename } from 'node:path';
-import { unzipSync } from 'fflate';
-import { BadRequestError } from '../../common/errors.js';
+import { unzipEntries } from './zip.js';
 
 export interface TestcaseFiles {
   name: string;
@@ -20,22 +19,7 @@ export const naturalOrder = new Intl.Collator('en', { numeric: true, sensitivity
  * their names (`2` before `10`), which becomes their judging order.
  */
 export function readTestdataArchive(archive: Uint8Array, maxTotalBytes: number): TestcaseFiles[] {
-  let entries: Record<string, Uint8Array>;
-  try {
-    let budget = maxTotalBytes;
-    entries = unzipSync(archive, {
-      filter: (file) => {
-        if (file.name.endsWith('/')) return false;
-        budget -= file.originalSize;
-        if (budget < 0) throw new BadRequestError('Testdata archive is too large when extracted');
-        return true;
-      },
-    });
-  } catch (error) {
-    if (error instanceof BadRequestError) throw error;
-    throw new BadRequestError('The uploaded file is not a valid zip archive');
-  }
-
+  const entries = unzipEntries(archive, maxTotalBytes, 'Testdata archive is too large when extracted');
   return pairTestcases(entries);
 }
 

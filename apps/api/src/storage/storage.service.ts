@@ -51,5 +51,10 @@ export class StorageService {
 
   static testdataDir = (problemId: number) => join('problems', String(problemId), 'testdata');
   static testdataKey = (problemId: number, sha256: string) => join(StorageService.testdataDir(problemId), sha256);
-  static attachmentKey = (problemId: number, name: string) => join('problems', String(problemId), 'attachments', name);
+  static attachmentKey = (problemId: number, name: string) => {
+    if (name === '' || name === '.' || name === '..' || name.includes('/') || name.includes('\\')) {
+      throw new Error(`Invalid attachment name: ${name}`);
+    }
+    return join('problems', String(problemId), 'attachments', name);
+  };
 }

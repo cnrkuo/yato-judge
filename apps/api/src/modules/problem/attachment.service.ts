@@ -1,12 +1,10 @@
 import { Injectable } from '@nestjs/common';
+import { ATTACHMENT_MAX_BYTES, AttachmentNameSchema, accepts } from '@yato/contract';
 import type { Actor } from '../../common/actor.js';
 import { BadRequestError, NotFoundError } from '../../common/errors.js';
 import { StorageService } from '../../storage/storage.service.js';
 import { ProblemRepository } from './problem.repository.js';
 import { ProblemService } from './problem.service.js';
-
-const MAX_ATTACHMENT_BYTES = 32 * 1024 * 1024;
-const ATTACHMENT_NAME = /^[a-zA-Z0-9._-]{1,64}$/;
 
 /** Files a statement links to (figures, samples). They follow the statement's visibility. */
 @Injectable()
@@ -25,11 +23,13 @@ export class AttachmentService {
 
   async upload(actor: Actor, problemId: number, file: File) {
     await this.problemService.editable(actor, problemId);
-    if (!ATTACHMENT_NAME.test(file.name) || file.name.startsWith('.')) {
-      throw new BadRequestError('File names may only contain letters, digits, ".", "_" and "-" (max 64 characters)');
+    if (!accepts(AttachmentNameSchema, file.name)) {
+      throw new BadRequestError(
+        'File names may only contain letters, digits, ".", "_" and "-" (max 64 characters) and may not start with a dot',
+      );
     }
-    if (file.size > MAX_ATTACHMENT_BYTES)
-      throw new BadRequestError(`The attachment is too large; the limit is ${MAX_ATTACHMENT_BYTES / 1024 / 1024} MB`);
+    if (file.size > ATTACHMENT_MAX_BYTES)
+      throw new BadRequestError(`The attachment is too large; the limit is ${ATTACHMENT_MAX_BYTES / 1024 / 1024} MB`);
     await this.storage.put(
       StorageService.attachmentKey(problemId, file.name),
       new Uint8Array(await file.arrayBuffer()),

@@ -16,10 +16,11 @@ import type { Route } from './+types/rpc';
 
 /**
  * Sessions are managed by form actions; judges do not go through the site;
- * files are uploaded through the problem editor's form actions, the only
- * requests that may carry bodies over a few MiB (`lib/body-limit.server`).
+ * files are uploaded through the problem editor's and package importer's form
+ * actions, the only requests that may carry bodies over a few MiB
+ * (`lib/body-limit.server`).
  */
-const BLOCKED = /^(auth\/|judge\/|problem\/upload)/;
+const BLOCKED = /^(auth\/|judge\/|problem\/(upload|importPackage))/;
 const PROCEDURE = /^[A-Za-z]+\/[A-Za-z]+$/;
 
 const refuse = (status: number, code: string, message: string) => Response.json({ code, status, message }, { status });

@@ -56,8 +56,8 @@ Trust boundaries, with the code that enforces them:
 
 1. Browser to web server: the session cookie is http-only and SameSite=Lax,
    and the `/rpc` gateway (`apps/web/app/routes/rpc.ts`) refuses the
-   `auth/*`, `judge/*` and `problem/upload*` procedures and cross-origin
-   calls.
+   `auth/*`, `judge/*`, `problem/upload*` and `problem/importPackage`
+   procedures and cross-origin calls.
 2. Web server to API: forwarded visitor addresses are believed only with the
    shared `PROXY_SECRET`, compared in constant time
    (`apps/api/src/common/client-address.ts`).
@@ -99,8 +99,9 @@ Trust boundaries, with the code that enforces them:
   web server or loopback; IPv6 clients are keyed by their /64 network, so a
   host cannot take a fresh address for every try.
 - **Parsing is bounded at every layer.** Request bodies are capped in the web
-  server and the API; testdata zips may unpack to at most four times the
-  upload limit; attachments hold to 32 MiB and a name regex; code holds to
+  server and the API; testdata and package zips are charged by the bytes they
+  actually unpack against a budget of four times the upload limit; attachments
+  hold to 32 MiB however they arrive and a name regex; code holds to
   100 000 characters; TeX rendering has expansion and size limits; a
   testcase preview reads only the first 64 KiB.
 - **Rendered output is escaped.** Markdown is sanitized through a whitelist

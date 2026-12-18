@@ -11,6 +11,7 @@ import {
   LOCALE_PREFERENCES,
   RegisterType,
   ScoreMode,
+  STATEMENT_MAX_LENGTH,
   SUBMIT_COOLDOWN_MAX_SEC,
   TeamState,
   THEME_PREFERENCES,
@@ -86,8 +87,8 @@ export const TimestampSchema = type('string').narrow(
     ctx.mustBe('a valid date and time with a UTC offset, like 2026-03-01T08:00:00Z'),
 );
 export const FileSchema = type('File');
-/** An attachment's name: plain letters, digits, dots, underscores and hyphens. */
-export const AttachmentNameSchema = type(/^[a-zA-Z0-9._-]{1,64}$/);
+/** An attachment's name: plain letters, digits, dots, underscores and hyphens, not starting with a dot. */
+export const AttachmentNameSchema = type(/^[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,63}$/);
 
 export const PageInputSchema = type({
   page: 'number.integer >= 1 = 1',
@@ -354,7 +355,7 @@ export const ProblemTitleSchema = trimmed(1, 200);
 export const ProblemUpdateInputSchema = type({
   id: IdSchema,
   'title?': ProblemTitleSchema,
-  'content?': 'string <= 200000',
+  'content?': `string <= ${STATEMENT_MAX_LENGTH}`,
   /** One of the problem's attachments, or null to show the Markdown statement again. */
   'statementPdf?': AttachmentNameSchema.or('null'),
   'contentAccess?': AccessLevelSchema,

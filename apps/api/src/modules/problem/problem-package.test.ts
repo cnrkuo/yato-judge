@@ -1,4 +1,9 @@
-import { type ProblemManifest, ProblemManifestSchema } from '@yato/contract';
+import {
+  ATTACHMENT_MAX_BYTES,
+  type ProblemManifest,
+  ProblemManifestSchema,
+  STATEMENT_MAX_LENGTH,
+} from '@yato/contract';
 import { strToU8, unzipSync, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { parse, stringify } from 'yaml';
@@ -14,6 +19,21 @@ const archive = (files: Record<string, string | Uint8Array>) =>
       Object.entries(files).map(([path, data]) => [path, typeof data === 'string' ? strToU8(data) : data]),
     ),
   );
+
+/** A zip whose one entry declares 1 byte but inflates to `size` bytes. */
+function lyingArchive(name: string, size: number): Uint8Array {
+  const bytes = zipSync({ [name]: new Uint8Array(size) }, { level: 9 });
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  view.setUint32(22, 1, true);
+  let eocd = bytes.length - 22;
+  while (view.getUint32(eocd, true) !== 0x06054b50) eocd--;
+  const directory = view.getUint32(eocd + 16, true);
+  view.setUint32(directory + 24, 1, true);
+  return bytes;
+}
+
+const manyEntries = () =>
+  zipSync(Object.fromEntries(Array.from({ length: 10_001 }, (_, i) => [`f${i}.txt`, new Uint8Array()])));
 
 const packageWith = (overrides: Partial<ProblemPackage> = {}): ProblemPackage => ({
   manifest: manifest(),
@@ -200,8 +220,18 @@ describe('problem packages', () => {
       'tests/1.ans': '2',
     });
     expect(() => readProblemPackage(bad, 1e8)).toThrow(
-      'attachments/bad name.png: file names may only contain letters, digits, ".", "_" and "-" (max 64 characters)',
+      'attachments/bad name.png: file names may only contain letters, digits, ".", "_" and "-" (max 64 characters) and may not start with a dot',
     );
+  });
+
+  it.each(['.', '..', '.hidden'])('refuses an attachment named %s', (name) => {
+    const bad = archive({
+      'problem.yaml': stringify(manifest()),
+      [`attachments/${name}`]: 'png',
+      'tests/1.in': '1',
+      'tests/1.ans': '2',
+    });
+    expect(() => readProblemPackage(bad, 1e8)).toThrow(`attachments/${name}:`);
   });
 
   it('refuses a package that unpacks beyond its budget', () => {
@@ -211,5 +241,39 @@ describe('problem packages', () => {
       'tests/1.ans': new Uint8Array(1),
     });
     expect(() => readProblemPackage(bomb, 1024)).toThrow('The package is too large when extracted');
+  });
+
+  it('refuses a package whose entry inflates past the budget despite declaring a tiny size', () => {
+    expect(() => readProblemPackage(lyingArchive('a.bin', 1 << 20), 1024)).toThrow(
+      'The package is too large when extracted',
+    );
+  });
+
+  it('refuses a package with more than 10000 entries', () => {
+    expect(() => readProblemPackage(manyEntries(), 1e8)).toThrow('The archive has too many files');
+  });
+
+  it('refuses a statement longer than the statement limit', () => {
+    const long = archive({
+      'problem.yaml': stringify(manifest()),
+      'statement.md': 'x'.repeat(STATEMENT_MAX_LENGTH + 1),
+      'tests/1.in': '1',
+      'tests/1.ans': '2',
+    });
+    expect(() => readProblemPackage(long, 1e9)).toThrow(
+      `statement.md: the statement is longer than ${STATEMENT_MAX_LENGTH} characters`,
+    );
+  });
+
+  it('refuses an attachment larger than the attachment limit', () => {
+    const big = archive({
+      'problem.yaml': stringify(manifest()),
+      'attachments/big.bin': new Uint8Array(ATTACHMENT_MAX_BYTES + 1),
+      'tests/1.in': '1',
+      'tests/1.ans': '2',
+    });
+    expect(() => readProblemPackage(big, 1e9)).toThrow(
+      `attachments/big.bin: the attachment is larger than ${ATTACHMENT_MAX_BYTES / 1024 / 1024} MB`,
+    );
   });
 });

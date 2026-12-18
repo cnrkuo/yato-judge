@@ -1,14 +1,17 @@
 import {
+  ATTACHMENT_MAX_BYTES,
   AttachmentNameSchema,
   accepts,
   CODE_MAX_LENGTH,
   type ProblemManifest,
   ProblemManifestSchema,
+  STATEMENT_MAX_LENGTH,
 } from '@yato/contract';
-import { strToU8, unzipSync, zipSync } from 'fflate';
+import { strToU8, zipSync } from 'fflate';
 import { parse, stringify } from 'yaml';
 import { BadRequestError } from '../../common/errors.js';
 import { pairTestcases, type TestcaseFiles } from './testdata-archive.js';
+import { unzipEntries } from './zip.js';
 
 export interface ProblemPackage {
   manifest: ProblemManifest;
@@ -29,24 +32,6 @@ const TESTS = 'tests/';
 
 const decode = (data: Uint8Array) => new TextDecoder().decode(data);
 
-/** Unpacks a package, refusing one that would use more than `maxExtractedBytes`. */
-function unzip(archive: Uint8Array, maxExtractedBytes: number): Record<string, Uint8Array> {
-  try {
-    let budget = maxExtractedBytes;
-    return unzipSync(archive, {
-      filter: (file) => {
-        if (file.name.endsWith('/')) return false;
-        budget -= file.originalSize;
-        if (budget < 0) throw new BadRequestError('The package is too large when extracted');
-        return true;
-      },
-    });
-  } catch (error) {
-    if (error instanceof BadRequestError) throw error;
-    throw new BadRequestError('The uploaded file is not a valid zip archive');
-  }
-}
-
 /** The prefix of a package nested in exactly one top-level folder, or '' at the root. */
 function packageRoot(paths: readonly string[]): string {
   if (paths.includes(MANIFEST)) return '';
@@ -65,7 +50,7 @@ function packageRoot(paths: readonly string[]): string {
  * package that would fail to import.
  */
 export function readProblemPackage(zip: Uint8Array, maxExtractedBytes: number): ProblemPackage {
-  const entries = unzip(zip, maxExtractedBytes);
+  const entries = unzipEntries(zip, maxExtractedBytes, 'The package is too large when extracted');
   const root = packageRoot(Object.keys(entries));
   const files: Record<string, Uint8Array> = {};
   for (const [path, data] of Object.entries(entries)) {
@@ -107,6 +92,11 @@ export function readProblemPackage(zip: Uint8Array, maxExtractedBytes: number): 
     );
   }
 
+  const statement = files['statement.md'] ? decode(files['statement.md']) : '';
+  if (statement.length > STATEMENT_MAX_LENGTH) {
+    throw new BadRequestError(`statement.md: the statement is longer than ${STATEMENT_MAX_LENGTH} characters`);
+  }
+
   const attachments: { name: string; data: Uint8Array }[] = [];
   const tests: Record<string, Uint8Array> = {};
   for (const [path, data] of Object.entries(files)) {
@@ -116,8 +106,11 @@ export function readProblemPackage(zip: Uint8Array, maxExtractedBytes: number): 
       if (name.includes('/')) continue;
       if (!accepts(AttachmentNameSchema, name)) {
         throw new BadRequestError(
-          `${path}: file names may only contain letters, digits, ".", "_" and "-" (max 64 characters)`,
+          `${path}: file names may only contain letters, digits, ".", "_" and "-" (max 64 characters) and may not start with a dot`,
         );
+      }
+      if (data.length > ATTACHMENT_MAX_BYTES) {
+        throw new BadRequestError(`${path}: the attachment is larger than ${ATTACHMENT_MAX_BYTES / 1024 / 1024} MB`);
       }
       attachments.push({ name, data });
     } else if (path.startsWith(TESTS)) {
@@ -142,7 +135,7 @@ export function readProblemPackage(zip: Uint8Array, maxExtractedBytes: number): 
 
   return {
     manifest,
-    statement: files['statement.md'] ? decode(files['statement.md']) : '',
+    statement,
     checker,
     interactive,
     attachments,

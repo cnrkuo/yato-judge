@@ -181,6 +181,10 @@ export const ContestPhase = {
 export type ContestPhase = (typeof ContestPhase)[keyof typeof ContestPhase];
 
 export const CODE_MAX_LENGTH = 100_000;
+/** Largest attachment allowed, whether uploaded directly or carried in a package. */
+export const ATTACHMENT_MAX_BYTES = 32 * 1024 * 1024;
+/** Longest problem statement, in characters, whether edited or imported from a package. */
+export const STATEMENT_MAX_LENGTH = 200_000;
 /** The longest submission cooldown a contest may set, in seconds. */
 export const SUBMIT_COOLDOWN_MAX_SEC = 3600;
 /** How much of each testdata file a testcase preview shows, in bytes; the rest is downloaded. */
