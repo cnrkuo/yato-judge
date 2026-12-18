@@ -259,13 +259,14 @@ func (c *Client) Report(ctx context.Context, report judge.Report) error {
 	return err
 }
 
-// DownloadTestdata saves one testcase file ("input" or "output"), whose
-// SHA-256 is hash, at destination. It streams to a temporary file of its own
-// and renames it only once the content matches hash, so the cache never holds
-// a truncated or wrong file, and judges sharing the cache never write to the
-// same file.
-func (c *Client) DownloadTestdata(ctx context.Context, testcaseID int, kind, hash, destination string) error {
-	response, err := c.post(ctx, "/judge/testdata", map[string]any{"testcaseId": testcaseID, "kind": kind})
+// DownloadTestdata saves one testcase file ("input" or "output") of
+// submissionID, whose SHA-256 is hash, at destination. It streams to a
+// temporary file of its own and renames it only once the content matches hash,
+// so the cache never holds a truncated or wrong file, and judges sharing the
+// cache never write to the same file.
+func (c *Client) DownloadTestdata(ctx context.Context, submissionID, testcaseID int, kind, hash, destination string) error {
+	body := map[string]any{"submissionId": submissionID, "testcaseId": testcaseID, "kind": kind}
+	response, err := c.post(ctx, "/judge/testdata", body)
 	if err != nil {
 		return err
 	}

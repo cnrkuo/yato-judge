@@ -23,8 +23,7 @@ export class JudgeController {
         }),
       ),
       testdata: os.testdata.handler(async ({ input }) => {
-        await this.judge.authenticate(token);
-        return this.judge.testdata(input.testcaseId, input.kind);
+        return this.judge.testdata(await this.judge.authenticate(token), input);
       }),
       progress: os.progress.handler(async ({ input }) => {
         await this.judge.progress(await this.judge.authenticate(token), input);

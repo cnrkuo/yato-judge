@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { type Language, Verdict } from '@yato/contract';
 import { sha256 } from '../../common/crypto.js';
-import { NotFoundError, UnauthorizedError } from '../../common/errors.js';
+import { ForbiddenError, NotFoundError, UnauthorizedError } from '../../common/errors.js';
 import type { WriteCommand } from '../../messaging/commands.js';
 import { JudgeQueue } from '../../messaging/judge-queue.js';
 import { MessageBroker, Queue } from '../../messaging/message-broker.js';
@@ -189,9 +189,16 @@ export class JudgeService {
     };
   }
 
-  async testdata(testcaseId: number, kind: 'input' | 'output'): Promise<File> {
+  async testdata(
+    judge: JudgeRow,
+    { submissionId, testcaseId, kind }: { submissionId: number; testcaseId: number; kind: 'input' | 'output' },
+  ): Promise<File> {
+    const submission = await this.submissions.findById(submissionId);
+    if (submission?.judgeId !== judge.id || submission.verdict !== Verdict.JUDGING) {
+      throw new ForbiddenError(`This judge does not hold submission ${submissionId}`);
+    }
     const testcase = await this.problems.findTestcase(testcaseId);
-    if (!testcase) throw new NotFoundError('Testcase');
+    if (!testcase || testcase.problemId !== submission.problemId) throw new NotFoundError('Testcase');
     const hash = kind === 'input' ? testcase.inputSha256 : testcase.outputSha256;
     const data = await this.storage.get(StorageService.testdataKey(testcase.problemId, hash));
     return new File([new Uint8Array(data)], `${testcase.id}.${kind}`, { type: 'application/octet-stream' });

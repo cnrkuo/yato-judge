@@ -346,6 +346,6 @@ Authenticated with a judge token (`Authorization: Bearer <token>`), not a user s
 | Procedure | Input | Output |
 |---|---|---|
 | `fetch` | `{ languages?, features?, waitSec? }` | `{ task: JudgeTaskSchema \| null }`; long polling, held ≤ 30 s. `features: ["interactive"]` says the judge can run an interactive problem's interactor |
-| `testdata` | `{ testcaseId, kind }` | `FileSchema`; raw bytes of one testcase file |
+| `testdata` | `{ submissionId, testcaseId, kind }` | `FileSchema`; raw bytes of one testcase file of a submission the judge holds |
 | `progress` | `JudgeProgressInputSchema` | `OkSchema`; best effort, watched pages only |
 | `report` | `JudgeReportInputSchema` | `OkSchema`; durable once returned |

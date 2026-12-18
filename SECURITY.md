@@ -62,7 +62,8 @@ Trust boundaries, with the code that enforces them:
    shared `PROXY_SECRET`, compared in constant time
    (`apps/api/src/common/client-address.ts`).
 3. API to judge: judge machines authenticate with their own bearer token,
-   stored as a SHA-256 hash, on an internal-only network.
+   stored as a SHA-256 hash, on an internal-only network. A judge downloads
+   only the testdata of a submission it holds.
 4. Judge to submission: every run happens in a fresh nsjail jail with its
    own seccomp policy, memory cgroup, rlimits and uid
    (`judge/internal/sandbox/`). An interactive testcase runs its interactor

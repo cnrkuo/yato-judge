@@ -23,12 +23,14 @@ func TestMain(m *testing.M) { os.Exit(jailtest.Main(m)) }
 
 // fakeAPI serves testdata from memory and counts downloads.
 type fakeAPI struct {
-	files     map[string]string // "<testcase id>/<kind>" → content
-	downloads int
+	files       map[string]string // "<testcase id>/<kind>" → content
+	downloads   int
+	submissions []int
 }
 
-func (a *fakeAPI) DownloadTestdata(_ context.Context, testcaseID int, kind, _, destination string) error {
+func (a *fakeAPI) DownloadTestdata(_ context.Context, submissionID, testcaseID int, kind, _, destination string) error {
 	a.downloads++
+	a.submissions = append(a.submissions, submissionID)
 	content, ok := a.files[fmt.Sprintf("%d/%s", testcaseID, kind)]
 	if !ok {
 		return errors.New("HTTP 404")
@@ -203,6 +205,21 @@ func TestJudge_SandboxThatCannotStartTheProgram_IsAJudgeErrorOnEachTestcase(t *t
 		if result.Verdict != judge.JudgeError || !strings.HasPrefix(result.Message, "Sandbox error: ") {
 			t.Errorf("result %+v", result)
 		}
+	}
+}
+
+func TestJudge_TestdataDownload_AsksForTheTaskSubmission(t *testing.T) {
+	b := unitBench(t) // no nsjail needed; the download happens before the run
+	b.config.Languages["sh"] = shellLanguage
+	task := b.task("sh", "echo 3", sums[:1])
+	task.SubmissionID = 41
+	task.Testcases[0].InputSHA256 = b.hash()
+	b.api.files["1/input"] = "1 2\n"
+	task.Testcases[0].OutputSHA256 = b.hash()
+	b.api.files["1/output"] = "3\n"
+	b.judge(task)
+	if !slices.Equal(b.api.submissions, []int{41, 41}) {
+		t.Errorf("downloads asked for submissions %v; want [41 41]", b.api.submissions)
 	}
 }
 
