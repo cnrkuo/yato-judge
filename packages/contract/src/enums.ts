@@ -115,7 +115,7 @@ export const LANGUAGE_LABEL: Record<Language, string> = {
   'clang-cpp23': 'Clang C++23 (clang++ -std=c++23 -stdlib=libc++ -O2)',
   py3: 'Python 3',
   pypy3: 'PyPy3',
-  java: 'Java 21 OpenJDK',
+  java: 'Java 21 (OpenJDK)',
 };
 
 /** Every language, in the order menus list them. */
