@@ -181,6 +181,8 @@ describe('interface consistency', () => {
     const textOnItsOwnLine = /^\s*[A-Z][a-z]*( [a-z]+)+[.!?]?\s*$/;
     // Class names, errors in the API's own English shape, and the language names as each calls itself.
     const exempt = new Set(['ui/classes.ts', 'lib/body-limit.server.ts', 'lib/locale.ts']);
+    // Sample usernames and ids read the same in every language.
+    const examplePlaceholders = 'ann, bob, 11003027';
     const found = sources
       .filter((path) => !exempt.has(rel(path)))
       .flatMap((path) => {
@@ -189,9 +191,12 @@ describe('interface consistency', () => {
         const lines = code(read(path))
           .replace(/<code>[^<]*<\/code>/g, '<code />')
           .split('\n');
-        return lines.flatMap((line, index) =>
-          patterns.some((pattern) => pattern.test(line)) ? [`${rel(path)}:${index + 1}: ${line.trim()}`] : [],
-        );
+        return lines.flatMap((line, index) => {
+          const checked = line.replace(/placeholder=["'`]([^"'`]*)["'`]/g, (match, value: string) =>
+            value === examplePlaceholders ? '' : match,
+          );
+          return patterns.some((pattern) => pattern.test(checked)) ? [`${rel(path)}:${index + 1}: ${line.trim()}`] : [];
+        });
       });
     expect(found).toEqual([]);
   });
