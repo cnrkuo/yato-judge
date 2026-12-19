@@ -213,7 +213,7 @@ ArkType schemas; every one validates at runtime on both sides. A `valuesOf(Enum)
 |---|---|
 | `BoardSummarySchema` | `{ id, title, startAt, endAt, users, problems }` |
 | `BoardSchema` | Header plus owner, announce, allowJoin, canManage, canJoin, problems (title null when unreadable), rows sorted by score |
-| `BoardCreateInputSchema` | `{ title, announce ≤ 30000, startAt, endAt, allowJoin, userIds ≤ 2000, problems: [{ problemId, note ≤ 100 }] ≤ 200 }` |
+| `BoardCreateInputSchema` | `{ title, announce ≤ 30000, startAt, endAt, allowJoin, usernames ≤ 2000, problems: [{ problemId, note ≤ 100 }] ≤ 200 }` |
 | `BoardUpdateInputSchema` | Partial fields plus `{ id }` |
 
 ### Judge protocol
@@ -307,7 +307,7 @@ Every procedure may raise the shared errors `BAD_REQUEST`, `UNAUTHORIZED`, `FORB
 | `update` | `ContestUpdateInputSchema` | `OkSchema`; administrators |
 | `register` | `{ id, password? }` | `{ state }`; logged in; password limited |
 | `participants` | `{ id }` | `ParticipantSchema[]`; administrators |
-| `setParticipant` | `{ id, userId, state, note? }` | `OkSchema`; administrators |
+| `setParticipant` | `{ id, username, state, note? }` | `OkSchema`; administrators |
 | `scoreboard` | `{ id }` | `ScoreboardSchema` |
 
 ### `board`

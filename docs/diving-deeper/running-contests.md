@@ -42,7 +42,7 @@ How a contest runs from schedule to scoreboard: phases, registration, the proble
 
 **`contest.register`** decides a participant's state at registration time. It refuses a second registration and a registration after the contest has ended. In a password contest it checks the password through the rate limiter before admitting.
 
-**`contest.setParticipant`** lets administrators set any state except NOT_REGISTERED: approving a pending join, hiding a row from the board, rejecting a participant, or listing an unofficial one, with a note recording the reason.
+**`contest.setParticipant`** lets administrators set any state except NOT_REGISTERED for a user named by username: approving a pending join, hiding a row from the board, rejecting a participant, or listing an unofficial one, with a note recording the reason.
 
 **`TeamState`** records where a participant stands: NOT_REGISTERED, PENDING, ACCEPTED, HIDDEN, REJECTED, UNOFFICIAL or DROPPED. The three participating states are ACCEPTED, HIDDEN and UNOFFICIAL.
 

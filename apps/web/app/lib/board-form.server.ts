@@ -1,3 +1,4 @@
+import { AdminUsernameSchema, accepts } from '@yato/contract';
 import { m } from '~/paraglide/messages';
 import { SITE_TIMEZONE } from './site.server';
 import { parseLocalInput } from './time';
@@ -12,12 +13,11 @@ export function parseBoardForm(form: FormData) {
   const startAt = start.iso;
   const endAt = end.iso;
 
-  // Users: comma-, space- or newline-separated ids.
-  const userIds = text('users')
+  // Users: comma-, space- or newline-separated usernames.
+  const usernames = text('users')
     .split(/[\s,]+/)
-    .filter(Boolean)
-    .map(Number);
-  if (userIds.some((id) => !Number.isInteger(id) || id <= 0)) {
+    .filter(Boolean);
+  if (usernames.some((username) => !accepts(AdminUsernameSchema, username))) {
     return { ok: false as const, error: m.board_users_error() };
   }
 
@@ -43,7 +43,7 @@ export function parseBoardForm(form: FormData) {
       startAt,
       endAt,
       allowJoin: form.get('allowJoin') === 'on',
-      userIds,
+      usernames: usernames.map((username) => username.toLowerCase()),
       problems,
     },
   };

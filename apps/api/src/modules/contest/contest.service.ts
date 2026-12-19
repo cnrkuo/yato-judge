@@ -299,12 +299,13 @@ export class ContestService {
     }));
   }
 
-  async setParticipant(actor: Actor, id: number, userId: number, state: TeamState, note?: string): Promise<void> {
+  async setParticipant(actor: Actor, id: number, username: string, state: TeamState, note?: string): Promise<void> {
     requireAdmin(actor);
     await this.load(id);
     if (state === TeamState.NOT_REGISTERED) throw new BadRequestError('Invalid participant state');
-    if (!(await this.users.findById(userId))) throw new NotFoundError('User');
-    await this.contests.setParticipant(id, userId, state, note);
+    const user = await this.users.findByUsername(username);
+    if (!user) throw new NotFoundError('User');
+    await this.contests.setParticipant(id, user.id, state, note);
   }
 
   /**

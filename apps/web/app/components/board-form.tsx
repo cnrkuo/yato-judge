@@ -70,7 +70,7 @@ export function BoardForm({
               className={css.monoInput}
               name="users"
               rows={4}
-              placeholder="3, 8, 21"
+              placeholder="ann, bob, 11003027"
               defaultValue={values.users}
             />
           </Field>

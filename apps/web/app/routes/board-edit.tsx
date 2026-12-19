@@ -17,8 +17,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     endAt: board.endAt,
     allowJoin: board.allowJoin,
     users: board.rows
-      .map((row) => row.user.id)
-      .sort((a, b) => a - b)
+      .map((row) => row.user.username)
+      .sort()
       .join(', '),
     problems: board.problems.map((p) => `${p.problemId}${p.note ? ` ${p.note}` : ''}`).join('\n'),
   };

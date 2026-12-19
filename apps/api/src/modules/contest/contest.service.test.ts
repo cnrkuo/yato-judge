@@ -486,21 +486,23 @@ describe('ContestService.scoreboard', () => {
 });
 
 describe('ContestService.setParticipant', () => {
-  const known = { findById: async (id: number) => (id === user.id ? { id } : undefined) };
+  const known = {
+    findByUsername: async (username: string) => (username.toLowerCase() === 'ann' ? { id: user.id } : undefined),
+  };
 
-  it("stores an administrator's decision with its note", async () => {
+  it("finds the participant by username and stores an administrator's decision with its note", async () => {
     const { service: contests, calls } = service(contestRow(), {}, known);
-    await contests.setParticipant(admin, 1, user.id, TeamState.ACCEPTED, 'Room 3');
+    await contests.setParticipant(admin, 1, 'Ann', TeamState.ACCEPTED, 'Room 3');
     expect(calls.setParticipant).toEqual([[1, user.id, TeamState.ACCEPTED, 'Room 3']]);
   });
 
   it('refuses "not registered" as a state', async () => {
     const { service: contests } = service(contestRow(), {}, known);
-    await expect(contests.setParticipant(admin, 1, user.id, TeamState.NOT_REGISTERED)).rejects.toThrow(BadRequestError);
+    await expect(contests.setParticipant(admin, 1, 'ann', TeamState.NOT_REGISTERED)).rejects.toThrow(BadRequestError);
   });
 
-  it('reports an unknown user', async () => {
+  it('reports an unknown username', async () => {
     const { service: contests } = service(contestRow(), {}, known);
-    await expect(contests.setParticipant(admin, 1, 404, TeamState.ACCEPTED)).rejects.toThrow(NotFoundError);
+    await expect(contests.setParticipant(admin, 1, 'ghost', TeamState.ACCEPTED)).rejects.toThrow(NotFoundError);
   });
 });

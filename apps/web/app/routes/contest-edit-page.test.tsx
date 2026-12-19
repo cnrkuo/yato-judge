@@ -54,17 +54,17 @@ describe('contest editor page', () => {
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'State of ann' }), 'Accepted');
     await userEvent.click(screen.getByRole('button', { name: 'Save the state of ann' }));
     await waitFor(() =>
-      expect(posted).toEqual([{ intent: 'participant', userId: '5', state: String(TeamState.ACCEPTED) }]),
+      expect(posted).toEqual([{ intent: 'participant', username: 'ann', state: String(TeamState.ACCEPTED) }]),
     );
   });
 
-  it('adds a user by id as accepted', async () => {
+  it('adds a user by username as accepted', async () => {
     const { posted, action } = formRecorder();
     await open({ action });
-    await userEvent.type(screen.getByLabelText('Add a user by id'), '21');
+    await userEvent.type(screen.getByLabelText('Add a user by username'), 'newbie');
     await userEvent.click(screen.getByRole('button', { name: 'Add as accepted' }));
     await waitFor(() =>
-      expect(posted).toEqual([{ intent: 'participant', userId: '21', state: String(TeamState.ACCEPTED) }]),
+      expect(posted).toEqual([{ intent: 'participant', username: 'newbie', state: String(TeamState.ACCEPTED) }]),
     );
   });
 

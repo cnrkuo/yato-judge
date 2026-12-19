@@ -15,7 +15,7 @@ export interface BoardInput {
   startAt: string;
   endAt: string;
   allowJoin: boolean;
-  userIds: number[];
+  usernames: string[];
   problems: { problemId: number; note: string }[];
 }
 
@@ -95,10 +95,10 @@ export class BoardService {
 
   async create(actor: Actor, input: BoardInput): Promise<{ id: number }> {
     requireAdmin(actor);
-    const { userIds, problems, startAt, endAt, ...fields } = input;
+    const { usernames, problems, startAt, endAt, ...fields } = input;
     const { window } = resolveWindow({ startAt, endAt });
     checkWindow(window);
-    await this.checkMembers(userIds, problems);
+    const userIds = await this.checkMembers(usernames, problems);
     const id = await this.boards.create({ ...fields, ...window, ownerId: actor.id }, { userIds, problems });
     return { id };
   }
@@ -107,21 +107,32 @@ export class BoardService {
     requireAdmin(actor);
     const found = await this.boards.findById(id);
     if (!found) throw new NotFoundError('Scoreboard');
-    const { userIds, problems, startAt, endAt, ...fields } = input;
+    const { usernames, problems, startAt, endAt, ...fields } = input;
     const { patch, window } = resolveWindow({ startAt, endAt }, found.board);
     checkWindow(window);
-    await this.checkMembers(userIds ?? [], problems ?? []);
+    const userIds = await this.checkMembers(usernames, problems ?? []);
     await this.boards.update(id, { ...fields, ...patch }, { userIds, problems });
   }
 
-  private async checkMembers(userIds: number[], problems: { problemId: number }[]): Promise<void> {
-    if (hasDuplicates(userIds)) throw new BadRequestError('A user is listed twice');
+  private async checkMembers(
+    usernames: string[] | undefined,
+    problems: { problemId: number }[],
+  ): Promise<number[] | undefined> {
+    if (usernames && hasDuplicates(usernames.map((username) => username.toLowerCase()))) {
+      throw new BadRequestError('A user is listed twice');
+    }
     if (hasDuplicates(problems.map((p) => p.problemId))) throw new BadRequestError('A problem is listed twice');
-    const known = new Set((await this.users.findByIds(userIds)).map((user) => user.id));
-    const missingUser = userIds.find((id) => !known.has(id));
-    if (missingUser !== undefined) throw new BadRequestError(`User ${missingUser} does not exist`);
+    let userIds: number[] | undefined;
+    if (usernames) {
+      const found = await this.users.findByUsernames(usernames);
+      const byUsername = new Map(found.map((user): [string, number] => [user.username.toLowerCase(), user.id]));
+      const missingUser = usernames.find((username) => !byUsername.has(username.toLowerCase()));
+      if (missingUser !== undefined) throw new BadRequestError(`User ${missingUser} does not exist`);
+      userIds = usernames.map((username) => byUsername.get(username.toLowerCase())!);
+    }
     const [missingProblem] = await this.problems.missingIds(problems.map((p) => p.problemId));
     if (missingProblem !== undefined) throw new BadRequestError(`Problem ${missingProblem} does not exist`);
+    return userIds;
   }
 
   async join(actor: Actor, id: number): Promise<void> {

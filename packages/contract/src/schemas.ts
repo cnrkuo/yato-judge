@@ -733,7 +733,7 @@ export const BoardCreateInputSchema = type({
   startAt: TimestampSchema,
   endAt: TimestampSchema,
   allowJoin: 'boolean',
-  userIds: IdSchema.array().atMostLength(2000),
+  usernames: AdminUsernameSchema.array().atMostLength(2000),
   problems: type({ problemId: IdSchema, note: type('string <= 100').default('') })
     .array()
     .atMostLength(200),

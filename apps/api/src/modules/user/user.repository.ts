@@ -42,9 +42,13 @@ export class UserRepository {
     return row;
   }
 
-  async findByIds(ids: number[]): Promise<UserRow[]> {
-    if (ids.length === 0) return [];
-    return this.db.select().from(users).where(inArray(users.id, ids));
+  async findByUsernames(usernames: string[]): Promise<UserRow[]> {
+    if (usernames.length === 0) return [];
+    const lower = usernames.map((username) => username.toLowerCase());
+    return this.db
+      .select()
+      .from(users)
+      .where(inArray(sql`lower(${users.username})`, lower));
   }
 
   /** Looks a user up by e-mail or username (both case-insensitive). */

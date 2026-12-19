@@ -18,7 +18,7 @@ const board = {
   endAt: '2026-12-31T00:00:00.000Z',
   allowJoin: true,
   canManage: true,
-  rows: [{ user: { id: 9 } }, { user: { id: 3 } }],
+  rows: [{ user: { id: 9, username: 'zoe' } }, { user: { id: 3, username: 'ann' } }],
   problems: [
     { problemId: 12, note: 'warm-up' },
     { problemId: 15, note: '' },
@@ -31,9 +31,9 @@ beforeEach(() => {
 });
 
 describe('scoreboard editor loader', () => {
-  it('writes the members as the form takes them: users by id, problems one per line with their notes', async () => {
+  it('writes the members as the form takes them: usernames, problems one per line with their notes', async () => {
     api.board.get.mockResolvedValue(board);
-    expect(await open()).toMatchObject({ users: '3, 9', problems: '12 warm-up\n15' });
+    expect(await open()).toMatchObject({ users: 'ann, zoe', problems: '12 warm-up\n15' });
   });
 
   it('turns away those who may not manage the scoreboard', async () => {
@@ -47,12 +47,12 @@ describe('scoreboard editor action', () => {
     const result = await action({
       request: new Request('http://judge.test/scoreboards/2/edit', {
         method: 'POST',
-        body: new URLSearchParams({ startAt: '2026-12-01T00:00', endAt: '2026-12-31T00:00', users: 'alice' }),
+        body: new URLSearchParams({ startAt: '2026-12-01T00:00', endAt: '2026-12-31T00:00', users: 'bad!' }),
       }),
       params: { id: '2' },
     } as unknown as Parameters<typeof action>[0]);
     expect([result, api.board.update.mock.calls.length]).toEqual([
-      { ok: false, error: 'Users must be listed by their numeric id' },
+      { ok: false, error: 'Users must be listed by username' },
       0,
     ]);
   });
@@ -64,12 +64,17 @@ describe('scoreboard editor action, saving', () => {
     const result = await action({
       request: new Request('http://judge.test/scoreboards/2/edit', {
         method: 'POST',
-        body: new URLSearchParams({ title: 'Training', startAt: '2026-12-01T00:00', endAt: '2026-12-31T00:00' }),
+        body: new URLSearchParams({
+          title: 'Training',
+          startAt: '2026-12-01T00:00',
+          endAt: '2026-12-31T00:00',
+          users: 'ann, bob',
+        }),
       }),
       params: { id: '2' },
     } as unknown as Parameters<typeof action>[0]);
     expect([api.board.update.mock.calls[0]?.[0], result]).toEqual([
-      expect.objectContaining({ id: 2, title: 'Training' }),
+      expect.objectContaining({ id: 2, title: 'Training', usernames: ['ann', 'bob'] }),
       { ok: true, data: { ok: true }, message: 'Scoreboard saved.' },
     ]);
   });

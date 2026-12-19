@@ -365,4 +365,4 @@ The CSV export gives the same board as a file. The download at `/contests/<id>/s
 https://yato.example.net/contests/1/scoreboard.csv
 ```
 
-Administrators can adjust participants during the contest. The contest's edit page lists every participant with their state and a note field. You can approve pending registrations, admit students by hand, hide a participant from the board while they still compete, or reject someone. Notes record why.
+Administrators can adjust participants during the contest. The contest's edit page lists every participant with their state and a note field. You can approve pending registrations, admit students by username, hide a participant from the board while they still compete, or reject someone. Notes record why.

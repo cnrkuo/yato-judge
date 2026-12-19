@@ -22,6 +22,19 @@ describe('UserRepository.findByUsername', () => {
   });
 });
 
+describe('UserRepository.findByUsernames', () => {
+  it('finds accounts whatever case, ignoring unknown names', async () => {
+    const alice = await insertUser(db(), { username: 'alice' });
+    const bob = await insertUser(db(), { username: 'bob' });
+    const found = await repository().findByUsernames(['ALICE', 'Bob', 'ghost']);
+    expect(found.map((user) => user.id).sort((a, b) => a - b)).toEqual([alice.id, bob.id].sort((a, b) => a - b));
+  });
+
+  it('returns nothing for no names', async () => {
+    expect(await repository().findByUsernames([])).toEqual([]);
+  });
+});
+
 describe('UserRepository.findByIdentifier', () => {
   it.each(['ALICE@Example.com', 'alice'])('finds the account by %s', async (identifier) => {
     const alice = await insertUser(db(), { username: 'Alice', email: 'alice@example.com' });

@@ -52,9 +52,8 @@ export async function action({ request, params }: Route.ActionArgs) {
 
   if (form.get('intent') === 'participant') {
     const state = TEAM_STATES.find(([value]) => String(value) === form.get('state'))?.[0] ?? TeamState.PENDING;
-    const result = await submit(request, (o) =>
-      api.contest.setParticipant({ id, userId: Number(form.get('userId')), state }, o),
-    );
+    const username = String(form.get('username') ?? '').trim();
+    const result = await submit(request, (o) => api.contest.setParticipant({ id, username, state }, o));
     return { intent: 'participant', ...result, message: m.contest_participants_updated() };
   }
 
@@ -100,7 +99,7 @@ const participantColumns: Column<Participant>[] = [
       <Form method="post">
         <Cluster>
           <input type="hidden" name="intent" value="participant" />
-          <input type="hidden" name="userId" value={p.user.id} />
+          <input type="hidden" name="username" value={p.user.username} />
           <select
             className={`${css.select} ${css.selectSm} ${css.inputWidth.auto}`}
             name="state"
@@ -145,7 +144,7 @@ export default function ContestEdit({ loaderData, actionData }: Route.ComponentP
                   <input type="hidden" name="intent" value="participant" />
                   <input type="hidden" name="state" value={TeamState.ACCEPTED} />
                   <Field label={m.contest_add_user()}>
-                    <input className={css.inputWidth.sm} name="userId" inputMode="numeric" required />
+                    <input className={css.inputWidth.sm} name="username" maxLength={30} required />
                   </Field>
                   <Button variant="secondary">{m.contest_add_accepted()}</Button>
                 </Cluster>

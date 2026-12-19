@@ -20,7 +20,13 @@ function service(repo: Partial<Record<keyof BoardRepository, unknown>> = {}) {
     ...repo,
   });
   const users = fake<UserRepository>({
-    findByIds: async (ids: number[]) => ids.filter((id) => id < 100).map((id) => ({ id })),
+    findByUsernames: async (usernames: string[]) =>
+      usernames
+        .map((username) => username.toLowerCase())
+        .flatMap((username) => {
+          const id = { ann: 1, bob: 2 }[username];
+          return id === undefined ? [] : [{ id, username }];
+        }),
   });
   const problems = fake<ProblemRepository>({ missingIds: async (ids: number[]) => ids.filter((id) => id > 100) });
   return { service: new BoardService(boards, problems, users), created };
@@ -32,12 +38,12 @@ const input = {
   startAt: '2026-01-01T00:00:00Z',
   endAt: '2026-02-01T00:00:00Z',
   allowJoin: false,
-  userIds: [1, 2],
+  usernames: ['Ann', 'bob'],
   problems: [{ problemId: 1, note: '' }],
 };
 
 describe('BoardService.create', () => {
-  it('stores the members and problems', async () => {
+  it('finds the members by username and stores their ids with the problems', async () => {
     const { service: boards, created } = service();
     await expect(boards.create(admin, input)).resolves.toEqual({ id: 4 });
     expect(created[0]?.[1]).toEqual({ userIds: [1, 2], problems: input.problems });
@@ -48,8 +54,8 @@ describe('BoardService.create', () => {
     // Submissions count in [start, end): a window ending when it starts is empty.
     await expect(boards.create(admin, { ...input, endAt: input.startAt })).rejects.toThrow(BadRequestError);
     await expect(boards.create(admin, { ...input, endAt: '2025-12-31T00:00:00Z' })).rejects.toThrow(BadRequestError);
-    await expect(boards.create(admin, { ...input, userIds: [1, 1] })).rejects.toThrow(/listed twice/);
-    await expect(boards.create(admin, { ...input, userIds: [1, 404] })).rejects.toThrow(/User 404/);
+    await expect(boards.create(admin, { ...input, usernames: ['ann', 'ANN'] })).rejects.toThrow(/listed twice/);
+    await expect(boards.create(admin, { ...input, usernames: ['ann', 'ghost'] })).rejects.toThrow(/User ghost/);
     const problems = [{ problemId: 404, note: '' }];
     await expect(boards.create(admin, { ...input, problems })).rejects.toThrow(/Problem 404/);
   });

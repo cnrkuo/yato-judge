@@ -114,7 +114,7 @@ const contest = {
     .input(
       type({
         id: s.IdSchema,
-        userId: s.IdSchema,
+        username: s.AdminUsernameSchema,
         state: s.TeamStateSchema,
         'note?': 'string <= 500',
       }),

@@ -38,15 +38,15 @@ describe('contest editor loader', () => {
 
 describe('contest editor action', () => {
   it("changes a participant's state", async () => {
-    const result = await post({ intent: 'participant', userId: '5', state: String(TeamState.REJECTED) });
+    const result = await post({ intent: 'participant', username: 'ann', state: String(TeamState.REJECTED) });
     expect([api.contest.setParticipant.mock.calls[0]?.[0], result]).toEqual([
-      { id: 9, userId: 5, state: TeamState.REJECTED },
+      { id: 9, username: 'ann', state: TeamState.REJECTED },
       { intent: 'participant', ok: true, data: { ok: true }, message: 'Participants updated.' },
     ]);
   });
 
   it('takes a state it does not offer as pending', async () => {
-    await post({ intent: 'participant', userId: '5', state: String(TeamState.NOT_REGISTERED) });
+    await post({ intent: 'participant', username: 'ann', state: String(TeamState.NOT_REGISTERED) });
     expect(api.contest.setParticipant.mock.calls[0]?.[0]).toMatchObject({ state: TeamState.PENDING });
   });
 

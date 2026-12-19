@@ -81,14 +81,14 @@ describe('parseContestForm', () => {
 });
 
 describe('parseBoardForm', () => {
-  it('reads users by id and problems with optional notes', () => {
+  it('reads usernames and problems with optional notes', () => {
     const result = parseBoardForm(
-      form({ ...times, users: '1, 2\n3', problems: '10 warm-up task\n11', allowJoin: 'on' }),
+      form({ ...times, users: 'Ann, bob\n11003027', problems: '10 warm-up task\n11', allowJoin: 'on' }),
     );
     expect(result).toMatchObject({
       ok: true,
       value: {
-        userIds: [1, 2, 3],
+        usernames: ['ann', 'bob', '11003027'],
         allowJoin: true,
         problems: [
           { problemId: 10, note: 'warm-up task' },
@@ -98,8 +98,8 @@ describe('parseBoardForm', () => {
     });
   });
 
-  it('rejects users or problems that are not numeric ids', () => {
-    expect(parseBoardForm(form({ ...times, users: 'alice' }))).toMatchObject({ ok: false });
+  it('rejects malformed usernames or problems that are not numeric ids', () => {
+    expect(parseBoardForm(form({ ...times, users: 'bad!' }))).toMatchObject({ ok: false });
     expect(parseBoardForm(form({ ...times, problems: 'first-problem' }))).toMatchObject({ ok: false });
   });
 });
