@@ -19,7 +19,7 @@
   },
   "dependencies": {
     "@orpc/contract": "^1.17.3",
-    "arktype": "^2.2.10"
+    "arktype": "^3.0.6"
   },
   "devDependencies": {
     "typescript": "^6.0.3",
