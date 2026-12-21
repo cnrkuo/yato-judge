@@ -1,4 +1,4 @@
-import type { Introductions, JudgeVariant, Toolchain } from '@yato/contract';
+import type { Introductions, JudgeVariant } from '@yato/contract';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -245,8 +245,6 @@ export const judges = pgTable(
     lastSeenAt: timestamp({ withTimezone: true }),
     /** Language ids the judge had working toolchains for on its last fetch. */
     languages: varchar({ length: 16 }).array().notNull().default([]),
-    /** Compiler and interpreter versions from the judge's latest manifest. */
-    toolchains: jsonb().$type<Toolchain[]>().notNull().default([]),
     /** What the judge reported for each language variant on its latest fetch. */
     variants: jsonb().$type<JudgeVariant[]>().notNull().default([]),
     createdAt: createdAt(),

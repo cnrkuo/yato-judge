@@ -1,7 +1,6 @@
 import { posix } from 'node:path';
 import { Injectable } from '@nestjs/common';
-import { type AboutMachine, type Introductions, LANGUAGES, type Toolchain } from '@yato/contract';
-import { config } from '../../config.js';
+import { type AboutMachine, type Introductions, LANGUAGES } from '@yato/contract';
 import { SiteSettingsRepository } from '../admin/site-settings.repository.js';
 import { JudgeRepository } from './judge.repository.js';
 import { isJudgeOnline } from './judge-online.js';
@@ -13,11 +12,6 @@ export class AboutService {
     private readonly judges: JudgeRepository,
     private readonly settings: SiteSettingsRepository,
   ) {}
-
-  /** The latest manifest reported by the configured bundled judge, if it exists. */
-  async defaultToolchains(): Promise<Toolchain[]> {
-    return (await this.judges.findByName(config.bundledJudgeName))?.toolchains ?? [];
-  }
 
   /** Enabled machines that have reported, online ones first, each with the variants it announces. */
   async machines(now = new Date()): Promise<AboutMachine[]> {

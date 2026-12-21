@@ -189,7 +189,6 @@ const judge = {
 
 /** Public information about the judge capacity this API offers. */
 const about = {
-  toolchains: base.output(s.ToolchainSchema.array().atMostLength(16)),
   machines: base.output(s.AboutMachineSchema.array().atMostLength(256)),
   introduction: base.output(s.IntroductionsSchema),
 };

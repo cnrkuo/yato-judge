@@ -1,39 +1,19 @@
 import type { Introductions } from '@yato/contract';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { config } from '../../config.js';
+import { describe, expect, it } from 'vitest';
 import { fake } from '../../testing/fixtures.js';
 import type { SiteSettingsRepository } from '../admin/site-settings.repository.js';
 import { AboutService } from './about.service.js';
 import type { JudgeRepository, JudgeRow } from './judge.repository.js';
 
-function setup(introductions: Introductions = {}, bundled?: JudgeRow, rows: JudgeRow[] = []) {
-  const findByName = vi.fn(async () => bundled);
+function setup(introductions: Introductions = {}, rows: JudgeRow[] = []) {
   const service = new AboutService(
-    fake<JudgeRepository>({ findByName, list: async () => rows }),
+    fake<JudgeRepository>({ list: async () => rows }),
     fake<SiteSettingsRepository>({
       get: async () => ({ ipRestriction: false, introductions }),
     }),
   );
-  return { service, findByName };
+  return { service };
 }
-
-describe('AboutService.defaultToolchains', () => {
-  afterEach(() => {
-    config.bundledJudgeName = 'bundled';
-  });
-
-  it("returns the configured bundled judge's latest manifest", async () => {
-    const toolchains = [{ name: 'gcc', version: '15.2', standard: 'c++23' }];
-    config.bundledJudgeName = 'lab-judge';
-    const { service, findByName } = setup({}, { toolchains } as JudgeRow);
-    expect(await service.defaultToolchains()).toEqual(toolchains);
-    expect(findByName).toHaveBeenCalledWith('lab-judge');
-  });
-
-  it('returns an empty manifest when the bundled judge is missing', async () => {
-    expect(await setup().service.defaultToolchains()).toEqual([]);
-  });
-});
 
 describe('AboutService.introduction', () => {
   it('publicly reads the persisted locale introductions', async () => {
@@ -56,13 +36,12 @@ const judgeRow = (over: Partial<JudgeRow> = {}): JudgeRow => ({
   enabled: true,
   lastSeenAt: secondsAgo(5),
   languages: [],
-  toolchains: [],
   variants: [],
   createdAt: new Date(0),
   ...over,
 });
 
-const machinesOf = (rows: JudgeRow[]) => setup({}, undefined, rows).service.machines(NOW);
+const machinesOf = (rows: JudgeRow[]) => setup({}, rows).service.machines(NOW);
 
 describe('AboutService.machines', () => {
   it('AboutService_machines_ListsOnlyEnabledMachinesThatHaveReported', async () => {

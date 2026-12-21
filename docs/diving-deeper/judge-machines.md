@@ -2,7 +2,7 @@
 
 ## Intent
 
-How judging capacity works on one machine and across a fleet: registering a judge, its config file, the toolchains it probes and the features it announces, the long-poll protocol, and the cgroup and log details an operator meets first. Teachers running the bundled judge and operators adding machines both need this.
+How judging capacity works on one machine and across a fleet: registering a judge, its config file, the toolchains it reports and the features it announces, the long-poll protocol, and the cgroup and log details an operator meets first. Teachers running the bundled judge and operators adding machines both need this.
 
 ## Design decisions
 
@@ -12,7 +12,7 @@ How judging capacity works on one machine and across a fleet: registering a judg
 
 **Judges announce the languages they can run.** Each fetch carries the languages whose toolchain works, and the API stores them on the machine's row. A machine without, say, libc++, is never handed Clang submissions to fail as compile errors, and the admin page shows what each machine can run. The same fetch also carries the features it can run and a per-variant report: for each variant, its toolchain and version (GCC, Clang, CPython, PyPy or OpenJDK, found by probing the program the variant's compile command runs) and the compile command from the machine's config. A program the judge does not recognize, such as a wrapper script, is reported with its command and no version.
 
-**The About page reads the latest report.** The API stores each judge's most recent per-variant report on its row. A fetch that omits it leaves the previous report unchanged, so older judges remain compatible.
+**The About page reads the latest report.** The API stores each judge's most recent per-variant report on its row, and the About page shows one card per enabled machine that has reported: its name, whether it is online or when it was last seen, and each variant it announces under its language, with toolchain and version. Opening a variant shows its compile command, with the program reduced to its file name; run commands are never shown. A fetch that omits the report leaves the previous one unchanged, and a machine on an older judge, which sends no per-variant report, still lists its variants, without details.
 
 **A judge also announces features, and interactive problems need one.** Every fetch carries `features: ["interactive"]` from a current daemon. The API hands an interactive submission only to a judge that announced it; an older judge, which ignores the task's `interactive` field and would run the interactor as a checker, gets the submission back in the queue for a newer machine, just as it does for a language it lacks. The list belongs to the daemon rather than to the config file, so there is nothing to switch on: a machine either runs a build that announces the feature or it does not, and until one that does polls, an interactive submission keeps waiting. A mixed fleet therefore upgrades safely, and the [interactive problems](interactive-problems.md) topic describes what a judge does with one.
 
@@ -44,7 +44,7 @@ How judging capacity works on one machine and across a fleet: registering a judg
 
 ### Running the daemon
 
-**`yato-judge`** is the entry point. It parses `--config` and `--once`, loads the configuration, prepares the work and cache directories, configures and probes the sandbox, probes the toolchains, and runs the worker loop. A stop signal cuts a held fetch short, while a submission being judged is still finished and reported.
+**`yato-judge`** is the entry point. It parses `--config` and `--once`, loads the configuration, prepares the work and cache directories, configures and probes the sandbox, reports each variant's toolchain, version and compile command, and runs the worker loop. A stop signal cuts a held fetch short, while a submission being judged is still finished and reported.
 
 **`config.Load`** layers three sources: the built-in defaults, then a JSON file that allows comments, then `YATO_API_URL`, `YATO_JUDGE_TOKEN` and `YATO_CGROUP_ROOT` from the environment. A language in the file replaces the built-in one whole. The loader validates the token, the language specs and the paths before the daemon starts.
 

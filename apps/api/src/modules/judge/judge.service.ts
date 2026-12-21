@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { type JudgeVariant, type Language, type Toolchain, Verdict } from '@yato/contract';
+import { type JudgeVariant, type Language, Verdict } from '@yato/contract';
 import { sha256 } from '../../common/crypto.js';
 import { ForbiddenError, NotFoundError, UnauthorizedError } from '../../common/errors.js';
 import type { WriteCommand } from '../../messaging/commands.js';
@@ -38,8 +38,6 @@ export interface FetchOptions {
   signal?: AbortSignal;
   /** Features the judge announces; interactive submissions need `interactive`. */
   features?: readonly string[];
-  /** Compiler and interpreter versions reported with this fetch. */
-  toolchains?: readonly Toolchain[];
   /** What the judge reports for each language variant with this fetch. */
   variants?: readonly JudgeVariant[];
 }
@@ -82,14 +80,14 @@ export class JudgeService {
   async fetch(
     judge: JudgeRow,
     languages?: readonly string[],
-    { waitSec = 0, signal, features, toolchains, variants }: FetchOptions = {},
+    { waitSec = 0, signal, features, variants }: FetchOptions = {},
   ) {
     const deadline = Date.now() + Math.min(Math.max(waitSec, 0), MAX_FETCH_WAIT_SEC) * 1000;
     let touchedAt = Number.NEGATIVE_INFINITY;
     for (;;) {
       if (signal?.aborted) return { task: null };
       if (Date.now() - touchedAt >= TOUCH_EVERY_MS) {
-        await this.judges.touch(judge.id, { languages, toolchains, variants });
+        await this.judges.touch(judge.id, { languages, variants });
         touchedAt = Date.now();
       }
       // Listen before looking, so a task that arrives in between is not missed.

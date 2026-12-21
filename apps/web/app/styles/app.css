@@ -932,6 +932,32 @@ a.oj-problem-cell:hover {
   overflow-wrap: anywhere;
 }
 
+/* Disclosure (ui Disclosure): a native <details> whose summary shows the name left and an aside right. */
+.oj-disclosure {
+  min-width: 0;
+}
+.oj-disclosure-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  cursor: pointer;
+}
+.oj-disclosure-summary > :last-child:not(:first-child) {
+  color: var(--oj-muted);
+}
+.oj-disclosure-body {
+  margin-top: 0.25rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--oj-line);
+  border-radius: var(--oj-radius-control);
+  background-color: var(--oj-code-bg);
+  font-family: var(--oj-font-mono);
+  font-size: 0.875em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 /* PDF statement viewer (ui PdfViewer): pages stacked, each framed. */
 .oj-pdf {
   display: flex;

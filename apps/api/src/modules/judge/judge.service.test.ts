@@ -140,9 +140,7 @@ describe('JudgeService.fetch', () => {
     ]);
     expect((await service.fetch(judge, ['c', 'cpp'])).task?.submissionId).toBe(3);
     expect(ids(queue)).toEqual([1, 2]);
-    expect(seen).toEqual([
-      { judgeId: 7, report: { languages: ['c', 'cpp'], toolchains: undefined, variants: undefined } },
-    ]);
+    expect(seen).toEqual([{ judgeId: 7, report: { languages: ['c', 'cpp'], variants: undefined } }]);
   });
 
   it('stops after one pass over a queue with nothing it can run, losing no task', async () => {
@@ -163,21 +161,12 @@ describe('JudgeService.fetch', () => {
   });
 });
 
-describe('JudgeService.fetch toolchain manifests', () => {
-  it('passes the reported manifest through the existing touch path', async () => {
-    const { service, seen } = setup([]);
-    const toolchains = [{ name: 'gcc', version: '15.2', standard: 'c++23' }];
-    await service.fetch(judge, ['cpp'], { toolchains });
-    expect(seen).toEqual([{ judgeId: 7, report: { languages: ['cpp'], toolchains, variants: undefined } }]);
-  });
-});
-
 describe('JudgeService.fetch variant reports', () => {
   it('JudgeService_fetch_RecordsTheReportedVariants', async () => {
     const { service, seen } = setup([]);
     const variants = [{ language: 'cpp' as const, toolchain: 'GCC', version: '14.2.0' }];
     await service.fetch(judge, ['cpp'], { variants });
-    expect(seen).toEqual([{ judgeId: 7, report: { languages: ['cpp'], toolchains: undefined, variants } }]);
+    expect(seen).toEqual([{ judgeId: 7, report: { languages: ['cpp'], variants } }]);
   });
 });
 

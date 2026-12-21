@@ -24,23 +24,6 @@ describe('JudgeRepository.touch', () => {
   });
 });
 
-describe('JudgeRepository.touch toolchains', () => {
-  const toolchains = [{ name: 'gcc', version: '15.2', standard: 'c++23' }];
-
-  it('stores the latest manifest the judge reports', async () => {
-    const judge = await repository().create('one', 'hash');
-    await repository().touch(judge.id, { toolchains });
-    expect((await repository().findByName('one'))?.toolchains).toEqual(toolchains);
-  });
-
-  it('preserves the stored manifest when a fetch omits it', async () => {
-    const judge = await repository().create('one', 'hash');
-    await repository().touch(judge.id, { languages: ['c'], toolchains });
-    await repository().touch(judge.id, { languages: ['cpp'] });
-    expect((await repository().findByName('one'))?.toolchains).toEqual(toolchains);
-  });
-});
-
 describe('JudgeRepository.touch variants', () => {
   it('JudgeRepository_touchWithoutVariants_KeepsThePreviousReport', async () => {
     const variants = [{ language: 'cpp' as const, toolchain: 'GCC', version: '14.2.0', compile: ['g++', 'main.cpp'] }];

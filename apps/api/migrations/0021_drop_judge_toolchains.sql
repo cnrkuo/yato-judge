@@ -1,0 +1,1 @@
+ALTER TABLE "judges" DROP COLUMN "toolchains";

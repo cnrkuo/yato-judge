@@ -227,6 +227,8 @@ ArkType schemas; every one validates at runtime on both sides. A `valuesOf(Enum)
 | Schema | Shape |
 |---|---|
 | `JudgeMachineSchema` | `{ id, name, enabled, languages, online, lastSeenAt, createdAt }` |
+| `JudgeVariantSchema` | `{ language, toolchain? ≤ 32, version? ≤ 64, compile? }`; what a judge reports for one variant: the toolchain behind it and the command that compiles it (≤ 64 arguments of ≤ 256 chars) |
+| `AboutMachineSchema` | `{ name, online, lastSeenAt, variants: JudgeVariantSchema[] }`; one machine as the About page shows it, every announced variant in catalog order, the compile program reduced to its file name |
 | `JudgeTaskSchema` | `{ submissionId, problemId, language, code, timeLimitMs, memoryLimitKb, testcases: [{ id, ordinal, inputSha256, outputSha256 }], checker: { sha256, source } \| null, strictOutput, interactive }` |
 | `JudgeTestResultSchema` | `{ testcaseId, verdict, timeMs ≥ 0, memoryKb ≥ 0, score 0..1, message ≤ 4096 = '' }` |
 | `JudgeProgressInputSchema` | `{ submissionId, total ≥ 1, result }`; nothing is stored |
@@ -352,7 +354,7 @@ Authenticated with a judge token (`Authorization: Bearer <token>`), not a user s
 
 | Procedure | Input | Output |
 |---|---|---|
-| `fetch` | `{ languages?, features?, variants?, toolchains?, waitSec? }` | `{ task: JudgeTaskSchema \| null }`; long polling, held ≤ 30 s. `features: ["interactive"]` says the judge can run an interactive problem's interactor. `variants` is one report per language variant: `{ language, toolchain?, version?, compile? }`, the toolchain name and version behind the variant and the command that compiles it (at most 64 variants, 64 arguments each); a fetch that leaves it out keeps the last report |
+| `fetch` | `{ languages?, features?, variants?, waitSec? }` | `{ task: JudgeTaskSchema \| null }`; long polling, held ≤ 30 s. `features: ["interactive"]` says the judge can run an interactive problem's interactor. `variants` is one report per language variant: `{ language, toolchain?, version?, compile? }`, the toolchain name and version behind the variant and the command that compiles it (at most 64 variants, 64 arguments each); a fetch that leaves it out keeps the last report. A `toolchains` field from an older judge is accepted and ignored |
 | `testdata` | `{ submissionId, testcaseId, kind }` | `FileSchema`; raw bytes of one testcase file of a submission the judge holds |
 | `progress` | `JudgeProgressInputSchema` | `OkSchema`; best effort, watched pages only |
 | `report` | `JudgeReportInputSchema` | `OkSchema`; durable once returned |
@@ -363,5 +365,5 @@ Public; no user or judge token required.
 
 | Procedure | Input | Output |
 |---|---|---|
-| `toolchains` | — | `ToolchainSchema[]`; latest `{ name, version, standard }` manifest reported by the configured bundled judge, or `[]` if none has reported |
+| `machines` | — | `AboutMachineSchema[]`; enabled machines that have reported, online first, then by name |
 | `introduction` | — | `IntroductionsSchema`; localized Markdown source keyed by `en` and `zh-TW` |
