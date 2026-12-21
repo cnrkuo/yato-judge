@@ -38,22 +38,28 @@ function getHighlighter(): Promise<HighlighterCore> {
   return highlighter;
 }
 
-/** Names authors write after ``` in Markdown, and the judge's language ids. */
-const ALIASES: Record<string, string> = {
+/** The grammar for each of the judge's language ids; a new language fails to compile until it has one. */
+const JUDGE_LANGUAGES: Record<Language, string> = {
   c: 'c',
   cpp: 'cpp',
   cpp23: 'cpp',
   'clang-c': 'c',
   'clang-cpp17': 'cpp',
   'clang-cpp23': 'cpp',
+  py3: 'python',
+  pypy3: 'python',
+  java: 'java',
+  java25: 'java',
+};
+
+/** Names authors write after ``` in Markdown, and the judge's language ids. */
+const ALIASES: Record<string, string> = {
+  ...JUDGE_LANGUAGES,
   'c++': 'cpp',
   cc: 'cpp',
   py: 'python',
-  py3: 'python',
-  pypy3: 'python',
   python: 'python',
   python3: 'python',
-  java: 'java',
   js: 'javascript',
   javascript: 'javascript',
   ts: 'typescript',
