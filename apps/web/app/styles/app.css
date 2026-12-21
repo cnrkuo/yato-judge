@@ -932,6 +932,56 @@ a.oj-problem-cell:hover {
   overflow-wrap: anywhere;
 }
 
+/* Disclosure (ui Disclosure): a native <details> whose summary shows the name left and an aside right. */
+.oj-disclosure {
+  min-width: 0;
+}
+.oj-disclosure-summary,
+.oj-disclosure-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+}
+.oj-disclosure-summary {
+  cursor: pointer;
+  list-style: none;
+}
+.oj-disclosure-summary::-webkit-details-marker {
+  display: none;
+}
+/* display: flex drops the built-in marker, so draw one: a triangle that turns down when open. */
+.oj-disclosure-summary > :first-child::before {
+  content: "";
+  display: inline-block;
+  margin-right: 0.5rem;
+  border-style: solid;
+  border-width: 0.3em 0 0.3em 0.5em;
+  border-color: transparent transparent transparent currentColor;
+  transition: transform 0.1s;
+}
+.oj-disclosure[open] > .oj-disclosure-summary > :first-child::before {
+  transform: rotate(90deg);
+}
+/* A row with nothing to open lines its name up with the disclosures'. */
+.oj-disclosure-row > :first-child {
+  padding-left: 0.9em;
+}
+.oj-disclosure-summary > :last-child:not(:first-child) {
+  color: var(--oj-muted);
+}
+.oj-disclosure-body {
+  margin-top: 0.25rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--oj-line);
+  border-radius: var(--oj-radius-control);
+  background-color: var(--oj-code-bg);
+  font-family: var(--oj-font-mono);
+  font-size: 0.875em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 /* PDF statement viewer (ui PdfViewer): pages stacked, each framed. */
 .oj-pdf {
   display: flex;

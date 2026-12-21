@@ -24,7 +24,7 @@ function setup(waiting: { id: number; language: string }[], checker = '', strict
     number,
     { id: number; language: string; problemId: number; code: string; verdict: number; judgeId: number | null }
   >(waiting.map((s) => [s.id, { ...s, problemId: 1, code: '', verdict: Verdict.Q, judgeId: null }]));
-  const seen: { judgeId: number; languages?: readonly string[]; toolchains?: readonly unknown[] }[] = [];
+  const seen: { judgeId: number; report: unknown }[] = [];
   /** Runs inside `claim`, after the row was claimed: lets a test act at that moment. */
   const hooks: { afterClaim: () => void; whileAssembling: () => void } = {
     afterClaim: () => undefined,
@@ -52,8 +52,7 @@ function setup(waiting: { id: number; language: string }[], checker = '', strict
     findById: async (id: number) => rows.get(id),
   } as unknown as SubmissionRepository;
   const judges = {
-    touch: async (judgeId: number, languages?: readonly string[], toolchains?: readonly unknown[]) =>
-      void seen.push({ judgeId, languages, ...(toolchains ? { toolchains } : {}) }),
+    touch: async (judgeId: number, report?: unknown) => void seen.push({ judgeId, report }),
   } as unknown as JudgeRepository;
   const problems = {
     findById: async () => {
@@ -141,7 +140,7 @@ describe('JudgeService.fetch', () => {
     ]);
     expect((await service.fetch(judge, ['c', 'cpp'])).task?.submissionId).toBe(3);
     expect(ids(queue)).toEqual([1, 2]);
-    expect(seen).toEqual([{ judgeId: 7, languages: ['c', 'cpp'] }]);
+    expect(seen).toEqual([{ judgeId: 7, report: { languages: ['c', 'cpp'], variants: undefined } }]);
   });
 
   it('stops after one pass over a queue with nothing it can run, losing no task', async () => {
@@ -162,12 +161,12 @@ describe('JudgeService.fetch', () => {
   });
 });
 
-describe('JudgeService.fetch toolchain manifests', () => {
-  it('passes the reported manifest through the existing touch path', async () => {
+describe('JudgeService.fetch variant reports', () => {
+  it('JudgeService_fetch_RecordsTheReportedVariants', async () => {
     const { service, seen } = setup([]);
-    const toolchains = [{ name: 'gcc', version: '15.2', standard: 'c++23' }];
-    await service.fetch(judge, ['cpp'], { toolchains });
-    expect(seen).toEqual([{ judgeId: 7, languages: ['cpp'], toolchains }]);
+    const variants = [{ language: 'cpp' as const, toolchain: 'GCC', version: '14.2.0' }];
+    await service.fetch(judge, ['cpp'], { variants });
+    expect(seen).toEqual([{ judgeId: 7, report: { languages: ['cpp'], variants } }]);
   });
 });
 

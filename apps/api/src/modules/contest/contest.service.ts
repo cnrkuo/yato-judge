@@ -4,8 +4,8 @@ import {
   ContestProblemState,
   type ContestStyle,
   hostNumber,
-  LANGUAGES,
-  type Language,
+  LANGUAGE_FAMILIES,
+  type LanguageFamily,
   PARTICIPATING_STATES,
   RegisterType,
   TeamState,
@@ -34,8 +34,8 @@ export interface ContestInput {
   registerPassword: string;
   freezeSec: number;
   penaltySec: number;
-  /** Languages participants may submit in; empty for any. */
-  languages: Language[];
+  /** Languages participants may submit in, each with all its variants; empty for any. */
+  languages: LanguageFamily[];
   /** Seconds between a participant's submissions while it runs; null for the site's default. */
   submitCooldownSec: number | null;
   problems: ContestProblemInput[];
@@ -44,8 +44,8 @@ export interface ContestInput {
 const isParticipating = (state: number) => PARTICIPATING_STATES.includes(state as TeamState);
 
 /** Stores allowed languages without repeats, in menu order. */
-const normalizeLanguages = (languages: readonly Language[]): Language[] =>
-  LANGUAGES.filter((language) => languages.includes(language));
+const normalizeLanguages = (languages: readonly LanguageFamily[]): LanguageFamily[] =>
+  LANGUAGE_FAMILIES.map((family) => family.id).filter((id) => languages.includes(id));
 
 function checkWindow({ startAt, endAt }: TimeWindow): void {
   if (endAt <= startAt) throw new BadRequestError('The contest must end after it starts');
@@ -114,7 +114,7 @@ export class ContestService {
       description: contest.description,
       freezeSec: contest.freezeSec,
       penaltySec: contest.penaltySec,
-      languages: contest.languages as Language[],
+      languages: contest.languages as LanguageFamily[],
       submitCooldownSec: contest.submitCooldownSec ?? config.submitIntervalSec,
       myState,
       canManage,
@@ -180,7 +180,7 @@ export class ContestService {
       registerPassword: contest.registerPassword,
       freezeSec: contest.freezeSec,
       penaltySec: contest.penaltySec,
-      languages: contest.languages as Language[],
+      languages: contest.languages as LanguageFamily[],
       submitCooldownSec: contest.submitCooldownSec,
       problems: problems.map(({ problemId, tag, state }) => ({ problemId, tag, state: state as ContestProblemState })),
     };
@@ -352,7 +352,7 @@ export class ContestService {
       users.map((u) => u.id),
       contest.startAt,
       frozen ? freezeAt : contest.endAt,
-      contest.languages,
+      contest.languages as LanguageFamily[],
     );
 
     const board = buildScoreboard(contest, problems, users, submissions);

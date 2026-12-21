@@ -20,7 +20,7 @@ export class JudgeController {
           waitSec: input.waitSec,
           signal,
           features: input.features,
-          toolchains: input.toolchains,
+          variants: input.variants,
         }),
       ),
       testdata: os.testdata.handler(async ({ input }) => {

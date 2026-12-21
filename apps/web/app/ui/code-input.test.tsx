@@ -51,28 +51,8 @@ beforeEach(() => {
 });
 
 describe('LanguageSelect', () => {
-  it('defaults to the language last chosen for a submission', async () => {
-    const first = render(<LanguageSelect />);
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Language' }), Language.PYTHON3);
-    first.unmount();
-
-    render(<LanguageSelect />);
-    expect((screen.getByRole('combobox', { name: 'Language' }) as HTMLSelectElement).value).toBe(Language.PYTHON3);
-  });
-
-  it('ignores a remembered language the problem does not allow', async () => {
-    const first = render(<LanguageSelect />);
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Language' }), Language.PYTHON3);
-    first.unmount();
-
-    render(<LanguageSelect languages={[Language.CPP, Language.JAVA]} />);
-    expect((screen.getByRole('combobox', { name: 'Language' }) as HTMLSelectElement).value).toBe(Language.CPP);
-  });
-
   it('opens the editor in the language last chosen for a submission', async () => {
-    const first = render(<LanguageSelect />);
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Language' }), Language.PYTHON3);
-    first.unmount();
+    localStorage.setItem('yato_submission_language', Language.PYTHON3);
     vi.mocked(mountCodeEditor).mockResolvedValue(fakeEditor());
 
     renderForm();
@@ -112,7 +92,7 @@ describe('CodeInput', () => {
     vi.mocked(mountCodeEditor).mockResolvedValue(editor);
     renderForm();
     await waitFor(() => expect(textarea().getAttribute('aria-hidden')).toBe('true'));
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Language' }), Language.PYTHON3);
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Language' }), 'python');
     expect([vi.mocked(mountCodeEditor).mock.calls[0]?.[2], editor.setLanguage.mock.calls]).toEqual([
       'cpp',
       [['python']],

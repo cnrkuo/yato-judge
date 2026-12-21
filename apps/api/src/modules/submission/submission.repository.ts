@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { Verdict } from '@yato/contract';
+import { type LanguageFamily, Verdict, variantsOf } from '@yato/contract';
 import { and, asc, count, desc, eq, gte, inArray, lt, notInArray, or, type SQL, sql } from 'drizzle-orm';
 import { type Actor, GUEST } from '../../common/actor.js';
 import { offsetOf, type PageInput } from '../../common/pagination.js';
@@ -31,15 +31,18 @@ export interface SubmissionFilter {
   username?: string;
   verdict?: number;
   /**
-   * Submissions to these problems in `[from, to)`, in one of
-   * `languages` (any when empty): those that count for a contest.
+   * Submissions to these problems in `[from, to)`, in any variant of one of
+   * the language ids in `languages` (any when empty): those that count for a contest.
    */
-  within?: { problemIds: number[]; from: Date; to: Date; languages: readonly string[] };
+  within?: { problemIds: number[]; from: Date; to: Date; languages: readonly LanguageFamily[] };
 }
 
-/** Submissions in one of `languages`; no condition when the list is empty (any language). */
-const inLanguages = (languages: readonly string[]) =>
-  languages.length > 0 ? inArray(submissions.language, [...languages]) : undefined;
+/**
+ * Submissions in any variant of one of `languages` (language ids, not variant
+ * ids); no condition when the list is empty (any language).
+ */
+const inLanguages = (languages: readonly LanguageFamily[]) =>
+  languages.length > 0 ? inArray(submissions.language, variantsOf(languages)) : undefined;
 
 export interface JudgedResult {
   verdict: number;
@@ -380,7 +383,8 @@ export class SubmissionRepository {
 
   /**
    * Submissions in `[from, to)` that count towards a contest, oldest
-   * first: in one of `languages`, or in any when it is empty.
+   * first: in any variant of one of the language ids in `languages`, or in
+   * any language when it is empty.
    */
   async forScoreboard(
     viewer: Actor,
@@ -388,7 +392,7 @@ export class SubmissionRepository {
     userIds: number[],
     from: Date,
     to: Date,
-    languages: readonly string[],
+    languages: readonly LanguageFamily[],
   ): Promise<ScoreboardSubmission[]> {
     if (problemIds.length === 0 || userIds.length === 0) return [];
     return this.db

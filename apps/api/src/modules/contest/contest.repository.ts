@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { ContestProblemState, hostNumber, PARTICIPATING_STATES } from '@yato/contract';
+import { ContestProblemState, hostNumber, type LanguageFamily, PARTICIPATING_STATES } from '@yato/contract';
 import { and, asc, count, desc, eq, inArray, lte, ne, sql } from 'drizzle-orm';
 import { GUEST } from '../../common/actor.js';
 import { offsetOf, type PageInput } from '../../common/pagination.js';
@@ -185,8 +185,9 @@ export class ContestRepository {
         ),
       )
       .orderBy(asc(contestProblems.priority));
-    return rows.map(({ contestId, tag, allowedNetworks, ...row }) => ({
+    return rows.map(({ contestId, tag, allowedNetworks, languages, ...row }) => ({
       ...row,
+      languages: languages as LanguageFamily[],
       host: hostNumber(allowedNetworks),
       problemId,
       variantProblemIds: slots.filter((p) => p.contestId === contestId && p.tag === tag).map((p) => p.problemId),

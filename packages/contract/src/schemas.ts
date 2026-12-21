@@ -8,6 +8,7 @@ import {
   ContestStyle,
   INTRODUCTION_MAX_LENGTH,
   Language,
+  LanguageFamily,
   LOCALE_PREFERENCES,
   RegisterType,
   ScoreMode,
@@ -33,6 +34,7 @@ export const UserLevelSchema = valuesOf(UserLevel);
 export const AccessLevelSchema = valuesOf(AccessLevel);
 export const VerdictSchema = valuesOf(Verdict);
 export const LanguageSchema = valuesOf(Language);
+export const LanguageFamilySchema = valuesOf(LanguageFamily);
 export const ScoreModeSchema = valuesOf(ScoreMode);
 export const ContestStyleSchema = valuesOf(ContestStyle);
 export const RegisterTypeSchema = valuesOf(RegisterType);
@@ -563,8 +565,8 @@ export const ContestSchema = ContestSummarySchema.merge({
   description: 'string',
   freezeSec: 'number.integer',
   penaltySec: 'number.integer',
-  /** Languages participants may submit in; empty when any language is allowed. */
-  languages: LanguageSchema.array(),
+  /** Languages (each with all its variants) participants may submit in; empty when any language is allowed. */
+  languages: LanguageFamilySchema.array(),
   /**
    * Seconds participants must wait between two submissions while the
    * contest runs: its own setting, or else the site's default.
@@ -598,11 +600,12 @@ const ContestFieldsSchema = type({
   freezeSec: `0 <= number.integer <= ${86_400 * 30}`,
   penaltySec: '0 <= number.integer <= 86400',
   /**
-   * Languages participants may submit in while the contest runs, to its
-   * problems; empty to allow any. Submissions in other languages are refused
-   * and do not count on the scoreboard.
+   * Whole languages (`cpp`, `c`, `java`, `python`) participants may submit in
+   * while the contest runs, to its problems; every variant of a listed language
+   * counts. Empty allows any. Submissions in other languages are refused and do
+   * not count on the scoreboard.
    */
-  languages: LanguageSchema.array().atMostLength(64),
+  languages: LanguageFamilySchema.array().atMostLength(64),
   /**
    * Seconds a participant must wait between two submissions that count for
    * the contest while it runs (0 for none); null for the site's default
@@ -623,7 +626,7 @@ export const ContestCreateInputSchema = ContestFieldsSchema.merge({
   registerPassword: type('string <= 100').default(''),
   freezeSec: type(`0 <= number.integer <= ${86_400 * 30}`).default(3600),
   penaltySec: type('0 <= number.integer <= 86400').default(1200),
-  languages: LanguageSchema.array()
+  languages: LanguageFamilySchema.array()
     .atMostLength(64)
     .default(() => []),
   submitCooldownSec: SubmitCooldownSchema.default(null),
@@ -754,13 +757,23 @@ export const JudgeMachineSchema = type({
   createdAt: TimestampSchema,
 });
 
-/** A compiler or interpreter toolchain a judge reported on its latest fetch. */
-export const ToolchainSchema = type({
-  name: '1 <= string <= 32',
-  version: '1 <= string <= 64',
-  standard: '1 <= string <= 128',
+/** What a judge reports about one language variant: the toolchain behind it and the command that compiles it. */
+export const JudgeVariantSchema = type({
+  language: LanguageSchema,
+  'toolchain?': '1 <= string <= 32',
+  'version?': '1 <= string <= 64',
+  'compile?': type('1 <= string <= 256').array().atMostLength(64),
 });
-export type Toolchain = typeof ToolchainSchema.infer;
+export type JudgeVariant = typeof JudgeVariantSchema.infer;
+
+/** One judge machine as the About page shows it: its state and each variant it can run. */
+export const AboutMachineSchema = type({
+  name: 'string',
+  online: 'boolean',
+  lastSeenAt: TimestampSchema,
+  variants: JudgeVariantSchema.array(),
+});
+export type AboutMachine = typeof AboutMachineSchema.infer;
 
 /** A judge machine's unit of work. */
 /**
@@ -773,7 +786,7 @@ export type Toolchain = typeof ToolchainSchema.infer;
 export const JudgeFetchInputSchema = type({
   'languages?': LanguageSchema.array().atMostLength(64),
   'features?': type('0 < string <= 32').array().atMostLength(16),
-  'toolchains?': ToolchainSchema.array().atMostLength(16),
+  'variants?': JudgeVariantSchema.array().atMostLength(64),
   'waitSec?': 'number.integer >= 0',
 });
 

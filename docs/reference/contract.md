@@ -51,20 +51,26 @@ A submission's overall verdict is the maximum of its per-testcase verdicts, so t
 
 ### `Language`
 
-| Id | Label |
-|---|---|
-| `c` | GCC C (gcc -std=c11 -O2) |
-| `cpp` | GCC C++17 (g++ -std=gnu++17 -O2) |
-| `cpp23` | GCC C++23 (g++ -std=gnu++23 -O2) |
-| `clang-c` | Clang C (clang -std=c11 -O2) |
-| `clang-cpp17` | Clang C++17 (clang++ -std=c++17 -stdlib=libc++ -O2) |
-| `clang-cpp23` | Clang C++23 (clang++ -std=c++23 -stdlib=libc++ -O2) |
-| `py3` | Python 3 |
-| `pypy3` | PyPy3 |
-| `java` | Java 21 (OpenJDK) |
-| `java25` | Java 25 (OpenJDK) |
+A language groups variants: the compilers or runtimes a judge offers for it. The variant id is what a submission stores; `Language`, `LANGUAGES` and every `language` field mean the variant id.
 
-`LANGUAGES` lists every language in menu order. `languageName(language)` returns the label without its compiler command.
+| Language (`LanguageFamily`) | Variant id | Menu name | Full name (`languageName`) |
+|---|---|---|---|
+| C++ (`cpp`) | `cpp` | C++17 (GCC) | C++17 (GCC) |
+| | `clang-cpp17` | C++17 (Clang, libc++) | C++17 (Clang, libc++) |
+| | `cpp23` | C++23 (GCC) | C++23 (GCC) |
+| | `clang-cpp23` | C++23 (Clang, libc++) | C++23 (Clang, libc++) |
+| C (`c`) | `c` | GCC | C (GCC) |
+| | `clang-c` | Clang | C (Clang) |
+| Java (`java`) | `java` | OpenJDK 21 | Java (OpenJDK 21) |
+| | `java25` | OpenJDK 25 | Java (OpenJDK 25) |
+| Python (`python`) | `py3` | CPython | Python (CPython) |
+| | `pypy3` | PyPy3 | Python (PyPy3) |
+
+- `LANGUAGE_FAMILIES` lists each language with its name and variants, in display order.
+- `LANGUAGES` lists every variant in catalog order; `VARIANT_NAME` maps a variant to its menu name.
+- `languageName(variant)` returns the full name; `familyOf(variant)` the language it belongs to; `familyName(family)` a language's name.
+- `variantsOf(families)` returns the variants of the given languages, in catalog order whatever order the languages come in.
+- `LanguageFamilySchema` accepts a language id and rejects a variant id.
 
 ### Other enums
 
@@ -198,9 +204,9 @@ ArkType schemas; every one validates at runtime on both sides. A `valuesOf(Enum)
 |---|---|
 | `ContestProblemSchema` | `{ problemId, tag, title, state, variant, variants, canOpen }` |
 | `ContestSummarySchema` | `{ id, title, style, startAt, endAt, phase, registerType, participants }` |
-| `ContestSchema` | Summary plus owner, description, freezeSec, penaltySec, languages, submitCooldownSec, myState, canManage, canEnter, problems (only when canEnter) |
+| `ContestSchema` | Summary plus owner, description, freezeSec, penaltySec, languages (language ids: `cpp`, `c`, `java`, `python`; empty for any), submitCooldownSec, myState, canManage, canEnter, problems (only when canEnter) |
 | `ContestProblemInputSchema` | `{ problemId, tag 1..8, state = NORMAL }` |
-| `ContestCreateInputSchema` | All editable fields with defaults: style ICPC, registerType OPEN, freezeSec 3600, penaltySec 1200, languages [], submitCooldownSec null, problems [] |
+| `ContestCreateInputSchema` | All editable fields with defaults: style ICPC, registerType OPEN, freezeSec 3600, penaltySec 1200, languages [] (language ids), submitCooldownSec null, problems [] |
 | `ContestUpdateInputSchema` | Partial fields plus `{ id }` |
 | `ContestSettingsSchema` | All fields plus `{ id }`; administrators only |
 | `ParticipantSchema` | `{ user, state, note, registeredAt }` |
@@ -221,6 +227,8 @@ ArkType schemas; every one validates at runtime on both sides. A `valuesOf(Enum)
 | Schema | Shape |
 |---|---|
 | `JudgeMachineSchema` | `{ id, name, enabled, languages, online, lastSeenAt, createdAt }` |
+| `JudgeVariantSchema` | `{ language, toolchain? ≤ 32, version? ≤ 64, compile? }`; what a judge reports for one variant: the toolchain behind it and the command that compiles it (≤ 64 arguments of ≤ 256 chars) |
+| `AboutMachineSchema` | `{ name, online, lastSeenAt, variants: JudgeVariantSchema[] }`; one machine as the About page shows it, every announced variant in catalog order, the compile program and any absolute-path argument reduced to its file name |
 | `JudgeTaskSchema` | `{ submissionId, problemId, language, code, timeLimitMs, memoryLimitKb, testcases: [{ id, ordinal, inputSha256, outputSha256 }], checker: { sha256, source } \| null, strictOutput, interactive }` |
 | `JudgeTestResultSchema` | `{ testcaseId, verdict, timeMs ≥ 0, memoryKb ≥ 0, score 0..1, message ≤ 4096 = '' }` |
 | `JudgeProgressInputSchema` | `{ submissionId, total ≥ 1, result }`; nothing is stored |
@@ -346,7 +354,7 @@ Authenticated with a judge token (`Authorization: Bearer <token>`), not a user s
 
 | Procedure | Input | Output |
 |---|---|---|
-| `fetch` | `{ languages?, features?, toolchains?, waitSec? }` | `{ task: JudgeTaskSchema \| null }`; long polling, held ≤ 30 s. `features: ["interactive"]` says the judge can run an interactive problem's interactor |
+| `fetch` | `{ languages?, features?, variants?, waitSec? }` | `{ task: JudgeTaskSchema \| null }`; long polling, held ≤ 30 s. `features: ["interactive"]` says the judge can run an interactive problem's interactor. `variants` is one report per language variant: `{ language, toolchain?, version?, compile? }`, the toolchain name and version behind the variant and the command that compiles it (at most 64 variants, 64 arguments each); a fetch that leaves it out keeps the last report. A `toolchains` field from an older judge is accepted and ignored |
 | `testdata` | `{ submissionId, testcaseId, kind }` | `FileSchema`; raw bytes of one testcase file of a submission the judge holds |
 | `progress` | `JudgeProgressInputSchema` | `OkSchema`; best effort, watched pages only |
 | `report` | `JudgeReportInputSchema` | `OkSchema`; durable once returned |
@@ -357,5 +365,5 @@ Public; no user or judge token required.
 
 | Procedure | Input | Output |
 |---|---|---|
-| `toolchains` | — | `ToolchainSchema[]`; latest `{ name, version, standard }` manifest reported by the configured bundled judge, or `[]` if none has reported |
+| `machines` | — | `AboutMachineSchema[]`; enabled machines that have reported, online first, then by name |
 | `introduction` | — | `IntroductionsSchema`; localized Markdown source keyed by `en` and `zh-TW` |

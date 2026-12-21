@@ -1,4 +1,4 @@
-import { ContestProblemState, LANGUAGES, Language } from '@yato/contract';
+import { ContestProblemState, LANGUAGES } from '@yato/contract';
 import { describe, expect, it } from 'vitest';
 import { type ContestEntry, contestGrant, NO_GRANT } from './grants.js';
 
@@ -46,9 +46,9 @@ describe('contestGrant', () => {
 });
 
 describe('contestGrant languages', () => {
-  it("narrows submissions to a running contest's languages, in menu order", () => {
-    const grant = contestGrant([entry(running, { languages: [Language.PYTHON3, Language.CPP] })], now);
-    expect(grant.languages).toEqual([Language.CPP, Language.PYTHON3]);
+  it('ContestGrant_ContestAllowingWholeLanguages_OffersEveryVariantInCatalogOrder', () => {
+    const grant = contestGrant([entry(running, { languages: ['python', 'c'] })], now);
+    expect(grant.languages).toEqual(['c', 'clang-c', 'py3', 'pypy3']);
   });
 
   it('allows any language when the contest lists none', () => {
@@ -56,23 +56,23 @@ describe('contestGrant languages', () => {
   });
 
   it('stops restricting once the contest has ended', () => {
-    expect(contestGrant([entry(ended, { languages: [Language.C] })], now).languages).toEqual(LANGUAGES);
+    expect(contestGrant([entry(ended, { languages: ['c'] })], now).languages).toEqual(LANGUAGES);
   });
 
   it('restricts a read-only problem too: submissions from elsewhere still count on its scoreboard', () => {
-    const readonly = entry(running, { problemState: ContestProblemState.READONLY, languages: [Language.C] });
-    expect(contestGrant([readonly], now).languages).toEqual([Language.C]);
+    const readonly = entry(running, { problemState: ContestProblemState.READONLY, languages: ['c'] });
+    expect(contestGrant([readonly], now).languages).toEqual(['c', 'clang-c']);
   });
 
   it('is strict across contests: a submission must suit every running one, as it counts for all', () => {
     const entries = [
-      entry(running, { languages: [Language.C, Language.CPP] }),
-      entry(running, { languages: [Language.CPP, Language.CPP23] }),
+      entry(running, { languages: ['c', 'cpp'] }),
+      entry(running, { languages: ['cpp', 'java'] }),
       entry(running, { languages: [] }),
-      entry(ended, { languages: [Language.PYTHON3] }),
+      entry(ended, { languages: ['python'] }),
     ];
-    expect(contestGrant(entries, now).languages).toEqual([Language.CPP]);
-    const disjoint = [entry(running, { languages: [Language.C] }), entry(running, { languages: [Language.PYTHON3] })];
+    expect(contestGrant(entries, now).languages).toEqual(['cpp', 'clang-cpp17', 'cpp23', 'clang-cpp23']);
+    const disjoint = [entry(running, { languages: ['c'] }), entry(running, { languages: ['python'] })];
     expect(contestGrant(disjoint, now).languages).toEqual([]);
   });
 });

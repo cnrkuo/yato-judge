@@ -1,4 +1,4 @@
-import { ContestProblemState, ContestStyle, LANGUAGES, Language, RegisterType } from '@yato/contract';
+import { ContestProblemState, ContestStyle, LANGUAGE_FAMILIES, RegisterType } from '@yato/contract';
 import { describe, expect, it } from 'vitest';
 import { parseBoardForm } from './board-form.server';
 import { parseContestForm, stateWord } from './contest-form.server';
@@ -13,7 +13,7 @@ const form = (fields: Record<string, string | string[]>) => {
 };
 const times = { startAt: '2026-03-01T08:00', endAt: '2026-03-01T13:00' };
 /** What the contest form sends when no box was unchecked. */
-const allLanguages = { languages: [...LANGUAGES] };
+const allLanguages = { languages: LANGUAGE_FAMILIES.map((family) => family.id) };
 
 describe('parseContestForm', () => {
   it('reads problems as "<tag> <id> [hidden|readonly]" and minutes as seconds', () => {
@@ -54,9 +54,12 @@ describe('parseContestForm', () => {
     });
   });
 
-  it('reads the checked languages, in menu order; every one checked means any language', () => {
-    const some = parseContestForm(form({ ...times, languages: ['py3', 'cpp', 'cobol'] }));
-    expect(some).toMatchObject({ ok: true, value: { languages: [Language.CPP, Language.PYTHON3] } });
+  it('parseContestForm_SomeLanguagesChecked_StoresThemInCatalogOrder', () => {
+    const some = parseContestForm(form({ ...times, languages: ['python', 'cpp', 'cobol'] }));
+    expect(some).toMatchObject({ ok: true, value: { languages: ['cpp', 'python'] } });
+  });
+
+  it('parseContestForm_EveryLanguageChecked_StoresAnyLanguage', () => {
     expect(parseContestForm(form({ ...times, ...allLanguages }))).toMatchObject({ ok: true, value: { languages: [] } });
   });
 

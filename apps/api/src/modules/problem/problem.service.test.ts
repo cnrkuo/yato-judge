@@ -1,4 +1,4 @@
-import { AccessLevel, ContestProblemState, LANGUAGES, Language, ScoreMode, UserLevel } from '@yato/contract';
+import { AccessLevel, ContestProblemState, LANGUAGES, ScoreMode, UserLevel } from '@yato/contract';
 import { describe, expect, it } from 'vitest';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../common/errors.js';
 import { actor, admin, fake, guest, root, user } from '../../testing/fixtures.js';
@@ -79,10 +79,10 @@ describe('ProblemService.access', () => {
   });
 
   it("limits a running contest's participants to its languages, even on a problem open to all", async () => {
-    const restricted = { ...running, languages: [Language.CPP23, Language.CPP] };
+    const restricted = { ...running, languages: ['cpp' as const] };
     await expect(service(problem(AccessLevel.OPEN, true), [restricted]).access(user, 7)).resolves.toMatchObject({
       canSubmit: true,
-      languages: [Language.CPP, Language.CPP23],
+      languages: ['cpp', 'clang-cpp17', 'cpp23', 'clang-cpp23'],
     });
   });
 
@@ -94,8 +94,8 @@ describe('ProblemService.access', () => {
 
   it('closes submissions when the running contests have no language in common', async () => {
     const entries = [
-      { ...running, languages: [Language.C] },
-      { ...running, languages: [Language.PYTHON3] },
+      { ...running, languages: ['c' as const] },
+      { ...running, languages: ['python' as const] },
     ];
     await expect(service(problem(AccessLevel.OPEN, true), entries).access(user, 7)).resolves.toMatchObject({
       canSubmit: false,
@@ -151,8 +151,8 @@ describe('ProblemService.get', () => {
 
   it('lists the languages the viewer may submit in', async () => {
     expect(await withChecker('').get(user, 7)).toMatchObject({ languages: LANGUAGES });
-    const restricted = withChecker('', [{ ...running, languages: [Language.PYTHON3] }]);
-    expect(await restricted.get(user, 7)).toMatchObject({ languages: [Language.PYTHON3] });
+    const restricted = withChecker('', [{ ...running, languages: ['python' as const] }]);
+    expect(await restricted.get(user, 7)).toMatchObject({ languages: ['py3', 'pypy3'] });
   });
 });
 

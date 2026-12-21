@@ -1,5 +1,12 @@
 import { Logger } from '@nestjs/common';
-import { AccessLevel, ContestProblemState, ContestStyle, Language, RegisterType, TeamState } from '@yato/contract';
+import {
+  AccessLevel,
+  ContestProblemState,
+  ContestStyle,
+  type LanguageFamily,
+  RegisterType,
+  TeamState,
+} from '@yato/contract';
 import { describe, expect, it, vi } from 'vitest';
 import {
   BadRequestError,
@@ -138,7 +145,7 @@ describe('ContestService.create', () => {
     registerPassword: '',
     freezeSec: 0,
     penaltySec: 0,
-    languages: [] as Language[],
+    languages: [] as LanguageFamily[],
     submitCooldownSec: null as number | null,
     problems: [
       { problemId: 1, tag: 'A', state: ContestProblemState.NORMAL },
@@ -217,13 +224,16 @@ describe('ContestService.create', () => {
     expect(calls.create[0]?.[1]).toEqual(variants);
   });
 
-  it('stores the allowed languages once each, in menu order; none means any', async () => {
+  it('ContestService_create_StoresLanguagesOnceInCatalogOrder', async () => {
     const { service: contests, calls } = service();
-    const languages = [Language.PYTHON3, Language.CPP, Language.PYTHON3];
-    await contests.create(admin, { ...input, languages });
-    expect(calls.create[0]?.[0]).toMatchObject({ languages: [Language.CPP, Language.PYTHON3] });
+    await contests.create(admin, { ...input, languages: ['python', 'cpp', 'python'] });
+    expect(calls.create[0]?.[0]).toMatchObject({ languages: ['cpp', 'python'] });
+  });
+
+  it('ContestService_create_WithoutLanguages_StoresNone', async () => {
+    const { service: contests, calls } = service();
     await contests.create(admin, input);
-    expect(calls.create[1]?.[0]).toMatchObject({ languages: [] });
+    expect(calls.create[0]?.[0]).toMatchObject({ languages: [] });
   });
 });
 
@@ -241,8 +251,8 @@ describe('ContestService.update', () => {
 
   it('changes the allowed languages only when given', async () => {
     updates.length = 0;
-    await contests.update(admin, 1, { languages: [Language.CPP23, Language.C] });
-    expect(updates[0]?.[1]).toEqual({ languages: [Language.C, Language.CPP23] });
+    await contests.update(admin, 1, { languages: ['c', 'cpp'] });
+    expect(updates[0]?.[1]).toEqual({ languages: ['cpp', 'c'] });
     await contests.update(admin, 1, { title: 'Renamed' });
     expect(updates[1]?.[1]).toEqual({ title: 'Renamed' });
   });
@@ -300,12 +310,12 @@ describe('ContestService.update', () => {
 });
 
 describe('ContestService.get and settings', () => {
-  const restricted = contestRow({ languages: [Language.CPP] });
+  const restricted = contestRow({ languages: ['cpp'] });
   const repo = { listParticipants: async () => [], listProblems: async () => [] };
 
   it('tells everyone, participants or not, which languages the contest allows', async () => {
     await expect(service(restricted, repo).service.get(guest, 1)).resolves.toMatchObject({
-      languages: [Language.CPP],
+      languages: ['cpp'],
     });
     await expect(service(contestRow(), repo).service.get(user, 1)).resolves.toMatchObject({ languages: [] });
   });
@@ -404,7 +414,7 @@ describe('ContestService.get and settings', () => {
 
   it('reads the allowed languages back to administrators', async () => {
     await expect(service(restricted, repo).service.settings(admin, 1)).resolves.toMatchObject({
-      languages: [Language.CPP],
+      languages: ['cpp'],
     });
   });
 });
@@ -476,9 +486,9 @@ describe('ContestService.scoreboard', () => {
   });
 
   it("counts only submissions in the contest's allowed languages", async () => {
-    const restricted = boardOf(contestRow({ languages: [Language.C, Language.CPP] }));
+    const restricted = boardOf(contestRow({ languages: ['c', 'cpp'] }));
     await restricted.service.scoreboard(user, 1);
-    expect(restricted.calls.forScoreboard[0]?.[5]).toEqual([Language.C, Language.CPP]);
+    expect(restricted.calls.forScoreboard[0]?.[5]).toEqual(['c', 'cpp']);
     const open = boardOf();
     await open.service.scoreboard(user, 1);
     expect(open.calls.forScoreboard[0]?.[5]).toEqual([]);

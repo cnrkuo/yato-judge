@@ -141,6 +141,12 @@ export const css = {
   cardSection: 'p-4 border-t border-line',
   cardFooter: 'px-4 py-2 bg-head border-t border-line',
 
+  // ---- disclosure (native <details>)
+  disclosure: 'oj-disclosure',
+  disclosureSummary: 'oj-disclosure-summary',
+  disclosureRow: 'oj-disclosure-row',
+  disclosureBody: 'oj-disclosure-body',
+
   // ---- settings rows, form footer
   settingsList: 'list-none m-0 p-0',
   /** Text left, control right and centred; stacked below 576px. */

@@ -1,8 +1,7 @@
 import {
   ContestStyle,
-  LANGUAGE_LABEL,
-  LANGUAGES,
-  type Language,
+  LANGUAGE_FAMILIES,
+  type LanguageFamily,
   RegisterType,
   SUBMIT_COOLDOWN_MAX_SEC,
 } from '@yato/contract';
@@ -41,7 +40,7 @@ export interface ContestFormValues {
   freezeSec: number;
   penaltySec: number;
   /** Allowed languages; empty for any, which shows every box checked. */
-  languages: Language[];
+  languages: LanguageFamily[];
   /** Seconds between a participant's submissions; null for the site's default. */
   submitCooldownSec: number | null;
   /** Already formatted, one problem per line. */
@@ -143,13 +142,13 @@ export function ContestForm({
 
           <CheckGroup label={m.contest_languages()} hint={m.contest_languages_hint()}>
             <Grid columns={2}>
-              {LANGUAGES.map((language) => (
+              {LANGUAGE_FAMILIES.map((family) => (
                 <CheckField
-                  key={language}
+                  key={family.id}
                   name="languages"
-                  value={language}
-                  label={LANGUAGE_LABEL[language]}
-                  defaultChecked={values.languages.length === 0 || values.languages.includes(language)}
+                  value={family.id}
+                  label={family.name}
+                  defaultChecked={values.languages.length === 0 || values.languages.includes(family.id)}
                 />
               ))}
             </Grid>

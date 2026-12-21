@@ -8,13 +8,13 @@ const repository = () => new JudgeRepository(db());
 describe('JudgeRepository.touch', () => {
   it('records the languages the judge reports', async () => {
     const judge = await repository().create('one', 'hash');
-    await repository().touch(judge.id, ['c', 'cpp']);
+    await repository().touch(judge.id, { languages: ['c', 'cpp'] });
     expect((await repository().findByName('one'))?.languages).toEqual(['c', 'cpp']);
   });
 
   it('keeps the known languages when the judge reports none', async () => {
     const judge = await repository().create('one', 'hash');
-    await repository().touch(judge.id, ['c']);
+    await repository().touch(judge.id, { languages: ['c'] });
     await repository().touch(judge.id);
     const row = await repository().findByName('one');
     expect({ languages: row?.languages, seen: row?.lastSeenAt instanceof Date }).toEqual({
@@ -24,20 +24,13 @@ describe('JudgeRepository.touch', () => {
   });
 });
 
-describe('JudgeRepository.touch toolchains', () => {
-  const toolchains = [{ name: 'gcc', version: '15.2', standard: 'c++23' }];
-
-  it('stores the latest manifest the judge reports', async () => {
+describe('JudgeRepository.touch variants', () => {
+  it('JudgeRepository_touchWithoutVariants_KeepsThePreviousReport', async () => {
+    const variants = [{ language: 'cpp' as const, toolchain: 'GCC', version: '14.2.0', compile: ['g++', 'main.cpp'] }];
     const judge = await repository().create('one', 'hash');
-    await repository().touch(judge.id, undefined, toolchains);
-    expect((await repository().findByName('one'))?.toolchains).toEqual(toolchains);
-  });
-
-  it('preserves the stored manifest when a fetch omits it', async () => {
-    const judge = await repository().create('one', 'hash');
-    await repository().touch(judge.id, ['c'], toolchains);
-    await repository().touch(judge.id, ['cpp']);
-    expect((await repository().findByName('one'))?.toolchains).toEqual(toolchains);
+    await repository().touch(judge.id, { variants });
+    await repository().touch(judge.id, { languages: ['cpp'] });
+    expect((await repository().findByName('one'))?.variants).toEqual(variants);
   });
 });
 

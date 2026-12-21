@@ -1,4 +1,4 @@
-import { ContestProblemState, LANGUAGES, type Language } from '@yato/contract';
+import { ContestProblemState, familyOf, LANGUAGES, type Language, type LanguageFamily } from '@yato/contract';
 import { variantOf } from './variants.js';
 
 /** A contest that lists a problem and that a user takes part in. */
@@ -6,8 +6,8 @@ export interface ContestEntry {
   endAt: Date;
   /** How the contest lists the problem (`ContestProblemState`). */
   problemState: number;
-  /** Language ids the contest allows; empty when it allows any. */
-  languages: readonly string[];
+  /** Languages (`LanguageFamily` ids) the contest allows, each with all its variants; empty when it allows any. */
+  languages: readonly LanguageFamily[];
   /** Seconds between a participant's submissions; null for the site's default. */
   submitCooldownSec: number | null;
   problemId: number;
@@ -57,7 +57,7 @@ export function contestGrant(entries: readonly ContestEntry[], now: Date): Conte
     read: true,
     submit: running.some((entry) => entry.problemState === ContestProblemState.NORMAL),
     languages: LANGUAGES.filter((language) =>
-      running.every((entry) => entry.languages.length === 0 || entry.languages.includes(language)),
+      running.every((entry) => entry.languages.length === 0 || entry.languages.includes(familyOf(language))),
     ),
     cooldowns: running.map((entry) => entry.submitCooldownSec),
   };

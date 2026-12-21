@@ -178,6 +178,37 @@ export function Card({
   );
 }
 
+/** A native `<details>`, closed until opened: `summary` on the left of its line, `aside` on the right. */
+export function Disclosure({
+  summary,
+  aside,
+  children,
+}: {
+  summary: ReactNode;
+  aside?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <details className={css.disclosure}>
+      <summary className={css.disclosureSummary}>
+        <span>{summary}</span>
+        {aside}
+      </summary>
+      <div className={css.disclosureBody}>{children}</div>
+    </details>
+  );
+}
+
+/** A line like a `Disclosure`'s, for an item with nothing to open. */
+export function DisclosureRow({ name, aside }: { name: ReactNode; aside?: ReactNode }) {
+  return (
+    <div className={css.disclosureRow}>
+      <span>{name}</span>
+      {aside}
+    </div>
+  );
+}
+
 export function CardBody({ children, divided = false }: { children: ReactNode; divided?: boolean }) {
   return <div className={divided ? css.cardSection : css.cardBody}>{children}</div>;
 }

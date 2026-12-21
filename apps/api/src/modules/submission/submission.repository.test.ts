@@ -148,8 +148,13 @@ describe('SubmissionRepository.list', () => {
   it('keeps only the submissions that count for a contest: its problems, its window and its languages', async () => {
     const { author, problem } = await authorWithProblem();
     const elsewhere = await insertProblem(db(), author.id);
-    const within = { problemIds: [problem.id], from: noon, to: minutesFrom(noon, 60), languages: ['cpp'] };
-    const counted = await insertSubmission(db(), { problemId: problem.id, userId: author.id, createdAt: noon });
+    const within = { problemIds: [problem.id], from: noon, to: minutesFrom(noon, 60), languages: ['cpp' as const] };
+    const counted = await insertSubmission(db(), {
+      problemId: problem.id,
+      userId: author.id,
+      createdAt: noon,
+      language: 'cpp',
+    });
     await insertSubmission(db(), { problemId: problem.id, userId: author.id, createdAt: minutesFrom(noon, 60) });
     await insertSubmission(db(), { problemId: problem.id, userId: author.id, createdAt: noon, language: 'py3' });
     await insertSubmission(db(), { problemId: elsewhere.id, userId: author.id, createdAt: noon });
@@ -377,6 +382,21 @@ describe('SubmissionRepository.forScoreboard', () => {
 
     const rows = await repository().forScoreboard(guest, [problem.id], [author.id], noon, end, []);
     expect(rows.map((row) => row.id)).toEqual([first.id, second.id]);
+  });
+
+  it('SubmissionRepository_forScoreboard_ExpandsLanguagesToTheirVariants', async () => {
+    const { author, problem } = await authorWithProblem();
+    const variant = await insertSubmission(db(), {
+      problemId: problem.id,
+      userId: author.id,
+      createdAt: noon,
+      language: 'clang-cpp17',
+    });
+    await insertSubmission(db(), { problemId: problem.id, userId: author.id, createdAt: noon, language: 'py3' });
+    const rows = await repository().forScoreboard(guest, [problem.id], [author.id], noon, minutesFrom(noon, 60), [
+      'cpp',
+    ]);
+    expect(rows.map((row) => row.id)).toEqual([variant.id]);
   });
 
   it('leaves out languages the contest does not allow', async () => {

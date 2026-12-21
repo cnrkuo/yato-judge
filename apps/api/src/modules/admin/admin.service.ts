@@ -9,14 +9,12 @@ import { AuthLimits } from '../auth/auth-limits.js';
 import { IpGate } from '../auth/ip-gate.js';
 import { SessionRepository } from '../auth/session.repository.js';
 import { JudgeRepository, type JudgeRow } from '../judge/judge.repository.js';
+import { isJudgeOnline } from '../judge/judge-online.js';
 import { type NewUser, UserRepository, type UserRow } from '../user/user.repository.js';
 import { SiteSettingsRepository } from './site-settings.repository.js';
 
 const LANGUAGES = new Set<string>(Object.values(Language));
 const isLanguage = (id: string): id is Language => LANGUAGES.has(id);
-
-/** A judge polls about once a second; silence for this long means it is gone. */
-export const JUDGE_ONLINE_WITHIN_MS = 30_000;
 
 /** Stores allowed addresses in normal form (`192.168.222.27/32`), without repeats, in the given order. */
 const normalizeNetworks = (networks: readonly string[]): string[] => [
@@ -47,7 +45,7 @@ function toJudge(row: JudgeRow, now = new Date()) {
     name: row.name,
     enabled: row.enabled,
     languages: row.languages.filter(isLanguage),
-    online: row.lastSeenAt !== null && now.getTime() - row.lastSeenAt.getTime() < JUDGE_ONLINE_WITHIN_MS,
+    online: isJudgeOnline(row.lastSeenAt, now),
     lastSeenAt: row.lastSeenAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
   };

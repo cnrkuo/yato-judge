@@ -55,11 +55,12 @@ func (v Verdict) String() string {
 	}
 }
 
-// Toolchain is one default language toolchain reported on every fetch.
-type Toolchain struct {
-	Name     string `json:"name"`
-	Version  string `json:"version"`
-	Standard string `json:"standard"`
+// Variant is what one language variant uses on this machine, reported on every fetch.
+type Variant struct {
+	Language  string   `json:"language"`
+	Toolchain string   `json:"toolchain,omitempty"`
+	Version   string   `json:"version,omitempty"`
+	Compile   []string `json:"compile,omitempty"`
 }
 
 // Testcase is one testcase of a task. Its files are named by their content hash.

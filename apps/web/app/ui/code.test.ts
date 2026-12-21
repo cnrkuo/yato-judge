@@ -3,12 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { EDITOR_LANGUAGE, languageName, parseLanguage } from './code';
 
 describe('languages', () => {
-  it('names a language without its compiler command', () => {
-    expect(languageName(Language.CLANG_CPP23)).toBe('Clang C++23');
-    expect(languageName(Language.PYTHON3)).toBe('Python 3');
-    expect(languageName(Language.PYPY3)).toBe('PyPy3');
-    expect(languageName(Language.JAVA)).toBe('Java 21');
-    expect(languageName(Language.JAVA25)).toBe('Java 25');
+  it('languageName_ForAVariant_GivesItsFullName', () => {
+    expect(languageName(Language.CLANG_CPP23)).toBe('C++23 (Clang, libc++)');
+    expect(languageName(Language.PYTHON3)).toBe('Python (CPython)');
+    expect(languageName(Language.PYPY3)).toBe('Python (PyPy3)');
+    expect(languageName(Language.JAVA)).toBe('Java (OpenJDK 21)');
+    expect(languageName(Language.JAVA25)).toBe('Java (OpenJDK 25)');
   });
 
   it('reads a submitted language, defaulting to C++', () => {

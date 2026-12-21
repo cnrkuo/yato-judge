@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { Language, Verdict } from './enums.js';
-import { JudgeTaskSchema } from './schemas.js';
+import { JudgeTaskSchema, JudgeVariantSchema } from './schemas.js';
 
 /**
  * The Go judge cannot import this package, so the values it shares with
@@ -36,6 +36,14 @@ describe('the judge machine agrees with the contract', () => {
     // encoding/json reads them by their struct tags.
     const types = judgeSource('judge/judge.go');
     for (const key of keys) expect(types, key).toContain(`json:"${key}"`);
+  });
+
+  it('reports every field of a variant the API reads', () => {
+    const shape = JudgeVariantSchema.json as { required?: { key: string }[]; optional?: { key: string }[] };
+    const keys = [...(shape.required ?? []), ...(shape.optional ?? [])].map(({ key }) => key);
+    expect(keys.sort()).toEqual(['compile', 'language', 'toolchain', 'version']);
+    const types = judgeSource('judge/judge.go');
+    for (const key of keys) expect(types, key).toMatch(new RegExp(`json:"${key}[",]`));
   });
 
   it('ships a toolchain for every language a submission may use, and no others', () => {

@@ -218,12 +218,28 @@ async function createInteractiveProblem(page) {
   return id;
 }
 
+/** The language menu's option for each variant id, as the submit form lists it. */
+const LANGUAGE_OF_VARIANT = {
+  c: 'C',
+  'clang-c': 'C',
+  cpp: 'C++',
+  cpp23: 'C++',
+  'clang-cpp17': 'C++',
+  'clang-cpp23': 'C++',
+  java: 'Java',
+  java25: 'Java',
+  py3: 'Python',
+  pypy3: 'Python',
+};
+
 async function judge(page, problemId, { language, code }) {
   await page.goto(`${BASE_URL}/problems/${problemId}`);
   // Through the file picker: it fills the code editor once it has loaded
   // (and the plain textarea before), which typing would not do reliably.
   await page.setInputFiles('input[type=file]', { name: 'main.txt', mimeType: 'text/plain', buffer: Buffer.from(code) });
-  await page.selectOption('[name=language]', language);
+  // Language first (the variant menu follows it), then the variant.
+  await page.selectOption('select[aria-label=Language]', { label: LANGUAGE_OF_VARIANT[language] });
+  await page.selectOption('select[name=language]', language);
   await page.click('button:has-text("Submit")');
   await page.waitForURL(/\/submissions\/\d+/);
   // The address changes a moment before the page does, and the editor left

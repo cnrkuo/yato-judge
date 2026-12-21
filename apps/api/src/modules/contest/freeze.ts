@@ -1,6 +1,7 @@
 import { ContestProblemState, PARTICIPATING_STATES } from '@yato/contract';
 import { type SQL, sql } from 'drizzle-orm';
 import { type Actor, isAdmin } from '../../common/actor.js';
+import { languageFamilyOf } from '../../common/language-family.js';
 import { contestProblems, contests, contestUsers, submissions } from '../../database/schema.js';
 
 /**
@@ -32,6 +33,6 @@ export function unfrozenFor(actor: Actor): SQL | undefined {
       and ${contestUsers.state} in (${participating})
       and ${submissions.createdAt} >= greatest(${contests.startAt}, ${contests.endAt} - make_interval(secs => ${contests.freezeSec}))
       and ${submissions.createdAt} < ${contests.endAt}
-      and (cardinality(${contests.languages}) = 0 or ${submissions.language} = any(${contests.languages}))
+      and (cardinality(${contests.languages}) = 0 or ${languageFamilyOf(submissions.language)} = any(${contests.languages}))
   )`;
 }

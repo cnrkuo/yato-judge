@@ -1,4 +1,4 @@
-import { AccessLevel, ContestStyle, Language, ScoreMode } from '@yato/contract';
+import { AccessLevel, ContestStyle, type LanguageFamily, ScoreMode } from '@yato/contract';
 import { describe, expect, it } from 'vitest';
 import type { Fact } from '~/ui';
 import { contestDetails, problemDetails, problemSummary } from './details';
@@ -8,7 +8,7 @@ const byLabel = (facts: Fact[]) => new Map(facts.map(([label, value]) => [label,
 const contest = {
   style: ContestStyle.IOI,
   penaltySec: 1200,
-  languages: [] as Language[],
+  languages: [] as LanguageFamily[],
   submitCooldownSec: 30,
   freezeSec: 3600,
   participants: 2,
@@ -45,13 +45,13 @@ describe('contestDetails', () => {
   it('says Any, None and 0 rather than leaving a fact out', () => {
     const facts = contestDetails({
       ...contest,
-      languages: [Language.C, Language.CPP],
+      languages: ['c', 'cpp'],
       submitCooldownSec: 0,
       freezeSec: 0,
       participants: 0,
     });
     const plain = byLabel(facts);
-    expect(plain.get('Languages')).toBe('GCC C, GCC C++17');
+    expect(plain.get('Languages')).toBe('C, C++');
     expect(plain.get('Cooldown')).toBe('None');
     expect(plain.get('Freeze')).toBe('None');
     expect(plain.get('Participants')).toBe('0');

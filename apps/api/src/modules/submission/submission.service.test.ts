@@ -212,13 +212,20 @@ describe('SubmissionService.create', () => {
     const { submissions, published } = service(publicCode, true, true, [Language.CPP, Language.CPP23]);
     await expect(
       submissions.create(user, { problemId: 3, language: Language.PYTHON3, code: 'print(1)' }),
-    ).rejects.toThrow(
-      new ForbiddenError('Your contest does not allow Python 3 for this problem; use GCC C++17, GCC C++23'),
-    );
+    ).rejects.toThrow(new ForbiddenError('Your contest does not allow Python for this problem; use C++'));
     expect(published).toEqual([]);
     await expect(
       submissions.create(user, { problemId: 3, language: Language.CPP23, code: 'int main(){}' }),
     ).resolves.toEqual({ id: 77 });
+  });
+});
+
+describe('SubmissionService.create language not allowed', () => {
+  it('SubmissionService_create_LanguageNotAllowed_NamesWholeLanguages', async () => {
+    const { submissions } = service(publicCode, true, true, ['py3', 'pypy3']);
+    await expect(
+      submissions.create(user, { problemId: 3, language: Language.JAVA25, code: 'class Main {}' }),
+    ).rejects.toHaveProperty('detail.params', { language: 'Java', allowed: 'Python' });
   });
 });
 

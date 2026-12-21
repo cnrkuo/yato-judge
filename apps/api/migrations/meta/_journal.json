@@ -134,6 +134,27 @@
       "when": 1797581824577,
       "tag": "0018_organic_tombstone",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797828457581,
+      "tag": "0019_language_families",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797829126010,
+      "tag": "0020_judge_variants",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797829985188,
+      "tag": "0021_drop_judge_toolchains",
+      "breakpoints": true
     }
   ]
 }

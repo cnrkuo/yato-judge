@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -39,24 +40,24 @@ type announcement struct{ submission, ordinal, total int }
 // scriptedAPI answers fetches from a script. Past its end it acts as a stop
 // would: it cancels the loop's context and the held fetch fails.
 type scriptedAPI struct {
-	stop              context.CancelFunc
-	answers           []answer
-	fetched           [][]string
-	fetchedFeatures   [][]string
-	fetchedToolchains [][]judge.Toolchain
-	announced         []announcement
-	reported          []judge.Report
-	progressError     error
+	stop            context.CancelFunc
+	answers         []answer
+	fetched         [][]string
+	fetchedFeatures [][]string
+	fetchedVariants [][]judge.Variant
+	announced       []announcement
+	reported        []judge.Report
+	progressError   error
 	// reportErrors are returned by the next report calls, one each.
 	reportErrors []error
 	// reportContextAlive records, per report, whether its context was still live.
 	reportContextAlive []bool
 }
 
-func (a *scriptedAPI) Fetch(ctx context.Context, languages, features []string, toolchains []judge.Toolchain) (*judge.Task, error) {
+func (a *scriptedAPI) Fetch(ctx context.Context, languages, features []string, variants []judge.Variant) (*judge.Task, error) {
 	a.fetched = append(a.fetched, languages)
 	a.fetchedFeatures = append(a.fetchedFeatures, features)
-	a.fetchedToolchains = append(a.fetchedToolchains, toolchains)
+	a.fetchedVariants = append(a.fetchedVariants, variants)
 	if len(a.fetched) > len(a.answers) {
 		a.stop()
 		return nil, ctx.Err()
@@ -146,10 +147,10 @@ func TestWork_FetchedTask_IsReportedAsTheRunnerJudgedIt(t *testing.T) {
 	}
 }
 
-func TestWork_Fetch_AsksForLanguagesFeaturesAndToolchains(t *testing.T) {
+func TestWork_Fetch_AsksForLanguagesFeaturesAndVariants(t *testing.T) {
 	b := newBench(t)
 	b.options.Languages = []string{"py3"}
-	b.options.Toolchains = []judge.Toolchain{{Name: "CPython", Version: "3.14.11", Standard: "Python 3.14"}}
+	b.options.Variants = []judge.Variant{{Language: "py3", Toolchain: "CPython", Version: "3.14.11"}}
 	b.run()
 	if !slices.Equal(b.api.fetched[0], []string{"py3"}) {
 		t.Errorf("fetched %v, want [py3]", b.api.fetched[0])
@@ -157,8 +158,8 @@ func TestWork_Fetch_AsksForLanguagesFeaturesAndToolchains(t *testing.T) {
 	if !slices.Equal(b.api.fetchedFeatures[0], []string{"interactive"}) {
 		t.Errorf("fetched features %v, want [interactive]", b.api.fetchedFeatures[0])
 	}
-	if !slices.Equal(b.api.fetchedToolchains[0], b.options.Toolchains) {
-		t.Errorf("fetched toolchains %v, want %v", b.api.fetchedToolchains[0], b.options.Toolchains)
+	if !reflect.DeepEqual(b.api.fetchedVariants[0], b.options.Variants) {
+		t.Errorf("fetched variants %v, want %v", b.api.fetchedVariants[0], b.options.Variants)
 	}
 }
 

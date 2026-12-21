@@ -131,4 +131,6 @@ Four of the answers have a flag that supplies them without asking:
 | `checker_memory_kb` | `1048576` | Memory for a checker run |
 | `languages` | ten built-ins | Language id to `{ source, compile, run }`; see `DefaultLanguages()` in `judge/internal/config/config.go` |
 
-The built-in languages cover `c` (gcc c11), `cpp` (gnu++17), `cpp23` (gnu++23), `clang-c` (clang c11), `clang-cpp17` and `clang-cpp23` (LLVM libc++), `py3` (byte-compile step then run), `pypy3` (PyPy, byte-compile step then run), `java` (OpenJDK 21, `javac` then run), and `java25` (OpenJDK 25, `javac` then run). A language whose toolchain probe fails at startup is dropped from the announcement.
+The built-in variants are `cpp` (C++17, GCC), `clang-cpp17` (C++17, Clang with libc++), `cpp23` (C++23, GCC), `clang-cpp23` (C++23, Clang with libc++), `c` (C, GCC, c11), `clang-c` (C, Clang, c11), `java` (Java, OpenJDK 21, `javac` then run), `java25` (Java, OpenJDK 25, `javac` then run), `py3` (Python, CPython, byte-compile step then run), and `pypy3` (Python, PyPy, byte-compile step then run). A language whose toolchain probe fails at startup is dropped from the announcement.
+
+Each variant's compile command is public: anyone can read it on the About page. The page shows the program, and any argument that is itself an absolute path, by file name only. Every other argument appears as written, including a path inside a flag such as `-I/opt/lab/include`, so keep secrets out of compile commands.

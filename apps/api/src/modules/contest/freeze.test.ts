@@ -67,6 +67,14 @@ describe('the scoreboard freeze', () => {
     ]).toEqual([true, true]);
   });
 
+  it('holds back a variant of a language the contest counts', async () => {
+    const { viewer, submission } = await rivalSubmits({
+      contest: { languages: ['cpp'] },
+      submission: { language: 'clang-cpp23' },
+    });
+    expect(await repository().heldByFreeze(viewer, submission.id)).toBe(true);
+  });
+
   it('shows the author and administrators everything', async () => {
     const { admin, rival, submission } = await rivalSubmits();
     expect([
@@ -81,7 +89,10 @@ describe('the scoreboard freeze', () => {
     ['in a contest whose freeze was lifted', { contest: { freezeSec: 0 } }],
     ['by someone who does not take part', { rivalState: TeamState.PENDING }],
     ['to a problem the contest hides', { problemState: ContestProblemState.HIDDEN }],
-    ['in a language the contest does not count', { contest: { languages: ['py3'] } }],
+    [
+      'in a language the contest does not count',
+      { contest: { languages: ['python'] }, submission: { language: 'cpp' } },
+    ],
   ])('leaves alone a submission %s', async (_name, setup) => {
     const { viewer, submission } = await rivalSubmits(setup);
     expect(await repository().heldByFreeze(viewer, submission.id)).toBe(false);
