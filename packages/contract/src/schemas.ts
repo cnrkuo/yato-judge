@@ -774,6 +774,15 @@ export const JudgeVariantSchema = type({
 });
 export type JudgeVariant = typeof JudgeVariantSchema.infer;
 
+/** One judge machine as the About page shows it: its state and each variant it can run. */
+export const AboutMachineSchema = type({
+  name: 'string',
+  online: 'boolean',
+  lastSeenAt: TimestampSchema,
+  variants: JudgeVariantSchema.array(),
+});
+export type AboutMachine = typeof AboutMachineSchema.infer;
+
 /** A judge machine's unit of work. */
 /**
  * What a judge asks `/judge/fetch` for. `features` are what it can run

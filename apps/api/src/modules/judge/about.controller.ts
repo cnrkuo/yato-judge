@@ -13,6 +13,7 @@ export class AboutController {
   routes() {
     return {
       toolchains: os.toolchains.handler(() => this.about.defaultToolchains()),
+      machines: os.machines.handler(() => this.about.machines()),
       introduction: os.introduction.handler(() => this.about.introduction()),
     };
   }

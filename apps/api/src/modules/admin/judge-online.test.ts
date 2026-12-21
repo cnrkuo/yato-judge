@@ -4,8 +4,9 @@ import type { AuthLimits } from '../auth/auth-limits.js';
 import type { IpGate } from '../auth/ip-gate.js';
 import type { SessionRepository } from '../auth/session.repository.js';
 import type { JudgeRepository } from '../judge/judge.repository.js';
+import { JUDGE_ONLINE_WITHIN_MS } from '../judge/judge-online.js';
 import type { UserRepository } from '../user/user.repository.js';
-import { AdminService, JUDGE_ONLINE_WITHIN_MS } from './admin.service.js';
+import { AdminService } from './admin.service.js';
 import type { SiteSettingsRepository } from './site-settings.repository.js';
 
 const judgeSeen = (msAgo: number | null) => ({
