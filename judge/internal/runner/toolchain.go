@@ -33,10 +33,16 @@ var toolchains = map[string]toolchain{
 		args: []string{"-c", "import platform; print(platform.python_version())"},
 	},
 	"pypy3": {name: "PyPy", command: same, args: []string{"--version"}, parse: parsePyPyVersion},
-	// javac does not print the release the way java does; its sibling java is the same JDK.
+	// javac does not print the release the way java does; the java beside javac's real file is the same JDK
+	// (the path may be an alternatives symlink whose sibling java points at another one).
 	"javac": {
 		name: "OpenJDK", args: []string{"-version"}, parse: parseOpenJDKVersion,
-		command: func(program string) string { return filepath.Join(filepath.Dir(program), "java") },
+		command: func(program string) string {
+			if resolved, err := filepath.EvalSymlinks(program); err == nil {
+				program = resolved
+			}
+			return filepath.Join(filepath.Dir(program), "java")
+		},
 	},
 }
 

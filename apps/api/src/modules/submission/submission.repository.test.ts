@@ -148,7 +148,7 @@ describe('SubmissionRepository.list', () => {
   it('keeps only the submissions that count for a contest: its problems, its window and its languages', async () => {
     const { author, problem } = await authorWithProblem();
     const elsewhere = await insertProblem(db(), author.id);
-    const within = { problemIds: [problem.id], from: noon, to: minutesFrom(noon, 60), languages: ['cpp'] };
+    const within = { problemIds: [problem.id], from: noon, to: minutesFrom(noon, 60), languages: ['cpp' as const] };
     const counted = await insertSubmission(db(), {
       problemId: problem.id,
       userId: author.id,

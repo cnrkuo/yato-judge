@@ -54,9 +54,10 @@ export function LanguageSelect({
     variants: family.variants.filter((variant) => languages.includes(variant)),
   })).filter((family) => family.variants.length > 0);
   const allowed = families.flatMap((family) => family.variants);
-  const [variant, setVariant] = useState<Language>(
-    allowed.includes(defaultValue) ? defaultValue : (allowed[0] ?? Language.CPP),
-  );
+  const fallback = allowed.includes(defaultValue) ? defaultValue : (allowed[0] ?? Language.CPP);
+  const [chosen, setVariant] = useState<Language>(fallback);
+  // The chosen variant may stop being allowed when the problem changes without a remount.
+  const variant = allowed.includes(chosen) ? chosen : fallback;
   // Switching menus only after mount keeps the first client render equal to the server's.
   const [mounted, setMounted] = useState(false);
   const select = useRef<HTMLSelectElement>(null);

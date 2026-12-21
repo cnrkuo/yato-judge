@@ -5,7 +5,10 @@ import { SiteSettingsRepository } from '../admin/site-settings.repository.js';
 import { JudgeRepository } from './judge.repository.js';
 import { isJudgeOnline } from './judge-online.js';
 
-/** Public information about this site and its bundled judge. */
+/** The most machines `AboutMachineSchema`'s list accepts. */
+const MAX_MACHINES = 256;
+
+/** Public information about this site: its introduction and the judge machines serving it. */
 @Injectable()
 export class AboutService {
   constructor(
@@ -13,7 +16,7 @@ export class AboutService {
     private readonly settings: SiteSettingsRepository,
   ) {}
 
-  /** Enabled machines that have reported, online ones first, each with the variants it announces. */
+  /** Enabled machines that have reported, online ones first (at most the 256 the contract allows), each with the variants it announces. */
   async machines(now = new Date()): Promise<AboutMachine[]> {
     const rows = (await this.judges.list()).flatMap((row) =>
       row.enabled && row.lastSeenAt ? [{ ...row, lastSeenAt: row.lastSeenAt }] : [],
@@ -29,11 +32,12 @@ export class AboutService {
           return {
             ...report,
             language,
-            ...(program === undefined ? {} : { compile: [posix.basename(program), ...args] }),
+            ...(program === undefined ? {} : { compile: [posix.basename(program) || program, ...args] }),
           };
         }),
       }))
-      .sort((a, b) => Number(b.online) - Number(a.online) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+      .sort((a, b) => Number(b.online) - Number(a.online) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+      .slice(0, MAX_MACHINES);
   }
 
   async introduction(): Promise<Introductions> {

@@ -1,4 +1,4 @@
-import { ContestProblemState, familyOf, LANGUAGES, type Language } from '@yato/contract';
+import { ContestProblemState, familyOf, LANGUAGES, type Language, type LanguageFamily } from '@yato/contract';
 import { variantOf } from './variants.js';
 
 /** A contest that lists a problem and that a user takes part in. */
@@ -7,7 +7,7 @@ export interface ContestEntry {
   /** How the contest lists the problem (`ContestProblemState`). */
   problemState: number;
   /** Languages (`LanguageFamily` ids) the contest allows, each with all its variants; empty when it allows any. */
-  languages: readonly string[];
+  languages: readonly LanguageFamily[];
   /** Seconds between a participant's submissions; null for the site's default. */
   submitCooldownSec: number | null;
   problemId: number;

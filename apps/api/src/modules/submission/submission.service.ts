@@ -1,5 +1,14 @@
 import { Injectable } from '@nestjs/common';
-import { AccessLevel, familyName, familyOf, type Language, resolveSubtasks, ScoreMode, Verdict } from '@yato/contract';
+import {
+  AccessLevel,
+  familyName,
+  familyOf,
+  type Language,
+  type LanguageFamily,
+  resolveSubtasks,
+  ScoreMode,
+  Verdict,
+} from '@yato/contract';
 import { type Actor, isAdmin, requireAdmin, requireUser } from '../../common/actor.js';
 import { ForbiddenError, NotFoundError, TooManyRequestsError } from '../../common/errors.js';
 import { type PageInput, pageOf } from '../../common/pagination.js';
@@ -156,7 +165,12 @@ export class SubmissionService {
       ? slotsOf(problems).flatMap(({ variants }) => variantOf(variants, registration.host) ?? [])
       : problems;
     const { startAt, endAt, languages } = found.contest;
-    return { problemIds: shown.map((p) => p.problemId), from: startAt, to: endAt, languages };
+    return {
+      problemIds: shown.map((p) => p.problemId),
+      from: startAt,
+      to: endAt,
+      languages: languages as LanguageFamily[],
+    };
   }
 
   async get(actor: Actor, id: number) {

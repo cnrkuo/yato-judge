@@ -83,4 +83,16 @@ describe('AboutService.machines', () => {
     const [machine] = await machinesOf([judgeRow({ languages: ['cpp', 'cobol'] })]);
     expect(machine?.variants.map((v) => v.language)).toEqual(['cpp']);
   });
+
+  it('AboutService_machines_ProgramWithoutABasename_KeepsTheProgramAsGiven', async () => {
+    const [machine] = await machinesOf([
+      judgeRow({ languages: ['cpp'], variants: [{ language: 'cpp', compile: ['/', '-O2'] }] }),
+    ]);
+    expect(machine?.variants[0]?.compile).toEqual(['/', '-O2']);
+  });
+
+  it('AboutService_machines_MoreMachinesThanTheContractAllows_ListsOnlyTheFirst256', async () => {
+    const rows = Array.from({ length: 300 }, (_, i) => judgeRow({ id: i, name: `lab-${String(i).padStart(3, '0')}` }));
+    expect(await machinesOf(rows)).toHaveLength(256);
+  });
 });

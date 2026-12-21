@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Language } from '@yato/contract';
 import { renderToString } from 'react-dom/server';
@@ -115,5 +115,36 @@ describe('LanguageSelect', () => {
     render(<LanguageSelect languages={[Language.CPP, Language.JAVA]} />);
     await screen.findByRole('combobox', { name: 'Language' });
     expect(variantMenu().value).toBe(Language.CPP);
+  });
+
+  const narrowedFromPython = async () => {
+    const heard: string[] = [];
+    const view = render(
+      <form onChange={(event) => heard.push((event.target as unknown as HTMLSelectElement).value)}>
+        <LanguageSelect />
+      </form>,
+    );
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Language' }), 'python');
+    view.rerender(
+      <form onChange={(event) => heard.push((event.target as unknown as HTMLSelectElement).value)}>
+        <LanguageSelect languages={[Language.CPP, Language.JAVA25]} />
+      </form>,
+    );
+    return heard;
+  };
+
+  it('LanguageSelect_AllowedLanguagesNarrow_FallsBackToAnAllowedVariant', async () => {
+    await narrowedFromPython();
+    expect(variantMenu().value).toBe(Language.CPP);
+  });
+
+  it('LanguageSelect_AllowedLanguagesNarrow_ShowsTheFallbacksLanguage', async () => {
+    await narrowedFromPython();
+    expect(languageMenu().value).toBe('cpp');
+  });
+
+  it('LanguageSelect_AllowedLanguagesNarrow_TellsTheFormTheFallback', async () => {
+    const heard = await narrowedFromPython();
+    await waitFor(() => expect(heard.at(-1)).toBe(Language.CPP));
   });
 });

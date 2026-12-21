@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -162,5 +164,35 @@ func TestDescribeVariants_VersionBeyondTheAPIBounds_IsLeftOut(t *testing.T) {
 	}
 	if !strings.Contains(log.String(), "[WARN]") || !strings.Contains(log.String(), "cpp") {
 		t.Errorf("log = %q, want a warning naming cpp", log.String())
+	}
+}
+
+func TestDescribeVariants_SymlinkedJavac_ProbesTheJavaBesideItsTarget(t *testing.T) {
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	jdk, links := filepath.Join(root, "jdk", "bin"), filepath.Join(root, "alternatives")
+	for _, dir := range []string{jdk, links} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(jdk, "javac"), nil, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(links, "javac")
+	if err := os.Symlink(filepath.Join(jdk, "javac"), link); err != nil {
+		t.Fatal(err)
+	}
+	specs := map[string]config.LanguageSpec{"java25": {Compile: []string{link, "Main.java"}}}
+	var calls []string
+	probe := fakeProbe(map[string]string{
+		filepath.Join(jdk, "java") + " -version": "openjdk version \"25.0.2\" 2026-01-20\n",
+	}, &calls)
+
+	describeVariants(context.Background(), []string{"java25"}, specs, probe)
+	if want := []string{filepath.Join(jdk, "java") + " -version"}; !reflect.DeepEqual(calls, want) {
+		t.Errorf("probed %v, want %v", calls, want)
 	}
 }

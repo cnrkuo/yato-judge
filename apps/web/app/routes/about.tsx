@@ -45,7 +45,7 @@ const maintainerColumns: Column<Maintainer>[] = [
   },
 ];
 
-/** The command as a shell would take it: an argument with whitespace in single quotes. */
+/** The command for display only: arguments containing whitespace are wrapped in single quotes, nothing else is escaped. */
 const commandLine = (argv: readonly string[]) => argv.map((arg) => (/\s/.test(arg) ? `'${arg}'` : arg)).join(' ');
 
 type MachineVariant = AboutMachine['variants'][number];

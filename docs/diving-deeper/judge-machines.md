@@ -40,7 +40,7 @@ How judging capacity works on one machine and across a fleet: registering a judg
 
 **`admin.deleteJudge`** removes a machine and its token hash for good.
 
-**`JudgeRepository`** stores the machines: names, token hashes, the enabled flag, `lastSeenAt`, and the languages of the last fetch.
+**`JudgeRepository`** stores the machines: names, token hashes, the enabled flag, `lastSeenAt`, the languages of the last fetch, and the per-variant report from it (toolchain, version and compile command).
 
 ### Running the daemon
 
@@ -78,6 +78,6 @@ How judging capacity works on one machine and across a fleet: registering a judg
 
 **A fetch marks its judge seen.** Every pass of the fetch loop touches the judge's row with the current time and its languages, at least every ten seconds while the request is held open.
 
-**`JUDGE_ONLINE_WITHIN_MS`** sets the offline threshold at thirty seconds. A judge polls about once a second, so silence for thirty seconds means the machine is gone, and the admin page says so.
+**`JUDGE_ONLINE_WITHIN_MS`** sets the offline threshold at thirty seconds. A judge polls about once a second, so silence for thirty seconds means the machine is gone. The admin page and the About page's Online/Offline badge both use this threshold.
 
 **`JudgeSweeper`** re-queues work a judge abandoned: claims older than `JUDGE_TIMEOUT_SEC` go back to waiting, and waiting submissions with an empty judge queue get their tasks issued again.

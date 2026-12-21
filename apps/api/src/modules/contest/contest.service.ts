@@ -352,7 +352,7 @@ export class ContestService {
       users.map((u) => u.id),
       contest.startAt,
       frozen ? freezeAt : contest.endAt,
-      contest.languages,
+      contest.languages as LanguageFamily[],
     );
 
     const board = buildScoreboard(contest, problems, users, submissions);
