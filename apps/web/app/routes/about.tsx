@@ -24,24 +24,27 @@ export async function loader({ request }: Route.LoaderArgs) {
   };
 }
 
+/** `text`, linking to `href` in a new tab when there is one. */
+function MaybeLink({ text, href }: { text: string; href: string | undefined }) {
+  if (!href) return text;
+  return (
+    <a href={href} target="_blank" rel="noreferrer noopener">
+      {text}
+    </a>
+  );
+}
+
 const maintainerColumns: Column<Maintainer>[] = [
   {
     id: 'name',
     header: () => m.about_column_name(),
-    cell: (maintainer) =>
-      maintainer.website ? (
-        <a href={maintainer.website} target="_blank" rel="noreferrer noopener">
-          {maintainer.name}
-        </a>
-      ) : (
-        maintainer.name
-      ),
+    cell: (maintainer) => <MaybeLink text={maintainer.name} href={maintainer.website} />,
   },
   { id: 'role', header: () => m.about_column_role(), cell: (maintainer) => maintainer.role },
   {
     id: 'affiliation',
     header: () => m.about_column_affiliation(),
-    cell: (maintainer) => maintainer.affiliation,
+    cell: (maintainer) => <MaybeLink text={maintainer.affiliation} href={maintainer.affiliationWebsite} />,
   },
 ];
 

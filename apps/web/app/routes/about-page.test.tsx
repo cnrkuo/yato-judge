@@ -94,6 +94,26 @@ describe('about page', () => {
     ]);
   });
 
+  it('AboutView_WithAffiliationWebsite_LinksAffiliationToItsSite', async () => {
+    await renderView({
+      maintainers: [
+        {
+          name: 'Ada Lovelace',
+          role: 'Maintainer',
+          affiliation: 'Analytical Engine',
+          affiliationWebsite: 'https://example.com/engine',
+        },
+      ],
+    });
+
+    const link = screen.getByRole('link', { name: 'Analytical Engine' });
+    expect([link.getAttribute('href'), link.getAttribute('target'), link.getAttribute('rel')]).toEqual([
+      'https://example.com/engine',
+      '_blank',
+      'noreferrer noopener',
+    ]);
+  });
+
   it('AboutView_WithoutMaintainers_ShowsPendingMessage', async () => {
     await renderView();
 
