@@ -120,7 +120,7 @@ const contest = {
       }),
     )
     .output(s.OkSchema),
-  scoreboard: base.input(byId).output(s.ScoreboardSchema),
+  scoreboard: base.input(s.ScoreboardInputSchema).output(s.ScoreboardSchema),
 };
 
 /** Training scoreboards: progress of a group of users on a problem set. */

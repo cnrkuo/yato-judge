@@ -321,7 +321,7 @@ export class ContestService {
    *   refused at submission time already; this also covers submissions from before
    *   their author registered, or before the allowed languages changed.
    */
-  async scoreboard(actor: Actor, id: number) {
+  async scoreboard(actor: Actor, id: number, elapsedSec?: number) {
     const now = new Date();
     const { contest } = await this.load(id);
     const canManage = isAdmin(actor);
@@ -333,7 +333,12 @@ export class ContestService {
     }
 
     const freezeAt = new Date(Math.max(contest.startAt.getTime(), contest.endAt.getTime() - contest.freezeSec * 1000));
-    const frozen = !canManage && contest.freezeSec > 0 && now >= freezeAt;
+    const frozenNow = !canManage && contest.freezeSec > 0 && now >= freezeAt;
+    // What this viewer may see at all; a replay shows a moment within it.
+    const limit = frozenNow ? freezeAt : contest.endAt;
+    const asked = elapsedSec === undefined ? undefined : contest.startAt.getTime() + elapsedSec * 1000;
+    const until = asked === undefined ? limit : new Date(Math.min(asked, limit.getTime()));
+    const frozen = frozenNow && (asked === undefined || asked > freezeAt.getTime());
 
     const [problemRows, participantRows, registration] = await Promise.all([
       this.contests.listProblems(id),
@@ -351,7 +356,7 @@ export class ContestService {
       problems.filter((p) => !p.hidden).map((p) => p.problemId),
       users.map((u) => u.id),
       contest.startAt,
-      frozen ? freezeAt : contest.endAt,
+      until,
       contest.languages as LanguageFamily[],
     );
 

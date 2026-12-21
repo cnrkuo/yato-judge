@@ -410,6 +410,7 @@
   "scoreboard_hidden": "hidden",
   "scoreboard_caption": "Scoreboard",
   "scoreboard_empty": "No participants yet.",
+  "scoreboard_replay": "Replay",
   "scoreboard_updates": "· updates automatically",
   "scoreboard_download": "Download CSV",
   "scoreboard_frozen": "The scoreboard is frozen: submissions from the last {duration} of the contest are not shown until the organizers publish the final standings.",

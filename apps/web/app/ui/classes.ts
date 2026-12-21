@@ -197,6 +197,10 @@ export const css = {
   select: `${input} oj-select`,
   /** Refines `select` to the sm control size, for a select inside a table row. */
   selectSm: '!h-[1.875rem] !pl-2 !text-[0.875rem]',
+  /** A slider's label row: the label, and the value it reads as at the far end. */
+  sliderLabel: 'flex items-baseline justify-between gap-4 mb-2 text-body',
+  sliderValue: 'tabular-nums text-strong',
+  slider: 'block w-full m-0 accent-ink cursor-pointer',
   check: 'flex items-start gap-2',
   checkInput: 'oj-check mt-[0.25em] shrink-0',
   checkLabel: 'min-w-0',

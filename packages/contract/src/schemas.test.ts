@@ -17,6 +17,7 @@ import {
   PasswordSchema,
   ProblemTagsSchema,
   ProblemUpdateInputSchema,
+  ScoreboardInputSchema,
   SessionUserSchema,
   SiteSettingsSchema,
   SubmitInputSchema,
@@ -226,6 +227,16 @@ describe('ImportUsersInputSchema', () => {
       300,
     );
     rejects(ImportUsersInputSchema({ users: Array.from({ length: 301 }, (_, i) => student(i)) }));
+  });
+});
+
+describe('ScoreboardInputSchema', () => {
+  it('ScoreboardInputSchema_WithAnElapsedTime_KeepsIt', () => {
+    expect(ok(ScoreboardInputSchema({ id: 9, elapsedSec: 3600 }))).toEqual({ id: 9, elapsedSec: 3600 });
+  });
+
+  it.each([-1, 1.5])('ScoreboardInputSchema_ElapsedSec%s_IsRejected', (elapsedSec) => {
+    rejects(ScoreboardInputSchema({ id: 9, elapsedSec }));
   });
 });
 

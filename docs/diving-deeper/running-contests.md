@@ -22,6 +22,8 @@ How a contest runs from schedule to scoreboard: phases, registration, the proble
 
 **Equal rows share one rank.** Rows that tie on every criterion share a rank, and the next rank follows directly, as 1, 1, 2, the way the legacy scoreboard ranked.
 
+**The scoreboard replays the contest.** A slider above the board moves through the contest in whole minutes, and the board shows the standings as they stood at that moment: only submissions made before it count. A replay never shows more than the viewer could see anyway, so on a frozen board it stops at the freeze. The slider ends at the contest's end, or at the present while the contest runs; back at its end, the board is the current one again and refreshes itself.
+
 **Variants are dealt by host number.** A slot with several problems is one column, and each participant gets the variant at `host mod N`, where the host number is the last part of their first allowed network. A participant without allowed networks gets the first variant. Hidden problems still count as variants, because they decide who gets which, but they score nothing.
 
 **Only the contest's languages count.** A contest allows whole languages (C++, C, Java, Python), and every variant of an allowed language counts, including variants added later. Submissions in a language the contest does not allow are refused at submission time. The scoreboard's own filter also covers submissions made before their author registered, or before the language list changed, so the board never counts what the rules never allowed. An empty list still means any language. A newly added language joins only contests with an empty list; a contest with a list of its own does not offer it until the list is edited. Contests created before languages were introduced had their variant lists widened to the languages they belonged to.
@@ -58,7 +60,7 @@ How a contest runs from schedule to scoreboard: phases, registration, the proble
 
 ### Ranking the scoreboard
 
-**`contest.scoreboard`** assembles the board for one viewer: the phase gate, the freeze computation, the visible participants, and the counted submissions inside the window, the languages and the freeze cutoff. Guests see the board from the moment the contest starts, and nobody who is not an administrator sees it during preparing.
+**`contest.scoreboard`** assembles the board for one viewer: the phase gate, the freeze computation, the visible participants, and the counted submissions inside the window, the languages and the freeze cutoff. An optional `elapsedSec` moves the cutoff to that many seconds after the start, never past the end or, for a viewer of the frozen board, past the freeze; such a replay is marked frozen only when its moment lies beyond the freeze. Guests see the board from the moment the contest starts, and nobody who is not an administrator sees it during preparing.
 
 **`buildScoreboard`** ranks the rows by style and tie-break chain and fills the cells: attempts per cell, the best score reached, the first-blood mark, and the submission the cell counts, the accepted one in ICPC or the first to reach the best score in IOI. Submissions after a cell's first accepted one are ignored, and verdicts that are not attempts, queued, judging, CE, JE and SE, never count against a row.
 

@@ -659,6 +659,15 @@ export const ScoreboardCellSchema = type({
   solvedSeconds: 'number.integer | null',
 });
 
+/**
+ * A contest's scoreboard, optionally replayed: as it stood `elapsedSec`
+ * seconds after the start, counting only submissions made before then.
+ */
+export const ScoreboardInputSchema = type({
+  id: IdSchema,
+  'elapsedSec?': 'number.integer >= 0',
+});
+
 export const ScoreboardSchema = type({
   style: ContestStyleSchema,
   /** True when results after the freeze point are withheld from this view. */

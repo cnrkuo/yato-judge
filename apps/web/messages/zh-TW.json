@@ -410,6 +410,7 @@
   "scoreboard_hidden": "隱藏",
   "scoreboard_caption": "記分板",
   "scoreboard_empty": "尚無參賽者。",
+  "scoreboard_replay": "重播",
   "scoreboard_updates": "· 自動更新",
   "scoreboard_download": "下載 CSV",
   "scoreboard_frozen": "記分板已凍結：競賽最後 {duration} 的提交不會顯示，直到主辦者公布最終排名。",

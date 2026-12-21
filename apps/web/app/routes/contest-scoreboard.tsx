@@ -1,6 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ContestPhase, ContestStyle, TeamState } from '@yato/contract';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { ContestBar } from '~/components/contest-nav';
 import { type api, prefetch } from '~/lib/api.server';
@@ -19,6 +19,7 @@ import {
   Empty,
   Muted,
   PageHeader,
+  Slider,
   Stack,
   UserLink,
   useRoot,
@@ -44,6 +45,30 @@ type Row = Board['rows'][number];
 type Cell = Row['cells'][number];
 
 const round = (value: number) => Math.round(value * 100) / 100;
+
+/** The replay moves in whole minutes. */
+const REPLAY_STEP = 60;
+
+/**
+ * How far into the contest the replay reaches, in seconds: to the end, or
+ * to the server's time while it runs; rounded up to a whole step so the
+ * slider can reach it. 0 before the start.
+ */
+function replaySpan(contest: { startAt: string; endAt: string }, serverNow: string): number {
+  const until = Math.min(Date.parse(contest.endAt), Date.parse(serverNow));
+  const seconds = (until - Date.parse(contest.startAt)) / 1000;
+  return Math.max(0, Math.ceil(seconds / REPLAY_STEP) * REPLAY_STEP);
+}
+
+/** `value` once it has stopped changing for `ms`: a dragged slider asks for where it stops. */
+function useSettled<T>(value: T, ms: number): T {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(value), ms);
+    return () => clearTimeout(timer);
+  }, [value, ms]);
+  return settled;
+}
 
 /** Tint of a solved, partially solved or (so far) failed result cell. */
 function cellTone(cell: Cell | undefined): string | undefined {
@@ -99,10 +124,17 @@ export default function Scoreboard({ loaderData }: Route.ComponentProps) {
   const { user } = useRoot();
   const contest = useQuery(orpc.contest.get.queryOptions({ input: { id } })).data;
   const live = contest?.phase === ContestPhase.RUNNING;
-  // A running contest's board refreshes itself.
+  const span = contest ? replaySpan(contest, serverNow) : 0;
+  // Seconds after the start the replay shows; null at the end, the board as it is.
+  const [position, setPosition] = useState<number | null>(null);
+  const replayAt = useSettled(position, 250);
+  const following = replayAt === null;
+  // A running contest's board refreshes itself; a replayed moment stays put.
+  // The board on screen stays while the next moment loads.
   const board = useQuery({
-    ...orpc.contest.scoreboard.queryOptions({ input: { id } }),
-    refetchInterval: live ? 20_000 : false,
+    ...orpc.contest.scoreboard.queryOptions({ input: following ? { id } : { id, elapsedSec: replayAt } }),
+    refetchInterval: live && following ? 20_000 : false,
+    placeholderData: keepPreviousData,
   }).data;
   const ioi = board?.style === ContestStyle.IOI;
 
@@ -237,7 +269,7 @@ export default function Scoreboard({ loaderData }: Route.ComponentProps) {
         meta={
           <>
             <Link to={`/contests/${id}`}>{contest.title}</Link>
-            {live && m.scoreboard_updates()}
+            {live && following && m.scoreboard_updates()}
           </>
         }
         actions={
@@ -248,6 +280,17 @@ export default function Scoreboard({ loaderData }: Route.ComponentProps) {
       />
       <Stack>
         {board.frozen && <Callout>{m.scoreboard_frozen({ duration: formatDuration(contest.freezeSec) })}</Callout>}
+        {span > 0 && (
+          <Slider
+            label={m.scoreboard_replay()}
+            value={position ?? span}
+            min={0}
+            max={span}
+            step={REPLAY_STEP}
+            valueText={m.contest_after_start({ time: formatElapsed(position ?? span, true) })}
+            onChange={(value) => setPosition(value >= span ? null : value)}
+          />
+        )}
         <Card flush>
           <DataTable
             caption={m.scoreboard_caption()}

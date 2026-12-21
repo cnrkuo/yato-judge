@@ -485,6 +485,32 @@ describe('ContestService.scoreboard', () => {
     expect(theirs.problems).toMatchObject([{ tag: 'A', problemId: 12, problemIds: [12, 15] }]);
   });
 
+  it('ContestService_scoreboard_AtAnElapsedTime_CountsOnlySubmissionsBeforeIt', async () => {
+    const contest = contestRow();
+    const replay = boardOf(contest);
+    await replay.service.scoreboard(user, 1, 600);
+    expect(replay.calls.forScoreboard[0]?.[4]).toEqual(minutesFrom(contest.startAt, 10));
+  });
+
+  it('ContestService_scoreboard_ElapsedPastTheEnd_CountsUpToTheEnd', async () => {
+    const contest = contestRow({ startAt: minutesFrom(now, -120), endAt: minutesFrom(now, -60) });
+    const replay = boardOf(contest);
+    await replay.service.scoreboard(user, 1, 4 * 3600);
+    expect(replay.calls.forScoreboard[0]?.[4]).toEqual(contest.endAt);
+  });
+
+  it('ContestService_scoreboard_ElapsedPastTheFreeze_StillStopsAtTheFreeze', async () => {
+    const contest = contestRow({ freezeSec: 90 * 60 });
+    const replay = boardOf(contest);
+    await replay.service.scoreboard(user, 1, 50 * 60);
+    expect(replay.calls.forScoreboard[0]?.[4]).toEqual(minutesFrom(contest.startAt, 30));
+  });
+
+  it('ContestService_scoreboard_ElapsedBeforeTheFreeze_IsNotFrozen', async () => {
+    const replay = boardOf(contestRow({ freezeSec: 90 * 60 }));
+    expect((await replay.service.scoreboard(user, 1, 10 * 60)).frozen).toBe(false);
+  });
+
   it("counts only submissions in the contest's allowed languages", async () => {
     const restricted = boardOf(contestRow({ languages: ['c', 'cpp'] }));
     await restricted.service.scoreboard(user, 1);

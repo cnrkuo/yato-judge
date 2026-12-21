@@ -211,6 +211,7 @@ ArkType schemas; every one validates at runtime on both sides. A `valuesOf(Enum)
 | `ContestSettingsSchema` | All fields plus `{ id }`; administrators only |
 | `ParticipantSchema` | `{ user, state, note, registeredAt }` |
 | `ScoreboardCellSchema` | `{ attempts, accepted, firstBlood, score, submissionId, solvedSeconds }` |
+| `ScoreboardInputSchema` | `{ id, elapsedSec? (integer ≥ 0) }`; with `elapsedSec`, the board as it stood that many seconds after the start |
 | `ScoreboardSchema` | `{ style, frozen, problems (one column per slot), rows (ranked) }`; row tie-breaks: solveSeconds, firstBloods, rejected, runTimeMs, memoryKb |
 
 ### Board
@@ -316,7 +317,7 @@ Every procedure may raise the shared errors `BAD_REQUEST`, `UNAUTHORIZED`, `FORB
 | `register` | `{ id, password? }` | `{ state }`; logged in; password limited |
 | `participants` | `{ id }` | `ParticipantSchema[]`; administrators |
 | `setParticipant` | `{ id, username, state, note? }` | `OkSchema`; administrators |
-| `scoreboard` | `{ id }` | `ScoreboardSchema` |
+| `scoreboard` | `ScoreboardInputSchema` | `ScoreboardSchema` |
 
 ### `board`
 

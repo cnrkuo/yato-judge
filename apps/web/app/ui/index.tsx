@@ -296,6 +296,47 @@ export function Control({ children }: { children: ReactElement }) {
 }
 
 /**
+ * A range slider under its label, with the value it stands for shown at the
+ * label's far end and read out as `valueText` (a time, not a raw number).
+ */
+export function Slider({
+  label,
+  value,
+  min,
+  max,
+  step,
+  valueText,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  valueText: string;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <label className={css.field}>
+      <span className={css.sliderLabel}>
+        <span>{label}</span>
+        <span className={css.sliderValue}>{valueText}</span>
+      </span>
+      <input
+        type="range"
+        className={css.slider}
+        value={value}
+        min={min}
+        max={max}
+        step={step}
+        aria-valuetext={valueText}
+        onChange={(event) => onChange(event.currentTarget.valueAsNumber)}
+      />
+    </label>
+  );
+}
+
+/**
  * Several checkboxes (`<CheckField>`s) under one label. A `<Field>` is a
  * `<label>` and holds exactly one control, so a group is a fieldset.
  */

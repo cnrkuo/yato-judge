@@ -29,7 +29,7 @@ export class ContestController {
         await this.contests.setParticipant(actor, input.id, input.username, input.state, input.note);
         return OK;
       }),
-      scoreboard: os.scoreboard.handler(({ input }) => this.contests.scoreboard(actor, input.id)),
+      scoreboard: os.scoreboard.handler(({ input }) => this.contests.scoreboard(actor, input.id, input.elapsedSec)),
     };
   }
 }
