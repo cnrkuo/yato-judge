@@ -7,7 +7,6 @@ import About, { AboutView } from './about';
 
 const emptyContent: ComponentProps<typeof AboutView> = {
   prose: '',
-  maintainers: [],
   toolchains: [],
 };
 
@@ -32,55 +31,6 @@ describe('about page', () => {
     await renderView();
 
     expect(screen.getByText('The introduction has not been written yet.')).toBeTruthy();
-  });
-
-  it('AboutView_WithMaintainers_RendersNameRoleAndAffiliation', async () => {
-    await renderView({
-      maintainers: [{ name: 'Ada Lovelace', role: 'Maintainer', affiliation: 'Analytical Engine' }],
-    });
-
-    const row = screen.getByRole('row', { name: 'Ada Lovelace Maintainer Analytical Engine' });
-    expect(
-      within(row)
-        .getAllByRole('cell')
-        .map((cell) => cell.textContent),
-    ).toEqual(['Ada Lovelace', 'Maintainer', 'Analytical Engine']);
-  });
-
-  it('AboutView_WithMaintainerWebsite_LinksNameToPersonalSite', async () => {
-    await renderView({
-      maintainers: [
-        {
-          name: 'Ada Lovelace',
-          role: 'Maintainer',
-          affiliation: 'Analytical Engine',
-          website: 'https://example.com/ada',
-        },
-      ],
-    });
-
-    const link = screen.getByRole('link', { name: 'Ada Lovelace' });
-    expect([link.getAttribute('href'), link.getAttribute('target'), link.getAttribute('rel')]).toEqual([
-      'https://example.com/ada',
-      '_blank',
-      'noreferrer noopener',
-    ]);
-  });
-
-  it('AboutView_WithoutMaintainers_ShowsPendingMessage', async () => {
-    await renderView();
-
-    expect(screen.getByText('Maintainer information has not been added yet.')).toBeTruthy();
-  });
-
-  it('AboutView_WithoutMaintainers_KeepsTableHeadersVisible', async () => {
-    await renderView();
-
-    expect(
-      tableNamed('Maintainers')
-        .getAllByRole('columnheader')
-        .map((cell) => cell.textContent),
-    ).toEqual(['Name', 'Role', 'Affiliation']);
   });
 
   it('AboutView_WithoutToolchains_ShowsPendingMessage', async () => {
