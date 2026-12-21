@@ -39,6 +39,7 @@
   "ui_page_of": "Page {page} of {pages}",
   "ui_rows_of": "{first}–{last} of {total}",
   "ui_language": "Language",
+  "ui_variant": "Variant",
   "ui_source_code": "Source code",
   "ui_code_placeholder": "Paste your source code here",
   "ui_load_from_file": "or load it from a file",

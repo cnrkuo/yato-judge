@@ -1,4 +1,4 @@
-import { CODE_MAX_LENGTH, LANGUAGE_LABEL, LANGUAGES, Language, languageName } from '@yato/contract';
+import { CODE_MAX_LENGTH, LANGUAGE_FAMILIES, LANGUAGES, Language, languageName, VARIANT_NAME } from '@yato/contract';
 import type { ChangeEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { formatNumber } from '~/lib/time';
@@ -34,10 +34,13 @@ function rememberLanguage(language: Language) {
 }
 
 /**
- * Picks the language of a submission among `languages` (by default every
- * one); `defaultValue` starts selected when it is among them. On the
- * client it restores the language last chosen for a submission when the
- * current problem allows it.
+ * Picks the language of a submission, then one of its variants, among
+ * `languages` (by default every variant); `defaultValue` starts selected
+ * when it is among them. The form submits one field, `language`, holding the
+ * variant. The server renders that field alone, its variants grouped by
+ * language; once mounted, a language menu appears before it. On the client it
+ * restores the variant last chosen for a submission when the current problem
+ * allows it.
  */
 export function LanguageSelect({
   languages = LANGUAGES,
@@ -46,30 +49,86 @@ export function LanguageSelect({
   languages?: readonly Language[];
   defaultValue?: Language;
 }) {
+  const families = LANGUAGE_FAMILIES.map((family) => ({
+    ...family,
+    variants: family.variants.filter((variant) => languages.includes(variant)),
+  })).filter((family) => family.variants.length > 0);
+  const allowed = families.flatMap((family) => family.variants);
+  const [variant, setVariant] = useState<Language>(
+    allowed.includes(defaultValue) ? defaultValue : (allowed[0] ?? Language.CPP),
+  );
+  // Switching menus only after mount keeps the first client render equal to the server's.
+  const [mounted, setMounted] = useState(false);
   const select = useRef<HTMLSelectElement>(null);
-  const allowed = languages.join(',');
+  // The variant the page (the code editor) last heard of.
+  const announced = useRef(variant);
+  const key = allowed.join(',');
+
   useEffect(() => {
-    const field = select.current;
+    setMounted(true);
     const remembered = rememberedLanguage();
-    if (!field || !remembered || !allowed.split(',').includes(remembered) || field.value === remembered) return;
-    field.value = remembered;
+    if (remembered && key.split(',').includes(remembered)) setVariant(remembered);
+  }, [key]);
+
+  useEffect(() => {
+    if (announced.current === variant) return;
+    announced.current = variant;
     // The code editor follows the select through this event.
-    field.dispatchEvent(new Event('change', { bubbles: true }));
-  }, [allowed]);
+    select.current?.dispatchEvent(new Event('change', { bubbles: true }));
+  }, [variant]);
+
+  const choose = (language: Language) => {
+    setVariant(language);
+    rememberLanguage(language);
+  };
+  const family = families.find((candidate) => candidate.variants.includes(variant));
+  const choices = family?.variants ?? allowed;
   return (
-    <select
-      ref={select}
-      className={`${kit.select} ${kit.inputWidth.auto}`}
-      name="language"
-      defaultValue={languages.includes(defaultValue) ? defaultValue : languages[0]}
-      aria-label={m.ui_language()}
-      onChange={(event) => rememberLanguage(event.currentTarget.value as Language)}>
-      {languages.map((language) => (
-        <option key={language} value={language}>
-          {LANGUAGE_LABEL[language]}
-        </option>
-      ))}
-    </select>
+    <>
+      {mounted && (
+        <select
+          className={`${kit.select} ${kit.inputWidth.auto}`}
+          value={family?.id}
+          aria-label={m.ui_language()}
+          onChange={(event) => {
+            const next = families.find((candidate) => candidate.id === event.currentTarget.value);
+            if (next?.variants[0]) choose(next.variants[0]);
+          }}>
+          {families.map((candidate) => (
+            <option key={candidate.id} value={candidate.id}>
+              {candidate.name}
+            </option>
+          ))}
+        </select>
+      )}
+      <select
+        ref={select}
+        className={`${kit.select} ${kit.inputWidth.auto}`}
+        name="language"
+        value={variant}
+        hidden={mounted && choices.length === 1}
+        aria-label={mounted ? m.ui_variant() : m.ui_language()}
+        onChange={(event) => {
+          announced.current = event.currentTarget.value as Language;
+          choose(announced.current);
+        }}>
+        {mounted
+          ? choices.map((language) => (
+              <option key={language} value={language}>
+                {VARIANT_NAME[language]}
+              </option>
+            ))
+          : families.map((candidate) => (
+              <optgroup key={candidate.id} label={candidate.name}>
+                {candidate.variants.map((language) => (
+                  <option key={language} value={language}>
+                    {VARIANT_NAME[language]}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+      </select>
+    </>
   );
 }
 

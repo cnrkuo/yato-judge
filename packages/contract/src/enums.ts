@@ -107,19 +107,6 @@ export const Language = {
 } as const;
 export type Language = (typeof Language)[keyof typeof Language];
 
-export const LANGUAGE_LABEL: Record<Language, string> = {
-  c: 'GCC C (gcc -std=c11 -O2)',
-  cpp: 'GCC C++17 (g++ -std=gnu++17 -O2)',
-  cpp23: 'GCC C++23 (g++ -std=gnu++23 -O2)',
-  'clang-c': 'Clang C (clang -std=c11 -O2)',
-  'clang-cpp17': 'Clang C++17 (clang++ -std=c++17 -stdlib=libc++ -O2)',
-  'clang-cpp23': 'Clang C++23 (clang++ -std=c++23 -stdlib=libc++ -O2)',
-  py3: 'Python 3',
-  pypy3: 'PyPy3',
-  java: 'Java 21 (OpenJDK)',
-  java25: 'Java 25 (OpenJDK)',
-};
-
 /** The languages submissions are written in; each groups the variants (compiler or runtime) a judge offers. */
 export const LanguageFamily = {
   CPP: 'cpp',

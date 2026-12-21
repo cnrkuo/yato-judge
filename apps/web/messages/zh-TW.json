@@ -39,6 +39,7 @@
   "ui_page_of": "第 {page} 頁，共 {pages} 頁",
   "ui_rows_of": "第 {first}–{last} 筆，共 {total} 筆",
   "ui_language": "語言",
+  "ui_variant": "版本",
   "ui_source_code": "程式碼",
   "ui_code_placeholder": "在此貼上您的程式碼",
   "ui_load_from_file": "或從檔案載入",

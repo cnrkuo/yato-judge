@@ -22,7 +22,7 @@ export default defineConfig({
       reporter: ['text-summary', 'html', 'lcov'],
       reportsDirectory: 'coverage/node',
       // Just below the coverage on 2026-12-18; raise them as tests are added.
-      thresholds: { statements: 86, branches: 84, functions: 83, lines: 87 },
+      thresholds: { statements: 86, branches: 84, functions: 83, lines: 88 },
     },
   },
 });
