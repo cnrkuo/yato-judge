@@ -4,73 +4,143 @@ import (
 	"context"
 	"fmt"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strings"
 
+	"github.com/cnrkuo/yato-judge/judge/internal/config"
 	"github.com/cnrkuo/yato-judge/judge/internal/judge"
 )
 
-const compilerStandards = "C11, C++17, C++23"
-
 type toolchainProbe func(ctx context.Context, name string, args ...string) ([]byte, error)
 
-type toolchainSpec struct {
-	name    string
-	command string
+// toolchain is one family of program a variant's compile command may run.
+type toolchain struct {
+	name string
+	// command is the program to run for the version, given the program the variant runs.
+	command func(program string) string
 	args    []string
-	parse   func([]byte) (judge.Toolchain, error)
+	parse   func([]byte) (string, error)
 }
 
-// DetectToolchains reports the versions of the default language toolchains.
-// A missing or broken tool is omitted and logged; it does not stop judging.
-func DetectToolchains(ctx context.Context) []judge.Toolchain {
-	return detectToolchains(ctx, func(ctx context.Context, name string, args ...string) ([]byte, error) {
+var toolchains = map[string]toolchain{
+	"gcc":     {name: "GCC", command: same, args: []string{"-dumpfullversion"}, parse: parseGCCVersion},
+	"g++":     {name: "GCC", command: same, args: []string{"-dumpfullversion"}, parse: parseGCCVersion},
+	"clang":   {name: "Clang", command: same, args: []string{"--version"}, parse: parseClangVersion},
+	"clang++": {name: "Clang", command: same, args: []string{"--version"}, parse: parseClangVersion},
+	"python3": {
+		name: "CPython", command: same, parse: parseCPythonVersion,
+		args: []string{"-c", "import platform; print(platform.python_version())"},
+	},
+	"pypy3": {name: "PyPy", command: same, args: []string{"--version"}, parse: parsePyPyVersion},
+	// javac does not print the release the way java does; its sibling java is the same JDK.
+	"javac": {
+		name: "OpenJDK", args: []string{"-version"}, parse: parseOpenJDKVersion,
+		command: func(program string) string { return filepath.Join(filepath.Dir(program), "java") },
+	},
+}
+
+func same(program string) string { return program }
+
+// programVersionSuffix is the trailing -N or .N of a file name, so g++-13 and python3.12 are recognized.
+var programVersionSuffix = regexp.MustCompile(`[-.][0-9][0-9.]*$`)
+
+func recognize(program string) (toolchain, bool) {
+	name := filepath.Base(program)
+	if found, ok := toolchains[name]; ok {
+		return found, true
+	}
+	found, ok := toolchains[programVersionSuffix.ReplaceAllString(name, "")]
+	return found, ok
+}
+
+// programOf is the program a variant's build runs: the compile command's, or
+// for a language without a build step the run command's, past env and NAME=value words.
+func programOf(spec config.LanguageSpec) string {
+	if len(spec.Compile) > 0 {
+		return spec.Compile[0]
+	}
+	words := spec.Run
+	if len(words) > 0 && (words[0] == "env" || words[0] == "/usr/bin/env") {
+		words = words[1:]
+	}
+	for len(words) > 0 && assignment.MatchString(words[0]) {
+		words = words[1:]
+	}
+	if len(words) == 0 {
+		return ""
+	}
+	return words[0]
+}
+
+var assignment = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=`)
+
+// DescribeVariants reports, for each of languages, the toolchain and version
+// behind its compile command and the command itself. A program that is not
+// recognized or whose version cannot be read leaves the variant without them,
+// and does not stop judging.
+func DescribeVariants(ctx context.Context, languages []string, specs map[string]config.LanguageSpec) []judge.Variant {
+	return describeVariants(ctx, languages, specs, func(ctx context.Context, name string, args ...string) ([]byte, error) {
 		// Java writes its version to stderr, so all probes capture both streams.
 		return exec.CommandContext(ctx, name, args...).CombinedOutput()
 	})
 }
 
-func detectToolchains(ctx context.Context, probe toolchainProbe) []judge.Toolchain {
-	specs := []toolchainSpec{
-		{name: "GCC", command: "gcc", args: []string{"-dumpfullversion"}, parse: parseGCCVersion},
-		{name: "Clang", command: "clang", args: []string{"--version"}, parse: parseClangVersion},
-		{name: "CPython", command: "python3", args: []string{"-c", "import platform; print(platform.python_version())"}, parse: parseCPythonVersion},
-		{name: "PyPy", command: "pypy3", args: []string{"--version"}, parse: parsePyPyVersion},
-		{name: "OpenJDK 21", command: "/usr/lib/jvm/java-21-openjdk-amd64/bin/java", args: []string{"-version"}, parse: parseOpenJDKVersion},
-		{name: "OpenJDK 25", command: "/usr/lib/jvm/java-25-openjdk-amd64/bin/java", args: []string{"-version"}, parse: parseOpenJDKVersion},
-	}
-	toolchains := make([]judge.Toolchain, 0, len(specs))
-	for _, spec := range specs {
-		output, err := probe(ctx, spec.command, spec.args...)
-		if err == nil {
-			var toolchain judge.Toolchain
-			toolchain, err = spec.parse(output)
-			if err == nil {
-				toolchains = append(toolchains, toolchain)
-				continue
-			}
-		}
-		judge.Log("WARN", "cannot report %s version: %v", spec.name, err)
-	}
-	return toolchains
+type probed struct {
+	version string
+	err     error
 }
 
-func parseGCCVersion(output []byte) (judge.Toolchain, error) {
+func describeVariants(ctx context.Context, languages []string, specs map[string]config.LanguageSpec, probe toolchainProbe) []judge.Variant {
+	results := map[string]probed{}
+	variants := make([]judge.Variant, 0, len(languages))
+	for _, language := range languages {
+		spec := specs[language]
+		variant := judge.Variant{Language: language, Compile: spec.Compile}
+		program := programOf(spec)
+		found, ok := recognize(program)
+		if !ok {
+			variants = append(variants, variant)
+			continue
+		}
+		command := found.command(program)
+		key := strings.Join(append([]string{command}, found.args...), " ")
+		result, seen := results[key]
+		if !seen {
+			var output []byte
+			output, result.err = probe(ctx, command, found.args...)
+			if result.err == nil {
+				result.version, result.err = found.parse(output)
+			}
+			results[key] = result
+			if result.err != nil {
+				judge.Log("WARN", "cannot report %s version for %s: %v", found.name, language, result.err)
+			}
+		}
+		if result.err == nil {
+			variant.Toolchain, variant.Version = found.name, result.version
+		}
+		variants = append(variants, variant)
+	}
+	return variants
+}
+
+func parseGCCVersion(output []byte) (string, error) {
 	version := strings.TrimSpace(string(output))
 	if version == "" || strings.ContainsAny(version, " \t\r\n") {
-		return judge.Toolchain{}, fmt.Errorf("unrecognized GCC version output")
+		return "", fmt.Errorf("unrecognized GCC version output")
 	}
-	return judge.Toolchain{Name: "GCC", Version: version, Standard: compilerStandards}, nil
+	return version, nil
 }
 
 var clangVersionPattern = regexp.MustCompile(`(?m)^.*clang version ([^\s]+)`)
 
-func parseClangVersion(output []byte) (judge.Toolchain, error) {
+func parseClangVersion(output []byte) (string, error) {
 	match := clangVersionPattern.FindSubmatch(output)
 	if match == nil {
-		return judge.Toolchain{}, fmt.Errorf("unrecognized Clang version output")
+		return "", fmt.Errorf("unrecognized Clang version output")
 	}
-	return judge.Toolchain{Name: "Clang", Version: string(match[1]), Standard: compilerStandards}, nil
+	return string(match[1]), nil
 }
 
 var pythonVersionPattern = regexp.MustCompile(`^([0-9]+)\.([0-9]+)(?:\.[0-9]+)?[0-9A-Za-z.+-]*$`)
@@ -83,13 +153,12 @@ func parsePythonVersion(version string) (string, error) {
 	return "Python " + match[1] + "." + match[2], nil
 }
 
-func parseCPythonVersion(output []byte) (judge.Toolchain, error) {
+func parseCPythonVersion(output []byte) (string, error) {
 	version := strings.TrimSpace(string(output))
-	standard, err := parsePythonVersion(version)
-	if err != nil {
-		return judge.Toolchain{}, err
+	if _, err := parsePythonVersion(version); err != nil {
+		return "", err
 	}
-	return judge.Toolchain{Name: "CPython", Version: version, Standard: standard}, nil
+	return version, nil
 }
 
 var (
@@ -97,17 +166,17 @@ var (
 	pypyVersionPattern = regexp.MustCompile(`(?m)^\[PyPy ([0-9A-Za-z.+-]+)`)
 )
 
-func parsePyPyVersion(output []byte) (judge.Toolchain, error) {
+func parsePyPyVersion(output []byte) (string, error) {
 	python := pypyPythonPattern.FindSubmatch(output)
 	pypy := pypyVersionPattern.FindSubmatch(output)
 	if python == nil || pypy == nil {
-		return judge.Toolchain{}, fmt.Errorf("unrecognized PyPy version output")
+		return "", fmt.Errorf("unrecognized PyPy version output")
 	}
 	standard, err := parsePythonVersion(string(python[1]))
 	if err != nil {
-		return judge.Toolchain{}, err
+		return "", err
 	}
-	return judge.Toolchain{Name: "PyPy", Version: string(pypy[1]), Standard: standard}, nil
+	return fmt.Sprintf("%s (%s)", pypy[1], standard), nil
 }
 
 var (
@@ -115,14 +184,11 @@ var (
 	openJDKBuildPattern   = regexp.MustCompile(`(?m)^OpenJDK Runtime Environment \(build ([0-9][0-9A-Za-z.+-]*)\)`)
 )
 
-func parseOpenJDKVersion(output []byte) (judge.Toolchain, error) {
+func parseOpenJDKVersion(output []byte) (string, error) {
 	release := openJDKVersionPattern.FindSubmatch(output)
 	build := openJDKBuildPattern.FindSubmatch(output)
 	if release == nil || build == nil {
-		return judge.Toolchain{}, fmt.Errorf("unrecognized OpenJDK version output")
+		return "", fmt.Errorf("unrecognized OpenJDK version output")
 	}
-	major, _, _ := strings.Cut(string(release[1]), ".")
-	return judge.Toolchain{
-		Name: "OpenJDK " + major, Version: string(release[1]), Standard: "Java SE " + major,
-	}, nil
+	return string(release[1]), nil
 }

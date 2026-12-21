@@ -115,14 +115,14 @@ func TestFetch_AnnouncesTheFeaturesItCanRun(t *testing.T) {
 	}
 }
 
-func TestFetch_AnnouncesTheReportedToolchainVersions(t *testing.T) {
+func TestFetch_AnnouncesTheReportedVariants(t *testing.T) {
 	api := newFakeAPI(t, reply(noTask))
-	toolchains := []judge.Toolchain{{Name: "GCC", Version: "16.2.1", Standard: "C11, C++17, C++23"}}
-	if _, err := client(t, api.server.URL, 0).Fetch(context.Background(), []string{"cpp"}, nil, toolchains); err != nil {
+	variants := []judge.Variant{{Language: "cpp", Toolchain: "GCC", Version: "16.2.0", Compile: []string{"/usr/bin/g++"}}}
+	if _, err := client(t, api.server.URL, 0).Fetch(context.Background(), []string{"cpp"}, nil, variants); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := json.Marshal(api.body)
-	if string(got) != `{"languages":["cpp"],"toolchains":[{"name":"GCC","standard":"C11, C++17, C++23","version":"16.2.1"}]}` {
+	if string(got) != `{"languages":["cpp"],"variants":[{"compile":["/usr/bin/g++"],"language":"cpp","toolchain":"GCC","version":"16.2.0"}]}` {
 		t.Errorf("body = %s", got)
 	}
 }
