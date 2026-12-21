@@ -237,8 +237,12 @@ async function judge(page, problemId, { language, code }) {
   // Through the file picker: it fills the code editor once it has loaded
   // (and the plain textarea before), which typing would not do reliably.
   await page.setInputFiles('input[type=file]', { name: 'main.txt', mimeType: 'text/plain', buffer: Buffer.from(code) });
-  // Language first (the variant menu follows it), then the variant.
-  await page.selectOption('select[aria-label=Language]', { label: LANGUAGE_OF_VARIANT[language] });
+  // Language first (the variant menu follows it), then the variant. Until the
+  // page has loaded, one grouped menu named `language` is labelled Language
+  // too, and becomes the variant menu: Playwright would keep retrying that
+  // element, which never offers a language. The nameless one is the language
+  // menu, so this waits for it.
+  await page.selectOption('select:not([name])[aria-label=Language]', { label: LANGUAGE_OF_VARIANT[language] });
   await page.selectOption('select[name=language]', language);
   await page.click('button:has-text("Submit")');
   await page.waitForURL(/\/submissions\/\d+/);
