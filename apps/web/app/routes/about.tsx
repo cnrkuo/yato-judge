@@ -6,7 +6,7 @@ import { renderMarkdown, sampleLabels } from '~/lib/markdown.server';
 import { rich } from '~/lib/rich';
 import { m } from '~/paraglide/messages';
 import { getLocale } from '~/paraglide/runtime';
-import { Badge, Card, Cluster, Disclosure, Empty, Muted, PageHeader, Split, Stack, Time } from '~/ui';
+import { Badge, Card, Cluster, Disclosure, DisclosureRow, Empty, Muted, PageHeader, Split, Stack, Time } from '~/ui';
 import { type Column, DataTable } from '~/ui/data-table';
 import type { Route } from './+types/about';
 
@@ -62,12 +62,7 @@ function VariantRow({ variant }: { variant: MachineVariant }) {
       </Disclosure>
     );
   }
-  return (
-    <Cluster justify="between">
-      <span>{name}</span>
-      {aside}
-    </Cluster>
-  );
+  return <DisclosureRow name={name} aside={aside} />;
 }
 
 function MachineCard({ machine }: { machine: AboutMachine }) {

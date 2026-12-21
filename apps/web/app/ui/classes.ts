@@ -144,6 +144,7 @@ export const css = {
   // ---- disclosure (native <details>)
   disclosure: 'oj-disclosure',
   disclosureSummary: 'oj-disclosure-summary',
+  disclosureRow: 'oj-disclosure-row',
   disclosureBody: 'oj-disclosure-body',
 
   // ---- settings rows, form footer

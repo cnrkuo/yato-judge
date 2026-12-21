@@ -199,6 +199,16 @@ export function Disclosure({
   );
 }
 
+/** A line like a `Disclosure`'s, for an item with nothing to open. */
+export function DisclosureRow({ name, aside }: { name: ReactNode; aside?: ReactNode }) {
+  return (
+    <div className={css.disclosureRow}>
+      <span>{name}</span>
+      {aside}
+    </div>
+  );
+}
+
 export function CardBody({ children, divided = false }: { children: ReactNode; divided?: boolean }) {
   return <div className={divided ? css.cardSection : css.cardBody}>{children}</div>;
 }
