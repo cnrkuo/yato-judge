@@ -565,8 +565,8 @@ export const ContestSchema = ContestSummarySchema.merge({
   description: 'string',
   freezeSec: 'number.integer',
   penaltySec: 'number.integer',
-  /** Languages participants may submit in; empty when any language is allowed. */
-  languages: LanguageSchema.array(),
+  /** Languages (each with all its variants) participants may submit in; empty when any language is allowed. */
+  languages: LanguageFamilySchema.array(),
   /**
    * Seconds participants must wait between two submissions while the
    * contest runs: its own setting, or else the site's default.
@@ -600,11 +600,12 @@ const ContestFieldsSchema = type({
   freezeSec: `0 <= number.integer <= ${86_400 * 30}`,
   penaltySec: '0 <= number.integer <= 86400',
   /**
-   * Languages participants may submit in while the contest runs, to its
-   * problems; empty to allow any. Submissions in other languages are refused
-   * and do not count on the scoreboard.
+   * Whole languages (`cpp`, `c`, `java`, `python`) participants may submit in
+   * while the contest runs, to its problems; every variant of a listed language
+   * counts. Empty allows any. Submissions in other languages are refused and do
+   * not count on the scoreboard.
    */
-  languages: LanguageSchema.array().atMostLength(64),
+  languages: LanguageFamilySchema.array().atMostLength(64),
   /**
    * Seconds a participant must wait between two submissions that count for
    * the contest while it runs (0 for none); null for the site's default
@@ -625,7 +626,7 @@ export const ContestCreateInputSchema = ContestFieldsSchema.merge({
   registerPassword: type('string <= 100').default(''),
   freezeSec: type(`0 <= number.integer <= ${86_400 * 30}`).default(3600),
   penaltySec: type('0 <= number.integer <= 86400').default(1200),
-  languages: LanguageSchema.array()
+  languages: LanguageFamilySchema.array()
     .atMostLength(64)
     .default(() => []),
   submitCooldownSec: SubmitCooldownSchema.default(null),

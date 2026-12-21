@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { AccessLevel, ContestStyle, LANGUAGE_LABEL, Language, RegisterType } from '@yato/contract';
+import { AccessLevel, ContestStyle, LANGUAGE_FAMILIES, RegisterType } from '@yato/contract';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderPage } from '~/testing/render';
 import { css } from '~/ui';
@@ -56,12 +56,22 @@ describe('ContestForm', () => {
 
   it('checks every language for a contest that allows any', async () => {
     await form({ languages: [] });
-    expect(checked()).toHaveLength(Object.keys(LANGUAGE_LABEL).length);
+    expect(checked()).toHaveLength(LANGUAGE_FAMILIES.length);
   });
 
   it('checks only the languages a contest allows', async () => {
-    await form({ languages: [Language.C, Language.PYTHON3] });
-    expect(checked()).toEqual([Language.C, Language.PYTHON3]);
+    await form({ languages: ['c', 'python'] });
+    expect(checked()).toEqual(['c', 'python']);
+  });
+
+  it('ContestForm_LanguageLimits_OffersOneCheckboxPerLanguage', async () => {
+    await form();
+    const group = screen.getByRole('group', { name: /Allowed languages/ });
+    expect(
+      within(group)
+        .getAllByRole('checkbox')
+        .map((box) => box.closest('label')?.textContent),
+    ).toEqual(['C++', 'C', 'Java', 'Python']);
   });
 
   it('writes a problem picked in the search into the problems box, in the chosen slot', async () => {

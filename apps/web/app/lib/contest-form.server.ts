@@ -1,4 +1,10 @@
-import { ContestProblemState, ContestStyle, LANGUAGES, RegisterType, SUBMIT_COOLDOWN_MAX_SEC } from '@yato/contract';
+import {
+  ContestProblemState,
+  ContestStyle,
+  LANGUAGE_FAMILIES,
+  RegisterType,
+  SUBMIT_COOLDOWN_MAX_SEC,
+} from '@yato/contract';
 import { m } from '~/paraglide/messages';
 import { SITE_TIMEZONE } from './site.server';
 import { formatNumber, parseLocalInput } from './time';
@@ -48,7 +54,7 @@ export function parseContestForm(form: FormData) {
   // One checkbox per language. Every one checked means any language, so
   // that new judge languages are allowed as well.
   const checked = form.getAll('languages');
-  const languages = LANGUAGES.filter((language) => checked.includes(language));
+  const languages = LANGUAGE_FAMILIES.map((family) => family.id).filter((id) => checked.includes(id));
   if (languages.length === 0) return { ok: false as const, error: m.contest_languages_error() };
 
   // Empty keeps the site's default; otherwise whole seconds.
@@ -77,7 +83,7 @@ export function parseContestForm(form: FormData) {
       registerPassword: text('registerPassword'),
       freezeSec: Math.round(Number(text('freezeMin')) * 60) || 0,
       penaltySec: Math.round(Number(text('penaltyMin')) * 60) || 0,
-      languages: languages.length === LANGUAGES.length ? [] : languages,
+      languages: languages.length === LANGUAGE_FAMILIES.length ? [] : languages,
       submitCooldownSec,
       problems,
     },

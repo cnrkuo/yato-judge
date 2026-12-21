@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { Verdict } from '@yato/contract';
+import { type LanguageFamily, Verdict, variantsOf } from '@yato/contract';
 import { and, asc, count, desc, eq, gte, inArray, lt, notInArray, or, type SQL, sql } from 'drizzle-orm';
 import { type Actor, GUEST } from '../../common/actor.js';
 import { offsetOf, type PageInput } from '../../common/pagination.js';
@@ -37,9 +37,12 @@ export interface SubmissionFilter {
   within?: { problemIds: number[]; from: Date; to: Date; languages: readonly string[] };
 }
 
-/** Submissions in one of `languages`; no condition when the list is empty (any language). */
+/**
+ * Submissions in one of `languages` (language ids, any of their variants); no
+ * condition when the list is empty (any language).
+ */
 const inLanguages = (languages: readonly string[]) =>
-  languages.length > 0 ? inArray(submissions.language, [...languages]) : undefined;
+  languages.length > 0 ? inArray(submissions.language, variantsOf(languages as LanguageFamily[])) : undefined;
 
 export interface JudgedResult {
   verdict: number;

@@ -61,3 +61,25 @@ describe('named subtasks migration', () => {
     }
   }, 60_000);
 });
+
+describe('language families migration', () => {
+  it('LanguageFamiliesMigration_VariantLists_WidenToTheirLanguagesInCatalogOrder', async () => {
+    const client = new PGlite();
+    try {
+      const target = await migrateThrough(client, 'language_families');
+      await client.exec(`
+        insert into users (email, username, password_hash, level) values ('owner@example.com', 'owner', 'x', 8);
+        insert into contests (owner_id, title, style, start_at, end_at, register_type, languages) values
+          (1, 'any', 'icpc', now(), now(), 0, '{}'),
+          (1, 'one', 'icpc', now(), now(), 0, '{cpp}'),
+          (1, 'two', 'icpc', now(), now(), 0, '{pypy3,clang-c}'),
+          (1, 'many', 'icpc', now(), now(), 0, '{cpp,cpp23,clang-cpp17,java25,py3}');
+      `);
+      await client.exec(await readFile(join(migrations, target), 'utf8'));
+      const { rows } = await client.query<{ languages: string[] }>('select languages from contests order by id');
+      expect(rows.map((r) => r.languages)).toEqual([[], ['cpp'], ['c', 'python'], ['cpp', 'java', 'python']]);
+    } finally {
+      await client.close();
+    }
+  }, 60_000);
+});

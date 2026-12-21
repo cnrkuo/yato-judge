@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { AccessLevel, type Language, languageName, resolveSubtasks, ScoreMode, Verdict } from '@yato/contract';
+import { AccessLevel, familyName, familyOf, type Language, resolveSubtasks, ScoreMode, Verdict } from '@yato/contract';
 import { type Actor, isAdmin, requireAdmin, requireUser } from '../../common/actor.js';
 import { ForbiddenError, NotFoundError, TooManyRequestsError } from '../../common/errors.js';
 import { type PageInput, pageOf } from '../../common/pagination.js';
@@ -89,13 +89,12 @@ export class SubmissionService {
     if (!canSubmit)
       throw new ForbiddenError('Submissions are closed for this problem', { key: 'submit_closed', params: {} });
     if (!languages.includes(input.language)) {
-      throw new ForbiddenError(
-        `Your contest does not allow ${languageName(input.language)} for this problem; use ${languages.map(languageName).join(', ')}`,
-        {
-          key: 'submit_language_not_allowed',
-          params: { language: languageName(input.language), allowed: languages.map(languageName).join(', ') },
-        },
-      );
+      const language = familyName(familyOf(input.language));
+      const allowed = [...new Set(languages.map((variant) => familyName(familyOf(variant))))].join(', ');
+      throw new ForbiddenError(`Your contest does not allow ${language} for this problem; use ${allowed}`, {
+        key: 'submit_language_not_allowed',
+        params: { language, allowed },
+      });
     }
     // Only a submission that would be accepted takes the user's slot. It is
     // taken even without a wait, so the next one is timed from this one.

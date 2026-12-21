@@ -1,4 +1,4 @@
-import { AccessLevel, ContestStyle, type Language, languageName, ScoreMode } from '@yato/contract';
+import { AccessLevel, ContestStyle, familyName, type LanguageFamily, ScoreMode } from '@yato/contract';
 import { m } from '~/paraglide/messages';
 import type { Fact } from '~/ui';
 import { formatDuration, formatNumber, formatSeconds } from './time';
@@ -12,7 +12,7 @@ import { formatDuration, formatNumber, formatSeconds } from './time';
 export function contestDetails(contest: {
   style: ContestStyle;
   penaltySec: number;
-  languages: readonly Language[];
+  languages: readonly LanguageFamily[];
   submitCooldownSec: number;
   freezeSec: number;
   participants: number;
@@ -29,7 +29,7 @@ export function contestDetails(contest: {
     ],
     [
       m.contest_languages_label(),
-      contest.languages.length > 0 ? contest.languages.map(languageName).join(', ') : m.ui_any(),
+      contest.languages.length > 0 ? contest.languages.map(familyName).join(', ') : m.ui_any(),
     ],
     [
       m.contest_cooldown_label(),

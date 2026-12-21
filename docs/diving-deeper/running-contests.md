@@ -24,7 +24,7 @@ How a contest runs from schedule to scoreboard: phases, registration, the proble
 
 **Variants are dealt by host number.** A slot with several problems is one column, and each participant gets the variant at `host mod N`, where the host number is the last part of their first allowed network. A participant without allowed networks gets the first variant. Hidden problems still count as variants, because they decide who gets which, but they score nothing.
 
-**Only the contest's languages count.** Submissions in a language the contest does not allow are refused at submission time. The scoreboard's own filter also covers submissions made before their author registered, or before the language list changed, so the board never counts what the rules never allowed. A contest that allows every language also offers one that an upgrade adds, at once and even while it runs; a contest with a list of its own does not until the list is edited.
+**Only the contest's languages count.** A contest allows whole languages (C++, C, Java, Python), and every variant of an allowed language counts, including variants added later. Submissions in a language the contest does not allow are refused at submission time. The scoreboard's own filter also covers submissions made before their author registered, or before the language list changed, so the board never counts what the rules never allowed. An empty list still means any language. A newly added language joins only contests with an empty list; a contest with a list of its own does not offer it until the list is edited. Contests created before languages were introduced had their variant lists widened to the languages they belonged to.
 
 ## API walkthrough
 

@@ -1,4 +1,4 @@
-import { ContestStyle, Language, Verdict } from '@yato/contract';
+import { ContestStyle, familyOf, type Language, type LanguageFamily, Verdict } from '@yato/contract';
 import { slotsOf, variantOf } from './variants.js';
 
 /** A contest problem; problems sharing a tag are one slot's variants. */
@@ -90,27 +90,20 @@ export interface Scoreboard {
 /** Verdicts that do not count as an attempt. */
 const IGNORED = new Set<number>([Verdict.Q, Verdict.JUDGING, Verdict.CE, Verdict.JE, Verdict.SE]);
 
-/** Last tie-break: solutions in C rank before C++, C++ before Java, Java before Python. */
-const LANGUAGE_ORDER: Record<string, number> = {
-  [Language.C]: 0,
-  [Language.CLANG_C]: 0,
-  [Language.CPP]: 1,
-  [Language.CPP23]: 1,
-  [Language.CLANG_CPP17]: 1,
-  [Language.CLANG_CPP23]: 1,
-  [Language.JAVA]: 2,
-  [Language.JAVA25]: 2,
-  [Language.PYTHON3]: 3,
-  [Language.PYPY3]: 3,
-};
-const LANGUAGE_GROUPS = 4;
+/**
+ * Last tie-break: solutions in C rank before C++, C++ before Java, Java before
+ * Python. A ranking rule, not the display order of languages.
+ */
+const TIE_BREAK_ORDER: readonly LanguageFamily[] = ['c', 'cpp', 'java', 'python'];
+const LANGUAGE_GROUPS = TIE_BREAK_ORDER.length;
 
 /** How many counted solutions a row has in each language group, C first. */
 function languageCounts(row: ScoreboardRow): number[] {
   const counts = new Array<number>(LANGUAGE_GROUPS + 1).fill(0);
   for (const counted of row.counted) {
     if (!counted) continue;
-    const group = LANGUAGE_ORDER[counted.language] ?? LANGUAGE_GROUPS;
+    const index = TIE_BREAK_ORDER.indexOf(familyOf(counted.language as Language));
+    const group = index < 0 ? LANGUAGE_GROUPS : index;
     counts[group] = (counts[group] ?? 0) + 1;
   }
   return counts;
