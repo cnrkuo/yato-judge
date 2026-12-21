@@ -8,6 +8,12 @@ import { isJudgeOnline } from './judge-online.js';
 /** The most machines `AboutMachineSchema`'s list accepts. */
 const MAX_MACHINES = 256;
 
+/**
+ * A path by its file name, so the public page does not reveal a machine's install layout.
+ * A path with no file name (`/`) is kept as given.
+ */
+const fileName = (path: string): string => posix.basename(path) || path;
+
 /** Public information about this site: its introduction and the judge machines serving it. */
 @Injectable()
 export class AboutService {
@@ -32,7 +38,9 @@ export class AboutService {
           return {
             ...report,
             language,
-            ...(program === undefined ? {} : { compile: [posix.basename(program) || program, ...args] }),
+            ...(program === undefined
+              ? {}
+              : { compile: [fileName(program), ...args.map((arg) => (arg.startsWith('/') ? fileName(arg) : arg))] }),
           };
         }),
       }))

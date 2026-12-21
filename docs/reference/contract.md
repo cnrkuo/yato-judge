@@ -228,7 +228,7 @@ ArkType schemas; every one validates at runtime on both sides. A `valuesOf(Enum)
 |---|---|
 | `JudgeMachineSchema` | `{ id, name, enabled, languages, online, lastSeenAt, createdAt }` |
 | `JudgeVariantSchema` | `{ language, toolchain? ≤ 32, version? ≤ 64, compile? }`; what a judge reports for one variant: the toolchain behind it and the command that compiles it (≤ 64 arguments of ≤ 256 chars) |
-| `AboutMachineSchema` | `{ name, online, lastSeenAt, variants: JudgeVariantSchema[] }`; one machine as the About page shows it, every announced variant in catalog order, the compile program reduced to its file name |
+| `AboutMachineSchema` | `{ name, online, lastSeenAt, variants: JudgeVariantSchema[] }`; one machine as the About page shows it, every announced variant in catalog order, the compile program and any absolute-path argument reduced to its file name |
 | `JudgeTaskSchema` | `{ submissionId, problemId, language, code, timeLimitMs, memoryLimitKb, testcases: [{ id, ordinal, inputSha256, outputSha256 }], checker: { sha256, source } \| null, strictOutput, interactive }` |
 | `JudgeTestResultSchema` | `{ testcaseId, verdict, timeMs ≥ 0, memoryKb ≥ 0, score 0..1, message ≤ 4096 = '' }` |
 | `JudgeProgressInputSchema` | `{ submissionId, total ≥ 1, result }`; nothing is stored |

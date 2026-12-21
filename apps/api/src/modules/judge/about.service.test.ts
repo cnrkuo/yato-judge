@@ -91,6 +91,12 @@ describe('AboutService.machines', () => {
     expect(machine?.variants[0]?.compile).toEqual(['/', '-O2']);
   });
 
+  it('AboutService_machines_AbsolutePathArguments_ShowOnlyTheirFileNames', async () => {
+    const compile = ['/usr/bin/env', 'CC=1', '/opt/gcc-14/bin/g++', '-I/opt/lab/include', '/srv/box/main.cpp'];
+    const [machine] = await machinesOf([judgeRow({ languages: ['cpp'], variants: [{ language: 'cpp', compile }] })]);
+    expect(machine?.variants[0]?.compile).toEqual(['env', 'CC=1', 'g++', '-I/opt/lab/include', 'main.cpp']);
+  });
+
   it('AboutService_machines_MoreMachinesThanTheContractAllows_ListsOnlyTheFirst256', async () => {
     const rows = Array.from({ length: 300 }, (_, i) => judgeRow({ id: i, name: `lab-${String(i).padStart(3, '0')}` }));
     expect(await machinesOf(rows)).toHaveLength(256);

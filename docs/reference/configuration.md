@@ -132,3 +132,5 @@ Four of the answers have a flag that supplies them without asking:
 | `languages` | ten built-ins | Language id to `{ source, compile, run }`; see `DefaultLanguages()` in `judge/internal/config/config.go` |
 
 The built-in variants are `cpp` (C++17, GCC), `clang-cpp17` (C++17, Clang with libc++), `cpp23` (C++23, GCC), `clang-cpp23` (C++23, Clang with libc++), `c` (C, GCC, c11), `clang-c` (C, Clang, c11), `java` (Java, OpenJDK 21, `javac` then run), `java25` (Java, OpenJDK 25, `javac` then run), `py3` (Python, CPython, byte-compile step then run), and `pypy3` (Python, PyPy, byte-compile step then run). A language whose toolchain probe fails at startup is dropped from the announcement.
+
+Each variant's compile command is public: anyone can read it on the About page. The page shows the program, and any argument that is itself an absolute path, by file name only. Every other argument appears as written, including a path inside a flag such as `-I/opt/lab/include`, so keep secrets out of compile commands.
