@@ -120,9 +120,36 @@ func describeVariants(ctx context.Context, languages []string, specs map[string]
 		if result.err == nil {
 			variant.Toolchain, variant.Version = found.name, result.version
 		}
-		variants = append(variants, variant)
+		variants = append(variants, withinBounds(variant))
 	}
 	return variants
+}
+
+// The API refuses a whole fetch whose report is out of bounds (JudgeVariantSchema),
+// and a report that only feeds the About page must never stop judging.
+const (
+	maxToolchain = 32
+	maxVersion   = 64
+	maxArgs      = 64
+	maxArg       = 256
+)
+
+func withinBounds(variant judge.Variant) judge.Variant {
+	if len(variant.Toolchain) > maxToolchain || len(variant.Version) > maxVersion {
+		judge.Log("WARN", "not reporting the %s toolchain version: longer than the API accepts", variant.Language)
+		variant.Toolchain, variant.Version = "", ""
+	}
+	unreportable := len(variant.Compile) > maxArgs
+	for _, arg := range variant.Compile {
+		if arg == "" || len(arg) > maxArg {
+			unreportable = true
+		}
+	}
+	if unreportable {
+		judge.Log("WARN", "not reporting the %s compile command: more than %d arguments, or an empty one, or one over %d characters", variant.Language, maxArgs, maxArg)
+		variant.Compile = nil
+	}
+	return variant
 }
 
 func parseGCCVersion(output []byte) (string, error) {

@@ -116,3 +116,51 @@ func TestDescribeVariants_SharedProgram_IsProbedOnce(t *testing.T) {
 		t.Errorf("probed %v, want one probe", calls)
 	}
 }
+
+func TestDescribeVariants_CompileBeyondTheAPIBounds_IsLeftOut(t *testing.T) {
+	many := make([]string, 65)
+	for i := range many {
+		many[i] = "/usr/bin/g++"
+	}
+	cases := map[string][]string{
+		"EmptyArgument": {"/usr/bin/g++", ""},
+		"LongArgument":  {"/usr/bin/g++", strings.Repeat("a", 257)},
+		"TooManyArgs":   many,
+	}
+	for name, compile := range cases {
+		t.Run(name, func(t *testing.T) {
+			previous := judge.LogOutput
+			var log bytes.Buffer
+			judge.LogOutput = &log
+			t.Cleanup(func() { judge.LogOutput = previous })
+			specs := map[string]config.LanguageSpec{"cpp": {Compile: compile}}
+			probe := fakeProbe(map[string]string{"/usr/bin/g++ -dumpfullversion": "13.3.0\n"}, nil)
+
+			want := []judge.Variant{{Language: "cpp", Toolchain: "GCC", Version: "13.3.0"}}
+			if got := describeVariants(context.Background(), []string{"cpp"}, specs, probe); !reflect.DeepEqual(got, want) {
+				t.Errorf("variants = %#v, want %#v", got, want)
+			}
+			if !strings.Contains(log.String(), "[WARN]") || !strings.Contains(log.String(), "cpp") {
+				t.Errorf("log = %q, want a warning naming cpp", log.String())
+			}
+		})
+	}
+}
+
+func TestDescribeVariants_VersionBeyondTheAPIBounds_IsLeftOut(t *testing.T) {
+	previous := judge.LogOutput
+	var log bytes.Buffer
+	judge.LogOutput = &log
+	t.Cleanup(func() { judge.LogOutput = previous })
+	compile := []string{"/usr/bin/g++", "main.cpp"}
+	specs := map[string]config.LanguageSpec{"cpp": {Compile: compile}}
+	probe := fakeProbe(map[string]string{"/usr/bin/g++ -dumpfullversion": strings.Repeat("1", 65) + "\n"}, nil)
+
+	want := []judge.Variant{{Language: "cpp", Compile: compile}}
+	if got := describeVariants(context.Background(), []string{"cpp"}, specs, probe); !reflect.DeepEqual(got, want) {
+		t.Errorf("variants = %#v, want %#v", got, want)
+	}
+	if !strings.Contains(log.String(), "[WARN]") || !strings.Contains(log.String(), "cpp") {
+		t.Errorf("log = %q, want a warning naming cpp", log.String())
+	}
+}
