@@ -8,6 +8,7 @@ import {
   ContestStyle,
   INTRODUCTION_MAX_LENGTH,
   Language,
+  LanguageFamily,
   LOCALE_PREFERENCES,
   RegisterType,
   ScoreMode,
@@ -33,6 +34,7 @@ export const UserLevelSchema = valuesOf(UserLevel);
 export const AccessLevelSchema = valuesOf(AccessLevel);
 export const VerdictSchema = valuesOf(Verdict);
 export const LanguageSchema = valuesOf(Language);
+export const LanguageFamilySchema = valuesOf(LanguageFamily);
 export const ScoreModeSchema = valuesOf(ScoreMode);
 export const ContestStyleSchema = valuesOf(ContestStyle);
 export const RegisterTypeSchema = valuesOf(RegisterType);

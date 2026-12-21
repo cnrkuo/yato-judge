@@ -242,7 +242,7 @@ describe('ContestService.update', () => {
   it('changes the allowed languages only when given', async () => {
     updates.length = 0;
     await contests.update(admin, 1, { languages: [Language.CPP23, Language.C] });
-    expect(updates[0]?.[1]).toEqual({ languages: [Language.C, Language.CPP23] });
+    expect(updates[0]?.[1]).toEqual({ languages: [Language.CPP23, Language.C] });
     await contests.update(admin, 1, { title: 'Renamed' });
     expect(updates[1]?.[1]).toEqual({ title: 'Renamed' });
   });

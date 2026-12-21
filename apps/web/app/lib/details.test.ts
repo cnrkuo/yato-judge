@@ -51,7 +51,7 @@ describe('contestDetails', () => {
       participants: 0,
     });
     const plain = byLabel(facts);
-    expect(plain.get('Languages')).toBe('GCC C, GCC C++17');
+    expect(plain.get('Languages')).toBe('C (GCC), C++17 (GCC)');
     expect(plain.get('Cooldown')).toBe('None');
     expect(plain.get('Freeze')).toBe('None');
     expect(plain.get('Participants')).toBe('0');

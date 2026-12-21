@@ -120,11 +120,88 @@ export const LANGUAGE_LABEL: Record<Language, string> = {
   java25: 'Java 25 (OpenJDK)',
 };
 
-/** Every language, in the order menus list them. */
-export const LANGUAGES: readonly Language[] = Object.values(Language);
+/** The languages submissions are written in; each groups the variants (compiler or runtime) a judge offers. */
+export const LanguageFamily = {
+  CPP: 'cpp',
+  C: 'c',
+  JAVA: 'java',
+  PYTHON: 'python',
+} as const;
+export type LanguageFamily = (typeof LanguageFamily)[keyof typeof LanguageFamily];
 
-/** "C++17 (g++ -std=c++17 -O2)" → "C++17": the language without its compiler command. */
-export const languageName = (language: Language): string => LANGUAGE_LABEL[language].split(' (')[0] ?? language;
+/** The catalog: one source for every name and grouping. Languages and variants are in display order. */
+const CATALOG = [
+  {
+    id: LanguageFamily.CPP,
+    name: 'C++',
+    variants: [
+      { id: Language.CPP, name: 'C++17 (GCC)' },
+      { id: Language.CLANG_CPP17, name: 'C++17 (Clang, libc++)' },
+      { id: Language.CPP23, name: 'C++23 (GCC)' },
+      { id: Language.CLANG_CPP23, name: 'C++23 (Clang, libc++)' },
+    ],
+  },
+  {
+    id: LanguageFamily.C,
+    name: 'C',
+    variants: [
+      { id: Language.C, name: 'GCC' },
+      { id: Language.CLANG_C, name: 'Clang' },
+    ],
+  },
+  {
+    id: LanguageFamily.JAVA,
+    name: 'Java',
+    variants: [
+      { id: Language.JAVA, name: 'OpenJDK 21' },
+      { id: Language.JAVA25, name: 'OpenJDK 25' },
+    ],
+  },
+  {
+    id: LanguageFamily.PYTHON,
+    name: 'Python',
+    variants: [
+      { id: Language.PYTHON3, name: 'CPython' },
+      { id: Language.PYPY3, name: 'PyPy3' },
+    ],
+  },
+] as const;
+
+/** Every language with its variants, in display order. */
+export const LANGUAGE_FAMILIES: readonly { id: LanguageFamily; name: string; variants: readonly Language[] }[] =
+  CATALOG.map((f) => ({ id: f.id, name: f.name, variants: f.variants.map((v) => v.id) }));
+
+/** A variant's name in its language's menu, e.g. "Clang". */
+export const VARIANT_NAME = Object.fromEntries(CATALOG.flatMap((f) => f.variants.map((v) => [v.id, v.name]))) as Record<
+  Language,
+  string
+>;
+
+const FAMILY_OF = Object.fromEntries(CATALOG.flatMap((f) => f.variants.map((v) => [v.id, f.id]))) as Record<
+  Language,
+  LanguageFamily
+>;
+const FAMILY_NAME = Object.fromEntries(CATALOG.map((f) => [f.id, f.name])) as Record<LanguageFamily, string>;
+
+/** Every variant, in catalog order. */
+export const LANGUAGES: readonly Language[] = LANGUAGE_FAMILIES.flatMap((f) => f.variants);
+
+/** "C++23 (Clang, libc++)", "Java (OpenJDK 21)": the language and variant together. */
+export const languageName = (language: Language): string => {
+  const family = FAMILY_OF[language];
+  const variant = VARIANT_NAME[language];
+  return family === LanguageFamily.CPP ? variant : `${FAMILY_NAME[family]} (${variant})`;
+};
+
+/** The language a variant belongs to. */
+export const familyOf = (language: Language): LanguageFamily => FAMILY_OF[language];
+
+/** A language's name: "C++", "Python". */
+export const familyName = (family: LanguageFamily): string => FAMILY_NAME[family];
+
+/** The variants of the given languages, in catalog order. */
+export const variantsOf = (families: readonly LanguageFamily[]): Language[] =>
+  LANGUAGE_FAMILIES.filter((f) => families.includes(f.id)).flatMap((f) => f.variants);
 
 export const ScoreMode = {
   /** 100 × accepted / total testcases. */

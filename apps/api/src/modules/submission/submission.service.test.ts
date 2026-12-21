@@ -213,7 +213,7 @@ describe('SubmissionService.create', () => {
     await expect(
       submissions.create(user, { problemId: 3, language: Language.PYTHON3, code: 'print(1)' }),
     ).rejects.toThrow(
-      new ForbiddenError('Your contest does not allow Python 3 for this problem; use GCC C++17, GCC C++23'),
+      new ForbiddenError('Your contest does not allow Python (CPython) for this problem; use C++17 (GCC), C++23 (GCC)'),
     );
     expect(published).toEqual([]);
     await expect(
