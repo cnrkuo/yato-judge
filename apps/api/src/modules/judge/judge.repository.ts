@@ -1,10 +1,17 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { Toolchain } from '@yato/contract';
+import type { JudgeVariant, Toolchain } from '@yato/contract';
 import { asc, eq } from 'drizzle-orm';
 import { type Database, DB } from '../../database/database.module.js';
 import { judges } from '../../database/schema.js';
 
 export type JudgeRow = typeof judges.$inferSelect;
+
+/** What a fetch reports about the machine; a key left out keeps the stored value. */
+export interface JudgeReport {
+  languages?: readonly string[];
+  toolchains?: readonly Toolchain[];
+  variants?: readonly JudgeVariant[];
+}
 
 @Injectable()
 export class JudgeRepository {
@@ -34,13 +41,14 @@ export class JudgeRepository {
     await this.db.update(judges).set({ tokenHash }).where(eq(judges.id, id));
   }
 
-  async touch(id: number, languages?: readonly string[], toolchains?: readonly Toolchain[]): Promise<void> {
+  async touch(id: number, { languages, toolchains, variants }: JudgeReport = {}): Promise<void> {
     await this.db
       .update(judges)
       .set({
         lastSeenAt: new Date(),
         ...(languages ? { languages: [...languages] } : {}),
         ...(toolchains ? { toolchains: [...toolchains] } : {}),
+        ...(variants ? { variants: [...variants] } : {}),
       })
       .where(eq(judges.id, id));
   }

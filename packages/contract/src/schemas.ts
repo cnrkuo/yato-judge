@@ -765,6 +765,15 @@ export const ToolchainSchema = type({
 });
 export type Toolchain = typeof ToolchainSchema.infer;
 
+/** What a judge reports about one language variant: the toolchain behind it and the command that compiles it. */
+export const JudgeVariantSchema = type({
+  language: LanguageSchema,
+  'toolchain?': '1 <= string <= 32',
+  'version?': '1 <= string <= 64',
+  'compile?': type('1 <= string <= 256').array().atMostLength(64),
+});
+export type JudgeVariant = typeof JudgeVariantSchema.infer;
+
 /** A judge machine's unit of work. */
 /**
  * What a judge asks `/judge/fetch` for. `features` are what it can run
@@ -776,6 +785,7 @@ export type Toolchain = typeof ToolchainSchema.infer;
 export const JudgeFetchInputSchema = type({
   'languages?': LanguageSchema.array().atMostLength(64),
   'features?': type('0 < string <= 32').array().atMostLength(16),
+  'variants?': JudgeVariantSchema.array().atMostLength(64),
   'toolchains?': ToolchainSchema.array().atMostLength(16),
   'waitSec?': 'number.integer >= 0',
 });

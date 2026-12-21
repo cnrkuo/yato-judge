@@ -352,7 +352,7 @@ Authenticated with a judge token (`Authorization: Bearer <token>`), not a user s
 
 | Procedure | Input | Output |
 |---|---|---|
-| `fetch` | `{ languages?, features?, toolchains?, waitSec? }` | `{ task: JudgeTaskSchema \| null }`; long polling, held ≤ 30 s. `features: ["interactive"]` says the judge can run an interactive problem's interactor |
+| `fetch` | `{ languages?, features?, variants?, toolchains?, waitSec? }` | `{ task: JudgeTaskSchema \| null }`; long polling, held ≤ 30 s. `features: ["interactive"]` says the judge can run an interactive problem's interactor. `variants` is one report per language variant: `{ language, toolchain?, version?, compile? }`, the toolchain name and version behind the variant and the command that compiles it (at most 64 variants, 64 arguments each); a fetch that leaves it out keeps the last report |
 | `testdata` | `{ submissionId, testcaseId, kind }` | `FileSchema`; raw bytes of one testcase file of a submission the judge holds |
 | `progress` | `JudgeProgressInputSchema` | `OkSchema`; best effort, watched pages only |
 | `report` | `JudgeReportInputSchema` | `OkSchema`; durable once returned |

@@ -315,6 +315,29 @@ describe('JudgeFetchInputSchema', () => {
     expect(accepts(JudgeFetchInputSchema, { features: ['x'.repeat(33)] })).toBe(false);
     expect(accepts(JudgeFetchInputSchema, { features: Array.from({ length: 17 }, (_, i) => `f${i}`) })).toBe(false);
   });
+
+  it('JudgeFetchInput_WithVariants_AcceptsAReportPerVariant', () => {
+    const variants = [
+      {
+        language: 'cpp',
+        toolchain: 'GCC',
+        version: '14.2.0',
+        compile: ['/usr/bin/g++', '-std=gnu++17', '-O2', '-o', 'main', 'main.cpp'],
+      },
+      { language: 'py3' },
+    ];
+    expect(accepts(JudgeFetchInputSchema, { variants })).toBe(true);
+  });
+
+  it.each([
+    ['65 variants', { variants: Array.from({ length: 65 }, () => ({ language: 'cpp' })) }],
+    ['65 compile arguments', { variants: [{ language: 'cpp', compile: Array.from({ length: 65 }, () => 'x') }] }],
+    ['a 257-character argument', { variants: [{ language: 'cpp', compile: ['x'.repeat(257)] }] }],
+    ['a 33-character toolchain', { variants: [{ language: 'cpp', toolchain: 'x'.repeat(33) }] }],
+    ['an unknown language', { variants: [{ language: 'cobol' }] }],
+  ])('JudgeFetchInput_OutOfBoundsVariant_IsRejected (%s)', (_name, input) => {
+    expect(accepts(JudgeFetchInputSchema, input)).toBe(false);
+  });
 });
 
 describe('ToolchainSchema and judge manifests', () => {
