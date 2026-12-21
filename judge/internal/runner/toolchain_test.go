@@ -149,6 +149,18 @@ func TestDescribeVariants_CompileBeyondTheAPIBounds_IsLeftOut(t *testing.T) {
 	}
 }
 
+func TestDescribeVariants_UnrecognizedProgramBeyondTheAPIBounds_IsLeftOut(t *testing.T) {
+	previous := judge.LogOutput
+	judge.LogOutput = &bytes.Buffer{}
+	t.Cleanup(func() { judge.LogOutput = previous })
+	specs := map[string]config.LanguageSpec{"c": {Compile: []string{"/opt/wrap/build.sh", ""}}}
+
+	want := []judge.Variant{{Language: "c"}}
+	if got := describeVariants(context.Background(), []string{"c"}, specs, fakeProbe(nil, nil)); !reflect.DeepEqual(got, want) {
+		t.Errorf("variants = %#v, want %#v", got, want)
+	}
+}
+
 func TestDescribeVariants_VersionBeyondTheAPIBounds_IsLeftOut(t *testing.T) {
 	previous := judge.LogOutput
 	var log bytes.Buffer

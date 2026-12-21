@@ -106,7 +106,7 @@ func describeVariants(ctx context.Context, languages []string, specs map[string]
 		program := programOf(spec)
 		found, ok := recognize(program)
 		if !ok {
-			variants = append(variants, variant)
+			variants = append(variants, withinBounds(variant))
 			continue
 		}
 		command := found.command(program)
