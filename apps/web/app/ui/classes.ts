@@ -436,6 +436,8 @@ export const shell = {
   navEnd: 'hidden md:flex items-center gap-2 ms-auto shrink-0',
   main: 'grow py-6',
   footer: 'border-t border-line py-4 text-center text-[0.875em] text-faint',
+  /** A footer link to the page on screen: plain strong text, as in the header. */
+  footerLinkActive: 'text-strong font-semibold no-underline',
   errorPage: 'oj-measure-form px-[0.75rem] py-12 text-center',
 };
 

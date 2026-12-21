@@ -15,13 +15,13 @@ import {
   useRouteLoaderData,
 } from 'react-router';
 import type { Route } from './+types/root';
+import { SiteFooter } from './components/site-footer';
 import { api, as } from './lib/api.server';
 import { BUILD } from './lib/build-info.server';
 import { currentNonce } from './lib/csp.server';
 // In the browser: keep the language the server rendered, on every page.
 import './lib/locale';
 import { useUserLocale } from './lib/locale.server';
-import { rich } from './lib/rich';
 import { SITE_NAME, SITE_TIMEZONE } from './lib/site.server';
 import { AUTO_THEME_SCRIPT, initialPalette } from './lib/theme';
 import { formatOffset } from './lib/time';
@@ -186,36 +186,7 @@ export default function App({ loaderData }: Route.ComponentProps) {
               <Outlet />
             </Hydrated>
           </main>
-          <footer className={shell.footer}>
-            {/* The software this site runs, not the site itself: that is SITE_NAME, in the header. */}
-            {build.commit
-              ? rich((inputs) => m.nav_footer_powered_commit(inputs), {
-                  software: (
-                    <a href="https://yato.cnrkuo.com" target="_blank" rel="noreferrer noopener">
-                      YATO Judge
-                    </a>
-                  ),
-                  version: build.version,
-                  commit: (
-                    <a
-                      href={`https://github.com/cnrkuo/yato-judge/commit/${build.commit}`}
-                      target="_blank"
-                      rel="noreferrer noopener">
-                      {build.commit}
-                    </a>
-                  ),
-                })
-              : rich((inputs) => m.nav_footer_powered(inputs), {
-                  software: (
-                    <a href="https://yato.cnrkuo.com" target="_blank" rel="noreferrer noopener">
-                      YATO Judge
-                    </a>
-                  ),
-                  version: build.version,
-                })}
-            {' · '}
-            <Link to="/about">{m.nav_about()}</Link>
-          </footer>
+          <SiteFooter build={build} />
         </div>
       </TooltipProvider>
     </QueryClientProvider>
