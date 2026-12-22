@@ -55,7 +55,7 @@
   // "languages": {
   //   "cpp": {
   //     "source": "main.cpp",
-  //     "compile": ["/usr/bin/g++", "-std=c++20", "-O2", "-o", "main", "main.cpp"],
+  //     "compile": ["/usr/bin/g++", "-std=c++20", "-O2", "-march=native", "-ffp-contract=off", "-o", "main", "main.cpp"],
   //     "run": ["./main"]
   //   }
   // }

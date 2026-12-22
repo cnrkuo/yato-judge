@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -87,6 +88,24 @@ func TestLoad_WithoutAFile_UsesTheDefaultLanguages(t *testing.T) {
 	config := load(t, "", env(map[string]string{"YATO_JUDGE_TOKEN": "t"}))
 	if len(config.Languages) != 10 {
 		t.Errorf("%d languages, want the 10 built-in ones", len(config.Languages))
+	}
+}
+
+func TestDefaultLanguages_Cpp_IsCompiledForTheJudgesOwnCPU(t *testing.T) {
+	languages := DefaultLanguages()
+	for _, id := range []string{"cpp", "cpp23", "clang-cpp17", "clang-cpp23"} {
+		if compile := languages[id].Compile; !slices.Contains(compile, "-march=native") {
+			t.Errorf("%s compiles with %q, want -march=native", id, compile)
+		}
+	}
+}
+
+func TestDefaultLanguages_Cpp_DoesNotFuseMultiplyAndAdd(t *testing.T) {
+	languages := DefaultLanguages()
+	for _, id := range []string{"cpp", "cpp23", "clang-cpp17", "clang-cpp23"} {
+		if compile := languages[id].Compile; !slices.Contains(compile, "-ffp-contract=off") {
+			t.Errorf("%s compiles with %q, want -ffp-contract=off", id, compile)
+		}
 	}
 }
 
