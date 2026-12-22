@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, gt, isNull, lt, or } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import { type Database, DB } from '../../database/database.module.js';
 import { sessions, users } from '../../database/schema.js';
 import type { UserRow } from '../user/user.repository.js';
@@ -54,7 +54,7 @@ export class SessionRepository {
   }
 
   /**
-   * Records what a session is used from, as of now, unless a record made since
+   * Records what a session is used from, as of now, unless a record made after
    * `olderThan` is there. The update itself checks, so of several requests
    * arriving together only the first writes.
    */
@@ -63,12 +63,37 @@ export class SessionRepository {
       .update(sessions)
       .set({ ...use, lastActiveAt: new Date() })
       .where(
-        and(eq(sessions.tokenHash, tokenHash), or(isNull(sessions.lastActiveAt), lt(sessions.lastActiveAt, olderThan))),
+        and(
+          eq(sessions.tokenHash, tokenHash),
+          or(isNull(sessions.lastActiveAt), lte(sessions.lastActiveAt, olderThan)),
+        ),
       );
+  }
+
+  /** The live sessions of a user, the most recently active first; those never recorded last, newest sign-in first. */
+  async listByUser(userId: number) {
+    return this.db
+      .select({
+        id: sessions.id,
+        tokenHash: sessions.tokenHash,
+        address: sessions.address,
+        browser: sessions.browser,
+        system: sessions.system,
+        createdAt: sessions.createdAt,
+        lastActiveAt: sessions.lastActiveAt,
+      })
+      .from(sessions)
+      .where(and(eq(sessions.userId, userId), gt(sessions.expiresAt, new Date())))
+      .orderBy(sql`${sessions.lastActiveAt} desc nulls last`, desc(sessions.createdAt));
   }
 
   async delete(tokenHash: string): Promise<void> {
     await this.db.delete(sessions).where(eq(sessions.tokenHash, tokenHash));
+  }
+
+  /** Ends the session `id` if it is the user's; does nothing when it is not, or is already gone. */
+  async deleteOwn(userId: number, id: string): Promise<void> {
+    await this.db.delete(sessions).where(and(eq(sessions.id, id), eq(sessions.userId, userId)));
   }
 
   async deleteByUser(userId: number): Promise<void> {

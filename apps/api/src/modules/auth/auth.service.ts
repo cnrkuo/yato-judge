@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { UserLevel } from '@yato/contract';
-import { type Actor, GUEST, toActor } from '../../common/actor.js';
+import { type Session, UserLevel } from '@yato/contract';
+import { type Actor, GUEST, requireLogin, toActor } from '../../common/actor.js';
 import { hashPassword, randomToken, sha256, verifyPassword } from '../../common/crypto.js';
 import { isUniqueViolation } from '../../common/database-errors.js';
 import { ConflictError, ForbiddenError, TooManyRequestsError, UnauthorizedError } from '../../common/errors.js';
@@ -13,7 +13,10 @@ import { describeUserAgent } from './user-agent.js';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
-/** How old the record of a session's last use gets before another use renews it. */
+/**
+ * How old the record of a session's last use gets before another use renews
+ * it. A session whose record is younger counts as active.
+ */
 export const SESSION_ACTIVE_MS = 5 * 60 * 1000;
 
 @Injectable()
@@ -124,6 +127,40 @@ export class AuthService {
       await this.sessions.recordUse(tokenHash, sessionUse(address, userAgent), olderThan).catch(() => undefined);
     }
     return toActor(user);
+  }
+
+  /** Where the actor's account is signed in, the session of `token` first. */
+  async listSessions(actor: Actor, token: string | undefined): Promise<Session[]> {
+    requireLogin(actor);
+    const currentHash = token && sha256(token);
+    const staleAt = new Date(Date.now() - SESSION_ACTIVE_MS);
+    const listed = (await this.sessions.listByUser(actor.id)).map((row) => {
+      const current = row.tokenHash === currentHash;
+      return {
+        id: row.id,
+        current,
+        active: current || (row.lastActiveAt !== null && row.lastActiveAt > staleAt),
+        browser: row.browser,
+        system: row.system,
+        address: row.address,
+        createdAt: row.createdAt.toISOString(),
+        lastActiveAt: row.lastActiveAt?.toISOString() ?? null,
+      };
+    });
+    // The sort is stable: the others stay in the order they came in.
+    return listed.sort((a, b) => Number(b.current) - Number(a.current));
+  }
+
+  /** Ends one of the actor's own sessions; any other id does nothing and says nothing. */
+  async endSession(actor: Actor, id: string): Promise<void> {
+    requireLogin(actor);
+    await this.sessions.deleteOwn(actor.id, id);
+  }
+
+  /** Ends every session of the actor, the current one included. */
+  async endAllSessions(actor: Actor): Promise<void> {
+    requireLogin(actor);
+    await this.sessions.deleteByUser(actor.id);
   }
 
   private async openSession(user: UserRow, use: SessionUse) {

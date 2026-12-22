@@ -18,6 +18,7 @@ import {
   ProblemTagsSchema,
   ProblemUpdateInputSchema,
   ScoreboardInputSchema,
+  SessionSchema,
   SessionUserSchema,
   SiteSettingsSchema,
   SubmitInputSchema,
@@ -171,6 +172,36 @@ describe('SessionUserSchema', () => {
     expect(ok(SessionUserSchema(user))).toEqual(user);
     rejects(SessionUserSchema({ ...user, locale: undefined }));
     rejects(SessionUserSchema({ ...user, theme: undefined }));
+  });
+});
+
+describe('SessionSchema', () => {
+  const session = {
+    id: '4fd1a3f5-3c5e-4a53-9f0c-6d1f0f2f7f10',
+    current: true,
+    active: true,
+    browser: 'Firefox',
+    system: 'Windows',
+    address: '192.168.222.14',
+    createdAt: '2026-12-22T10:00:00.000Z',
+    lastActiveAt: null,
+  };
+
+  it('drops a token hash that slipped into a session', () => {
+    expect(ok(SessionSchema({ ...session, tokenHash: 'secret' }))).toEqual(session);
+  });
+
+  it('accepts a session whose use was never recorded', () => {
+    const unrecorded = { ...session, browser: null, system: null, address: null, lastActiveAt: null };
+    expect(ok(SessionSchema(unrecorded))).toEqual(unrecorded);
+  });
+
+  it('refuses an id that is not a UUID', () => {
+    rejects(SessionSchema({ ...session, id: '7' }));
+  });
+
+  it.each(['createdAt', 'lastActiveAt'])('refuses a time without a UTC offset as %s', (field) => {
+    rejects(SessionSchema({ ...session, [field]: '2026-12-22T10:00:00' }));
   });
 });
 

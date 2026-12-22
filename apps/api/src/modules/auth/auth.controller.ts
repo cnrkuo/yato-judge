@@ -27,6 +27,15 @@ export class AuthController {
         return OK;
       }),
       me: os.me.handler(() => (isLoggedIn(actor) ? actor : null)),
+      listSessions: os.listSessions.handler(() => this.auth.listSessions(actor, token)),
+      endSession: os.endSession.handler(async ({ input }) => {
+        await this.auth.endSession(actor, input.id);
+        return OK;
+      }),
+      endAllSessions: os.endAllSessions.handler(async () => {
+        await this.auth.endAllSessions(actor);
+        return OK;
+      }),
     };
   }
 }
