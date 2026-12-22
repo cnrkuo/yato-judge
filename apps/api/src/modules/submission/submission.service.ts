@@ -199,7 +199,9 @@ export class SubmissionService {
     const canReadCode = own || editor || found.problem.codeviewAccess === AccessLevel.OPEN;
 
     return {
-      ...toSummary(summary),
+      // A judge may finish between the two reads: everything the row has comes
+      // from the row, so that verdict, score and results are of one moment.
+      ...toSummary({ ...summary, ...row }),
       code: canReadCode ? row.code : null,
       compileMessage: own || editor ? row.compileMessage : '',
       comment: row.comment,
