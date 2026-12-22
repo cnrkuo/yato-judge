@@ -55,7 +55,7 @@ describe('site time zone conversion', () => {
     expect(parseLocalInput('yesterday', 'UTC')).toMatchObject({ ok: false });
   });
 
-  it('round-trips with the input format and formats for display', async () => {
+  it('round-trips with the input format and formats for display', () => {
     expect(isoToLocalInput(iso('2026-11-12T17:30', 'Asia/Taipei'), 'Asia/Taipei')).toBe('2026-11-12T17:30');
     const instant = new Date('2026-11-12T09:30:05Z');
     const options = {
@@ -70,11 +70,14 @@ describe('site time zone conversion', () => {
     expect(formatDateTime('2026-11-12T09:30:05Z', 'Asia/Taipei')).toBe(
       new Intl.DateTimeFormat('en', { ...options, timeZone: 'Asia/Taipei' }).format(instant),
     );
+  });
+
+  it('writes a zh-TW time with an ordinary space between date and time', async () => {
     const chinese = await withLocale(
       new Request('http://judge.test/', { headers: { 'accept-language': 'zh-TW' } }),
       async () => formatDateTime('2026-11-12T09:30:05Z', 'Asia/Taipei'),
     );
-    expect(chinese).toBe(new Intl.DateTimeFormat('zh-TW', { ...options, timeZone: 'Asia/Taipei' }).format(instant));
+    expect(chinese).toBe('2026/11/12 17:30:05');
   });
 });
 

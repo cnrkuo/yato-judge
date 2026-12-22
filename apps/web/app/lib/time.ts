@@ -57,9 +57,16 @@ export const isoToLocalInput = (iso: string, timeZone: string) =>
 
 const DATE_TIME = { year: 'numeric', month: '2-digit', day: '2-digit', hourCycle: 'h23' } as const;
 
-/** The instant in `timeZone`, in the interface language. */
+/**
+ * The instant in `timeZone`, in the interface language. Versions of the
+ * language data differ in the space they write (thin, narrow no-break or
+ * ordinary); Node and the browser must agree or hydration fails, so every
+ * one becomes ordinary.
+ */
 const formatZoned = (iso: string, timeZone: string, options: Intl.DateTimeFormatOptions): string =>
-  new Intl.DateTimeFormat(getLocale(), { timeZone, ...DATE_TIME, ...options }).format(new Date(iso));
+  new Intl.DateTimeFormat(getLocale(), { timeZone, ...DATE_TIME, ...options })
+    .format(new Date(iso))
+    .replace(/[\u2009\u202F]/g, ' ');
 
 /** A date and time to the second, in `timeZone`. */
 export const formatDateTime = (iso: string, timeZone: string): string =>
