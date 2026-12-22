@@ -101,21 +101,30 @@ export function SettingsList({ children }: { children: ReactNode }) {
   return <ul className={css.settingsList}>{children}</ul>;
 }
 
-/** One setting: its title and description at the left, its control at the right. */
+/**
+ * One setting: its title and description at the left, its control at the right.
+ * `descriptionId` lets the control point its `aria-describedby` at the description.
+ */
 export function SettingRow({
   title,
   description,
+  descriptionId,
   control,
 }: {
   title: ReactNode;
   description?: ReactNode;
+  descriptionId?: string;
   control: ReactNode;
 }) {
   return (
     <li className={css.settingRow}>
       <div className={css.settingText}>
         <div className={css.settingTitle}>{title}</div>
-        {description && <div className={css.settingDescription}>{description}</div>}
+        {description && (
+          <div id={descriptionId} className={css.settingDescription}>
+            {description}
+          </div>
+        )}
       </div>
       <div className={css.settingControl}>{control}</div>
     </li>

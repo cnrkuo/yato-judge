@@ -14,6 +14,7 @@ const open = (avatarUrl: string | null, actionData?: object) => {
     loaderData: {
       me: { email: 'alice@example.com' },
       profile: { username: 'alice', nickname: null, introduction: null, avatarUrl },
+      sessions: [],
     },
     actionData,
   } as unknown as ComponentProps<typeof Settings>;
@@ -36,6 +37,13 @@ describe('settings page', () => {
     await open(null, { intent, ok: false, error: 'Refused' });
     expect(screen.getByRole('alert').closest('form')).toBe(
       screen.getByRole('button', { name: button }).closest('form'),
+    );
+  });
+
+  it('shows the outcome of ending sessions in the Sessions card', async () => {
+    await open(null, { intent: 'sessions', ok: false, error: 'Refused' });
+    expect(screen.getByRole('alert').closest('section')).toBe(
+      screen.getByRole('button', { name: 'Sign out everywhere' }).closest('section'),
     );
   });
 

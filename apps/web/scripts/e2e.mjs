@@ -18,7 +18,9 @@
  *
  * Environment:
  *   BASE_URL          site to test (default http://localhost:3000)
- *   E2E_USER          administrator's e-mail or username (optional)
+ *   E2E_USER          administrator's e-mail or username (optional); best an
+ *                     account of its own, as the script signs it out
+ *                     everywhere and resets its language
  *   E2E_PASSWORD
  *   E2E_TIMEOUT_MS    longest wait for one verdict (default 60000)
  */
@@ -305,6 +307,101 @@ async function checkLanguages(page, browser) {
   const cookies = await page.context().cookies();
   check(!cookies.some((cookie) => cookie.name === 'yato_locale'), 'logging out clears the language cookie');
   check((await page.getAttribute('html', 'lang')) === 'en', 'the next visitor follows their own browser');
+}
+
+const FIREFOX_ON_WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:146.0) Gecko/20100101 Firefox/146.0';
+
+/** Opens Settings, hydrated; returns whether that worked, rather than landing on the login page. */
+async function opensSettings(page) {
+  await page.goto(`${BASE_URL}/settings`, { waitUntil: 'networkidle' });
+  return new URL(page.url()).pathname === '/settings';
+}
+
+/**
+ * Whether `signOut` loads the home page as a new document: a shared computer
+ * keeps nothing of the last user's language or data in the page.
+ */
+async function loadsHomeAnew(page, signOut) {
+  await page.evaluate(() => {
+    window.sameDocument = true;
+  });
+  await signOut();
+  return page.waitForURL(`${BASE_URL}/`, { timeout: 10_000 }).then(
+    () => page.evaluate(() => !window.sameDocument),
+    () => false,
+  );
+}
+
+/**
+ * Whether the server refuses the session in `cookies`, saved from `page`
+ * before it signed out. Bringing them back matters: signing out also drops the
+ * browser's own, and without one any page would ask to log in.
+ */
+async function sessionEnded(page, cookies) {
+  await page.context().addCookies(cookies);
+  return !(await opensSettings(page));
+}
+
+/**
+ * Settings lists where the account is signed in. Signing out a row ends that
+ * session alone, and "Sign out everywhere" ends them all, so this runs once
+ * the main page no longer needs its own.
+ */
+async function checkSessions(browser, credentials) {
+  const hereContext = await browser.newContext();
+  const elsewhereContext = await browser.newContext({ userAgent: FIREFOX_ON_WINDOWS });
+  const here = await hereContext.newPage();
+  const elsewhere = await elsewhereContext.newPage();
+  const logInOn = async (page) => {
+    await logIn(page, credentials);
+    await page.waitForSelector(USER_MENU);
+  };
+
+  await logInOn(here);
+  // checkLanguages leaves the account in Chinese; the rows are read in English.
+  await opensSettings(here);
+  await here.selectOption('[name=locale]', 'auto');
+  await Promise.all([here.waitForNavigation(), here.click('form:has(select[name=locale]) button')]);
+
+  await logInOn(elsewhere);
+  await opensSettings(elsewhere);
+  await opensSettings(here);
+  // The most recently active comes first: that is the one just opened.
+  const firefox = here.locator('main li', { hasText: 'Firefox on Windows' });
+  check(await shows(firefox.first()), 'Settings lists the session of another browser by its name');
+  const listed = await firefox.count();
+  await firefox.first().getByRole('button').click();
+  const rowGone = await firefox
+    .nth(listed - 1)
+    .waitFor({ state: 'detached', timeout: 5_000 })
+    .then(
+      () => true,
+      () => false,
+    );
+  check(rowGone, 'a session signed out leaves the list');
+  await elsewhere.reload();
+  check(new URL(elsewhere.url()).pathname === '/login', 'the browser it belonged to has to log in again');
+  check(await opensSettings(here), 'the session that signed it out stays signed in');
+
+  const own = here.locator('main li', { hasText: 'This session' }).getByRole('button');
+  const ownCookies = await hereContext.cookies();
+  check(await loadsHomeAnew(here, () => own.click()), "signing out one's own session loads the home page anew");
+  check(await sessionEnded(here, ownCookies), "signing out one's own session ends it on the server");
+
+  await logInOn(here);
+  await logInOn(elsewhere);
+  await opensSettings(here);
+  const signOutEverywhere = async () => {
+    await here.getByRole('button', { name: 'Sign out everywhere' }).click();
+    await here.getByRole('alertdialog').getByRole('button', { name: 'Sign out everywhere' }).click();
+  };
+  const cookiesHere = await hereContext.cookies();
+  check(await loadsHomeAnew(here, signOutEverywhere), '"Sign out everywhere" loads the home page anew');
+  check(await sessionEnded(here, cookiesHere), '"Sign out everywhere" ends the session it was chosen in');
+  check(!(await opensSettings(elsewhere)), '"Sign out everywhere" ends the other session');
+
+  await hereContext.close();
+  await elsewhereContext.close();
 }
 
 /**
@@ -768,6 +865,7 @@ async function main() {
     await checkHeaderMenus(page, browser, credentials);
     await checkNewProblemDialog(browser, credentials);
     await checkLanguages(page, browser);
+    await checkSessions(browser, credentials);
     await checkGuestLayout(browser);
     check(
       pageErrors.length === 0,

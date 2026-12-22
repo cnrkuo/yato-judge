@@ -155,6 +155,13 @@
       "when": 1797829985188,
       "tag": "0021_drop_judge_toolchains",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797902960626,
+      "tag": "0022_session_details",
+      "breakpoints": true
     }
   ]
 }

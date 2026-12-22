@@ -30,6 +30,12 @@ const auth = {
   logout: base.output(s.OkSchema),
   /** Resolves the bearer token; `null` for guests. */
   me: base.output(s.SessionUserSchema.or('null')),
+  /** Where the caller's account is signed in: the current session first, then the most recently active. */
+  listSessions: base.output(s.SessionSchema.array()),
+  /** Ends one of the caller's own sessions; an id that names none of them is a success too. */
+  endSession: base.input(type({ id: 'string.uuid' })).output(s.OkSchema),
+  /** Ends every session of the caller, the current one included. */
+  endAllSessions: base.output(s.OkSchema),
 };
 
 const user = {

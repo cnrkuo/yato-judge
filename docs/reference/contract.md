@@ -152,6 +152,7 @@ ArkType schemas; every one validates at runtime on both sides. A `valuesOf(Enum)
 | `RegisterInputSchema` | `{ email, username, password }` |
 | `LoginInputSchema` | `{ identifier (e-mail or username), password }` |
 | `AuthResultSchema` | `{ token, user }`; the token goes into an http-only cookie |
+| `SessionSchema` | `{ id, current, active, browser, system, address, createdAt, lastActiveAt }`; `id` is a UUID that reveals nothing of the token; `current` marks the session making the call; `active` is true for it and for any session whose recorded use is under five minutes old; `browser`, `system`, `address` and `lastActiveAt` are null when unknown |
 | `UpdateProfileInputSchema` | Optional `nickname`, `introduction` (≤ 2000), `avatarUrl` (url ≤ 500), each nullable |
 | `AdminUpdateUserInputSchema` | `{ userId, username?, nickname?, newPassword?, allowedNetworks? }`; no old password |
 | `ImportUsersInputSchema` | `{ users: [{ username, email, password, allowedNetworks }] }`, ≤ 300 |
@@ -261,6 +262,9 @@ Every procedure may raise the shared errors `BAD_REQUEST`, `UNAUTHORIZED`, `FORB
 | `login` | `LoginInputSchema` | `AuthResultSchema` |
 | `logout` | — | `OkSchema` |
 | `me` | — | `SessionUserSchema \| null`; resolves the bearer token, null for guests |
+| `listSessions` | — | `SessionSchema[]`; logged in; the caller's own live sessions, the current one first, then the most recently active |
+| `endSession` | `{ id }` | `OkSchema`; logged in; ends one of the caller's own sessions, and succeeds without effect when `id` names none of them, such as one already ended |
+| `endAllSessions` | — | `OkSchema`; logged in; ends every session of the caller, the current one included |
 
 ### `user`
 

@@ -7,7 +7,7 @@ import { renderPage } from '~/testing/render';
 import Settings, { action, loader } from './settings';
 
 const api = vi.hoisted(() => ({
-  auth: { me: vi.fn() },
+  auth: { me: vi.fn(), listSessions: vi.fn(), endSession: vi.fn(), endAllSessions: vi.fn() },
   user: { get: vi.fn(), changePassword: vi.fn(), updateProfile: vi.fn() },
 }));
 vi.mock('~/lib/orpc', () => ({ api }));
@@ -19,7 +19,7 @@ const save = (fields: Record<string, string>) =>
   } as Parameters<typeof action>[0]);
 
 beforeEach(() => {
-  for (const procedure of [api.auth.me, api.user.get, api.user.changePassword, api.user.updateProfile]) {
+  for (const procedure of [...Object.values(api.auth), ...Object.values(api.user)]) {
     procedure.mockReset().mockResolvedValue({ ok: true });
   }
 });
@@ -42,6 +42,16 @@ describe('settings loader, logged in', () => {
       typeof loader
     >[0]);
     expect([api.user.get.mock.calls[0]?.[0], profile.nickname]).toEqual([{ username: 'alice' }, 'Ali']);
+  });
+
+  it('lists where the viewer is signed in', async () => {
+    const listed = [{ id: '0b0f7c1e-6f0a-4a57-9b61-0f3f5d1c2a01', current: true }];
+    api.auth.me.mockResolvedValue({ username: 'alice' });
+    api.auth.listSessions.mockResolvedValue(listed);
+    const { sessions } = await loader({ request: new Request('http://judge.test/settings') } as Parameters<
+      typeof loader
+    >[0]);
+    expect(sessions).toEqual(listed);
   });
 });
 
@@ -76,12 +86,51 @@ describe('settings action', () => {
   });
 
   it('saves the profile with blank fields cleared and the rest trimmed', async () => {
-    await save({ nickname: '  Ali  ', introduction: '   ', avatarUrl: '' });
+    await save({ intent: 'profile', nickname: '  Ali  ', introduction: '   ', avatarUrl: '' });
     expect(api.user.updateProfile.mock.calls[0]?.[0]).toEqual({
       nickname: 'Ali',
       introduction: null,
       avatarUrl: null,
     });
+  });
+
+  it('refuses an intent it does not know, and leaves the profile alone', async () => {
+    const refused = (await save({ intent: 'unheard-of' }).catch((thrown: unknown) => thrown)) as Response;
+    expect([refused.status, api.user.updateProfile.mock.calls]).toEqual([400, []]);
+  });
+
+  it('ends the session it is given and says so', async () => {
+    const id = '0b0f7c1e-6f0a-4a57-9b61-0f3f5d1c2a02';
+    const result = await save({ intent: 'end-session', id });
+    expect(api.auth.endSession.mock.calls[0]?.[0]).toEqual({ id });
+    expect(result).toMatchObject({ intent: 'sessions', ok: true, message: 'Session signed out.' });
+  });
+
+  it('goes home with the session dropped after signing out everywhere', async () => {
+    const response = (await save({ intent: 'end-all-sessions' })) as Response;
+    expect(api.auth.endAllSessions).toHaveBeenCalledOnce();
+    expect([response.headers.get('Location'), response.headers.get('Set-Cookie')]).toEqual([
+      '/',
+      expect.stringContaining('yato_session=; Max-Age=0'),
+    ]);
+  });
+
+  it('forgets the language of the account after signing out everywhere', async () => {
+    const response = (await save({ intent: 'end-all-sessions' })) as Response;
+    expect(response.headers.get('Set-Cookie')).toContain(localeCookie('auto'));
+  });
+
+  it('loads home as a new document after signing out everywhere', async () => {
+    const response = (await save({ intent: 'end-all-sessions' })) as Response;
+    expect(response.headers.has('X-Remix-Reload-Document')).toBe(true);
+  });
+
+  it('keeps the viewer signed in when the API refuses to sign out everywhere', async () => {
+    api.auth.endAllSessions.mockRejectedValue(new ORPCError('SERVICE_UNAVAILABLE', { message: 'Try again later' }));
+    // A plain result, not a response: there is nothing to carry a cookie.
+    const result = await save({ intent: 'end-all-sessions' });
+    expect(result).not.toBeInstanceOf(Response);
+    expect(result).toMatchObject({ intent: 'sessions', ok: false, error: 'Try again later' });
   });
 });
 
@@ -94,6 +143,7 @@ describe('settings page', () => {
           me: { email: 'ada@example.com', locale: 'auto', theme: 'auto' },
           saved: false,
           profile: { username: 'ada', nickname: null, avatarUrl: null, introduction: null },
+          sessions: [],
           ...loaderData,
         },
         actionData,

@@ -26,19 +26,20 @@ describe('AuthGuard', () => {
   const context = (req: NodeRequest) =>
     ({ switchToHttp: () => ({ getRequest: () => req }) }) as unknown as ExecutionContext;
 
-  it('resolves the bearer token, from the peer address, into the actor of the request', async () => {
-    const calls: [string | undefined, string][] = [];
+  it('resolves the bearer token, from the peer address and browser, into the actor of the request', async () => {
+    const calls: [string | undefined, string, string | undefined][] = [];
     const guard = new AuthGuard(
       fake<AuthService>({
-        resolve: async (token: string | undefined, address: string) => {
-          calls.push([token, address]);
+        resolve: async (token: string | undefined, address: string, userAgent?: string) => {
+          calls.push([token, address, userAgent]);
           return user;
         },
       }),
     );
     const req = request('Bearer abc123');
+    req.headers['user-agent'] = 'Firefox/146.0';
     await guard.canActivate(context(req));
-    expect({ calls, actor: req.actor }).toEqual({ calls: [['abc123', '198.51.100.4']], actor: user });
+    expect({ calls, actor: req.actor }).toEqual({ calls: [['abc123', '198.51.100.4', 'Firefox/146.0']], actor: user });
   });
 
   it('lets guests through', async () => {

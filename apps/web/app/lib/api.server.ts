@@ -15,9 +15,15 @@ type CallOptions = { context: ClientContext };
 const CREATION_WAIT_ATTEMPTS = 25;
 const CREATION_WAIT_STEP_MS = 200;
 
-/** Call options that make `api` act as the user who sent `request`, from the address it came from. */
+/** Call options that make `api` act as the user who sent `request`, from the address and browser it came from. */
 export async function as(request: Request): Promise<CallOptions> {
-  return { context: { token: await getToken(request), clientAddress: currentClientAddress() } };
+  return {
+    context: {
+      token: await getToken(request),
+      clientAddress: currentClientAddress(),
+      userAgent: request.headers.get('User-Agent') ?? undefined,
+    },
+  };
 }
 
 /**

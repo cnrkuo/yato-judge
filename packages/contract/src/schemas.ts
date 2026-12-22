@@ -218,6 +218,26 @@ export const AuthResultSchema = type({
   user: SessionUserSchema,
 });
 
+/** One place an account is signed in; `id` names it without revealing its token. */
+export const SessionSchema = type({
+  id: 'string.uuid',
+  /** The session making the call. */
+  current: 'boolean',
+  /** Whether its recorded use is under five minutes old; always true for `current`. */
+  active: 'boolean',
+  /**
+   * `browser` and `system` are null when the client does not say. Those two,
+   * `address` and `lastActiveAt` are null for a session not used since the
+   * site began recording them.
+   */
+  browser: 'string | null',
+  system: 'string | null',
+  address: 'string | null',
+  createdAt: TimestampSchema,
+  lastActiveAt: TimestampSchema.or('null'),
+});
+export type Session = typeof SessionSchema.infer;
+
 /** Users edit their own profile; only administrators change usernames. */
 export const UpdateProfileInputSchema = type({
   'nickname?': NicknameSchema.or('null'),

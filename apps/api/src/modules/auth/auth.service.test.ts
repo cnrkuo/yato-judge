@@ -4,15 +4,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GUEST } from '../../common/actor.js';
 import { hashPassword, sha256 } from '../../common/crypto.js';
 import { ConflictError, ForbiddenError, TooManyRequestsError, UnauthorizedError } from '../../common/errors.js';
-import { fake } from '../../testing/fixtures.js';
+import { fake, user } from '../../testing/fixtures.js';
 import { MemoryRateLimitStore } from '../../testing/rate-limits.js';
 import type { UserRepository } from '../user/user.repository.js';
 import { AuthService } from './auth.service.js';
 import { AuthLimits } from './auth-limits.js';
 import type { IpGate } from './ip-gate.js';
-import type { SessionRepository } from './session.repository.js';
+import type { SessionRepository, SessionUse } from './session.repository.js';
 
 const HOME = '203.0.113.7';
+const FIREFOX = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:146.0) Gecko/20100101 Firefox/146.0';
 
 const newLimits = (store = new MemoryRateLimitStore()) => new AuthLimits(store);
 
@@ -39,6 +40,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -54,22 +56,24 @@ function service(
   passwordChangedMeanwhile = false,
 ) {
   const sessions: string[] = [];
+  const uses: SessionUse[] = [];
   const auth = new AuthService(
     fake<UserRepository>(users),
     fake<SessionRepository>({
-      create: async (hash: string) => {
+      create: async (hash: string, _user: unknown, _expiresAt: Date, use: SessionUse) => {
         if (passwordChangedMeanwhile) return false;
         sessions.push(hash);
+        uses.push(use);
         return true;
       },
       deleteExpired: async () => undefined,
-      findUser: async () => sessionUser,
+      find: async () => sessionUser && { user: sessionUser, lastActiveAt: new Date() },
       delete: async () => undefined,
     }),
     limits,
     gate,
   );
-  return { auth, sessions };
+  return { auth, sessions, uses };
 }
 
 describe('AuthService.register', () => {
@@ -83,6 +87,12 @@ describe('AuthService.register', () => {
     const { auth, sessions } = service(creating());
     const { token } = await auth.register(input, HOME);
     expect(sessions).toEqual([sha256(token)]);
+  });
+
+  it('records the address, browser and system the session is opened from', async () => {
+    const { auth, uses } = service(creating());
+    await auth.register(input, HOME, FIREFOX);
+    expect(uses).toEqual([{ address: HOME, browser: 'Firefox', system: 'Windows' }]);
   });
 
   it('opens a new account in the automatic language', async () => {
@@ -182,6 +192,13 @@ describe('AuthService.register at the same moment as another', () => {
 });
 
 describe('AuthService.login', () => {
+  it('records the address, browser and system the session is opened from', async () => {
+    const hash = await hashPassword('right');
+    const { auth, uses } = service({ findByIdentifier: async () => stored(hash) });
+    await auth.login({ identifier: 'ann', password: 'right' }, HOME, FIREFOX);
+    expect(uses).toEqual([{ address: HOME, browser: 'Firefox', system: 'Windows' }]);
+  });
+
   it('marks a wrong password for the web to translate', async () => {
     const hash = await hashPassword('right');
     const failure = await service({ findByIdentifier: async () => stored(hash) })
@@ -364,6 +381,50 @@ describe('AuthService.resolve', () => {
   });
 });
 
+describe('AuthService.resolve, recording use', () => {
+  const resolveAfter = async (
+    minutes: number | null,
+    { gate = openGate, recordUse = vi.fn<SessionRepository['recordUse']>(async () => undefined) } = {},
+  ) => {
+    const lastActiveAt = minutes === null ? null : new Date(Date.now() - minutes * 60_000);
+    const sessions = fake<SessionRepository>({ find: async () => ({ user: stored('x'), lastActiveAt }), recordUse });
+    const auth = new AuthService(fake<UserRepository>({}), sessions, newLimits(), gate);
+    return { actor: await auth.resolve('token', HOME, FIREFOX), recorded: recordUse.mock.calls };
+  };
+
+  it.each<[number | null, number]>([
+    [4, 0],
+    [5, 1],
+    [null, 1],
+  ])('last recorded %s minutes ago: %i write(s)', async (minutes, writes) => {
+    expect((await resolveAfter(minutes)).recorded).toHaveLength(writes);
+  });
+
+  it('records the address, browser and system', async () => {
+    expect((await resolveAfter(null)).recorded[0]).toEqual([
+      sha256('token'),
+      { address: HOME, browser: 'Firefox', system: 'Windows' },
+      expect.any(Date),
+    ]);
+  });
+
+  it('replaces only a record 5 minutes old, so requests arriving together write once', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-22T10:00:00Z'), toFake: ['Date'] });
+    const [, , olderThan] = (await resolveAfter(null)).recorded[0] ?? [];
+    expect(olderThan).toEqual(new Date('2026-12-22T09:55:00Z'));
+  });
+
+  it('records nothing for a session the IP restriction refuses', async () => {
+    const { recorded } = await resolveAfter(null, { gate: seatGate('192.168.222.27') });
+    expect(recorded).toEqual([]);
+  });
+
+  it('keeps the user signed in when recording fails', async () => {
+    const recordUse = vi.fn<SessionRepository['recordUse']>(async () => Promise.reject(new Error('database down')));
+    expect((await resolveAfter(null, { recordUse })).actor).toMatchObject({ id: 7 });
+  });
+});
+
 describe('AuthService.login with the IP restriction on', () => {
   it('refuses the right password away from the assigned computer', async () => {
     const hash = await hashPassword('right');
@@ -379,5 +440,94 @@ describe('AuthService.login with the IP restriction on', () => {
     await expect(auth.login({ identifier: 'ann', password: 'right' }, '192.168.222.27')).resolves.toHaveProperty(
       'token',
     );
+  });
+});
+
+/** An `AuthService` that reaches nothing but the given session store. */
+const withSessions = (sessions: Partial<Record<keyof SessionRepository, unknown>>) =>
+  new AuthService(fake<UserRepository>({}), fake<SessionRepository>(sessions), newLimits(), openGate);
+
+describe('AuthService.listSessions', () => {
+  const [A, B, C] = [
+    'aaaaaaaa-0000-4000-8000-000000000000',
+    'bbbbbbbb-0000-4000-8000-000000000000',
+    'cccccccc-0000-4000-8000-000000000000',
+  ];
+  const lab = { address: '192.168.222.14', browser: 'Firefox', system: 'Windows' };
+  const createdAt = new Date('2026-12-20T08:00:00Z');
+  const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000);
+
+  /** Signed in with 'token' as B, used an hour ago; A was used a minute ago, C never since use is recorded. */
+  const list = () => {
+    const listByUser = vi.fn<SessionRepository['listByUser']>(async () => [
+      { id: A, tokenHash: sha256('another'), ...lab, createdAt, lastActiveAt: minutesAgo(1) },
+      { id: B, tokenHash: sha256('token'), ...lab, createdAt, lastActiveAt: minutesAgo(60) },
+      { id: C, tokenHash: sha256('old'), address: null, browser: null, system: null, createdAt, lastActiveAt: null },
+    ]);
+    return { listed: withSessions({ listByUser }).listSessions(user, 'token'), listByUser };
+  };
+
+  it('puts the current session first and keeps the order of the rest', async () => {
+    expect((await list().listed).map((s) => s.id)).toEqual([B, A, C]);
+  });
+
+  it('marks only the session of the token as current', async () => {
+    expect((await list().listed).map((s) => s.current)).toEqual([true, false, false]);
+  });
+
+  it('counts the current session, and those used within 5 minutes, as active', async () => {
+    expect((await list().listed).map((s) => s.active)).toEqual([true, true, false]);
+  });
+
+  it('gives what is known of a session, and nothing of its token', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-22T10:00:00Z'), toFake: ['Date'] });
+    expect((await list().listed)[1]).toStrictEqual({
+      id: A,
+      current: false,
+      active: true,
+      ...lab,
+      createdAt: '2026-12-20T08:00:00.000Z',
+      lastActiveAt: '2026-12-22T09:59:00.000Z',
+    });
+  });
+
+  it('says null for the last use of a session never recorded', async () => {
+    expect((await list().listed)[2]).toMatchObject({ id: C, lastActiveAt: null });
+  });
+
+  it("asks only for the caller's own sessions", async () => {
+    const { listed, listByUser } = list();
+    await listed;
+    expect(listByUser.mock.calls).toEqual([[user.id]]);
+  });
+
+  it('refuses a guest', async () => {
+    await expect(withSessions({}).listSessions(GUEST, 'token')).rejects.toThrow(UnauthorizedError);
+  });
+});
+
+describe('AuthService.endSession', () => {
+  const id = 'aaaaaaaa-0000-4000-8000-000000000000';
+
+  it("ends the session named among the caller's own", async () => {
+    const deleteOwn = vi.fn<SessionRepository['deleteOwn']>(async () => undefined);
+    await withSessions({ deleteOwn }).endSession(user, id);
+    expect(deleteOwn.mock.calls).toEqual([[user.id, id]]);
+  });
+
+  it('refuses a guest', async () => {
+    await expect(withSessions({}).endSession(GUEST, id)).rejects.toThrow(UnauthorizedError);
+  });
+});
+
+describe('AuthService.endAllSessions', () => {
+  it('ends every session of the caller', async () => {
+    const deleteByUser = vi.fn<SessionRepository['deleteByUser']>(async () => undefined);
+    await withSessions({ deleteByUser }).endAllSessions(user);
+    expect(deleteByUser.mock.calls).toEqual([[user.id]]);
+  });
+
+  it('refuses a guest', async () => {
+    await expect(withSessions({}).endAllSessions(GUEST)).rejects.toThrow(UnauthorizedError);
   });
 });
