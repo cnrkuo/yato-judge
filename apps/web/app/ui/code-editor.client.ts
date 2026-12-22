@@ -59,10 +59,11 @@ function paint(color: string, under = '#000'): string | undefined {
 
 /**
  * The site's syntax theme with the colours the stylesheet gives it on
- * `.oj-code`, framed like the textarea the editor replaces. `name` is the
- * palette's theme name.
+ * `.oj-code`, framed like the textarea the editor replaces. Colours not set
+ * here (menus, the command palette, the cursor) are Monaco's own defaults,
+ * light or dark by the theme's `type`.
  */
-function editorTheme(frame: HTMLElement, name: string) {
+function editorTheme(frame: HTMLElement, palette: Palette) {
   const probe = document.createElement('div');
   probe.className = codeCss.code;
   probe.hidden = true;
@@ -87,7 +88,8 @@ function editorTheme(frame: HTMLElement, name: string) {
   };
   return {
     ...theme,
-    name,
+    name: themeName(palette),
+    type: palette,
     colors: {
       ...theme.colors,
       ...Object.fromEntries(Object.entries(frameColours).filter((entry): entry is [string, string] => !!entry[1])),
@@ -106,7 +108,7 @@ function ensureTheme(palette: Palette, frame: HTMLElement): Promise<void> {
   if (existing) return existing;
   const pending = (async () => {
     if (!highlighter) throw new Error('The highlighter is not set up yet');
-    await highlighter.loadTheme(editorTheme(frame, name));
+    await highlighter.loadTheme(editorTheme(frame, palette));
     const tokens = textmateThemeToMonacoTheme(highlighter.getTheme(name)) as monaco.editor.IStandaloneThemeData;
     monaco.editor.defineTheme(name, { ...tokens, inherit: true });
   })();
@@ -127,7 +129,7 @@ function setUpHighlighting(frame: HTMLElement, palette: Palette): Promise<Highli
   highlighting ??= (async () => {
     const name = themeName(palette);
     const created = await createHighlighterCore({
-      themes: [editorTheme(frame, name)],
+      themes: [editorTheme(frame, palette)],
       langs: [
         import('shiki/langs/c.mjs'),
         import('shiki/langs/cpp.mjs'),
@@ -224,6 +226,9 @@ export async function mountCodeEditor(
   await setUpHighlighting(source, palette);
   await ensureTheme(palette, source);
   followPalette(source);
+  // With `fixedOverflowWidgets`, the right-click menu opens here in `host`,
+  // beside the editor. Monaco gives its colours only to its own classes.
+  host.classList.add('monaco-component');
   const style = getComputedStyle(source);
   const lineHeight = Number.parseFloat(style.lineHeight);
   const editor = monaco.editor.create(host, {

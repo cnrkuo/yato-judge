@@ -448,6 +448,52 @@ async function checkTheme(page, browser) {
   check(true, 'Automatic again follows the dark system');
 }
 
+/** WCAG contrast of two computed colours; 0 when the background lets the page show through. */
+function contrast(background, text) {
+  const [back, front] = [background, text].map((colour) => (colour.match(/[\d.]+/g) ?? []).map(Number));
+  if ((back[3] ?? 1) < 1) return 0;
+  const luminance = (channels) => {
+    const [r, g, b] = channels.slice(0, 3).map((channel) => {
+      const value = channel / 255;
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [light, dark] = [luminance(back), luminance(front)].sort((a, b) => b - a);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+/**
+ * The editor's right-click menu and command palette are Monaco's own, in
+ * colours the site does not set one by one: both must have a background and
+ * text that reads on it (WCAG AA, 4.5:1).
+ */
+async function checkEditorMenus(page, palette) {
+  const readable = async (surface, text, what) => {
+    const background = await surface.evaluate((element) => getComputedStyle(element).backgroundColor);
+    const colour = await text.first().evaluate((element) => getComputedStyle(element).color);
+    const ratio = contrast(background, colour);
+    check(ratio >= 4.5, `${what} reads in the ${palette} palette (${colour} on ${background}, ${ratio.toFixed(2)}:1)`);
+  };
+
+  await page.locator('.monaco-editor .view-lines').click({ button: 'right' });
+  await readable(
+    page.locator('.monaco-menu-container > .monaco-scrollable-element'),
+    page.locator('.monaco-menu .action-item:not(.focused) .action-label:not(.separator)'),
+    "the editor's right-click menu",
+  );
+  await page.keyboard.press('Escape');
+
+  await page.locator('.monaco-editor .view-lines').click();
+  await page.keyboard.press('F1');
+  await readable(
+    page.locator('.quick-input-widget'),
+    page.locator('.quick-input-widget .monaco-list-row:not(.focused) .label-name'),
+    "the editor's command palette",
+  );
+  await page.keyboard.press('Escape');
+}
+
 /**
  * The editor's colours come from JavaScript, not CSS: it must switch to the
  * other palette's theme without a reload, like the page around it.
@@ -473,6 +519,7 @@ async function checkEditorTheme(page, problemId) {
 
   const dark = await background();
   const darkToken = await tokenColour();
+  await checkEditorMenus(page, 'dark');
   await page.emulateMedia({ colorScheme: 'light' });
   await page.waitForFunction(() => document.documentElement.dataset.theme === 'light');
   await page.waitForFunction((before) => {
@@ -485,6 +532,7 @@ async function checkEditorTheme(page, problemId) {
   check(light !== dark, "the editor's background changes with the palette");
   const lightToken = await tokenColour();
   check(lightToken !== '' && lightToken !== darkToken, "the editor's syntax colours change with the palette");
+  await checkEditorMenus(page, 'light');
 }
 
 /**
