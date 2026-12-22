@@ -567,6 +567,47 @@ func TestJudge_Interactive_UnaskedWrongAnswer_IsAWrongAnswer(t *testing.T) {
 	}
 }
 
+// slowReply answers a question only after the program has had time to exit.
+const slowReply = `#include "testlib.h"
+#include <unistd.h>
+#include <iostream>
+int main(int argc, char* argv[]) {
+  registerInteraction(argc, argv);
+  ouf.readInt();
+  usleep(300000);
+  std::cout << 1 << std::endl;
+  ouf.readInt();
+  quitf(_ok, "two numbers");
+}
+`
+
+func TestJudge_Interactive_ProgramThatExitsBeforeTheReply_IsNotAJudgeError(t *testing.T) {
+	b := jailBench(t)
+	for _, test := range []struct {
+		name, code string
+		want       judge.Verdict
+	}{
+		{"exits", "#include <cstdio>\nint main() { puts(\"1\"); }", judge.WrongAnswer},
+		{"answers without reading", "#include <cstdio>\nint main() { puts(\"1 2\"); }", judge.Accepted},
+		{"crashes", "#include <cstdio>\n#include <cstdlib>\nint main() { puts(\"1\"); fflush(stdout); abort(); }", judge.RuntimeError},
+	} {
+		task := b.task("cpp", test.code, []io{{"0\n", ""}})
+		task.Interactive, task.Checker = true, checkerSource(4, slowReply)
+		report := b.judge(task)
+		if got := verdicts(report); !slices.Equal(got, []judge.Verdict{test.want}) {
+			t.Errorf("%s: verdicts %v, want %v (%q)", test.name, got, test.want, report.Results[0].Message)
+		}
+	}
+}
+
+func TestJudge_Interactive_CrashBeforeTheFirstQuestion_IsARuntimeError(t *testing.T) {
+	b := jailBench(t)
+	report := b.judge(b.interactiveTask("#include <cstdlib>\nint main() { abort(); }"))
+	if got := verdicts(report); !slices.Equal(got, []judge.Verdict{judge.RuntimeError}) {
+		t.Errorf("verdicts %v, message %q", got, report.Results[0].Message)
+	}
+}
+
 func TestJudge_TestlibChecker_AcceptsAnyRightAnswerAndExplainsWrongOnes(t *testing.T) {
 	b := jailBench(t)
 	// Expected outputs hold N, which a plain comparison would never accept.

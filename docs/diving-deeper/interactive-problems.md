@@ -18,7 +18,7 @@ Some problems cannot be checked after the fact: the submission has to talk to th
 
 1. **Judge Error** when the interactor failed: testlib's FAIL (exit 3), any other exit status that is a Judge Error, a signal, or the interactor's own time or memory limit.
 2. **The submission's own verdict** when it ran out of time or memory, or made a forbidden call: Time Limit Exceeded, Memory Limit Exceeded or Restricted Function. A program that never flushes, so the two sides wait for each other, is Time Limit Exceeded.
-3. **Runtime Error** when the submission crashed and the interactor either accepted or reported `unexpected eof` (exit 8). The crash came first.
+3. **Runtime Error** when the submission crashed and the interactor either accepted or reported `unexpected eof` (exit 8). The crash came first. testlib uses exit 8 only when compiled with `ENABLE_UNEXPECTED_EOF`, so the judge adds `-DENABLE_UNEXPECTED_EOF` to `checker_compile` for interactors.
 4. **Otherwise the interactor's outcome**: Accepted, Wrong Answer, Presentation Error, or partial points. A submission killed by SIGPIPE, or one whose write failed because the interactor had already quit, gets the interactor's verdict.
 
 **The two runs have separate limits.** The submission keeps the problem's time and memory limits and the usual wall limit of `2 × time + 1000 ms`. The interactor gets the checker's CPU and memory limits, with a wall limit one second past the submission's, so a deadlock always ends with the submission's limit.
@@ -126,5 +126,7 @@ int main() {
 **The interactor blocks without reading.** The submission's wall limit ends it first; the verdict is Time Limit Exceeded for the submission, not a Judge Error.
 
 **The interactor quits while the submission is writing.** The write fails or the submission receives SIGPIPE, and the interactor's verdict is used; a wrong answer is not turned into a Runtime Error.
+
+**The submission exits before reading a reply.** The interactor runs with SIGPIPE ignored, so its write fails and it carries on: its next read meets end-of-file, and it still gives a verdict.
 
 **The submission crashes before asking anything.** The interactor reads end-of-file and reports `unexpected eof`, and the verdict is Runtime Error.

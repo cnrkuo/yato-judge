@@ -98,6 +98,9 @@ type RunSpec struct {
 	// AllCPUs lets the program use every CPU; by default it is pinned to one,
 	// so timings are comparable across machines.
 	AllCPUs bool
+	// IgnoreSigpipe starts the program with SIGPIPE ignored, so writing to a
+	// pipe whose reader has exited fails instead of killing it.
+	IgnoreSigpipe bool
 }
 
 // Status is how a run ended.
@@ -356,6 +359,9 @@ func (s *Sandbox) args(spec RunSpec, euid, egid int) []string {
 		args = append(args, "--env", variable)
 	}
 	args = append(args, "--", initPath, "--sandbox-init", strconv.Itoa(statusFd))
+	if spec.IgnoreSigpipe {
+		args = append(args, "--ignore-sigpipe")
+	}
 	return append(args, spec.Argv...)
 }
 

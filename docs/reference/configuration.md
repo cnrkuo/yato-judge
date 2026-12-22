@@ -125,7 +125,7 @@ Four of the answers have a flag that supplies them without asking:
 | `compile_time_ms` | `15000` | CPU time for a compilation |
 | `compile_memory_kb` | `2097152` | Memory for a compilation |
 | `max_processes` | `64` | Default processes and threads limit |
-| `checker_compile` | `g++ -std=c++20 -O2 -o checker checker.cpp` | Builds a problem's checker |
+| `checker_compile` | `g++ -std=c++20 -O2 -o checker checker.cpp` | Builds a problem's checker, or its interactor with `-DENABLE_UNEXPECTED_EOF` added |
 | `testlib_path` | `/usr/local/share/yato-judge/testlib.h` | testlib.h for checkers that include it |
 | `checker_time_ms` | `10000` | CPU time for a checker run |
 | `checker_memory_kb` | `1048576` | Memory for a checker run |
