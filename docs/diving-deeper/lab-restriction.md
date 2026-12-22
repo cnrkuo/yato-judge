@@ -16,7 +16,7 @@ How a school ties accounts to its lab machines: the restriction switch, the allo
 
 **The gate runs after a correct password.** Login proves the password first and consults the gate second, refusing with "This account can only be used from its assigned computer." A wrong password therefore never reveals whether an account is restricted, and the login rate limits keep counting normally.
 
-**Sessions survive a trip outside the lab.** Every request resolves its session through the gate, and a session used from a disallowed address resolves to the guest. The session row stays, so the account counts again once the visitor is back at an allowed machine, or once the restriction is switched off.
+**Sessions survive a trip outside the lab.** Every request resolves its session through the gate, and a session used from a disallowed address resolves to the guest. The session row stays, so the account counts again once the visitor is back at an allowed machine, or once the restriction is switched off. Until then its owner cannot end it from a computer outside the account's allowed addresses either: Settings → Sessions needs a login, and the gate refuses one from there. Logging out skips the gate, so a page the browser holding the session still has open can end it.
 
 **The switch is cached briefly.** The gate reads the switch from the database at most every five seconds, and an administrator's change makes it forget the cache, so the flip applies from the next request. Exam-night traffic never pays a database read per request.
 

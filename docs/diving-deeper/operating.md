@@ -62,6 +62,12 @@ The life of a running installation: deploying, upgrading, backing up, and the fi
 
 **Statement images and PDF pages are shown as uploaded**, with their own colours; only the page around them changes with the palette.
 
+### Sessions
+
+**Each user reviews their sessions under Settings → Sessions.** The card lists everywhere the account is signed in, by browser, system and IP address, with the time of sign-in and of last use. **Sign out** ends one session and **Sign out everywhere** ends them all, the one in use included, so a student who left a lab computer signed in can end that session from another one. The exception is an account the IP restriction ties to that computer, which cannot log in from another one while the restriction is on: see [Limiting accounts to lab machines](lab-restriction.md).
+
+**The addresses are stored with the session** and deleted with it: when the session is ended, or, if it expires first, at the next login on the site. Only the account's owner sees them; no page shows them to administrators. They are in the database, and so in its backups.
+
 ### Renewing certificates kept in files
 
 **The installer watches the two files it was given.** In `files` mode, `yato-tls-reload.path` fires when either the certificate chain or the key changes, and `yato-tls-reload.service` runs `caddy reload --force` in the Caddy container, so the renewed certificate is loaded even though the Caddyfile did not change. This works with certbot, acme.sh and any other tool that replaces or relinks the files.

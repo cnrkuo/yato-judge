@@ -49,8 +49,9 @@ Attacker-controlled inputs include: submission code; testdata zips and
 attachment files and names; every Markdown surface (statements, nicknames,
 introductions, announcements, contest descriptions, board content);
 usernames and e-mail addresses; cookies and bearer tokens;
-`X-Forwarded-For`; multipart fields; checker and interactor source and
-bulk-import files (administrator-only, but parsed like any untrusted input).
+`X-Forwarded-For` and `User-Agent`; multipart fields; checker and interactor
+source and bulk-import files (administrator-only, but parsed like any
+untrusted input).
 
 Trust boundaries, with the code that enforces them:
 
@@ -91,7 +92,10 @@ Trust boundaries, with the code that enforces them:
   a mistake, never its content.
 - **Credential hygiene.** Bearer tokens are 32 random bytes and stored only
   as SHA-256 hashes; passwords use scrypt; changing a password ends every
-  other session; a banned account cannot log in.
+  other session; a banned account cannot log in. Users list and end only
+  their own sessions, and the list carries no token or token hash. The
+  browser and system names in it come from an unverified `User-Agent`: they
+  are display text, and nothing may trust them.
 - **Limits are applied before expensive work.** Login, registration and
   contest-password attempts are counted at admission, before any password is
   hashed; a submission slot is taken by one locked `UPDATE`, so concurrent
