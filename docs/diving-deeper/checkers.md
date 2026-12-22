@@ -20,7 +20,7 @@ How a problem grades its own answers beyond file comparison: the checker's sourc
 
 **The checker sees only one testcase's files.** Its box holds the binary and exactly three files: the input, the program's output, and the answer. The judge's cache, the captured streams, its config and its token sit outside the jail.
 
-**Checkers get their own time and memory limits.** The defaults are ten seconds of CPU and one MiB of memory, with the wall clock as a doubled backstop. A checker is trusted code, but it stays bounded, so a runaway checker cannot stall the queue.
+**Checkers get their own time and memory limits.** The defaults are ten seconds of CPU and 1 GiB of memory, with the wall clock as a doubled backstop. A checker is trusted code, but it stays bounded, so a runaway checker cannot stall the queue.
 
 **A failing checker becomes a Judge Error.** A timeout, an OOM kill, a crash, an unexpected exit status or a FAIL all produce Judge Error with the reason in the message. A bug in the checker never becomes a contestant's Wrong Answer, and the setter sees the failure and fixes it.
 
@@ -60,7 +60,7 @@ How a problem grades its own answers beyond file comparison: the checker's sourc
 
 ### Bounding the checker
 
-**`CheckerTimeMs` and `CheckerMemoryKb`** bound one checker run, at 10 000 ms of CPU and 1 MiB by default, with the wall clock doubled as a backstop. Exceeding either fails the testcase as a Judge Error rather than hanging the run.
+**`CheckerTimeMs` and `CheckerMemoryKb`** bound one checker run, at 10 000 ms of CPU and 1 GiB by default, with the wall clock doubled as a backstop. Exceeding either fails the testcase as a Judge Error rather than hanging the run.
 
 **The checker's stderr** becomes the result's message once `Interpret` strips the label. A checker that says nothing on success leaves an empty message, and a checker whose verdict surprises the setter leaves its own words behind.
 
