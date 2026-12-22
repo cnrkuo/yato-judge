@@ -66,13 +66,26 @@ export const sessions = pgTable(
   {
     /** SHA-256 of the bearer token; the token itself is never stored. */
     tokenHash: varchar({ length: 64 }).primaryKey(),
+    /** Names the session outside the API, where its token hash must not go. */
+    id: uuid().notNull().defaultRandom(),
     userId: integer()
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     expiresAt: timestamp({ withTimezone: true }).notNull(),
     createdAt: createdAt(),
+    /**
+     * Where the session was last used from, and when, renewed at most every
+     * few minutes (`SESSION_ACTIVE_MS`). Null in a session opened before these
+     * were recorded, until its next use; browser and system also when the
+     * client does not say. `lastActiveAt` has no index on purpose: that keeps
+     * the updates cheap.
+     */
+    address: text(),
+    browser: text(),
+    system: text(),
+    lastActiveAt: timestamp({ withTimezone: true }),
   },
-  (t) => [index('sessions_user_idx').on(t.userId)],
+  (t) => [index('sessions_user_idx').on(t.userId), uniqueIndex('sessions_id_key').on(t.id)],
 );
 
 export const problems = pgTable(

@@ -8,9 +8,13 @@ import { config } from '../../config.js';
 import { UserRepository, type UserRow } from '../user/user.repository.js';
 import { AuthLimits, type CountedAccount } from './auth-limits.js';
 import { IpGate } from './ip-gate.js';
-import { SessionRepository } from './session.repository.js';
+import { SessionRepository, type SessionUse } from './session.repository.js';
+import { describeUserAgent } from './user-agent.js';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+/** How old the record of a session's last use gets before another use renews it. */
+export const SESSION_ACTIVE_MS = 5 * 60 * 1000;
 
 @Injectable()
 export class AuthService {
@@ -21,7 +25,7 @@ export class AuthService {
     private readonly gate: IpGate,
   ) {}
 
-  async register(input: { email: string; username: string; password: string }, address: string) {
+  async register(input: { email: string; username: string; password: string }, address: string, userAgent?: string) {
     const admitted = await this.limits.admitRegistration(address);
     let user: UserRow;
     try {
@@ -52,10 +56,10 @@ export class AuthService {
       }
       throw error;
     }
-    return this.openSession(user);
+    return this.openSession(user, sessionUse(address, userAgent));
   }
 
-  async login(input: { identifier: string; password: string }, address: string) {
+  async login(input: { identifier: string; password: string }, address: string, userAgent?: string) {
     // Counted as a failed login until the password proves right.
     const login = await this.limits.admitLogin(address, input.identifier);
     let user: UserRow | undefined;
@@ -90,7 +94,7 @@ export class AuthService {
         params: {},
       });
     }
-    return this.openSession(user);
+    return this.openSession(user, sessionUse(address, userAgent));
   }
 
   async logout(token: string | undefined): Promise<void> {
@@ -102,18 +106,30 @@ export class AuthService {
    * So does a session away from the account's allowed addresses while
    * the IP restriction is on. The session stays: it counts again once the
    * restriction is off, or back at the assigned computer.
+   *
+   * A session that does count gets its use recorded, at most once every
+   * `SESSION_ACTIVE_MS`.
    */
-  async resolve(token: string | undefined, address: string): Promise<Actor> {
+  async resolve(token: string | undefined, address: string, userAgent?: string): Promise<Actor> {
     if (!token) return GUEST;
-    const user = await this.sessions.findUser(sha256(token));
-    if (!user) return GUEST;
-    return (await this.gate.check(user, address)) ? toActor(user) : GUEST;
+    const tokenHash = sha256(token);
+    const session = await this.sessions.find(tokenHash);
+    if (!session) return GUEST;
+    const { user, lastActiveAt } = session;
+    if (!(await this.gate.check(user, address))) return GUEST;
+    const olderThan = new Date(Date.now() - SESSION_ACTIVE_MS);
+    if (!lastActiveAt || lastActiveAt <= olderThan) {
+      // Awaited, so that a list of sessions read next is up to date. A failure
+      // costs only the record: the user stays logged in.
+      await this.sessions.recordUse(tokenHash, sessionUse(address, userAgent), olderThan).catch(() => undefined);
+    }
+    return toActor(user);
   }
 
-  private async openSession(user: UserRow) {
+  private async openSession(user: UserRow, use: SessionUse) {
     const token = randomToken();
     const expiresAt = new Date(Date.now() + config.sessionTtlDays * MS_PER_DAY);
-    if (!(await this.sessions.create(sha256(token), user, expiresAt))) {
+    if (!(await this.sessions.create(sha256(token), user, expiresAt, use))) {
       throw new UnauthorizedError('Your password has just been changed; log in with the new one', {
         key: 'login_password_changed',
         params: {},
@@ -122,4 +138,8 @@ export class AuthService {
     void this.sessions.deleteExpired().catch(() => undefined);
     return { token, user: toActor(user) };
   }
+}
+
+function sessionUse(address: string, userAgent: string | undefined): SessionUse {
+  return { address, ...describeUserAgent(userAgent) };
 }
