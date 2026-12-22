@@ -8,8 +8,9 @@ import type { Route } from './+types/rpc';
  *
  * The browser cannot reach the API and must not hold the session token, so
  * it calls `/rpc/<namespace>/<procedure>` here. This route attaches the
- * token from the http-only cookie and the visitor's address, and relays the
- * call unchanged; validation and authorization still happen in the API.
+ * token from the http-only cookie and the visitor's address and `User-Agent`
+ * (cut if very long), and relays the rest unchanged; validation and
+ * authorization still happen in the API.
  * Responses are passed on as they arrive, so event streams work like any
  * other call.
  */
@@ -41,7 +42,8 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (token) headers.set('Authorization', `Bearer ${token}`);
   // The API believes X-Forwarded-For from this server: send the address the
   // server resolved, never the one the browser sent.
-  for (const [name, value] of Object.entries(forwardingHeaders(currentClientAddress()))) headers.set(name, value);
+  const visitor = { clientAddress: currentClientAddress(), userAgent: request.headers.get('User-Agent') ?? undefined };
+  for (const [name, value] of Object.entries(forwardingHeaders(visitor))) headers.set(name, value);
 
   const upstream = await fetch(`${apiUrl()}/${procedure}`, {
     method: 'POST',

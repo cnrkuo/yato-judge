@@ -63,17 +63,32 @@ describe('the /rpc gateway', () => {
     await withClientAddress('203.0.113.7', () => call('problem/listAttachments', { 'X-Proxy-Secret': 'forged' }));
     expect(received.at(-1)?.['x-proxy-secret']).toBeUndefined();
   });
+
+  it("relays the visitor's User-Agent to the API", async () => {
+    await call('problem/listAttachments', { 'User-Agent': 'Firefox/146.0' });
+    expect(received.at(-1)?.['user-agent']).toBe('Firefox/146.0');
+  });
+
+  it('relays only the first 512 characters of a longer User-Agent', async () => {
+    await call('problem/listAttachments', { 'User-Agent': `${'a'.repeat(512)}b` });
+    expect(received.at(-1)?.['user-agent']).toBe('a'.repeat(512));
+  });
 });
 
 describe('the /rpc gateway, what it refuses', () => {
-  it.each(['auth/login', 'judge/poll', 'problem/list/../../auth/login', 'problem'])(
-    'does not relay %s',
-    async (procedure) => {
-      const before = relayed.length;
-      const response = await call(procedure);
-      expect([response.status, relayed.length]).toEqual([404, before]);
-    },
-  );
+  it.each([
+    'auth/login',
+    'auth/listSessions',
+    'auth/endSession',
+    'auth/endAllSessions',
+    'judge/poll',
+    'problem/list/../../auth/login',
+    'problem',
+  ])('does not relay %s', async (procedure) => {
+    const before = relayed.length;
+    const response = await call(procedure);
+    expect([response.status, relayed.length]).toEqual([404, before]);
+  });
 
   it("does not relay a call from another site's page", async () => {
     const before = relayed.length;
