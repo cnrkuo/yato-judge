@@ -240,7 +240,7 @@ func TestJudge_Java_Interactive(t *testing.T) {
 		// The JVM's own message about it must not reach the interactor.
 		"out of memory": {`    System.out.println(new int[300000000].length);`, judge.MemoryLimitExceeded},
 		// As for any program that crashes before it answers.
-		"more threads than allowed": {startThreads, judge.PresentationError},
+		"more threads than allowed": {startThreads, judge.RuntimeError},
 	} {
 		t.Run(name, func(t *testing.T) {
 			task := b.interactiveTask(javaMain(c.body))
