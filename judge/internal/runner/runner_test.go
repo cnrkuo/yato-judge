@@ -567,6 +567,19 @@ func TestJudge_Interactive_UnaskedWrongAnswer_IsAWrongAnswer(t *testing.T) {
 	}
 }
 
+// The docs promise twenty questions and then an answer, and some numbers need
+// all twenty.
+func TestJudge_Interactive_AnswerAfterTheLastQuestionIsAccepted(t *testing.T) {
+	b := jailBench(t)
+	task := b.interactiveTask(sourceFile(t, "guess-ok.cpp"))
+	task.Testcases = b.task("cpp", "", []io{{"1\n", ""}, {"1000000\n", ""}, {"500000\n", ""}, {"999999\n", ""}, {"2\n", ""}, {"3\n", ""}}).Testcases
+	for i, verdict := range verdicts(b.judge(task)) {
+		if verdict != judge.Accepted {
+			t.Errorf("testcase %d: verdict %v", i+1, verdict)
+		}
+	}
+}
+
 // slowReply answers a question only after the program has had time to exit.
 const slowReply = `#include "testlib.h"
 #include <unistd.h>
