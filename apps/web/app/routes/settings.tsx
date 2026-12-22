@@ -1,8 +1,10 @@
 import { INTRODUCTION_MAX_LENGTH, LOCALES, type LocalePreference, type ThemePreference } from '@yato/contract';
-import { Form, redirect } from 'react-router';
+import { Form, redirect, redirectDocument } from 'react-router';
+import { SessionsCard } from '~/components/sessions-card';
 import { api, load, submit } from '~/lib/api.server';
 import { LOCALE_NAMES } from '~/lib/locale';
 import { localeCookie } from '~/lib/locale.server';
+import { signedOutHome } from '~/lib/signed-out.server';
 import { m } from '~/paraglide/messages';
 import { Button, Card, Field, Fieldset, FormFooter, Measure, Notice, PageHeader, Stack } from '~/ui';
 import { MarkdownInput } from '~/ui/code';
@@ -12,7 +14,11 @@ export async function loader({ request }: Route.LoaderArgs) {
   const me = await load(request, (o) => api.auth.me(undefined, o));
   if (!me) throw redirect('/login?next=/settings');
   const saved = new URL(request.url).searchParams.get('saved') === 'preferences';
-  return { me, saved, profile: await load(request, (o) => api.user.get({ username: me.username }, o)) };
+  const [profile, sessions] = await Promise.all([
+    load(request, (o) => api.user.get({ username: me.username }, o)),
+    load(request, (o) => api.auth.listSessions(undefined, o)),
+  ]);
+  return { me, saved, profile, sessions };
 }
 
 export async function action({ request }: Route.ActionArgs) {
@@ -41,6 +47,21 @@ export async function action({ request }: Route.ActionArgs) {
     return { intent: 'password', ...result, message: m.settings_password_changed() };
   }
 
+  if (form.get('intent') === 'end-session') {
+    const result = await submit(request, (o) => api.auth.endSession({ id: text('id') }, o));
+    return { intent: 'sessions', ...result, message: m.settings_session_ended() };
+  }
+
+  if (form.get('intent') === 'end-all-sessions') {
+    const result = await submit(request, (o) => api.auth.endAllSessions(undefined, o));
+    if (!result.ok) return { intent: 'sessions', ...result };
+    // A new document, as after logging out: home comes back in the next visitor's language and palette.
+    const { headers } = await signedOutHome();
+    return redirectDocument('/', { headers });
+  }
+
+  // Saving clears every field left out, so only the profile form may do it.
+  if (form.get('intent') !== 'profile') throw new Response(null, { status: 400 });
   const result = await submit(request, (o) =>
     api.user.updateProfile(
       {
@@ -146,6 +167,10 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
             </Stack>
           </Form>
         </Card>
+        <SessionsCard
+          sessions={loaderData.sessions}
+          result={actionData?.intent === 'sessions' ? actionData : undefined}
+        />
       </Stack>
     </Measure>
   );
