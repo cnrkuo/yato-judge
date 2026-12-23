@@ -6,6 +6,9 @@ ENV PATH=/workspace/node_modules/.bin:$PATH CI=true \
 ENV NODE_EXTRA_CA_CERTS=/etc/yato-dev/extra-ca.pem
 RUN --mount=type=secret,id=ca \
   mkdir -p /etc/yato-dev && cat /run/secrets/ca > /etc/yato-dev/extra-ca.pem 2>/dev/null || :
+# apps/web/scripts/unpack-cppreference.ts, which `pnpm dev` runs, needs xz.
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends xz-utils && \
+  rm -rf /var/lib/apt/lists/*
 # 1000 is the uid compose.yaml runs as by default.
 RUN mkdir -p /workspace/node_modules /workspace/packages/contract/node_modules \
   /workspace/apps/api/node_modules /workspace/apps/web/node_modules && \

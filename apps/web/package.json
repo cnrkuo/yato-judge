@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "build": "react-router build",
-    "dev": "node --env-file-if-exists=.env ./node_modules/@react-router/dev/bin.cjs dev",
+    "dev": "node scripts/unpack-cppreference.ts && node --env-file-if-exists=.env ./node_modules/@react-router/dev/bin.cjs dev",
     "start": "node ./build/server/index.js",
     "typecheck": "pnpm run i18n:compile && react-router typegen && tsc",
+    "cppreference:unpack": "node scripts/unpack-cppreference.ts",
     "i18n:compile": "node scripts/compile-messages.ts",
     "i18n:check": "node scripts/i18n.ts check",
     "i18n:todo": "node scripts/i18n.ts todo",
