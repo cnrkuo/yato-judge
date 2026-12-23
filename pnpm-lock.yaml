@@ -296,7 +296,7 @@ importers:
         version: 5.3.1
       '@hono/node-server':
         specifier: ^2.1.11
-        version: 2.1.11(hono@5.0.2)
+        version: 2.1.11(hono@4.13.28)
       '@orpc/client':
         specifier: ^1.17.3
         version: 1.17.3
@@ -334,8 +334,8 @@ importers:
         specifier: ^2.1.0
         version: 2.1.0
       hono:
-        specifier: ^5.0.2
-        version: 5.0.2
+        specifier: ^4.13.23
+        version: 4.13.28
       isbot:
         specifier: ^5.2.5
         version: 5.2.5
@@ -359,7 +359,7 @@ importers:
         version: 8.5.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react-router-hono-server:
         specifier: ^4.2.0
-        version: 4.2.0(@react-router/dev@8.5.3(react-router@8.5.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@6.0.3)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))(hono@5.0.2)(react-dom@19.3.1(react@19.3.1))(react-router@8.5.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 4.2.0(@react-router/dev@8.5.3(react-router@8.5.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@6.0.3)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))(hono@4.13.28)(react-dom@19.3.1(react@19.3.1))(react-router@8.5.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
       rehype-sanitize:
         specifier: ^6.0.0
         version: 6.0.0
@@ -3538,9 +3538,9 @@ packages:
   help-me@5.0.0:
     resolution: {integrity: sha512-7xgomUX6ADmcYzFik0HzAxh/73YlKR9bmFzf51CZwR+b6YtzU2m0u49hQCqV6SvlqIqsaxovfwdvbnsw3b/zpg==}
 
-  hono@5.0.2:
-    resolution: {integrity: sha512-vaAqPgcBs82Oe037YZbFX8gzufCZ6iUQWuRRbAdOI1Gw2CWXaJ0Ytdi0BAFyiKfMn6t7HimkOWtpldE9ne547w==}
-    engines: {node: '>=22.12.0'}
+  hono@4.13.28:
+    resolution: {integrity: sha512-LasKPaq2ZPkVTAOZj374th7lD1UXJx3Pl6dBmGzMi1KAoLd9JIiRABP8mlA3oKKF5JQmVD3EtBMUjVY6CtCwtw==}
+    engines: {node: '>=16.9.0'}
 
   html-encoding-sniffer@7.0.0:
     resolution: {integrity: sha512-UikN5yr7xsCDAq87Or5or0PAlD3HJJOKVzM05az588WnpDJ4Ux7a2A53Qi6gofGg2/EtvF/H4hCi/TXfCW4Y6w==}
@@ -5763,18 +5763,18 @@ snapshots:
 
   '@fontsource/stix-two-math@5.3.1': {}
 
-  '@hono/node-server@1.19.19(hono@5.0.2)':
+  '@hono/node-server@1.19.19(hono@4.13.28)':
     dependencies:
-      hono: 5.0.2
+      hono: 4.13.28
 
-  '@hono/node-server@2.1.11(hono@5.0.2)':
+  '@hono/node-server@2.1.11(hono@4.13.28)':
     dependencies:
-      hono: 5.0.2
+      hono: 4.13.28
 
-  '@hono/vite-dev-server@0.26.1(hono@5.0.2)':
+  '@hono/vite-dev-server@0.26.1(hono@4.13.28)':
     dependencies:
-      '@hono/node-server': 1.19.19(hono@5.0.2)
-      hono: 5.0.2
+      '@hono/node-server': 1.19.19(hono@4.13.28)
+      hono: 4.13.28
       minimatch: 9.0.9
 
   '@iconify/types@2.0.0': {}
@@ -7883,7 +7883,7 @@ snapshots:
 
   help-me@5.0.0: {}
 
-  hono@5.0.2: {}
+  hono@4.13.28: {}
 
   html-encoding-sniffer@7.0.0:
     dependencies:
@@ -8855,13 +8855,13 @@ snapshots:
 
   react-refresh@0.18.0: {}
 
-  react-router-hono-server@4.2.0(@react-router/dev@8.5.3(react-router@8.5.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@6.0.3)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))(hono@5.0.2)(react-dom@19.3.1(react@19.3.1))(react-router@8.5.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)):
+  react-router-hono-server@4.2.0(@react-router/dev@8.5.3(react-router@8.5.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@6.0.3)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))(hono@4.13.28)(react-dom@19.3.1(react@19.3.1))(react-router@8.5.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)):
     dependencies:
       '@drizzle-team/brocli': 0.12.1
-      '@hono/node-server': 2.1.11(hono@5.0.2)
-      '@hono/vite-dev-server': 0.26.1(hono@5.0.2)
+      '@hono/node-server': 2.1.11(hono@4.13.28)
+      '@hono/vite-dev-server': 0.26.1(hono@4.13.28)
       '@react-router/dev': 8.5.3(react-router@8.5.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@6.0.3)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
-      hono: 5.0.2
+      hono: 4.13.28
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
       react-router: 8.5.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

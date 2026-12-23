@@ -12,6 +12,11 @@ updates:
         update-types:
           - minor
           - patch
+    ignore:
+      # react-router-hono-server needs hono 4: with 5, `pnpm dev` answers 500.
+      - dependency-name: hono
+        update-types:
+          - version-update:semver-major
     commit-message:
       prefix: chore(deps)
 
