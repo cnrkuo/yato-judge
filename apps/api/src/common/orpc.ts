@@ -53,7 +53,9 @@ export const orpcConfig: ORPCModuleConfig = {
           throw typed(error);
         }
         if (!(error instanceof ORPCError)) {
-          logger.error(error instanceof Error ? (error.stack ?? error.message) : String(error));
+          // Drizzle's error only names the query; the reason is its cause.
+          const cause = error instanceof Error && error.cause !== undefined ? `\nCaused by: ${error.cause}` : '';
+          logger.error((error instanceof Error ? (error.stack ?? error.message) : String(error)) + cause);
         }
         throw error;
       }
