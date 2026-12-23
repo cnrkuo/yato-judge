@@ -9,9 +9,9 @@
   },
   "files": {
     "includes": [
-      "!!.claude",
       "apps/**",
       "packages/**",
+      "!!.claude",
       "!apps/web/public",
       "!apps/api/migrations",
       "!apps/web/app/paraglide",
