@@ -28,7 +28,7 @@ describe('cleanPage', () => {
 
   it('names the licence and the change after the date', () => {
     expect(cleanPage(page())).toContain(
-      '<li>Offline version retrieved 2025-02-09 16:39. Licensed under <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a> and GFDL; scripts removed.</li>',
+      '<li>Offline version retrieved 2025-02-09 16:39. Licensed under <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a> and GFDL; scripts and dead links removed.</li>',
     );
   });
 

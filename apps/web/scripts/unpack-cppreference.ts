@@ -12,7 +12,7 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { dirname, extname, join, relative, resolve } from 'node:path';
+import { dirname, extname, join, posix, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { gzip } from 'node:zlib';
@@ -23,7 +23,7 @@ const ARCHIVE_SHA256 = 'ac50671a1f52d7f0ab0911d14450eb35e8c2f812edd0e426b2cd1e3d
 
 /** Completes the last line of each page: the licence asks to be named, and for a note of what was changed. */
 const LICENCE =
-  ' Licensed under <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a> and GFDL; scripts removed.';
+  ' Licensed under <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a> and GFDL; scripts and dead links removed.';
 /** Stands above many examples, and does nothing without the book's scripts. */
 const RUN_BUTTON =
   '<div class="t-example-live-link"><div class="coliru-btn coliru-btn-run-init">Run this code</div></div>';
@@ -46,6 +46,22 @@ export function cleanPage(html: string): string {
   return cleaned;
 }
 
+/** A page whose links to pages the archive lacks are plain text. */
+export function dropDeadLinks(html: string, page: string, files: ReadonlySet<string>): string {
+  return html.replace(/(<a\b[^>]*?)\shref="([^"#?]+)[^"]*"/g, (link, before: string, address: string) => {
+    if (/^(?:[a-z][a-z0-9+.-]*:|\/)/i.test(address)) return link;
+    const target = decodeURIComponent(address.replaceAll('&amp;', '&'));
+    return files.has(posix.join(posix.dirname(page), target)) ? link : before;
+  });
+}
+
+/** A stylesheet that names no font the archive lacks; the browser's own font follows each. */
+export function dropMissingFonts(css: string, sheet: string, files: ReadonlySet<string>): string {
+  return css.replace(/,\s*url\(\s*"([^"]+\.ttf)"\s*\)\s*format\("[^"]*"\)/g, (font, address: string) =>
+    files.has(posix.join(posix.dirname(sheet), address)) ? font : '',
+  );
+}
+
 async function extract(archive: string, into: string): Promise<void> {
   try {
     await run('tar', ['-xf', archive, '-C', into, 'reference']);
@@ -57,16 +73,17 @@ async function extract(archive: string, into: string): Promise<void> {
   }
 }
 
-async function store(book: string, name: string, out: string): Promise<void> {
+async function store(book: string, name: string, out: string, all: ReadonlySet<string>): Promise<void> {
   const file = await readFile(join(book, name));
   let body: string | Buffer = file;
   if (name.endsWith('.html')) {
     try {
-      body = cleanPage(file.toString());
+      body = dropDeadLinks(cleanPage(file.toString()), name, all);
     } catch (error) {
       throw new Error(`Could not clean ${name}`, { cause: error });
     }
   }
+  if (name.endsWith('.css')) body = dropMissingFonts(file.toString(), name, all);
   const target = join(out, `${name}.gz`);
   await mkdir(dirname(target), { recursive: true });
   await writeFile(target, await compress(body, { level: 9 }));
@@ -94,8 +111,9 @@ export async function unpackReference(archive: string, out: string, sha256: stri
     const unknown = files.find((name) => !TYPES[extname(name)]);
     if (unknown)
       throw new Error(`The web server does not know the type of ${unknown}: add it to cpp-reference-types.ts`);
+    const all = new Set(files);
     const work = async () => {
-      for (let name = files.pop(); name !== undefined; name = files.pop()) await store(book, name, out);
+      for (let name = files.pop(); name !== undefined; name = files.pop()) await store(book, name, out, all);
     };
     await Promise.all(Array.from({ length: WORKERS }, work));
   } finally {
