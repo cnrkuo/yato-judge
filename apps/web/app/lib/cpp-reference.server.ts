@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import type { MiddlewareHandler } from 'hono';
@@ -22,8 +23,16 @@ export async function referenceFile(
     const type = TYPES[extname(path)];
     if (!type || !path.startsWith(book + sep)) return undefined;
     return { body: await readFile(`${path}.gz`), type };
-  } catch {
-    // An address that cannot be decoded, or no such file.
+  } catch (error) {
+    // An address that cannot be decoded or cannot name a file.
+    const { code } = error as NodeJS.ErrnoException;
+    if (error instanceof URIError || ['ERR_INVALID_ARG_VALUE', 'ENAMETOOLONG', 'ENOTDIR'].includes(code ?? '')) {
+      return undefined;
+    }
+    // Unpacking writes this mark last: with it, the book is there and only this file is not.
+    if (code !== 'ENOENT' || !existsSync(resolve(root, '.sha256'))) {
+      console.error('The C++ reference is missing or cannot be read:', error);
+    }
     return undefined;
   }
 }
