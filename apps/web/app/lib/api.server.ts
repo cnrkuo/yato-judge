@@ -51,12 +51,21 @@ export async function load<T>(
   }
 }
 
+/**
+ * The address of the page `request` is for. A click inside the site asks
+ * React Router's own address for the page's data (`/admin.data?_routes=…`).
+ */
+function pageAddress(request: Request): string {
+  const url = new URL(request.url);
+  url.searchParams.delete('_routes');
+  return url.pathname.replace(/(?<=\/)_\.data$|\.data$/, '') + url.search;
+}
+
 /** Turns a failed API call into the response a loader should throw. */
 function fail(request: Request, error: unknown): never {
   if (!(error instanceof ORPCError)) throw error;
   if (error.code === 'UNAUTHORIZED') {
-    const url = new URL(request.url);
-    throw redirect(`/login?next=${encodeURIComponent(url.pathname + url.search)}`);
+    throw redirect(`/login?next=${encodeURIComponent(pageAddress(request))}`);
   }
   throw data(error.message, { status: error.status });
 }
