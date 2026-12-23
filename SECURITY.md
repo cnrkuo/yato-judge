@@ -164,6 +164,6 @@ are mitigations, not guarantees.
   profile suffices and that it is not unconfined) and `judge-selftest.sh`.
 - A profile picture URL is user-set and rendered client-side, so a third
   party can learn that a profile was viewed. Nothing is fetched server-side.
-- Coverage floors ratchet upward (86/84/83/87 for the node side, 88% lines
+- Coverage floors ratchet upward (86/85/83/88 for the node side, 88% lines
   for the judge), and pure wiring files are excluded from coverage
   (`codecov.yml`).
