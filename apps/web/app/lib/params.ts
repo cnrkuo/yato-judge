@@ -1,10 +1,10 @@
-import { normalizeTag } from '@yato/contract';
+import { INTEGER_MAX, normalizeTag } from '@yato/contract';
 import { m } from '~/paraglide/messages';
 
 /** Positive integer route/query parameter, or a 404. */
 export function idParam(value: string | undefined | null): number {
   const id = Number(value);
-  if (!Number.isInteger(id) || id <= 0) throw new Response(m.ui_not_found(), { status: 404 });
+  if (!Number.isInteger(id) || id <= 0 || id > INTEGER_MAX) throw new Response(m.ui_not_found(), { status: 404 });
   return id;
 }
 
@@ -14,7 +14,7 @@ export const userPath = (username: string) => `/users/${encodeURIComponent(usern
 /** Positive integer from a query string, or `undefined`. */
 export function positive(value: string | null): number | undefined {
   const number = Number(value);
-  return value !== null && Number.isInteger(number) && number > 0 ? number : undefined;
+  return value !== null && Number.isInteger(number) && number > 0 && number <= INTEGER_MAX ? number : undefined;
 }
 
 export const PAGE_SIZES = [20, 50, 100];

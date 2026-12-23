@@ -6,6 +6,7 @@ import {
   ContestPhase,
   ContestProblemState,
   ContestStyle,
+  INTEGER_MAX,
   INTRODUCTION_MAX_LENGTH,
   Language,
   LanguageFamily,
@@ -50,7 +51,7 @@ export const ThemePreferenceSchema = type.enumerated(...THEME_PREFERENCES);
  * Identifier. Numeric strings are parsed because multipart/form-data
  * requests (file uploads) transport every field as a string.
  */
-export const IdSchema = type('string.integer.parse | number.integer').to('number.integer > 0');
+export const IdSchema = type('string.integer.parse | number.integer').to(`0 < number.integer <= ${INTEGER_MAX}`);
 /** `2026-03-01T08:00:00Z`, `2026-03-01T16:00:00.000+08:00`: date, time and a UTC offset. */
 const ISO_INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})$/;
 
@@ -93,7 +94,7 @@ export const FileSchema = type('File');
 export const AttachmentNameSchema = type(/^[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,63}$/);
 
 export const PageInputSchema = type({
-  page: 'number.integer >= 1 = 1',
+  page: `1 <= number.integer <= ${INTEGER_MAX} = 1`,
   pageSize: '1 <= number.integer <= 100 = 20',
 });
 

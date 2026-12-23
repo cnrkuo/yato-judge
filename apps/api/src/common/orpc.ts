@@ -23,13 +23,30 @@ export async function* withTypedErrors<T>(events: AsyncIterable<T>): AsyncGenera
 }
 
 /**
+ * Replaces U+0000, which PostgreSQL cannot store as text, with U+FFFD in
+ * every text of a request, as browsers do in HTML. Files are left alone.
+ */
+function replaceNullCharacters(input: unknown): void {
+  const left = [input];
+  while (left.length > 0) {
+    const part = left.pop();
+    if (typeof part !== 'object' || part === null) continue;
+    for (const [key, value] of Object.entries(part)) {
+      if (typeof value !== 'string') left.push(value);
+      else if (value.includes('\0')) (part as Record<string, unknown>)[key] = value.replaceAll('\0', '\uFFFD');
+    }
+  }
+}
+
+/**
  * Translates service-layer {@link DomainError}s into the typed errors declared
  * in the contract, and logs any unexpected error before it becomes a 500.
  */
 export const orpcConfig: ORPCModuleConfig = {
   interceptors: [
-    async ({ next }) => {
+    async ({ input, next }) => {
       try {
+        replaceNullCharacters(input);
         return await next();
       } catch (error) {
         if (error instanceof DomainError) {

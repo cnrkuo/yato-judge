@@ -246,6 +246,8 @@ export const ContestPhase = {
 } as const;
 export type ContestPhase = (typeof ContestPhase)[keyof typeof ContestPhase];
 
+/** The largest number PostgreSQL's `integer`, the type of every id, holds. */
+export const INTEGER_MAX = 2_147_483_647;
 export const CODE_MAX_LENGTH = 100_000;
 /** Largest attachment allowed, whether uploaded directly or carried in a package. */
 export const ATTACHMENT_MAX_BYTES = 32 * 1024 * 1024;
