@@ -67,7 +67,7 @@ function fail(request: Request, error: unknown): never {
   if (error.code === 'UNAUTHORIZED') {
     throw redirect(`/login?next=${encodeURIComponent(pageAddress(request))}`);
   }
-  throw data(error.message, { status: error.status });
+  throw data(describe(error), { status: error.status });
 }
 
 /**
