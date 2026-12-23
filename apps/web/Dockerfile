@@ -15,6 +15,7 @@ FROM deps AS cppreference
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends xz-utils
 COPY apps/web/cppreference apps/web/cppreference
 COPY apps/web/scripts/unpack-cppreference.ts apps/web/scripts/
+COPY apps/web/app/lib/cpp-reference-types.ts apps/web/app/lib/
 RUN pnpm --filter @yato/web run cppreference:unpack
 
 FROM deps AS build

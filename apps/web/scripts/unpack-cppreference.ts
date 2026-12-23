@@ -12,10 +12,11 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, extname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { gzip } from 'node:zlib';
+import { TYPES } from '../app/lib/cpp-reference-types.ts';
 
 const ARCHIVE = 'html-book-20250209.tar.xz';
 const ARCHIVE_SHA256 = 'ac50671a1f52d7f0ab0911d14450eb35e8c2f812edd0e426b2cd1e3d9db91d6f';
@@ -90,6 +91,9 @@ export async function unpackReference(archive: string, out: string, sha256: stri
     const files = (await readdir(book, { recursive: true, withFileTypes: true }))
       .filter((entry) => entry.isFile() && !/\.(js|php)$/.test(entry.name))
       .map((entry) => relative(book, join(entry.parentPath, entry.name)));
+    const unknown = files.find((name) => !TYPES[extname(name)]);
+    if (unknown)
+      throw new Error(`The web server does not know the type of ${unknown}: add it to cpp-reference-types.ts`);
     const work = async () => {
       for (let name = files.pop(); name !== undefined; name = files.pop()) await store(book, name, out);
     };

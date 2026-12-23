@@ -17,4 +17,5 @@ The web image's build and `pnpm dev` run it. It needs `tar` and `xz`. It does no
 1. Put the new archive here and delete the old one.
 2. Change its name and checksum in `scripts/unpack-cppreference.ts`, and in this file.
 3. Change the year in `contest_cpp_reference_hint`, in both files of `messages/`.
-4. Run `pnpm --filter @yato/web cppreference:unpack`. It stops at a page it cannot clean.
+4. Run `pnpm --filter @yato/web cppreference:unpack`. It stops at a page it cannot
+   clean, and at a file type missing from `app/lib/cpp-reference-types.ts`.

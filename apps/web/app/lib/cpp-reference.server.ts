@@ -2,19 +2,9 @@ import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import type { MiddlewareHandler } from 'hono';
 import { api, as } from './api.server';
+import { TYPES } from './cpp-reference-types';
 
 const ADDRESS = '/reference/';
-
-/** Every kind of file in the book. */
-const TYPES: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.gif': 'image/gif',
-  '.ico': 'image/x-icon',
-  '.ttf': 'font/ttf',
-};
 
 /**
  * The file of the C++ reference at `pathname`, still gzip-compressed, or
