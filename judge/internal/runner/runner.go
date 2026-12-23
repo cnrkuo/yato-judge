@@ -20,6 +20,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/cnrkuo/yato-judge/judge/internal/checker"
@@ -254,10 +255,16 @@ func (r *Runner) build(spec config.LanguageSpec, code, root, header string) *fai
 }
 
 // compiledChecker returns the cached path of the compiled checker, building it on a miss.
-func (r *Runner) compiledChecker(source judge.CheckerSource) (string, *failure) {
+func (r *Runner) compiledChecker(source judge.CheckerSource, interactive bool) (string, *failure) {
+	command := r.config.CheckerCompile
+	if interactive {
+		// testlib exits with 8 at an unexpected end of file only when asked to;
+		// combine needs that to tell a crash from malformed output.
+		command = append(slices.Clone(command), "-DENABLE_UNEXPECTED_EOF")
+	}
 	// Another compiler command or testlib.h builds another binary.
 	buildID := uint64(0xcbf29ce484222325)
-	for _, argument := range r.config.CheckerCompile {
+	for _, argument := range command {
 		buildID = fingerprint(buildID, argument)
 	}
 	header := ""
@@ -278,7 +285,7 @@ func (r *Runner) compiledChecker(source judge.CheckerSource) (string, *failure) 
 		return "", &failure{judge.JudgeError, "Cannot build the checker: " + err.Error()}
 	}
 	defer os.RemoveAll(root)
-	spec := config.LanguageSpec{Source: "checker.cpp", Compile: r.config.CheckerCompile}
+	spec := config.LanguageSpec{Source: "checker.cpp", Compile: command}
 	if failed := r.build(spec, source.Source, root, header); failed != nil {
 		message := "The problem's checker does not compile"
 		if header == "" {
@@ -378,7 +385,7 @@ func (r *Runner) Judge(task judge.Task, progress func(judge.Testcase, judge.Test
 		return judge.Failed(task.SubmissionID, judge.JudgeError, "The interactive problem has no interactor"), nil
 	}
 	if task.Checker != nil {
-		compiled, failed := r.compiledChecker(*task.Checker)
+		compiled, failed := r.compiledChecker(*task.Checker, task.Interactive)
 		if failed != nil {
 			return judge.Failed(task.SubmissionID, failed.verdict, failed.message), nil
 		}

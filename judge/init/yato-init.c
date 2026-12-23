@@ -1,5 +1,9 @@
 /*
- * PID 1 inside every jail: `yato-init --sandbox-init <fd> <program> [args...]`.
+ * PID 1 inside every jail:
+ * `yato-init --sandbox-init <fd> [--ignore-sigpipe] <program> [args...]`.
+ *
+ * With --ignore-sigpipe the program starts with SIGPIPE ignored, which exec
+ * keeps: writing to a pipe nobody reads any more fails instead of killing it.
  *
  * Runs the program as its child, reaps every process, and writes one line to
  * <fd> once the program has ended:
@@ -38,11 +42,16 @@ int main(int argc, char** argv) {
    * before this one. (exec makes the program dumpable again; that is fine.) */
   if (prctl(PR_SET_DUMPABLE, 0) != 0) return EXIT_INIT_FAILED;
 
+  char** program = argv + 3;
+  const int ignore_sigpipe = strcmp(*program, "--ignore-sigpipe") == 0;
+  if (ignore_sigpipe && *++program == NULL) return EXIT_INIT_FAILED;
+
   const pid_t child = fork();
   if (child < 0) return EXIT_INIT_FAILED;
   if (child == 0) {
-    execvp(argv[3], argv + 3);
-    dprintf(STDERR_FILENO, "cannot execute %s: %s\n", argv[3], strerror(errno));
+    if (ignore_sigpipe) signal(SIGPIPE, SIG_IGN);
+    execvp(program[0], program);
+    dprintf(STDERR_FILENO, "cannot execute %s: %s\n", program[0], strerror(errno));
     _exit(EXIT_CANNOT_EXECUTE);
   }
   /* As PID 1 this process also inherits every orphan, reaped here as they

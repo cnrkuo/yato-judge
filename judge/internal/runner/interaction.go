@@ -66,6 +66,9 @@ func (r *Runner) interact(
 		Argv: []string{"./interactor", "input", "/tmp/tout", "answer"}, Env: environment, Cwd: interactorBox,
 		StdinFile: interactorIn, StdoutFile: interactorOut, Stderr: logPath,
 		ReadonlyCwd: true, Syscalls: sandbox.Build,
+		// The program may exit before it reads a reply. The interactor must
+		// survive that write: it then reads end-of-file and gives its verdict.
+		IgnoreSigpipe: true,
 		Limits: sandbox.Limits{
 			CPUMs: r.config.CheckerTimeMs, WallMs: programRun.Limits.WallMs + 1000, MemoryKb: r.config.CheckerMemoryKb,
 			OutputKb: 1024, MaxProcesses: r.config.MaxProcesses, TmpKb: sandbox.DefaultLimits().TmpKb,

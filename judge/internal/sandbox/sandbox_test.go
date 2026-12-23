@@ -163,6 +163,15 @@ func TestArgs_Program_RunsUnderTheInitWithItsEnvironment(t *testing.T) {
 	}
 }
 
+func TestArgs_IgnoringSigpipe_AsksTheInitForIt(t *testing.T) {
+	ignoring := spec()
+	ignoring.IgnoreSigpipe = true
+	args := sandboxWith(nil).args(ignoring, 0, 0)
+	if got := strings.Join(args[slices.Index(args, "--"):], " "); got != "-- /.yato-init --sandbox-init 3 --ignore-sigpipe ./main x" {
+		t.Errorf("command %q", got)
+	}
+}
+
 func TestParseReport_ReadsTheInitsLine(t *testing.T) {
 	got, ok := parseReport("2816 1250000 250400 51200\n")
 	want := report{status: syscall.WaitStatus(2816), cpuMs: 1500, memoryKb: 51200}

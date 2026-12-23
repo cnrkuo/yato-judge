@@ -18,7 +18,7 @@ Some problems cannot be checked after the fact: the submission has to talk to th
 
 1. **Judge Error** when the interactor failed: testlib's FAIL (exit 3), any other exit status that is a Judge Error, a signal, or the interactor's own time or memory limit.
 2. **The submission's own verdict** when it ran out of time or memory, or made a forbidden call: Time Limit Exceeded, Memory Limit Exceeded or Restricted Function. A program that never flushes, so the two sides wait for each other, is Time Limit Exceeded.
-3. **Runtime Error** when the submission crashed and the interactor either accepted or reported `unexpected eof` (exit 8). The crash came first.
+3. **Runtime Error** when the submission crashed and the interactor either accepted or reported `unexpected eof` (exit 8). The crash came first. testlib uses exit 8 only when compiled with `ENABLE_UNEXPECTED_EOF`, so the judge adds `-DENABLE_UNEXPECTED_EOF` to `checker_compile` for interactors.
 4. **Otherwise the interactor's outcome**: Accepted, Wrong Answer, Presentation Error, or partial points. A submission killed by SIGPIPE, or one whose write failed because the interactor had already quit, gets the interactor's verdict.
 
 **The two runs have separate limits.** The submission keeps the problem's time and memory limits and the usual wall limit of `2 × time + 1000 ms`. The interactor gets the checker's CPU and memory limits, with a wall limit one second past the submission's, so a deadlock always ends with the submission's limit.
@@ -57,14 +57,15 @@ A complete guessing game: the submission may ask `? x` at most twenty times and 
 int main(int argc, char* argv[]) {
   registerInteraction(argc, argv);
   const int n = inf.readInt(1, 1000000, "n");
-  for (int question = 1; question <= 20; ++question) {
+  for (int questions = 0;; ++questions) {
     const std::string kind = ouf.readWord();
     if (kind == "!") {
       const int answer = ouf.readInt(1, 1000000, "answer");
-      if (answer == n) quitf(_ok, "found %d in %d questions", n, question);
+      if (answer == n) quitf(_ok, "found %d in %d questions", n, questions);
       quitf(_wa, "%d is not the number", answer);
     }
-    if (kind != "?") quitf(_fail, "unexpected token %s", kind.c_str());
+    if (kind != "?") quitf(_pe, "unexpected token %s", kind.c_str());
+    if (questions == 20) quitf(_wa, "too many questions");
     const int guess = ouf.readInt(1, 1000000, "guess");
     if (guess == n) {
       std::cout << "=" << std::endl;
@@ -74,9 +75,10 @@ int main(int argc, char* argv[]) {
       std::cout << "<" << std::endl;
     }
   }
-  quitf(_wa, "too many questions");
 }
 ```
+
+The answer is not a question, so the limit is checked only when a twenty-first `?` arrives. What the submission sends is never a reason for `_fail`: that means the problem itself is broken and gives a Judge Error. Use `_wa` or `_pe` instead.
 
 A correct submission binary-searches and sends its final answer:
 
@@ -126,5 +128,7 @@ int main() {
 **The interactor blocks without reading.** The submission's wall limit ends it first; the verdict is Time Limit Exceeded for the submission, not a Judge Error.
 
 **The interactor quits while the submission is writing.** The write fails or the submission receives SIGPIPE, and the interactor's verdict is used; a wrong answer is not turned into a Runtime Error.
+
+**The submission exits before reading a reply.** The interactor runs with SIGPIPE ignored, so its write fails and it carries on: its next read meets end-of-file, and it still gives a verdict.
 
 **The submission crashes before asking anything.** The interactor reads end-of-file and reports `unexpected eof`, and the verdict is Runtime Error.

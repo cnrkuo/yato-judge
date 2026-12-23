@@ -57,7 +57,8 @@ const contestEnd = new Date('2026-12-01T05:00:00Z');
  * `readable`: whether the viewer may read the problem, as ProblemService
  * decides it (the owner's rules, or a contest the viewer takes part in);
  * `languages`: what it allows them to submit in; `cooldowns`: those of
- * the running contests a submission would count for.
+ * the running contests a submission would count for; `stored`: what the two
+ * reads of a submission return, which differ when it changes in between.
  */
 function service(
   problem: {
@@ -71,6 +72,7 @@ function service(
   languages: readonly Language[] = LANGUAGES,
   cooldowns: readonly (number | null)[] = [],
   problemOwner = owner,
+  stored: { summary: object; row: object } = { summary, row },
 ) {
   const published: [string, unknown][] = [];
   const filters: SubmissionFilter[] = [];
@@ -108,8 +110,8 @@ function service(
         slot.releases++;
         if (slot.last?.getTime() === taken.getTime()) slot.last = previous ?? undefined;
       },
-      findSummary: async () => summary,
-      findById: async () => row,
+      findSummary: async () => stored.summary,
+      findById: async () => stored.row,
       heldByFreeze: async () => freeze.held,
       reserveId: async () => 77,
       requeue: async () => [5, 6],
@@ -386,6 +388,22 @@ describe('SubmissionService.get', () => {
   it('shows the author everything', async () => {
     const own = await service(privateCode).submissions.get(user, 5);
     expect(own).toMatchObject({ code: row.code, compileMessage: row.compileMessage, canRejudge: false });
+  });
+
+  it('describes one state when a judge finishes between its two reads', async () => {
+    const { submissions } = service(publicCode, true, true, LANGUAGES, [], owner, {
+      summary: { ...summary, verdict: Verdict.JUDGING, score: 0, timeMs: null, memoryKb: null },
+      row: { ...row, verdict: Verdict.AC, score: 100, timeMs: 12, memoryKb: 3400, judgedAt: new Date(1000) },
+    });
+    expect(await submissions.get(user, 5)).toMatchObject({
+      verdict: Verdict.AC,
+      score: 100,
+      timeMs: 12,
+      memoryKb: 3400,
+      judgedAt: new Date(1000).toISOString(),
+      problem: { id: 3, title: summary.problemTitle },
+      user: { username: summary.username },
+    });
   });
 
   it('shows others the code only when the problem publishes it, never the compiler output', async () => {

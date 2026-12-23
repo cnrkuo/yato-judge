@@ -144,6 +144,30 @@ func TestRun_TwoJailsConnectedByAPipe_TalkAndTheParentClosesItsEnds(t *testing.T
 	}
 }
 
+func TestRun_WritingToAPipeNobodyReads_KillsTheProgramUnlessItIgnoresSigpipe(t *testing.T) {
+	j := newJail(t)
+	for _, ignore := range []bool{false, true} {
+		reader, writer, err := os.Pipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		reader.Close()
+		spec := j.shell("/bin/echo reply; exit 7")
+		if !ignore {
+			// Without a fork, so the signal ends the program itself.
+			spec = j.shell("exec /bin/echo reply")
+		}
+		spec.StdoutFile, spec.IgnoreSigpipe = writer, ignore
+		result := j.run(spec)
+		if ignore && (result.Status != sandbox.Exited || result.ExitCode != 7) {
+			t.Errorf("ignoring SIGPIPE: result %+v", result)
+		}
+		if !ignore && (result.Status != sandbox.Signaled || result.Signal != syscall.SIGPIPE) {
+			t.Errorf("by default: result %+v", result)
+		}
+	}
+}
+
 func TestRun_StreamsNotGiven_AreDevNull(t *testing.T) {
 	j := newJail(t)
 	if j.runShell("readlink /proc/self/fd/0 /proc/self/fd/2"); j.out() != "/dev/null\n/dev/null\n" {
