@@ -15,6 +15,7 @@ const contest: ContestNavData = {
     { problemId: 15, tag: 'B', title: 'Paths' },
   ],
   scoreboard: true,
+  reference: false,
   phase: ContestPhase.RUNNING,
   startsAt: '2026-12-14T09:00:00.000Z',
   endsAt: '2026-12-14T12:00:00.000Z',
@@ -57,6 +58,12 @@ describe('ContestBar', () => {
   it('offers guests no submissions of their own', async () => {
     await renderPage(() => <ContestBar contest={contest} />);
     expect(screen.queryByRole('link', { name: 'My submissions' })).toBeNull();
+  });
+
+  it('opens the C++ reference in a new browser tab', async () => {
+    await renderPage(() => <ContestBar contest={{ ...contest, reference: true }} />);
+    const link = screen.getByRole('link', { name: 'C++ reference' });
+    expect([link.getAttribute('href'), link.getAttribute('target')]).toEqual(['/reference/en/index.html', '_blank']);
   });
 
   it('a 60-character contest title truncates and keeps its full text in title', async () => {

@@ -73,6 +73,12 @@ describe('parseContestForm', () => {
     for (const bad of ['-1', '1.5', '3601', 'soon']) expect(cooldown(bad)).toMatchObject({ ok: false });
   });
 
+  it('reads the C++ reference box, checked or not', () => {
+    const parsed = (fields = {}) => parseContestForm(form({ ...times, ...allLanguages, ...fields }));
+    expect(parsed({ cppReference: 'on' })).toMatchObject({ value: { cppReference: true } });
+    expect(parsed()).toMatchObject({ value: { cppReference: false } });
+  });
+
   it('refuses a contest that allows no language at all', () => {
     expect(parseContestForm(form({ ...times }))).toEqual({ ok: false, error: 'Allow at least one language' });
     expect(parseContestForm(form({ ...times, languages: 'cobol' }))).toMatchObject({ ok: false });

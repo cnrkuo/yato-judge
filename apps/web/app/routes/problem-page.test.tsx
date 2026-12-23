@@ -41,6 +41,7 @@ const contest = {
   title: 'Weekly',
   problems: [{ problemId: 3, tag: 'A', title: 'Sum' }],
   scoreboard: true,
+  reference: false,
   phase: ContestPhase.RUNNING,
   startsAt: '2026-12-01T09:00:00.000Z',
   endsAt: '2099-12-01T09:00:00.000Z',

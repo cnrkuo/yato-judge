@@ -9,6 +9,7 @@ const contest = {
   style: ContestStyle.IOI,
   penaltySec: 1200,
   languages: [] as LanguageFamily[],
+  cppReference: false,
   submitCooldownSec: 30,
   freezeSec: 3600,
   participants: 2,
@@ -19,6 +20,7 @@ describe('contestDetails', () => {
     expect(contestDetails(contest)).toEqual([
       ['Rules', 'IOI'],
       ['Languages', 'Any'],
+      ['C++ reference', 'Not allowed'],
       ['Cooldown', '30 s', { mono: true }],
       ['Freeze', 'Last 1 hour'],
       ['Participants', '2', { mono: true }],
@@ -40,6 +42,10 @@ describe('contestDetails', () => {
     expect(rules(1200)).toBe('ICPC, 20 min penalty');
     expect(rules(90)).toBe('ICPC, 90 s penalty');
     expect(rules(0)).toBe('ICPC, no penalty');
+  });
+
+  it('says so when participants may read the C++ reference', () => {
+    expect(byLabel(contestDetails({ ...contest, cppReference: true })).get('C++ reference')).toBe('Allowed');
   });
 
   it('says Any, None and 0 rather than leaving a fact out', () => {

@@ -84,6 +84,7 @@ export function parseContestForm(form: FormData) {
       freezeSec: Math.round(Number(text('freezeMin')) * 60) || 0,
       penaltySec: Math.round(Number(text('penaltyMin')) * 60) || 0,
       languages: languages.length === LANGUAGE_FAMILIES.length ? [] : languages,
+      cppReference: form.get('cppReference') === 'on',
       submitCooldownSec,
       problems,
     },

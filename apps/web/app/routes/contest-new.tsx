@@ -42,6 +42,7 @@ export default function ContestNew({ loaderData, actionData }: Route.ComponentPr
           freezeSec: 3600,
           penaltySec: 1200,
           languages: [],
+          cppReference: false,
           submitCooldownSec: null,
           problems: '',
         }}
