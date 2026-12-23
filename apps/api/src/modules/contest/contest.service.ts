@@ -313,6 +313,20 @@ export class ContestService {
   }
 
   /**
+   * Refuses unless the caller may read the site's copy of cppreference now:
+   * administrators always, anyone else while a contest they take part in
+   * runs and allows it.
+   */
+  async checkReferenceAccess(actor: Actor): Promise<void> {
+    requireUser(actor);
+    if (isAdmin(actor) || (await this.contests.referenceAllowed(actor.id, new Date()))) return;
+    throw new ForbiddenError('The C++ reference is open only during a contest that allows it', {
+      key: 'contest_reference_closed',
+      params: {},
+    });
+  }
+
+  /**
    * Scoreboard rules, as in the legacy system:
    * - Public, even to guests, from the moment the contest starts.
    * - Everyone except managers sees the frozen board: only submissions

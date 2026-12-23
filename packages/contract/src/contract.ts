@@ -133,6 +133,8 @@ const contest = {
     )
     .output(s.OkSchema),
   scoreboard: base.input(s.ScoreboardInputSchema).output(s.ScoreboardSchema),
+  /** Refuses unless the caller may read the site's copy of cppreference now; the web server asks before every file. */
+  checkReferenceAccess: base.output(s.OkSchema),
 };
 
 /** Training scoreboards: progress of a group of users on a problem set. */

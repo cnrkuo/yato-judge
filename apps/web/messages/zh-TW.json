@@ -854,6 +854,7 @@
   "error_contest_wrong_password": "競賽密碼錯誤",
   "error_contest_registration_closed": "此競賽尚未開放報名",
   "error_contest_scoreboard_closed": "記分板將在競賽開始時開啟",
+  "error_contest_reference_closed": "C++ 參考手冊只在允許查閱的競賽進行時開放",
   "error_problem_forbidden": "您無權檢視此題目",
   "error_not_found_problem": "查無題目",
   "error_not_found_submission": "查無提交",

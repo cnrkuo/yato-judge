@@ -322,6 +322,7 @@ Every procedure may raise the shared errors `BAD_REQUEST`, `UNAUTHORIZED`, `FORB
 | `participants` | `{ id }` | `ParticipantSchema[]`; administrators |
 | `setParticipant` | `{ id, username, state, note? }` | `OkSchema`; administrators |
 | `scoreboard` | `ScoreboardInputSchema` | `ScoreboardSchema` |
+| `checkReferenceAccess` | — | `OkSchema`; refuses unless the caller may read the C++ reference now |
 
 ### `board`
 

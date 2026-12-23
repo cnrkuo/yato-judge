@@ -428,6 +428,30 @@ describe('ContestService.get and settings', () => {
   });
 });
 
+describe('ContestService.checkReferenceAccess', () => {
+  const when = (allowed: boolean) => service(undefined, { referenceAllowed: async () => allowed }).service;
+
+  it('asks guests to log in', async () => {
+    await expect(when(true).checkReferenceAccess(guest)).rejects.toThrow(UnauthorizedError);
+  });
+
+  it('lets administrators read at any time', async () => {
+    await expect(when(false).checkReferenceAccess(admin)).resolves.toBeUndefined();
+  });
+
+  it('lets a user read while a contest of theirs allows it', async () => {
+    await expect(when(true).checkReferenceAccess(user)).resolves.toBeUndefined();
+  });
+
+  it('refuses any other user, with a reason the web can translate', async () => {
+    const refusal = await when(false)
+      .checkReferenceAccess(user)
+      .catch((error: unknown) => error);
+    expect(refusal).toBeInstanceOf(ForbiddenError);
+    expect((refusal as ForbiddenError).detail).toEqual({ key: 'contest_reference_closed', params: {} });
+  });
+});
+
 describe('ContestService.scoreboard', () => {
   const problems = [
     { problemId: 1, tag: 'A', state: ContestProblemState.NORMAL, title: 'A' },

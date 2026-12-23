@@ -854,6 +854,7 @@
   "error_contest_wrong_password": "Wrong contest password",
   "error_contest_registration_closed": "Registration is not open for this contest",
   "error_contest_scoreboard_closed": "The scoreboard opens when the contest starts",
+  "error_contest_reference_closed": "The C++ reference is open only during a contest that allows it",
   "error_problem_forbidden": "You may not view this problem",
   "error_not_found_problem": "Problem not found",
   "error_not_found_submission": "Submission not found",
