@@ -9,6 +9,7 @@
   },
   "files": {
     "includes": [
+      "!!.claude",
       "apps/**",
       "packages/**",
       "!apps/web/public",

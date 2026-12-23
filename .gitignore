@@ -13,5 +13,8 @@ compose.override.yaml
 # paraglide's compiled input cache
 apps/web/project.inlang/cache/
 
+# worktrees of Claude Code sessions
+.claude/worktrees/
+
 .vscode/
 .idea/
