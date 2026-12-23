@@ -205,9 +205,9 @@ ArkType schemas; every one validates at runtime on both sides. A `valuesOf(Enum)
 |---|---|
 | `ContestProblemSchema` | `{ problemId, tag, title, state, variant, variants, canOpen }` |
 | `ContestSummarySchema` | `{ id, title, style, startAt, endAt, phase, registerType, participants }` |
-| `ContestSchema` | Summary plus owner, description, freezeSec, penaltySec, languages (language ids: `cpp`, `c`, `java`, `python`; empty for any), submitCooldownSec, myState, canManage, canEnter, problems (only when canEnter) |
+| `ContestSchema` | Summary plus owner, description, freezeSec, penaltySec, languages (language ids: `cpp`, `c`, `java`, `python`; empty for any), cppReference, submitCooldownSec, myState, canManage, canEnter, problems (only when canEnter) |
 | `ContestProblemInputSchema` | `{ problemId, tag 1..8, state = NORMAL }` |
-| `ContestCreateInputSchema` | All editable fields with defaults: style ICPC, registerType OPEN, freezeSec 3600, penaltySec 1200, languages [] (language ids), submitCooldownSec null, problems [] |
+| `ContestCreateInputSchema` | All editable fields with defaults: style ICPC, registerType OPEN, freezeSec 3600, penaltySec 1200, languages [] (language ids), cppReference false, submitCooldownSec null, problems [] |
 | `ContestUpdateInputSchema` | Partial fields plus `{ id }` |
 | `ContestSettingsSchema` | All fields plus `{ id }`; administrators only |
 | `ParticipantSchema` | `{ user, state, note, registeredAt }` |

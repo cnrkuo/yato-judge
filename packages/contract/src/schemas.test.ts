@@ -7,6 +7,8 @@ import {
   AllowedNetworksSchema,
   AttachmentNameSchema,
   accepts,
+  ContestCreateInputSchema,
+  ContestUpdateInputSchema,
   IdSchema,
   ImportUsersInputSchema,
   IntroductionsSchema,
@@ -379,6 +381,20 @@ describe('JudgeFetchInputSchema', () => {
     ['an unknown language', { variants: [{ language: 'cobol' }] }],
   ])('JudgeFetchInput_OutOfBoundsVariant_IsRejected (%s)', (_name, input) => {
     expect(accepts(JudgeFetchInputSchema, input)).toBe(false);
+  });
+});
+
+describe('contest inputs', () => {
+  const cup = { title: 'Cup', startAt: '2026-06-01T08:00:00Z', endAt: '2026-06-01T13:00:00Z' };
+
+  it('keep the C++ reference closed in a new contest unless asked', () => {
+    expect(ContestCreateInputSchema.assert(cup).cppReference).toBe(false);
+    expect(ContestCreateInputSchema.assert({ ...cup, cppReference: true }).cppReference).toBe(true);
+  });
+
+  it('change the C++ reference in an update only when it is named', () => {
+    expect(ContestUpdateInputSchema.assert({ id: 1, cppReference: true }).cppReference).toBe(true);
+    expect(ContestUpdateInputSchema.assert({ id: 1, title: 'Cup' })).not.toHaveProperty('cppReference');
   });
 });
 

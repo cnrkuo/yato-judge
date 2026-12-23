@@ -1,0 +1,1 @@
+ALTER TABLE "contests" ADD COLUMN "cpp_reference" boolean DEFAULT false NOT NULL;

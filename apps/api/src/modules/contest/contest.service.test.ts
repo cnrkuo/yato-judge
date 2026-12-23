@@ -40,6 +40,7 @@ const contestRow = (overrides: Record<string, unknown> = {}) => ({
   penaltySec: 1200,
   languages: [] as string[],
   submitCooldownSec: null as number | null,
+  cppReference: false,
   ...overrides,
 });
 
@@ -147,6 +148,7 @@ describe('ContestService.create', () => {
     penaltySec: 0,
     languages: [] as LanguageFamily[],
     submitCooldownSec: null as number | null,
+    cppReference: false,
     problems: [
       { problemId: 1, tag: 'A', state: ContestProblemState.NORMAL },
       { problemId: 2, tag: 'B', state: ContestProblemState.NORMAL },
@@ -318,6 +320,13 @@ describe('ContestService.get and settings', () => {
       languages: ['cpp'],
     });
     await expect(service(contestRow(), repo).service.get(user, 1)).resolves.toMatchObject({ languages: [] });
+  });
+
+  it('tells everyone whether the contest allows the C++ reference', async () => {
+    const open = contestRow({ cppReference: true });
+    await expect(service(open, repo).service.get(guest, 1)).resolves.toMatchObject({ cppReference: true });
+    await expect(service(open, repo).service.settings(admin, 1)).resolves.toMatchObject({ cppReference: true });
+    await expect(service(contestRow(), repo).service.get(user, 1)).resolves.toMatchObject({ cppReference: false });
   });
 
   it("shows participants the cooldown in force; managers' settings keep the contest's own", async () => {
