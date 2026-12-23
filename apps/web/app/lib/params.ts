@@ -17,6 +17,10 @@ export function positive(value: string | null): number | undefined {
   return value !== null && Number.isInteger(number) && number > 0 && number <= INTEGER_MAX ? number : undefined;
 }
 
+/** Text from a query string, cut to the `max` characters the API takes; `undefined` when empty. */
+export const textParam = (params: URLSearchParams, name: string, max: number): string | undefined =>
+  params.get(name)?.trim().slice(0, max) || undefined;
+
 export const PAGE_SIZES = [20, 50, 100];
 
 /** `?page=` and `?size=` with safe fallbacks. */

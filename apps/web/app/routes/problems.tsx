@@ -1,9 +1,9 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { AccessLevel, UserLevel } from '@yato/contract';
+import { AccessLevel, SEARCH_MAX_LENGTH, UserLevel } from '@yato/contract';
 import { Form, Link, redirect, useSearchParams } from 'react-router';
 import { api, load, prefetch, submit } from '~/lib/api.server';
 import { orpc } from '~/lib/orpc';
-import { paging, tagsParam, withTags } from '~/lib/params';
+import { paging, tagsParam, textParam, withTags } from '~/lib/params';
 import { unlessOnlySearchChanged } from '~/lib/revalidate';
 import { formatNumber, formatPercent } from '~/lib/time';
 import { m } from '~/paraglide/messages';
@@ -34,7 +34,7 @@ import type { Route } from './+types/problems';
  */
 function listInput(params: URLSearchParams, isAdmin: boolean) {
   const tags = isAdmin ? tagsParam(params) : [];
-  return { ...paging(params), search: params.get('q')?.trim() || undefined, ...(tags.length > 0 && { tags }) };
+  return { ...paging(params), search: textParam(params, 'q', SEARCH_MAX_LENGTH), ...(tags.length > 0 && { tags }) };
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -197,6 +197,7 @@ export default function Problems({ actionData }: Route.ComponentProps) {
                         className={css.inputWidth.md}
                         type="search"
                         name="q"
+                        maxLength={SEARCH_MAX_LENGTH}
                         defaultValue={input.search ?? ''}
                         placeholder={isAdmin ? m.problems_search_placeholder_admin() : m.problems_search_placeholder()}
                         aria-label={m.problems_search_label()}

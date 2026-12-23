@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { AccessLevel } from '@yato/contract';
+import { AccessLevel, SEARCH_MAX_LENGTH } from '@yato/contract';
 import { useEffect, useState } from 'react';
 import { nextSlot, readSlots, slotName } from '~/lib/contest-problems';
 import { type api, orpc } from '~/lib/orpc';
@@ -39,7 +39,7 @@ export function ProblemSearch({ text, onAdd }: { text: string; onAdd: (slot: str
   const like = slots.find((entry) => entry.slot === slot)?.problemIds ?? [];
 
   const [typed, setTyped] = useState('');
-  const query = useSettled(typed.trim(), 250);
+  const query = useSettled(typed.trim().slice(0, SEARCH_MAX_LENGTH), 250);
   const input = query ? { query } : like.length > 0 ? { like } : null;
   const result = useQuery({
     ...orpc.problem.find.queryOptions({ input: input ?? {} }),

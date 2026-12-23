@@ -3,6 +3,7 @@
 import './arktype-config.js';
 import { eventIterator, oc, populateContractRouterPaths } from '@orpc/contract';
 import { type } from 'arktype';
+import { SEARCH_MAX_LENGTH } from './enums.js';
 import * as s from './schemas.js';
 
 /** Errors every procedure may raise; services map domain errors onto these. */
@@ -48,7 +49,12 @@ const user = {
 const problem = {
   /** Tags, for administrators only: `search` also matches them, `tags` keeps problems having all of them. */
   list: base
-    .input(s.PageInputSchema.merge({ 'search?': 'string <= 100', 'tags?': s.TagSchema.array().atMostLength(5) }))
+    .input(
+      s.PageInputSchema.merge({
+        'search?': `string <= ${SEARCH_MAX_LENGTH}`,
+        'tags?': s.TagSchema.array().atMostLength(5),
+      }),
+    )
     .output(s.paged(s.ProblemSummarySchema)),
   get: base.input(byId).output(s.ProblemSchema),
   create: base.input(type({ title: s.ProblemTitleSchema })).output(created),
@@ -140,7 +146,9 @@ const board = {
 };
 
 const admin = {
-  listUsers: base.input(s.PageInputSchema.merge({ 'search?': 'string <= 100' })).output(s.paged(s.AdminUserSchema)),
+  listUsers: base
+    .input(s.PageInputSchema.merge({ 'search?': `string <= ${SEARCH_MAX_LENGTH}` }))
+    .output(s.paged(s.AdminUserSchema)),
   /** One account by username, for its admin page. */
   getUser: base.input(type({ username: 'string <= 64' })).output(s.AdminUserSchema),
   setUserLevel: base.input(type({ userId: s.IdSchema, level: s.UserLevelSchema })).output(s.OkSchema),

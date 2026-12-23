@@ -1,12 +1,12 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { INTRODUCTION_MAX_LENGTH, LOCALES, type Locale, UserLevel } from '@yato/contract';
+import { INTRODUCTION_MAX_LENGTH, LOCALES, type Locale, SEARCH_MAX_LENGTH, UserLevel } from '@yato/contract';
 import { useMemo, useRef, useState } from 'react';
 import { Form, useNavigation, useSearchParams, useSubmit } from 'react-router';
 import { api, prefetch, submit } from '~/lib/api.server';
 import { checkImport, parseImport } from '~/lib/import-users';
 import { LOCALE_NAMES } from '~/lib/locale';
 import { orpc } from '~/lib/orpc';
-import { paging } from '~/lib/params';
+import { paging, textParam } from '~/lib/params';
 import { unlessOnlySearchChanged } from '~/lib/revalidate';
 import { formatNumber } from '~/lib/time';
 import { m } from '~/paraglide/messages';
@@ -51,7 +51,7 @@ const LEVELS: { level: UserLevel; label: () => string }[] = [
 const levelOf = (value: string) => LEVELS.find((l) => String(l.level) === value)?.level;
 
 function usersInput(params: URLSearchParams) {
-  return { ...paging(params), search: params.get('q')?.trim() || undefined };
+  return { ...paging(params), search: textParam(params, 'q', SEARCH_MAX_LENGTH) };
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -574,6 +574,7 @@ function Users() {
                   className={css.inputWidth.md}
                   type="search"
                   name="q"
+                  maxLength={SEARCH_MAX_LENGTH}
                   defaultValue={input.search ?? ''}
                   placeholder={m.admin_search_placeholder()}
                   aria-label={m.admin_search_label()}

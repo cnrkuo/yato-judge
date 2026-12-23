@@ -13,10 +13,12 @@ import {
   LOCALE_PREFERENCES,
   RegisterType,
   ScoreMode,
+  SEARCH_MAX_LENGTH,
   STATEMENT_MAX_LENGTH,
   SUBMIT_COOLDOWN_MAX_SEC,
   TeamState,
   THEME_PREFERENCES,
+  USERNAME_MAX_LENGTH,
   UserLevel,
   Verdict,
 } from './enums.js';
@@ -415,7 +417,7 @@ export const ProblemUpdateInputSchema = type({
 /** The contest editor's problem search; see `contract.problem.find`. */
 export const ProblemFindInputSchema = type({
   /** Part of a title or tag, or a problem number. */
-  'query?': 'string <= 100',
+  'query?': `string <= ${SEARCH_MAX_LENGTH}`,
   /** Without a query: problems sharing tags with these (a slot's problems). */
   'like?': IdSchema.array().atMostLength(50),
 });
@@ -539,7 +541,7 @@ export const SubmitInputSchema = type({
 export const SubmissionListInputSchema = PageInputSchema.merge({
   'problemId?': IdSchema,
   /** Only this user's submissions (case-insensitive, as usernames are unique). */
-  'username?': '1 <= string <= 64',
+  'username?': `1 <= string <= ${USERNAME_MAX_LENGTH}`,
   'verdict?': VerdictSchema,
   /**
    * Only submissions that count for this contest: to one of its problems,

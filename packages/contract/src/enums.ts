@@ -246,6 +246,10 @@ export const ContestPhase = {
 } as const;
 export type ContestPhase = (typeof ContestPhase)[keyof typeof ContestPhase];
 
+/** The longest search the problem and user lists take, in characters. */
+export const SEARCH_MAX_LENGTH = 100;
+/** The longest username a list can be filtered by, in characters. */
+export const USERNAME_MAX_LENGTH = 64;
 /** The largest number PostgreSQL's `integer`, the type of every id, holds. */
 export const INTEGER_MAX = 2_147_483_647;
 export const CODE_MAX_LENGTH = 100_000;

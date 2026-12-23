@@ -1,12 +1,12 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Verdict } from '@yato/contract';
+import { USERNAME_MAX_LENGTH, Verdict } from '@yato/contract';
 import { Form, Link, useSearchParams } from 'react-router';
 import { ContestBar, inContest } from '~/components/contest-nav';
 import { type api, prefetch } from '~/lib/api.server';
 import { contestNav } from '~/lib/contest-nav.server';
 import { verdictLabel } from '~/lib/labels';
 import { orpc } from '~/lib/orpc';
-import { paging, positive } from '~/lib/params';
+import { paging, positive, textParam } from '~/lib/params';
 import { unlessOnlySearchChanged } from '~/lib/revalidate';
 import { formatNumber } from '~/lib/time';
 import { m } from '~/paraglide/messages';
@@ -36,7 +36,7 @@ function listInput(params: URLSearchParams) {
   return {
     ...paging(params),
     problemId: positive(params.get('problem')),
-    username: params.get('user') || undefined,
+    username: textParam(params, 'user', USERNAME_MAX_LENGTH),
     verdict: verdicts.find((verdict) => String(verdict) === params.get('verdict')),
     contestId: positive(params.get('contest')),
   };
@@ -152,7 +152,12 @@ export default function Submissions({ loaderData }: Route.ComponentProps) {
                   />
                 </Field>
                 <Field label={m.submissions_username()}>
-                  <input className={css.inputWidth.sm} name="user" defaultValue={input.username ?? ''} />
+                  <input
+                    className={css.inputWidth.sm}
+                    name="user"
+                    maxLength={USERNAME_MAX_LENGTH}
+                    defaultValue={input.username ?? ''}
+                  />
                 </Field>
                 <Field label={m.submissions_verdict()}>
                   <select className={css.inputWidth.auto} name="verdict" defaultValue={input.verdict ?? ''}>
