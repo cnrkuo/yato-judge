@@ -7,9 +7,14 @@ import { m } from '~/paraglide/messages';
 import { Button, Card, Field, Measure, Muted, Notice, PageHeader, Stack } from '~/ui';
 import type { Route } from './+types/login';
 
-/** Only same-site paths are accepted as a post-login destination. */
+/**
+ * Only same-site paths are accepted as a post-login destination. Whitespace
+ * is refused anywhere in one: browsers drop tabs from a URL, so one between
+ * two slashes hides a `//host`, and React Router resolves `/./<tab>/host` to
+ * that only after its own check for other sites.
+ */
 function safeNext(value: FormDataEntryValue | string | null): string {
-  return typeof value === 'string' && /^\/(?![/\\])/.test(value) ? value : '/';
+  return typeof value === 'string' && /^\/(?![/\\])\S*$/.test(value) ? value : '/';
 }
 
 export async function loader({ request }: Route.LoaderArgs) {

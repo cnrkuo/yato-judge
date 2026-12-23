@@ -33,6 +33,9 @@ describe('login loader', () => {
     ['another site', 'https://evil.example/', '/'],
     ['a protocol-relative address', '//evil.example/', '/'],
     ['a backslash trick', '/\\evil.example/', '/'],
+    // Browsers drop tabs from a URL, which leaves `//evil.example/`.
+    ['a tab between two slashes', '/\t/evil.example/', '/'],
+    ['a tab that React Router moves between two slashes', '/./\t/evil.example/', '/'],
   ])('takes %s as the destination after logging in', async (_, next, kept) => {
     expect(await visit(next)).toEqual({ next: kept });
   });
