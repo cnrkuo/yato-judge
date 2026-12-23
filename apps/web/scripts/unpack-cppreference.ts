@@ -11,8 +11,7 @@
  */
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -82,7 +81,9 @@ export async function unpackReference(archive: string, out: string, sha256: stri
   if (actual !== sha256) throw new Error(`${archive} has the SHA-256 ${actual}, not ${sha256}`);
 
   await rm(out, { recursive: true, force: true });
-  const temporary = await mkdtemp(join(tmpdir(), 'cppreference-'));
+  // Inside `out`, so the next run clears what an interrupted one leaves.
+  const temporary = join(out, '.unpacking');
+  await mkdir(temporary, { recursive: true });
   try {
     await extract(archive, temporary);
     const book = join(temporary, 'reference');
