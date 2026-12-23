@@ -42,5 +42,7 @@ export default [
   route('admin', 'routes/admin.tsx'),
   route('admin/users/:username', 'routes/admin-user.tsx'),
 
+  route('reference/*', 'routes/cpp-reference.tsx'),
+
   route('rpc/*', 'routes/rpc.ts'),
 ] satisfies RouteConfig;

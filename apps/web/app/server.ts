@@ -8,6 +8,7 @@ import { createHonoServer } from 'react-router-hono-server/node';
 import { api, as } from './lib/api.server';
 import { limitRequestBodies } from './lib/body-limit.server';
 import { clientAddress, trusted, withClientAddress } from './lib/client-address.server';
+import { serveReference } from './lib/cpp-reference.server';
 import { withLocale } from './lib/locale.server';
 import { securityHeaders } from './lib/security-headers.server';
 
@@ -59,5 +60,7 @@ export default await createHonoServer({
 
       await next();
     });
+    // Last: its files get the security headers and ask the API as the visitor.
+    server.get('/reference/*', serveReference());
   },
 });
