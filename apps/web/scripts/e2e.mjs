@@ -8,8 +8,8 @@
  * Signs in as an administrator, creates a problem with testdata (and reads a
  * testcase back), submits a
  * correct solution in every language plus a few wrong ones, and checks each
- * verdict. Then exercises the problem editor's forms (rejudge, attachments)
- * and the judge list.
+ * verdict. Then exercises the problem editor's forms (rejudge, attachments),
+ * the judge list and the C++ reference of a contest.
  * Exits with status 1 on the first failure.
  *
  * On a fresh site (`docker compose up`, `pnpm docker:prod`) nothing needs
@@ -117,13 +117,7 @@ async function signIn(page) {
   if (process.env.E2E_USER) {
     await logIn(page, credentials);
   } else {
-    const username = credentials.identifier;
-    await page.goto(`${BASE_URL}/register`);
-    await page.fill('[name=email]', `${username}@example.com`);
-    await page.fill('[name=username]', username);
-    await page.fill('[name=password]', credentials.password);
-    await page.fill('[name=repeat]', credentials.password);
-    await page.click('button:has-text("Create account")');
+    await createAccount(page, credentials);
   }
   // Log out sits in the user menu, closed until its button is pressed.
   await page.waitForSelector(USER_MENU);
@@ -133,8 +127,24 @@ async function signIn(page) {
   return credentials;
 }
 
-async function logIn(page, { identifier, password }) {
+/** Registers a new account, which signs it in. */
+async function createAccount(page, { identifier, password }) {
+  await page.goto(`${BASE_URL}/register`);
+  await page.fill('[name=email]', `${identifier}@example.com`);
+  await page.fill('[name=username]', identifier);
+  await page.fill('[name=password]', password);
+  await page.fill('[name=repeat]', password);
+  await page.click('button:has-text("Create account")');
+  await page.waitForSelector(USER_MENU);
+}
+
+async function logIn(page, credentials) {
   await page.goto(`${BASE_URL}/login`);
+  await submitLogin(page, credentials);
+}
+
+/** Fills in the login page that `page` shows. */
+async function submitLogin(page, { identifier, password }) {
   await page.fill('[name=identifier]', identifier);
   await page.fill('[name=password]', password);
   await page.click('button:has-text("Log in")');
@@ -576,6 +586,62 @@ async function checkGuestLayout(browser) {
   await guestContext.close();
 }
 
+/**
+ * The C++ reference opens to a contest's participants while the contest
+ * allows it, and to no other student.
+ */
+async function checkCppReference(page, browser) {
+  const frontPage = `${BASE_URL}/reference/en/index.html`;
+  await page.goto(`${BASE_URL}/contests/new`);
+  await page.fill('[name=title]', 'E2E: open book');
+  await page.fill('[name=startAt]', '2020-01-01T00:00');
+  await page.fill('[name=endAt]', '2099-01-01T00:00');
+  await page.check('[name=cppReference]');
+  await page.click('button:has-text("Create contest")');
+  await page.waitForURL(/\/contests\/\d+$/);
+  const contest = page.url();
+
+  const credentials = { identifier: `pupil${Date.now() % 1_000_000}`, password: 'e2e-password' };
+  const studentContext = await browser.newContext();
+  const student = await studentContext.newPage();
+  await createAccount(student, credentials);
+  const closed = await student.goto(frontPage);
+  check(closed.status() === 403, 'the C++ reference is closed outside a contest');
+
+  await student.goto(contest);
+  await student.click('button:has-text("Register")');
+  const [book] = await Promise.all([studentContext.waitForEvent('page'), student.click('a:text-is("C++ reference")')]);
+  await book.waitForLoadState();
+  check((await book.title()) === 'cppreference.com', 'the contest bar opens the C++ reference in a new tab');
+  const { background, scripts } = await book.evaluate(() => ({
+    background: getComputedStyle(document.querySelector('#cpp-footer-base') ?? document.body).backgroundColor,
+    scripts: document.scripts.length,
+  }));
+  check(
+    background === 'rgb(240, 240, 240)' && scripts === 0,
+    `the book keeps its styles and runs no script (footer ${background}, ${scripts} scripts)`,
+  );
+  const operator = await book.goto(`${BASE_URL}/reference/en/cpp/container/vector/operator%3D.html`);
+  check(operator.status() === 200, 'a page named after an operator opens');
+
+  // The login page navigates inside the app, which the book is not part of.
+  const guestContext = await browser.newContext();
+  const guest = await guestContext.newPage();
+  await guest.goto(frontPage);
+  const asked = new URL(guest.url()).pathname === '/login';
+  await submitLogin(guest, credentials);
+  await guest.waitForURL(frontPage);
+  check(asked && (await guest.title()) === 'cppreference.com', 'logging in leads back to the book');
+  await guestContext.close();
+
+  await page.goto(`${contest}/edit`);
+  await page.uncheck('[name=cppReference]');
+  await page.click('button:has-text("Save contest")');
+  await page.waitForSelector('text=Contest saved.');
+  check((await book.reload()).status() === 403, 'turning the setting off closes the book at once');
+  await studentContext.close();
+}
+
 /** Whether a native popover is open. */
 const isOpen = (page, id) => page.evaluate((id) => document.getElementById(id)?.matches(':popover-open') ?? false, id);
 /** Whether `locator` shows within a few seconds: a missing element is a failed check, not a skipped one. */
@@ -909,6 +975,7 @@ async function main() {
     await checkControlHeights(page);
     await checkTheme(page, browser);
     await checkEditorTheme(page, problemId);
+    await checkCppReference(page, browser);
     // Before checkLanguages, which logs out.
     await checkHeaderMenus(page, browser, credentials);
     await checkNewProblemDialog(browser, credentials);
