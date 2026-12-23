@@ -61,3 +61,5 @@ Push a version tag, and the workflow does the rest: see [Releasing a version](do
 Built with love for the open-source community, with help from [Claude Code](https://claude.com/product/claude-code).
 
 Special thanks to [Sky Online Judge](https://github.com/TFcis/SkyOnlinejudge) for architectural inspiration.
+
+The C++ reference is an offline copy of [cppreference.com](https://en.cppreference.com/), &copy; cppreference.com and its contributors, packaged by [PeterFeicht/cppreference-doc](https://github.com/PeterFeicht/cppreference-doc) and licensed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) and the [GFDL](https://www.gnu.org/licenses/fdl.html).

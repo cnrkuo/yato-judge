@@ -2,7 +2,7 @@
 
 ## Intent
 
-How a contest runs from schedule to scoreboard: phases, registration, the problem list each participant sees, the freeze, ranking rules and the submission limits a contest imposes. Teachers running a class contest or an exam need these rules.
+How a contest runs from schedule to scoreboard: phases, registration, the problem list each participant sees, the freeze, ranking rules, the submission limits a contest imposes and the C++ reference it may open. Teachers running a class contest or an exam need these rules.
 
 ## Design decisions
 
@@ -27,6 +27,8 @@ How a contest runs from schedule to scoreboard: phases, registration, the proble
 **Variants are dealt by host number.** A slot with several problems is one column, and each participant gets the variant at `host mod N`, where the host number is the last part of their first allowed network. A participant without allowed networks gets the first variant. Hidden problems still count as variants, because they decide who gets which, but they score nothing.
 
 **Only the contest's languages count.** A contest allows whole languages (C++, C, Java, Python), and every variant of an allowed language counts, including variants added later. Submissions in a language the contest does not allow are refused at submission time. The scoreboard's own filter also covers submissions made before their author registered, or before the language list changed, so the board never counts what the rules never allowed. An empty list still means any language. A newly added language joins only contests with an empty list; a contest with a list of its own does not offer it until the list is edited. Contests created before languages were introduced had their variant lists widened to the languages they belonged to.
+
+**A contest opens the C++ reference only when told to.** A contest is expected to be an exam, often on a network without the internet, so the site's copy of cppreference stays closed until an administrator allows it for that contest, and then opens only to those taking part, while the contest runs. One running contest that allows it is enough, even for a student who is also in one that does not. Administrators can always read it. The web server asks before it sends any file, so the book closes at the next page when the contest ends, the setting is turned off or the participant is rejected.
 
 ## API walkthrough
 
@@ -67,6 +69,12 @@ How a contest runs from schedule to scoreboard: phases, registration, the proble
 **`unfrozenFor`** applies the freeze outside the scoreboard: a submission page hides the results a frozen board would leave out, from everyone but the author and administrators, so a withheld result cannot leak through another page.
 
 **`ScoreboardCellSchema`** describes one cell: attempts, the accepted flag, firstBlood, the score, the submission the cell counts, and the seconds from the start to it.
+
+### Opening the C++ reference
+
+**`contest.checkReferenceAccess`** says whether the caller may read the C++ reference now. It takes no input, asks guests to log in and refuses everyone else the rule leaves out. The web server calls it for every file of the book, as [Mapping the system](architecture.md#serving-pages-and-forwarding-calls) describes.
+
+**`contestNavData`** adds the tab that opens the book to the bar of a contest that allows it, for participants while it runs and for administrators at any time.
 
 ### Restricting submissions
 
