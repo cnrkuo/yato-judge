@@ -112,11 +112,11 @@ Trust boundaries, with the code that enforces them:
 - **Rendered output is escaped.** Markdown is sanitized through a whitelist
   that strips raw HTML; attachments display inline only for known-safe
   types; CSV exports defuse spreadsheet formulas.
-- **The C++ reference opens only to those a contest allows.** The web server
-  asks the API before it sends any file of the book, and sends none when the
-  API cannot be reached. Its pages are `no-store`, so none outlives the
-  permission in a cache. Every script is removed when the archive is
-  unpacked, and a page that still has one stops the build.
+- **The C++ reference opens only to administrators and to those a contest
+  allows.** The web server asks the API before it sends any file of the book,
+  and sends none when the API cannot be reached. Its pages are `no-store`, so
+  none outlives the permission in a cache. Every script is removed when the
+  archive is unpacked, and a page that still has one stops the build.
 - **Storage is path-safe.** Blob keys are resolved and prefix-checked
   against `DATA_DIR`; testdata and cache names are content hashes.
 - **Judging is exclusive.** A claim is a conditional update, a result is

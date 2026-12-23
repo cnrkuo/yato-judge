@@ -349,7 +349,7 @@ The API hands the submission to a judge machine. The API parks it in a queue and
 
 ### Watching the ranking
 
-Every contest page carries a contest bar with the time left and tabs for the problems, the Scoreboard and My submissions. The scoreboard refreshes while the contest runs. It lists one row per participant and one column per slot, and refreshes itself every 20 seconds. Each cell shows attempts and the best score reached, and the first participant to solve a column is marked. Rows rank by the contest's style: problems solved and penalty for ICPC, total score for IOI.
+Every contest page carries a contest bar with the time left and tabs for the problems, the Scoreboard and My submissions, and for the C++ reference when the contest allows it. The scoreboard refreshes while the contest runs. It lists one row per participant and one column per slot, and refreshes itself every 20 seconds. Each cell shows attempts and the best score reached, and the first participant to solve a column is marked. Rows rank by the contest's style: problems solved and penalty for ICPC, total score for IOI.
 
 ```text
 https://yato.example.net/contests/1/scoreboard
