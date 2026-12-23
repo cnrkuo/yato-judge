@@ -42,5 +42,6 @@ export default defineConfig({
       { find: /^pdfjs-dist\/web\/pdf_viewer\.mjs$/, replacement: 'pdfjs-dist/legacy/web/pdf_viewer.mjs' },
     ],
   },
-  server: { port: 3000 },
+  // The unpacked C++ reference is thousands of files that never change while the server runs.
+  server: { port: 3000, watch: { ignored: ['**/cppreference/dist/**'] } },
 });

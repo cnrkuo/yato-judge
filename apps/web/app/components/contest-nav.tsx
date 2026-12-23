@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { type ContestNavData, contestClock } from '~/lib/contest-nav';
+import { REFERENCE_HOME } from '~/lib/cpp-reference';
 import { m } from '~/paraglide/messages';
 import { css, LinkTabs, useRoot } from '~/ui';
 
@@ -35,8 +36,9 @@ function Clock({ contest }: { contest: ContestNavData }) {
 
 /**
  * Bar under the header on the pages a contest opened: the contest's name
- * and clock, and tabs for its problems, its scoreboard and the viewer's
- * submissions in it. `current` marks the tab the page is about.
+ * and clock, and tabs for its problems, its scoreboard, the viewer's
+ * submissions in it and the C++ reference. `current` marks the tab the page
+ * is about.
  */
 export function ContestBar({
   contest,
@@ -65,6 +67,8 @@ export function ContestBar({
           },
         ]
       : []),
+    // In a tab of its own, so that looking something up leaves the code being written alone.
+    ...(contest.reference ? [{ to: REFERENCE_HOME, label: m.nav_cpp_reference(), current: false, newTab: true }] : []),
   ];
   return (
     <div className={css.contestBar}>

@@ -112,6 +112,11 @@ Trust boundaries, with the code that enforces them:
 - **Rendered output is escaped.** Markdown is sanitized through a whitelist
   that strips raw HTML; attachments display inline only for known-safe
   types; CSV exports defuse spreadsheet formulas.
+- **The C++ reference opens only to administrators and to those a contest
+  allows.** The web server asks the API before it sends any file of the book,
+  and sends none when the API cannot be reached. Its pages are `no-store`, so
+  none outlives the permission in a cache. Every script is removed when the
+  archive is unpacked, and a page that still has one stops the build.
 - **Storage is path-safe.** Blob keys are resolved and prefix-checked
   against `DATA_DIR`; testdata and cache names are content hashes.
 - **Judging is exclusive.** A claim is a conditional update, a result is
@@ -162,6 +167,9 @@ are mitigations, not guarantees.
   at a pinned version, and `judge/seccomp.json` regenerated from a pinned
   profile with a checksum, verified by `check-seccomp.sh` (both that the
   profile suffices and that it is not unconfined) and `judge-selftest.sh`.
+- The C++ reference is a third party's archive, committed unchanged. The
+  build refuses a file whose SHA-256 is not the one in
+  `apps/web/scripts/unpack-cppreference.ts`.
 - A profile picture URL is user-set and rendered client-side, so a third
   party can learn that a profile was viewed. Nothing is fetched server-side.
 - Coverage floors ratchet upward (86/85/83/88 for the node side, 88% lines

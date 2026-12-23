@@ -24,6 +24,19 @@ describe('load', () => {
     expect(thrown).toMatchObject({ init: { status: 403 }, data: 'No access' });
   });
 
+  it('explains a refusal in words the web can translate', async () => {
+    const thrown = await load(request, async () => {
+      throw new ORPCError('FORBIDDEN', {
+        message: 'As the API says it',
+        data: { key: 'contest_reference_closed', params: {} },
+      });
+    }).catch((error: unknown) => error);
+    expect(thrown).toMatchObject({
+      init: { status: 403 },
+      data: 'The C++ reference is open only during a contest that allows it',
+    });
+  });
+
   it('waits for a queued write when asked to', async () => {
     let calls = 0;
     const call = async () => {

@@ -28,6 +28,7 @@ const values = (overrides: Partial<ContestFormValues> = {}): ContestFormValues =
   penaltySec: 1200,
   languages: [],
   submitCooldownSec: null,
+  cppReference: false,
   problems: 'A 12',
   ...overrides,
 });
@@ -72,6 +73,12 @@ describe('ContestForm', () => {
         .getAllByRole('checkbox')
         .map((box) => box.closest('label')?.textContent),
     ).toEqual(['C++', 'C', 'Java', 'Python']);
+  });
+
+  it.each([true, false])('shows whether the contest allows the C++ reference: %s', async (cppReference) => {
+    await form({ cppReference });
+    const box = screen.getByRole('checkbox', { name: /^Allow the C\+\+ reference/ }) as HTMLInputElement;
+    expect([box.name, box.checked]).toEqual(['cppReference', cppReference]);
   });
 
   it('writes a problem picked in the search into the problems box, in the chosen slot', async () => {

@@ -41,6 +41,8 @@ export interface ContestFormValues {
   penaltySec: number;
   /** Allowed languages; empty for any, which shows every box checked. */
   languages: LanguageFamily[];
+  /** Whether participants may read the C++ reference while the contest runs. */
+  cppReference: boolean;
   /** Seconds between a participant's submissions; null for the site's default. */
   submitCooldownSec: number | null;
   /** Already formatted, one problem per line. */
@@ -153,6 +155,13 @@ export function ContestForm({
               ))}
             </Grid>
           </CheckGroup>
+
+          <CheckField
+            name="cppReference"
+            defaultChecked={values.cppReference}
+            label={m.contest_cpp_reference()}
+            hint={m.contest_cpp_reference_hint()}
+          />
 
           <Fieldset
             label={m.contest_problems()}

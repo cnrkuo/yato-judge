@@ -28,6 +28,7 @@ export const ERROR_PARAMS = {
   contest_wrong_password: type({}),
   contest_registration_closed: type({}),
   contest_scoreboard_closed: type({}),
+  contest_reference_closed: type({}),
   problem_forbidden: type({}),
   not_found_problem: type({}),
   not_found_submission: type({}),

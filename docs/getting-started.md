@@ -298,6 +298,8 @@ pA 2
 
 Each contest sets its own submission rules. The language list restricts what students may submit, and a submission in another language is refused and never counts. The submission cooldown is the seconds a student must wait between submissions that count, or the site default of 60 when left empty. The freeze hides everything submitted in the contest's last `freezeSec` seconds. The penalty adds minutes to each solved problem per earlier wrong attempt, for ICPC only.
 
+**Allow the C++ reference** lets participants read an offline copy of cppreference.com while the contest runs, through the last tab of the contest's bar. It is off by default and meant for exams on a network without the internet. Outside such a contest, only administrators can open the copy.
+
 ## Running the contest
 
 - You learn how a student registers and submits.
@@ -347,7 +349,7 @@ The API hands the submission to a judge machine. The API parks it in a queue and
 
 ### Watching the ranking
 
-Every contest page carries a contest bar with the time left and tabs for the problems, the Scoreboard and My submissions. The scoreboard refreshes while the contest runs. It lists one row per participant and one column per slot, and refreshes itself every 20 seconds. Each cell shows attempts and the best score reached, and the first participant to solve a column is marked. Rows rank by the contest's style: problems solved and penalty for ICPC, total score for IOI.
+Every contest page carries a contest bar with the time left and tabs for the problems, the Scoreboard and My submissions, and for the C++ reference when the contest allows it. The scoreboard refreshes while the contest runs. It lists one row per participant and one column per slot, and refreshes itself every 20 seconds. Each cell shows attempts and the best score reached, and the first participant to solve a column is marked. Rows rank by the contest's style: problems solved and penalty for ICPC, total score for IOI.
 
 ```text
 https://yato.example.net/contests/1/scoreboard

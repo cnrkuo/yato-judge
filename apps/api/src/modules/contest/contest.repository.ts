@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ContestProblemState, hostNumber, type LanguageFamily, PARTICIPATING_STATES } from '@yato/contract';
-import { and, asc, count, desc, eq, inArray, lte, ne, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, lte, ne, sql } from 'drizzle-orm';
 import { GUEST } from '../../common/actor.js';
 import { offsetOf, type PageInput } from '../../common/pagination.js';
 import { type Database, DB } from '../../database/database.module.js';
@@ -140,6 +140,25 @@ export class ContestRepository {
       .innerJoin(users, eq(users.id, contestUsers.userId))
       .where(eq(contestUsers.contestId, contestId))
       .orderBy(asc(contestUsers.createdAt));
+  }
+
+  /** Whether the user takes part in a contest that is running and allows the C++ reference; one is enough. */
+  async referenceAllowed(userId: number, now: Date): Promise<boolean> {
+    const [contest] = await this.db
+      .select({ id: contests.id })
+      .from(contestUsers)
+      .innerJoin(contests, eq(contests.id, contestUsers.contestId))
+      .where(
+        and(
+          eq(contestUsers.userId, userId),
+          inArray(contestUsers.state, participating),
+          eq(contests.cppReference, true),
+          lte(contests.startAt, now),
+          gt(contests.endAt, now),
+        ),
+      )
+      .limit(1);
+    return contest !== undefined;
   }
 
   // ------------------------------------------------------ problem access grants

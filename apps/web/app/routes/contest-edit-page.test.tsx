@@ -29,6 +29,7 @@ const settings = {
   penaltySec: 1200,
   languages: [],
   submitCooldownSec: null,
+  cppReference: false,
   problems: '',
 };
 

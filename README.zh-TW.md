@@ -61,3 +61,5 @@ curl -fsSL https://github.com/cnrkuo/yato-judge/releases/latest/download/install
 滿懷熱情為開源社群打造，並在 [Claude Code](https://claude.com/product/claude-code) 的協助下完成。
 
 特別感謝 [Sky Online Judge](https://github.com/TFcis/SkyOnlinejudge) 帶來架構上的靈感。
+
+C++ 參考手冊是 [cppreference.com](https://en.cppreference.com/) 的離線版，由 [PeterFeicht/cppreference-doc](https://github.com/PeterFeicht/cppreference-doc) 打包，著作權屬於 cppreference.com 及其貢獻者，採用 [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) 與 [GFDL](https://www.gnu.org/licenses/fdl.html) 授權。

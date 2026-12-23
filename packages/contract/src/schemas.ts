@@ -590,6 +590,8 @@ export const ContestSchema = ContestSummarySchema.merge({
   penaltySec: 'number.integer',
   /** Languages (each with all its variants) participants may submit in; empty when any language is allowed. */
   languages: LanguageFamilySchema.array(),
+  /** Whether participants may read the site's copy of cppreference while the contest runs. */
+  cppReference: 'boolean',
   /**
    * Seconds participants must wait between two submissions while the
    * contest runs: its own setting, or else the site's default.
@@ -629,6 +631,8 @@ const ContestFieldsSchema = type({
    * not count on the scoreboard.
    */
   languages: LanguageFamilySchema.array().atMostLength(64),
+  /** Whether participants may read the site's copy of cppreference while the contest runs. */
+  cppReference: 'boolean',
   /**
    * Seconds a participant must wait between two submissions that count for
    * the contest while it runs (0 for none); null for the site's default
@@ -652,6 +656,7 @@ export const ContestCreateInputSchema = ContestFieldsSchema.merge({
   languages: LanguageFamilySchema.array()
     .atMostLength(64)
     .default(() => []),
+  cppReference: type('boolean').default(false),
   submitCooldownSec: SubmitCooldownSchema.default(null),
   problems: ContestProblemInputSchema.array()
     .atMostLength(52)

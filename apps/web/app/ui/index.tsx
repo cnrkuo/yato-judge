@@ -550,13 +550,13 @@ export function Time({ value, precision = 'second' }: { value: string; precision
   );
 }
 
-/** Tabs that are links to other pages: the current one is marked, the rest navigate. */
+/** Tabs that are links to other pages: the current one is marked, the rest navigate, `newTab` in a new browser tab. */
 export function LinkTabs({
   label,
   tabs,
 }: {
   label: string;
-  tabs: { to: string; label: ReactNode; current: boolean; title?: string }[];
+  tabs: { to: string; label: ReactNode; current: boolean; title?: string; newTab?: boolean }[];
 }) {
   return (
     <nav aria-label={label} className={overlay.linkTabs}>
@@ -565,6 +565,7 @@ export function LinkTabs({
           key={tab.to}
           to={tab.to}
           title={tab.title}
+          {...(tab.newTab && { target: '_blank', rel: 'noreferrer' })}
           aria-current={tab.current ? 'page' : undefined}
           data-active={tab.current ? '' : undefined}
           className={overlay.tab}>

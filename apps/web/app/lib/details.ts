@@ -13,6 +13,7 @@ export function contestDetails(contest: {
   style: ContestStyle;
   penaltySec: number;
   languages: readonly LanguageFamily[];
+  cppReference: boolean;
   submitCooldownSec: number;
   freezeSec: number;
   participants: number;
@@ -30,6 +31,10 @@ export function contestDetails(contest: {
     [
       m.contest_languages_label(),
       contest.languages.length > 0 ? contest.languages.map(familyName).join(', ') : m.ui_any(),
+    ],
+    [
+      m.contest_cpp_reference_label(),
+      contest.cppReference ? m.contest_cpp_reference_allowed() : m.contest_cpp_reference_not_allowed(),
     ],
     [
       m.contest_cooldown_label(),

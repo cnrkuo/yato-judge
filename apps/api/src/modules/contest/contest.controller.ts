@@ -30,6 +30,10 @@ export class ContestController {
         return OK;
       }),
       scoreboard: os.scoreboard.handler(({ input }) => this.contests.scoreboard(actor, input.id, input.elapsedSec)),
+      checkReferenceAccess: os.checkReferenceAccess.handler(async () => {
+        await this.contests.checkReferenceAccess(actor);
+        return OK;
+      }),
     };
   }
 }

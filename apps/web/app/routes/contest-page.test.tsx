@@ -26,6 +26,7 @@ const contest = (overrides: Record<string, unknown> = {}) => ({
   problems: [] as object[],
   penaltySec: 1200,
   languages: [],
+  cppReference: false,
   submitCooldownSec: 0,
   freezeSec: 0,
   participants: 0,

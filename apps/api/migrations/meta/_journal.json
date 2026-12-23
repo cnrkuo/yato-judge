@@ -162,6 +162,13 @@
       "when": 1797902960626,
       "tag": "0022_session_details",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798041426206,
+      "tag": "0023_contest_cpp_reference",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,7 @@
 import { ORPCError } from '@orpc/client';
 import { ContestPhase } from '@yato/contract';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { contestNavData } from './contest-nav';
 import { contestNav } from './contest-nav.server';
 
 const api = vi.hoisted(() => ({ contest: { get: vi.fn() } }));
@@ -13,6 +14,7 @@ const contest = (overrides: Record<string, unknown> = {}) => ({
   phase: ContestPhase.RUNNING,
   startAt: '2026-12-14T09:00:00.000Z',
   endAt: '2026-12-14T12:00:00.000Z',
+  cppReference: false,
   problems: [
     { problemId: 12, tag: 'A', title: 'Sum', canOpen: true, state: 1 },
     { problemId: 15, tag: 'B', title: 'Paths', canOpen: false, state: 0 },
@@ -39,6 +41,7 @@ describe('contestNav', () => {
       title: 'Weekly',
       problems: [{ problemId: 12, tag: 'A', title: 'Sum' }],
       scoreboard: true,
+      reference: false,
       phase: ContestPhase.RUNNING,
       startsAt: '2026-12-14T09:00:00.000Z',
       endsAt: '2026-12-14T12:00:00.000Z',
@@ -76,5 +79,18 @@ describe('contestNav', () => {
   it('still fails on an unexpected error', async () => {
     api.contest.get.mockRejectedValue(new TypeError('bug'));
     await expect(navFor('http://judge.test/problems/12?contest=9')).rejects.toThrow('bug');
+  });
+});
+
+describe('contestNavData', () => {
+  it.each([
+    ['a participant while it runs', {}, true],
+    ['a participant once it ends', { phase: ContestPhase.ENDED }, false],
+    ['a visitor who does not take part', { canEnter: false }, false],
+    ['an administrator before it starts', { phase: ContestPhase.PREPARING, canManage: true }, true],
+    ['an administrator when the contest does not allow it', { canManage: true, cppReference: false }, false],
+  ])('offers the C++ reference to %s: %o → %s', (_, overrides, offered) => {
+    const source = contest({ cppReference: true, ...overrides });
+    expect(contestNavData(9, source, '2026-12-14T10:00:00.000Z').reference).toBe(offered);
   });
 });

@@ -155,3 +155,56 @@ describe('ContestRepository.entriesFor', () => {
     expect(entry?.variantProblemIds).toEqual([problem.id, variant.id]);
   });
 });
+
+describe('ContestRepository.referenceAllowed', () => {
+  const now = minutesFrom(start, 10);
+
+  /** Enters the user in a contest that allows the reference and runs for an hour from `start`, unless told otherwise. */
+  async function enter(
+    userId: number,
+    { state = TeamState.ACCEPTED, ...row }: Parameters<typeof insertContest>[2] & { state?: TeamState } = {},
+  ) {
+    const owner = await insertUser(db());
+    const contest = await insertContest(db(), owner.id, {
+      startAt: start,
+      endAt: minutesFrom(start, 60),
+      cppReference: true,
+      ...row,
+    });
+    await repository().setParticipant(contest.id, userId, state);
+  }
+
+  it.each([TeamState.ACCEPTED, TeamState.HIDDEN, TeamState.UNOFFICIAL])('lets state %i read', async (state) => {
+    const student = await insertUser(db());
+    await enter(student.id, { state });
+    expect(await repository().referenceAllowed(student.id, now)).toBe(true);
+  });
+
+  it.each([
+    ['the contest does not allow it', { cppReference: false }],
+    ['nobody ever touched the setting', { cppReference: undefined }],
+    ['the contest starts in a minute', { startAt: minutesFrom(now, 1) }],
+    ['the contest ends at this instant', { endAt: now }],
+    ['the registration is pending', { state: TeamState.PENDING }],
+    ['the participant was rejected', { state: TeamState.REJECTED }],
+    ['the participant dropped out', { state: TeamState.DROPPED }],
+  ])('refuses when %s', async (_, options) => {
+    const student = await insertUser(db());
+    await enter(student.id, options);
+    expect(await repository().referenceAllowed(student.id, now)).toBe(false);
+  });
+
+  it('needs only one running contest that allows it, from its first instant', async () => {
+    const student = await insertUser(db());
+    await enter(student.id, { cppReference: false });
+    await enter(student.id, { startAt: now });
+    expect(await repository().referenceAllowed(student.id, now)).toBe(true);
+  });
+
+  it("ignores other people's contests", async () => {
+    const student = await insertUser(db());
+    const other = await insertUser(db());
+    await enter(other.id);
+    expect(await repository().referenceAllowed(student.id, now)).toBe(false);
+  });
+});

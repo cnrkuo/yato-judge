@@ -9,6 +9,8 @@ export interface ContestNavData {
   problems: { problemId: number; tag: string; title: string }[];
   /** Whether the viewer may open the scoreboard yet. */
   scoreboard: boolean;
+  /** Whether the contest lets the viewer read the C++ reference now. */
+  reference: boolean;
   phase: ContestPhase;
   /** ISO times. */
   startsAt: string;
@@ -30,6 +32,7 @@ interface ContestSource {
   canEnter: boolean;
   startAt: string;
   endAt: string;
+  cppReference: boolean;
   problems: { problemId: number; tag: string; title: string; canOpen: boolean }[];
 }
 
@@ -40,6 +43,8 @@ export function contestNavData(id: number, contest: ContestSource, serverNow: st
     // Only those the viewer may open: hidden ones close when the contest ends.
     problems: contest.problems.filter((p) => p.canOpen).map(({ problemId, tag, title }) => ({ problemId, tag, title })),
     scoreboard: contest.canManage || contest.phase !== ContestPhase.PREPARING,
+    reference:
+      contest.cppReference && (contest.canManage || (contest.canEnter && contest.phase === ContestPhase.RUNNING)),
     phase: contest.phase,
     startsAt: contest.startAt,
     endsAt: contest.endAt,

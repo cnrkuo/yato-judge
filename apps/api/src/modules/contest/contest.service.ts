@@ -36,6 +36,8 @@ export interface ContestInput {
   penaltySec: number;
   /** Languages participants may submit in, each with all its variants; empty for any. */
   languages: LanguageFamily[];
+  /** Whether participants may read the site's copy of cppreference while the contest runs. */
+  cppReference: boolean;
   /** Seconds between a participant's submissions while it runs; null for the site's default. */
   submitCooldownSec: number | null;
   problems: ContestProblemInput[];
@@ -115,6 +117,7 @@ export class ContestService {
       freezeSec: contest.freezeSec,
       penaltySec: contest.penaltySec,
       languages: contest.languages as LanguageFamily[],
+      cppReference: contest.cppReference,
       submitCooldownSec: contest.submitCooldownSec ?? config.submitIntervalSec,
       myState,
       canManage,
@@ -181,6 +184,7 @@ export class ContestService {
       freezeSec: contest.freezeSec,
       penaltySec: contest.penaltySec,
       languages: contest.languages as LanguageFamily[],
+      cppReference: contest.cppReference,
       submitCooldownSec: contest.submitCooldownSec,
       problems: problems.map(({ problemId, tag, state }) => ({ problemId, tag, state: state as ContestProblemState })),
     };
@@ -306,6 +310,20 @@ export class ContestService {
     const user = await this.users.findByUsername(username);
     if (!user) throw new NotFoundError('User');
     await this.contests.setParticipant(id, user.id, state, note);
+  }
+
+  /**
+   * Refuses unless the caller may read the site's copy of cppreference now:
+   * administrators always, anyone else while a contest they take part in
+   * runs and allows it.
+   */
+  async checkReferenceAccess(actor: Actor): Promise<void> {
+    requireUser(actor);
+    if (isAdmin(actor) || (await this.contests.referenceAllowed(actor.id, new Date()))) return;
+    throw new ForbiddenError('The C++ reference is open only during a contest that allows it', {
+      key: 'contest_reference_closed',
+      params: {},
+    });
   }
 
   /**
