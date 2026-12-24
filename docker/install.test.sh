@@ -524,6 +524,16 @@ eab_key() {
     grep -qx 'YATO_EAB_HMAC="s3cret"' "$c/opt/yato/.env.production"
 }
 
+eab_empty_answer() {
+  new_case eab-empty
+  # The name resolves already, so the HMAC is the only prompt.
+  printf '{"Status":0,"Answer":[{"name":"judge.example.edu.tw.","type":1,"TTL":60,"data":"203.0.113.7"}]}\n' \
+    > "$c/doh/judge.example.edu.tw.A.json"
+  on_terminal '\ns3cret\n' --site-name Test --access internet --domain judge.example.edu.tw --tls auto \
+    --public-address 203.0.113.7 --lan-address 192.168.10.5 --acme-ca https://acme.test/directory --eab-kid kid1 &&
+    grep -qx 'YATO_EAB_HMAC="s3cret"' "$c/opt/yato/.env.production"
+}
+
 refused_with "tls: auto with Let's Encrypt under that CAA, offers the ways out" tls_caa_refused \
   "digicert.com" "school.edu.tw" "--acme-ca" "--tls files"
 refused "tls: internal for internet, is lan only" "--tls internal" internal_internet_refused
@@ -533,6 +543,7 @@ ok "tls: proxy on this machine, keeps loopback" proxy_local
 ok "tls: an EAB key, never reaches the Caddyfile" eab_key
 ok "address: the public lookup is down, asks for it instead" public_lookup_down_asks
 ok "tls: the EAB HMAC prompt, does not echo the typing" eab_prompt_hides_typing
+ok "tls: an empty EAB HMAC, is asked for again" eab_empty_answer
 
 # ------------------------------------------------------------------ DNS instructions
 dns_both() {
@@ -767,9 +778,39 @@ rerun_proxy_removes_caddy() {
     grep -q 'rm -sf caddy' "$c/calls"
 }
 
+eab_site() { # eab_site: an installed site whose certificate authority needs an EAB key
+  (
+    export YATO_EAB_HMAC=s3cret
+    install --yes --site-name Test --access internet --domain judge.example.edu.tw --tls auto \
+      --acme-ca https://acme.test/directory --eab-kid kid1
+  )
+}
+eab_kept() { grep -qx 'YATO_EAB_HMAC="s3cret"' "$c/opt/yato/.env.production"; }
+
+rerun_eab_unattended() {
+  new_case rerun-eab-yes
+  eab_site && install --yes && eab_kept
+}
+
+rerun_eab_enter() {
+  new_case rerun-eab-enter
+  eab_site || return 1
+  printf '\n' > "$c/tty"
+  # Asked again and again, it would read that same empty line forever.
+  run_with "$c" "$c/tty" timeout 15 sh "$tmp/install.sh" --dir "$c/opt" --bundle "$bundle" && eab_kept
+}
+
+rerun_eab_other_key() {
+  new_case rerun-eab-other
+  eab_site && install --yes --eab-kid kid2
+}
+
 ok "rerun: earlier answers, are the defaults" rerun_defaults
 ok "rerun: reminds to back up before upgrading" rerun_backup
 ok "rerun: switching to proxy, removes the Caddy container" rerun_proxy_removes_caddy
+ok "rerun: --yes, keeps the stored EAB HMAC" rerun_eab_unattended
+ok "rerun: Enter at the EAB HMAC prompt, keeps the stored one" rerun_eab_enter
+refused "rerun: another EAB key ID, does not reuse the old HMAC" "set YATO_EAB_HMAC" rerun_eab_other_key
 
 # -------------------------------------------------------------------------- finish
 finish_internal() {

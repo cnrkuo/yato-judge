@@ -593,16 +593,24 @@ ask_optional() { # ask_optional <var> <prompt> <default> <flag>: an empty defaul
   eval "$_var=\$_answer"
 }
 
-ask_secret() { # ask_secret <var> <prompt>: never a flag, only YATO_EAB_HMAC or a prompt
-  _var=$1 _prompt=$2
+ask_secret() { # ask_secret <var> <prompt> <stored>: never a flag, only YATO_EAB_HMAC, a prompt or the stored one
+  _var=$1 _prompt=$2 _default=$3
   if [ -n "${YATO_EAB_HMAC:-}" ]; then eval "$_var=\$YATO_EAB_HMAC"; return 0; fi
-  [ -z "$yes" ] && [ -r "$YATO_TTY" ] || die 'no terminal to ask; set YATO_EAB_HMAC'
-  printf '%s: ' "$_prompt" >&2
-  stty -echo < "$YATO_TTY" 2> /dev/null || true
-  IFS= read -r _answer < "$YATO_TTY" || { stty echo < "$YATO_TTY" 2> /dev/null || true; die 'no terminal to ask; set YATO_EAB_HMAC'; }
-  stty echo < "$YATO_TTY" 2> /dev/null || true
-  printf '\n' >&2
-  eval "$_var=\$_answer"
+  if [ -n "$yes" ] || ! has_terminal; then
+    [ -n "$_default" ] || die 'no terminal to ask; set YATO_EAB_HMAC'
+    eval "$_var=\$_default"
+    return 0
+  fi
+  while :; do
+    printf '%s%s: ' "$_prompt" "${_default:+ [keep the stored one]}" >&2
+    stty -echo < "$YATO_TTY" 2> /dev/null || true
+    IFS= read -r _answer < "$YATO_TTY" || { stty echo < "$YATO_TTY" 2> /dev/null || true; die 'no terminal to ask; set YATO_EAB_HMAC'; }
+    stty echo < "$YATO_TTY" 2> /dev/null || true
+    printf '\n' >&2
+    [ -n "$_answer" ] || _answer=$_default
+    if [ -n "$_answer" ]; then eval "$_var=\$_answer"; return 0; fi
+    say 'An answer is required.'
+  done
 }
 
 configure_tls() {
@@ -626,7 +634,12 @@ configure_tls() {
       ask_optional acme_ca "ACME directory URL (empty for Let's Encrypt)" "$(get_env YATO_ACME_CA)" acme-ca
       if [ -n "$acme_ca" ]; then
         ask_optional eab_kid 'EAB key ID (empty if the authority needs none)' "$(get_env YATO_EAB_KID)" eab-kid
-        [ -z "$eab_kid" ] || ask_secret eab_hmac 'EAB HMAC'
+        if [ -n "$eab_kid" ]; then
+          # The stored HMAC belongs to the stored key ID.
+          _stored=
+          [ "$eab_kid" != "$(get_env YATO_EAB_KID)" ] || _stored=$(get_env YATO_EAB_HMAC)
+          ask_secret eab_hmac 'EAB HMAC' "$_stored"
+        fi
       fi
       if [ -z "$acme_ca" ]; then
         _caa=$(caa_allows "$domain" letsencrypt.org) ||
