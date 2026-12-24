@@ -1,10 +1,16 @@
 #!/bin/sh
-# Renders each HTTPS mode's Caddyfile and validates it with the Caddy image.
+# Renders each HTTPS mode's Caddyfile and validates it with the Caddy image,
+# then starts Caddy the way the installer does.
 #   sh docker/caddyfile.test.sh
 set -eu
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
+project=yato-caddy-test-$$
+cleanup() {
+  remove_site
+  rm -rf "$tmp"
+}
+trap cleanup EXIT
 failed=0
 
 pass() { echo "ok   $1"; }
@@ -12,6 +18,18 @@ fail() { echo "FAIL $1"; cat "$tmp/out"; failed=1; }
 ok() { # ok <name> <command…>: the command succeeds
   name=$1; shift
   if "$@" > "$tmp/out" 2>&1; then pass "$name"; else fail "$name"; fi
+}
+refused() { # refused <name> <message> <command…>: fails, and says why
+  name=$1 message=$2; shift 2
+  if ! "$@" > "$tmp/out" 2>&1 && grep -qF -- "$message" "$tmp/out"; then pass "$name"; else fail "$name"; fi
+}
+
+remove_site() {
+  mine="label=com.docker.compose.project=$project"
+  docker ps -aq --filter "$mine" | xargs -r docker rm -f > /dev/null
+  docker volume ls -q --filter "$mine" | xargs -r docker volume rm > /dev/null
+  docker network ls -q --filter "$mine" | xargs -r docker network rm > /dev/null
+  docker rm -f "$project" > /dev/null 2>&1 || true
 }
 
 sed '$d' docker/install.sh > "$tmp/lib.sh"
@@ -51,5 +69,55 @@ ok "caddyfile: auto with Let's Encrypt, validates" auto_le
 ok "caddyfile: auto with an ACME authority and an EAB key, validates" auto_eab
 ok "caddyfile: files, validates" files
 ok "caddyfile: internal, validates" internal
+
+# ------------------------------------------------------------- a running Caddy
+# The files of a release, without the other services. Caddy gets the network
+# of a container named $project instead of the machine's: no port here is used.
+site=$tmp/site/yato
+new_site() { # new_site <shell command>: runs beside Caddy, for as long as the site exists
+  remove_site
+  rm -rf "$tmp/site"
+  mkdir "$tmp/site"
+  tar -xzf "$tmp/dist/yato-v1.2.3.tar.gz" -C "$tmp/site"
+  docker run -d --name "$project" docker.io/library/caddy:2-alpine sh -c "$1 sleep 300" > /dev/null
+  sed -i "s|network_mode: host|network_mode: container:$project\n    security_opt: [label=disable]|" "$site/compose.prod.yaml"
+  mv "$site/docker/prod.sh" "$site/docker/everything.sh"
+  echo 'exec sh "$(dirname "$0")/everything.sh" --no-deps caddy' > "$site/docker/prod.sh"
+  printf '%s=t\n' POSTGRES_PASSWORD RABBITMQ_PASSWORD SESSION_SECRET PROXY_SECRET JUDGE_TOKEN > "$site/.env.production"
+  echo COMPOSE_PROFILES=caddy >> "$site/.env.production"
+}
+
+run_installer() ( # run_installer <name of the site> [rerun]: its last steps, from the Caddyfile on
+  . "$tmp/lib.sh"
+  export COMPOSE_PROJECT_NAME="$project"
+  sudo= install_dir=$tmp/site env_file=$site/.env.production
+  tls_mode=internal domain=$1 upgrade=${2:-}
+  render_caddyfile > "$site/caddy/Caddyfile"
+  start_stack
+)
+
+caddy() { docker ps -aq --filter "label=com.docker.compose.project=$project"; }
+
+port_taken() {
+  new_site 'nc -lk -p 80 -e true &'
+  run_installer judge.example.edu.tw
+}
+
+port_free_again() {
+  new_site 'nc -lk -p 80 -e true &'
+  run_installer judge.example.edu.tw
+  # Docker doubles its pause before each restart: after the fifth it is three
+  # seconds, so the second run finds Caddy down although nothing is in its way.
+  for _ in $(seq 100); do
+    [ "$(docker inspect -f '{{.RestartCount}}' "$(caddy)")" -lt 5 ] || break
+    sleep 0.2
+  done
+  docker exec "$project" pkill nc
+  run_installer judge.example.edu.tw rerun
+}
+
+sh docker/release.sh bundle 1.2.3 "$tmp/dist" > /dev/null
+refused "caddy: another program has port 80, the start fails" "the site did not start" port_taken
+ok "caddy: port 80 is free again, a second run starts the site" port_free_again
 
 exit "$failed"

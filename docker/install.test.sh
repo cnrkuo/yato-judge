@@ -81,6 +81,9 @@ case "$1 $2" in
   "volume ls") [ -z "${DOCKER_FAILS:-}" ] || exit 1; echo "${VOLUME:-}" ;;
   "image inspect") echo "YATO_VERSION=${STAMP:-}" ;;
 esac
+case " $* " in
+  *" up -d "*) [ ! -f "$CASE/unhealthy" ] || { echo "container yato-judge-1 is unhealthy" >&2; exit 1; } ;;
+esac
 STUB
 cat > "$tmp/bin/apt-get" <<'STUB'
 #!/bin/sh
@@ -826,6 +829,12 @@ rerun_eab_other_key() {
   eab_site && install --yes --eab-kid kid2
 }
 
+start_fails() {
+  new_case start-fails
+  : > "$c/unhealthy"
+  quiet
+}
+
 ok "rerun: earlier answers, are the defaults" rerun_defaults
 ok "rerun: reminds to back up before upgrading" rerun_backup
 ok "rerun: switching to proxy, removes the Caddy container" rerun_proxy_removes_caddy
@@ -834,6 +843,7 @@ ok "rerun: shows the command that backs up this directory's site" rerun_backup_c
 ok "rerun: --yes, keeps the stored EAB HMAC" rerun_eab_unattended
 ok "rerun: Enter at the EAB HMAC prompt, keeps the stored one" rerun_eab_enter
 refused "rerun: another EAB key ID, does not reuse the old HMAC" "set YATO_EAB_HMAC" rerun_eab_other_key
+refused "start: a container is unhealthy, says how to read its log" "logs --tail" start_fails
 
 # -------------------------------------------------------------------------- finish
 finish_internal() {

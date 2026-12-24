@@ -174,6 +174,12 @@ func run(args []string, getenv func(string) string) int {
 	if !ok {
 		return status
 	}
+	// The container's health check looks for this file. Files outlive a
+	// restart, so the last start's goes before anything can fail.
+	readyFile := getenv("YATO_READY_FILE")
+	if readyFile != "" {
+		os.Remove(readyFile)
+	}
 	cfg, err := config.Load(parsed.configPath, getenv)
 	if err != nil {
 		judge.Log("FATAL", "%v", err)
@@ -223,6 +229,11 @@ func run(args []string, getenv func(string) string) int {
 		judge.Log("INFO", "judging for %s, each fetch waiting up to %d s", cfg.APIURL, cfg.FetchWaitSec)
 	} else {
 		judge.Log("INFO", "judging for %s", cfg.APIURL)
+	}
+	if readyFile != "" {
+		if err := os.WriteFile(readyFile, nil, 0o644); err != nil {
+			judge.Log("WARN", "cannot write %s, so the container looks unhealthy: %v", readyFile, err)
+		}
 	}
 	return worker.Work(ctx, client, judges, worker.Options{
 		Languages:    languages,

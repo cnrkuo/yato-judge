@@ -881,7 +881,8 @@ finish() {
 }
 
 start_stack() {
-  ( cd "$install_dir/yato" && $sudo sh docker/prod.sh )
+  ( cd "$install_dir/yato" && $sudo sh docker/prod.sh ) ||
+    die "the site did not start properly; the reason is above. If it names a container, its log says more: $(compose_command) logs --tail 20"
 }
 
 main() {
