@@ -167,20 +167,38 @@ new_case() { # new_case <name>: a fresh install directory and fixtures
   os_release "$c" ubuntu 24.04 noble
 }
 
-run_at() { # run_at <case dir> <installer arguments…>
-  d=$1; shift
-  [ -f "$d/tty" ] && tty=$d/tty || tty=/nonexistent
+run_with() { # run_with <case dir> <terminal> <command…>: with the fake commands and that case's fixtures
+  d=$1 tty=$2; shift 2
   env CALLS="$d/calls" CASE="$d" LOG="$d/log" \
     YATO_OS_RELEASE="$d/os-release" \
     YATO_SYSCTL_DIR="$d/sysctl" YATO_SYSTEMD_DIR="$d/systemd" \
     YATO_RELEASES="https://releases.test/download" \
     YATO_DOH="https://doh.test/dns-query" YATO_MYIP="https://ip.test" \
-    YATO_TTY="$tty" PATH="$tmp/bin:/usr/bin:/bin" \
-    sh "$tmp/install.sh" "$@"
+    YATO_TTY="$tty" SHELL=/bin/sh PATH="$tmp/bin:/usr/bin:/bin" \
+    "$@"
+}
+
+run_at() { # run_at <case dir> <installer arguments…>
+  d=$1; shift
+  [ -f "$d/tty" ] && tty=$d/tty || tty=/nonexistent
+  run_with "$d" "$tty" sh "$tmp/install.sh" "$@"
 }
 
 install() { run_at "$c" --dir "$c/opt" --bundle "$bundle" "$@"; }
 quiet() { install --yes --site-name Test --access lan --tls internal "$@"; }
+
+# A file stands in for the terminal in most cases. It cannot show what only a
+# terminal does: refuse a background reader, or be missing although /dev/tty
+# looks readable. These two use the real thing, and give up on a run that hangs.
+# On a terminal the script comes through a pipe, as from curl.
+on_terminal() { # on_terminal <typed text> <installer arguments…>
+  typed=$1; shift
+  printf '%b' "$typed" | run_with "$c" /dev/tty timeout 15 \
+    script -qec "cat $tmp/install.sh | sh -s -- --dir $c/opt --bundle $bundle $*" /dev/null
+}
+without_terminal() { # without_terminal <installer arguments…>
+  run_with "$c" /dev/tty setsid -w timeout 15 sh "$tmp/install.sh" --dir "$c/opt" --bundle "$bundle" "$@"
+}
 
 # ---------------------------------------------------------------- supported systems
 system_passes() {
@@ -559,6 +577,23 @@ ok "dns: public address on no interface, explains port forwarding" dns_forwardin
 ok "dns: public IPv6, adds an AAAA record" dns_ipv6
 ok "dns: waits until the name answers the public address" dns_waits
 ok "dns: --yes, skips the wait" dns_skip
+
+# Every answer comes from a flag, so only the wait reads the terminal.
+unresolved() { "$@" --site-name Test --access internet --domain judge.example.edu.tw \
+  --public-address 203.0.113.7 --lan-address 192.168.10.5 --tls proxy --proxy-address 127.0.0.1; }
+
+dns_enter() {
+  new_case dns-enter
+  unresolved on_terminal '\n'
+}
+
+dns_no_terminal() {
+  new_case dns-no-terminal
+  unresolved without_terminal
+}
+
+ok "dns: Enter on a terminal, skips the wait" dns_enter
+ok "dns: no terminal to press Enter on, does not wait" dns_no_terminal
 
 # -------------------------------------------------------------------------- firewall
 firewall_open() {

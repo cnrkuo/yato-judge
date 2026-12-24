@@ -198,6 +198,10 @@ prepare_env() {
   ( cd "$install_dir/yato" && $sudo sh docker/prod.sh --env-only )
 }
 
+# Whether someone can answer. /dev/tty looks readable even when there is no
+# terminal; only opening it tells.
+has_terminal() { ( : < "$YATO_TTY" ) 2> /dev/null; }
+
 # ask <var> <prompt> <default> <flag>: a flag wins, then a prompt answer, then
 # a default. With --yes a default is taken and a question without one needs
 # its flag; without a readable terminal every answer must come from its flag.
@@ -438,15 +442,17 @@ wait_for_dns() {
     say 'Not waiting for DNS: --yes was given.'
     return 0
   fi
+  if ! has_terminal; then
+    say 'Not waiting for DNS: there is no terminal to skip the wait from.'
+    return 0
+  fi
   while :; do
     if [ "$(doh_a "$domain")" = "$public_addr" ]; then return 0; fi
     say "Waiting for $domain to answer $public_addr."
     say 'Press Enter to skip, or press Ctrl-C and re-run with --yes.'
-    if [ -r "$YATO_TTY" ]; then
-      if timeout 10 sh -c 'read -r _' < "$YATO_TTY"; then return 0; fi
-    else
-      sleep 10
-    fi
+    # Without --foreground, timeout runs the command in a process group of its
+    # own, which may not read the terminal.
+    if timeout --foreground 10 sh -c 'read -r _' < "$YATO_TTY"; then return 0; fi
   done
 }
 
