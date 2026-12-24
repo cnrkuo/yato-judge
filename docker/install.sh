@@ -780,7 +780,10 @@ http://$_site {
     rewrite * /root.crt
     file_server
   }
-  redir https://{host}{uri} permanent
+  # In a handle of its own: Caddy runs a bare redir before every handle.
+  handle {
+    redir https://{host}{uri} permanent
+  }
 }
 EOF
   fi

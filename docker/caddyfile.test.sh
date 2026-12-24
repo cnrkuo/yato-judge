@@ -97,6 +97,14 @@ run_installer() ( # run_installer <name of the site> [rerun]: its last steps, fr
 )
 
 caddy() { docker ps -aq --filter "label=com.docker.compose.project=$project"; }
+serves() { # serves <name>: that site hands out the certificate the installer's last screen points at
+  docker exec "$(caddy)" wget -qO- --header "Host: $1" http://127.0.0.1/yato-ca.crt | grep -q 'BEGIN CERTIFICATE'
+}
+
+ca_over_http() {
+  new_site ''
+  run_installer judge.example.edu.tw && serves judge.example.edu.tw
+}
 
 port_taken() {
   new_site 'nc -lk -p 80 -e true &'
@@ -117,6 +125,7 @@ port_free_again() {
 }
 
 sh docker/release.sh bundle 1.2.3 "$tmp/dist" > /dev/null
+ok "caddy: its own authority, hands out the certificate over plain HTTP" ca_over_http
 refused "caddy: another program has port 80, the start fails" "the site did not start" port_taken
 ok "caddy: port 80 is free again, a second run starts the site" port_free_again
 
