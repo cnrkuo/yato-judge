@@ -95,8 +95,9 @@ services:
       # The installer copies the certificate files here and the Caddyfile
       # names them at /certs; the directory exists in every mode.
       - ./caddy/certs:/certs:ro
-    # Whether it serves the Caddyfile. A wrong one or a taken port ends Caddy at
+    # Whether it runs with the Caddyfile. A wrong one or a taken port ends Caddy at
     # once, and without this Compose takes the restarts that follow for running.
+    # The certificate is not checked: it can come later, when DNS points here.
     healthcheck:
       test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:2019/config/apps/http/servers"]
       interval: 5s

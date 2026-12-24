@@ -30,7 +30,7 @@ The life of a running installation: deploying, upgrading, backing up, and the fi
 
 **A backup covers three things.** The PostgreSQL volume, the `DATA_DIR` blobs, and `.env.production`. With the `caddy` service enabled, also its `caddy_data` and `caddy_config` volumes, which hold what Caddy obtained and remembers. Everything else rebuilds: the judge's cache re-downloads by content hash, and the queues' lost work returns through the sweeper.
 
-**Health checks gate the startup.** PostgreSQL answers `pg_isready`, the API answers an authenticated probe, the web server answers `/`, the judge has passed its sandbox and toolchain self-tests, and Caddy serves the site. `prod.sh` waits for all of them, so a failed start is visible immediately instead of at the first student. A container that kept failing since an earlier start is replaced first, so the old failure does not count against the new start.
+**Health checks gate the startup.** PostgreSQL answers `pg_isready`, the API answers an authenticated probe, the web server answers `/`, the judge has passed its sandbox and toolchain self-tests, and Caddy runs with the site's settings. `prod.sh` waits for all of them, so a failed start is visible immediately instead of at the first student. A container that kept failing since an earlier start is replaced first, so the old failure does not count against the new start. The start does not wait for a certificate: in `auto` mode Caddy can get one only when the domain points at the server, and it keeps trying until then. When HTTPS does not answer, `docker compose -p yato logs caddy` says why.
 
 ## API walkthrough
 
