@@ -778,6 +778,27 @@ rerun_proxy_removes_caddy() {
     grep -q 'rm -sf caddy' "$c/calls"
 }
 
+rerun_stops_at_backup() {
+  new_case rerun-stop
+  quiet || return 1
+  echo 'the old version' > "$c/opt/yato/compose.prod.yaml"
+  : > "$c/calls"
+  # The terminal ends without an Enter. Only the backup question reads it.
+  if on_terminal '' --site-name New --access lan --lan-address 192.168.10.5 --domain 192.168.10.5 \
+    --tls internal; then return 1; fi
+  [ "$(cat "$c/opt/yato/compose.prod.yaml")" = 'the old version' ] &&
+    grep -qx 'SITE_NAME="Test"' "$c/opt/yato/.env.production" &&
+    ! grep -q ' up -d ' "$c/calls"
+}
+
+rerun_backup_command() {
+  new_case rerun-backup-command
+  quiet || return 1
+  out=$(quiet 2>&1) || return 1
+  printf '%s\n' "$out" | grep -qF "sudo docker compose -f $c/opt/yato/compose.prod.yaml \
+--env-file $c/opt/yato/.env.production exec -T postgres pg_dump"
+}
+
 eab_site() { # eab_site: an installed site whose certificate authority needs an EAB key
   (
     export YATO_EAB_HMAC=s3cret
@@ -808,6 +829,8 @@ rerun_eab_other_key() {
 ok "rerun: earlier answers, are the defaults" rerun_defaults
 ok "rerun: reminds to back up before upgrading" rerun_backup
 ok "rerun: switching to proxy, removes the Caddy container" rerun_proxy_removes_caddy
+ok "rerun: stopped at the backup question, changes nothing" rerun_stops_at_backup
+ok "rerun: shows the command that backs up this directory's site" rerun_backup_command
 ok "rerun: --yes, keeps the stored EAB HMAC" rerun_eab_unattended
 ok "rerun: Enter at the EAB HMAC prompt, keeps the stored one" rerun_eab_enter
 refused "rerun: another EAB key ID, does not reuse the old HMAC" "set YATO_EAB_HMAC" rerun_eab_other_key

@@ -28,6 +28,7 @@ env_file=
 bundle=
 bundle_file=
 downloaded=
+upgrade=
 yes=
 lang=
 f_site_name=
@@ -201,6 +202,21 @@ prepare_env() {
 # Whether someone can answer. /dev/tty looks readable even when there is no
 # terminal; only opening it tells.
 has_terminal() { ( : < "$YATO_TTY" ) 2> /dev/null; }
+
+# How a Compose command starts, for people to paste from any directory.
+compose_command() {
+  printf '%s' "${sudo:+sudo }docker compose -f $install_dir/yato/compose.prod.yaml --env-file $env_file"
+}
+
+# Migrations cannot be undone, so this comes before anything changes.
+confirm_backup() {
+  say "YATO is already installed in $install_dir; this run brings it to version $version."
+  say 'Back up the database first: the new version may change it when it starts.'
+  say "  $(compose_command) exec -T postgres pg_dump -U yato -Fc yato > yato.dump"
+  if [ -n "$yes" ] || ! has_terminal; then return 0; fi
+  say 'Run that in another terminal, then press Enter here. Nothing has changed yet; Ctrl-C stops.'
+  IFS= read -r _ < "$YATO_TTY" || die 'stopped; nothing has changed'
+}
 
 # ask <var> <prompt> <default> <flag>: a flag wins, then a prompt answer, then
 # a default. With --yes a default is taken and a question without one needs
@@ -870,12 +886,12 @@ start_stack() {
 
 main() {
   parse_flags "$@"
-  _upgrade=
-  if [ -f "$env_file" ]; then _upgrade=1; fi
+  if [ -f "$env_file" ]; then upgrade=1; fi
   set_sudo
   check_system
   fetch_bundle
   trap cleanup EXIT
+  if [ -n "$upgrade" ]; then confirm_backup; fi
   ensure_docker
   apply_kernel_setting
   unpack_bundle
@@ -884,9 +900,6 @@ main() {
   configure_access
   configure_tls
   write_units
-  if [ -n "$_upgrade" ]; then
-    say 'Back up the database first; migrations run when the new version starts.'
-  fi
   start_stack
   finish
 }
