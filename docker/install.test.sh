@@ -59,6 +59,7 @@ cat > "$tmp/bin/sudo" <<'STUB'
 # Logs what it was asked to do. Writes under /etc stay in the case directory,
 # so the tests never touch the machine; everything else runs for real.
 echo "sudo $*" >> "$CALLS"
+export AS_ROOT=1
 case "$1" in
   tee|chmod)
     case " $* " in *" /etc/"*)
@@ -97,6 +98,8 @@ STUB
 cat > "$tmp/bin/ufw" <<'STUB'
 #!/bin/sh
 echo "ufw $*" >> "$CALLS"
+# The real one answers nobody but root.
+[ -n "${AS_ROOT:-}" ] || { echo "ERROR: You need to be root to run this script" >&2; exit 1; }
 if [ "$1" = status ]; then
   if [ -f "$CASE/ufw-active" ]; then echo "Status: active"; else echo "Status: inactive"; fi
 fi

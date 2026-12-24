@@ -703,7 +703,7 @@ configure_tls() {
   $sudo chmod 644 "$_dir/Caddyfile"
   rm -f "$_tmp"
 
-  if ufw status 2> /dev/null | grep -q 'Status: active'; then
+  if $sudo ufw status 2> /dev/null | grep -q 'Status: active'; then
     $sudo ufw allow 80/tcp
     $sudo ufw allow 443/tcp
   fi
