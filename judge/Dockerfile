@@ -60,6 +60,10 @@ ENV YATO_TESTLIB=/usr/local/share/yato-judge/testlib.h
 ENV YATO_API_URL=http://api:3001
 COPY --chmod=0755 judge/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 VOLUME /var/lib/yato-judge
+# The daemon writes this file when its sandbox and toolchains passed their
+# self-tests. On a slow machine those take a while.
+ENV YATO_READY_FILE=/tmp/yato-judge.ready
+HEALTHCHECK --interval=5s --timeout=3s --start-period=120s --retries=3 CMD test -e "$YATO_READY_FILE"
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 CMD ["yato-judge"]
 

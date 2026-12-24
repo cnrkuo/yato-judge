@@ -79,7 +79,7 @@ SITE_TIMEZONE=Asia/Taipei
 
 ### Checking that it runs
 
-One command lists the services and their state. Wait until each shows `running`. The judge tests its own sandbox at startup and exits when the test fails, so check `docker compose -f compose.prod.yaml --env-file .env.production logs judge` when the judge is not up. A healthy judge prints its languages and its sandbox type in the first log lines.
+One command lists the services and their state. Wait until each shows `healthy`. The judge tests its own sandbox at startup and exits when the test fails, so check `docker compose -f compose.prod.yaml --env-file .env.production logs judge` when the judge keeps restarting. A healthy judge prints its languages and its sandbox type in the first log lines.
 
 ```sh
 # The stack: web, api, judge, postgres, rabbitmq, and caddy with HTTPS.

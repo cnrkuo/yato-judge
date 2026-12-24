@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -120,6 +121,16 @@ func environment(apiURL string) func(string) string {
 	}
 }
 
+// withReadyFile adds the file the container's health check looks for.
+func withReadyFile(getenv func(string) string, path string) func(string) string {
+	return func(name string) string {
+		if name == "YATO_READY_FILE" {
+			return path
+		}
+		return getenv(name)
+	}
+}
+
 // logged runs fn and returns what the judge logged meanwhile.
 func logged(t *testing.T, fn func()) string {
 	t.Helper()
@@ -185,5 +196,48 @@ func TestRun_NoLanguageWithAWorkingToolchain_ExitsWithFailureSayingSo(t *testing
 	log := logged(t, func() { status = run([]string{"--config", path, "--once"}, environment(api.server.URL)) })
 	if status != 1 || !strings.Contains(log, "no language has a working toolchain") || len(api.fetches) != 0 {
 		t.Errorf("status %d, fetches %v, log %q", status, api.fetches, log)
+	}
+}
+
+func TestRun_SelfTestsPassed_WritesTheReadyFile(t *testing.T) {
+	ready := filepath.Join(t.TempDir(), "ready")
+	api := newFakeAPI(t)
+	run([]string{"--config", daemonConfig(t, nil), "--once"}, withReadyFile(environment(api.server.URL), ready))
+	if _, err := os.Stat(ready); err != nil {
+		t.Errorf("the ready file: %v", err)
+	}
+}
+
+// A container that restarts keeps its files: the last start's must not vouch
+// for this one.
+func TestRun_SelfTestsFailed_LeavesNoReadyFileFromTheLastStart(t *testing.T) {
+	for name, change := range map[string]func(map[string]any){
+		"sandbox": func(file map[string]any) { file["init_path"] = "/no/such/yato-init" },
+		"toolchains": func(file map[string]any) {
+			file["languages"].(map[string]any)["py3"] = map[string]any{"source": "main.py", "compile": []string{"/bin/false"}, "run": []string{"/usr/bin/python3", "main.py"}}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ready := filepath.Join(t.TempDir(), "ready")
+			if err := os.WriteFile(ready, nil, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			run([]string{"--config", daemonConfig(t, change), "--once"}, withReadyFile(environment("http://127.0.0.1:1"), ready))
+			if _, err := os.Stat(ready); !os.IsNotExist(err) {
+				t.Errorf("still there (%v)", err)
+			}
+		})
+	}
+}
+
+// The file is only for the health check: a judge that works goes on without it.
+func TestRun_ReadyFileCannotBeWritten_JudgesAndSaysSo(t *testing.T) {
+	ready := filepath.Join(t.TempDir(), "no-such-directory", "ready")
+	api := newFakeAPI(t)
+	log := logged(t, func() {
+		run([]string{"--config", daemonConfig(t, nil), "--once"}, withReadyFile(environment(api.server.URL), ready))
+	})
+	if len(api.reports) != 1 || !strings.Contains(log, "cannot write "+ready) {
+		t.Errorf("reports %v, log %q", api.reports, log)
 	}
 }

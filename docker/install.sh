@@ -28,6 +28,7 @@ env_file=
 bundle=
 bundle_file=
 downloaded=
+upgrade=
 yes=
 lang=
 f_site_name=
@@ -196,6 +197,26 @@ unpack_bundle() {
 
 prepare_env() {
   ( cd "$install_dir/yato" && $sudo sh docker/prod.sh --env-only )
+}
+
+# Whether someone can answer. /dev/tty looks readable even when there is no
+# terminal; only opening it tells.
+has_terminal() { ( : < "$YATO_TTY" ) 2> /dev/null; }
+
+# How a Compose command starts, for people to paste from any directory.
+compose_command() {
+  printf '%s' "${sudo:+sudo }docker compose -f $install_dir/yato/compose.prod.yaml --env-file $env_file"
+}
+
+# Migrations cannot be undone, so this comes before anything changes.
+confirm_backup() {
+  say "YATO is already installed in $install_dir; this run brings it to version $version."
+  say 'Back up the database first: the new version may change it when it starts.'
+  # The dump holds password hashes, so nobody else on the machine may read it.
+  say "  (umask 077; $(compose_command) exec -T postgres pg_dump -U yato -Fc yato > yato.dump)"
+  if [ -n "$yes" ] || ! has_terminal; then return 0; fi
+  say 'Run that in another terminal, then press Enter here. Nothing has changed yet; Ctrl-C stops.'
+  IFS= read -r _ < "$YATO_TTY" || die 'stopped; nothing has changed'
 }
 
 # ask <var> <prompt> <default> <flag>: a flag wins, then a prompt answer, then
@@ -438,15 +459,17 @@ wait_for_dns() {
     say 'Not waiting for DNS: --yes was given.'
     return 0
   fi
+  if ! has_terminal; then
+    say 'Not waiting for DNS: there is no terminal to skip the wait from.'
+    return 0
+  fi
   while :; do
     if [ "$(doh_a "$domain")" = "$public_addr" ]; then return 0; fi
     say "Waiting for $domain to answer $public_addr."
     say 'Press Enter to skip, or press Ctrl-C and re-run with --yes.'
-    if [ -r "$YATO_TTY" ]; then
-      if timeout 10 sh -c 'read -r _' < "$YATO_TTY"; then return 0; fi
-    else
-      sleep 10
-    fi
+    # Without --foreground, timeout runs the command in a process group of its
+    # own, which may not read the terminal.
+    if timeout --foreground 10 sh -c 'read -r _' < "$YATO_TTY"; then return 0; fi
   done
 }
 
@@ -587,16 +610,24 @@ ask_optional() { # ask_optional <var> <prompt> <default> <flag>: an empty defaul
   eval "$_var=\$_answer"
 }
 
-ask_secret() { # ask_secret <var> <prompt>: never a flag, only YATO_EAB_HMAC or a prompt
-  _var=$1 _prompt=$2
+ask_secret() { # ask_secret <var> <prompt> <stored>: never a flag, only YATO_EAB_HMAC, a prompt or the stored one
+  _var=$1 _prompt=$2 _default=$3
   if [ -n "${YATO_EAB_HMAC:-}" ]; then eval "$_var=\$YATO_EAB_HMAC"; return 0; fi
-  [ -z "$yes" ] && [ -r "$YATO_TTY" ] || die 'no terminal to ask; set YATO_EAB_HMAC'
-  printf '%s: ' "$_prompt" >&2
-  stty -echo < "$YATO_TTY" 2> /dev/null || true
-  IFS= read -r _answer < "$YATO_TTY" || { stty echo < "$YATO_TTY" 2> /dev/null || true; die 'no terminal to ask; set YATO_EAB_HMAC'; }
-  stty echo < "$YATO_TTY" 2> /dev/null || true
-  printf '\n' >&2
-  eval "$_var=\$_answer"
+  if [ -n "$yes" ] || ! has_terminal; then
+    [ -n "$_default" ] || die 'no terminal to ask; set YATO_EAB_HMAC'
+    eval "$_var=\$_default"
+    return 0
+  fi
+  while :; do
+    printf '%s%s: ' "$_prompt" "${_default:+ [keep the stored one]}" >&2
+    stty -echo < "$YATO_TTY" 2> /dev/null || true
+    IFS= read -r _answer < "$YATO_TTY" || { stty echo < "$YATO_TTY" 2> /dev/null || true; die 'no terminal to ask; set YATO_EAB_HMAC'; }
+    stty echo < "$YATO_TTY" 2> /dev/null || true
+    printf '\n' >&2
+    [ -n "$_answer" ] || _answer=$_default
+    if [ -n "$_answer" ]; then eval "$_var=\$_answer"; return 0; fi
+    say 'An answer is required.'
+  done
 }
 
 configure_tls() {
@@ -620,7 +651,12 @@ configure_tls() {
       ask_optional acme_ca "ACME directory URL (empty for Let's Encrypt)" "$(get_env YATO_ACME_CA)" acme-ca
       if [ -n "$acme_ca" ]; then
         ask_optional eab_kid 'EAB key ID (empty if the authority needs none)' "$(get_env YATO_EAB_KID)" eab-kid
-        [ -z "$eab_kid" ] || ask_secret eab_hmac 'EAB HMAC'
+        if [ -n "$eab_kid" ]; then
+          # The stored HMAC belongs to the stored key ID.
+          _stored=
+          [ "$eab_kid" != "$(get_env YATO_EAB_KID)" ] || _stored=$(get_env YATO_EAB_HMAC)
+          ask_secret eab_hmac 'EAB HMAC' "$_stored"
+        fi
       fi
       if [ -z "$acme_ca" ]; then
         _caa=$(caa_allows "$domain" letsencrypt.org) ||
@@ -697,7 +733,7 @@ configure_tls() {
   $sudo chmod 644 "$_dir/Caddyfile"
   rm -f "$_tmp"
 
-  if ufw status 2> /dev/null | grep -q 'Status: active'; then
+  if $sudo ufw status 2> /dev/null | grep -q 'Status: active'; then
     $sudo ufw allow 80/tcp
     $sudo ufw allow 443/tcp
   fi
@@ -745,7 +781,10 @@ http://$_site {
     rewrite * /root.crt
     file_server
   }
-  redir https://{host}{uri} permanent
+  # In a handle of its own: Caddy runs a bare redir before every handle.
+  handle {
+    redir https://{host}{uri} permanent
+  }
 }
 EOF
   fi
@@ -846,17 +885,28 @@ finish() {
 }
 
 start_stack() {
-  ( cd "$install_dir/yato" && $sudo sh docker/prod.sh )
+  ( cd "$install_dir/yato" && $sudo sh docker/prod.sh ) ||
+    die "the site did not start properly; the reason is above. If it names a container, its log says more: $(compose_command) logs --tail 20"
+  if [ -n "$upgrade" ] && [ "$tls_mode" != proxy ]; then reload_caddy; fi
+}
+
+# Compose replaces a container only when its own settings change, so a Caddy
+# that was already running still has the old Caddyfile and certificate files.
+reload_caddy() {
+  _out=$( cd "$install_dir/yato" && $sudo docker compose -f compose.prod.yaml --env-file .env.production \
+    exec -T caddy caddy reload --config /etc/caddy/Caddyfile --force 2>&1 < /dev/null ) && return 0
+  say "$_out"
+  die 'Caddy refused the new settings and keeps serving the old ones; its message is above'
 }
 
 main() {
   parse_flags "$@"
-  _upgrade=
-  if [ -f "$env_file" ]; then _upgrade=1; fi
+  if [ -f "$env_file" ]; then upgrade=1; fi
   set_sudo
   check_system
   fetch_bundle
   trap cleanup EXIT
+  if [ -n "$upgrade" ]; then confirm_backup; fi
   ensure_docker
   apply_kernel_setting
   unpack_bundle
@@ -865,9 +915,6 @@ main() {
   configure_access
   configure_tls
   write_units
-  if [ -n "$_upgrade" ]; then
-    say 'Back up the database first; migrations run when the new version starts.'
-  fi
   start_stack
   finish
 }

@@ -105,7 +105,7 @@ Four of the answers have a flag that supplies them without asking:
 
 ## Judge daemon
 
-`yato-judge [--config FILE] [--once]`. The environment overrides three keys: `YATO_API_URL`, `YATO_JUDGE_TOKEN`, `YATO_CGROUP_ROOT`. The config file is JSON with comments; a language entry replaces the built-in one whole. The container entrypoint sets `YATO_CGROUP_ROOT` itself when it delegates a cgroup subtree.
+`yato-judge [--config FILE] [--once]`. The environment overrides three keys: `YATO_API_URL`, `YATO_JUDGE_TOKEN`, `YATO_CGROUP_ROOT`. The config file is JSON with comments; a language entry replaces the built-in one whole. The container entrypoint sets `YATO_CGROUP_ROOT` itself when it delegates a cgroup subtree. `YATO_READY_FILE` names a file the daemon removes when it starts and writes once its sandbox and toolchains have passed their self-tests; the image sets it, and the container's health check looks for that file.
 
 | Key | Default | Meaning |
 |---|---|---|

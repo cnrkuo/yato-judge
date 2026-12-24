@@ -89,8 +89,17 @@ esac
 YATO_COMMIT=$(git rev-parse --short HEAD 2>/dev/null || true)
 export YATO_VERSION YATO_COMMIT
 
+compose() { docker compose -f compose.prod.yaml --env-file "$env_file" "$@"; }
+
+# Docker pauses for up to a minute between the restarts of a failing container,
+# and Compose takes the pause for a failure even when the cause is gone. Without
+# the container it starts a new one at once; what the site keeps is in volumes.
+stuck=$(compose ps -q --status restarting)
+# shellcheck disable=SC2086 # one word per container
+[ -z "$stuck" ] || docker rm -f $stuck > /dev/null
+
 build=--build
 for arg in "$@"; do [ "$arg" = --no-build ] && build=; done
-docker compose -f compose.prod.yaml --env-file "$env_file" up -d $build --wait "$@"
+compose up -d $build --wait "$@"
 port=$(sed -n 's/^WEB_PORT=//p' "$env_file")
 echo "YATO Judge is up on port ${port:-3000}. The first account registered becomes the site owner."

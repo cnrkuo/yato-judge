@@ -59,6 +59,7 @@ cat > "$tmp/bin/sudo" <<'STUB'
 # Logs what it was asked to do. Writes under /etc stay in the case directory,
 # so the tests never touch the machine; everything else runs for real.
 echo "sudo $*" >> "$CALLS"
+export AS_ROOT=1
 case "$1" in
   tee|chmod)
     case " $* " in *" /etc/"*)
@@ -80,6 +81,9 @@ case "$1 $2" in
   "volume ls") [ -z "${DOCKER_FAILS:-}" ] || exit 1; echo "${VOLUME:-}" ;;
   "image inspect") echo "YATO_VERSION=${STAMP:-}" ;;
 esac
+case " $* " in
+  *" up -d "*) [ ! -f "$CASE/unhealthy" ] || { echo "container yato-judge-1 is unhealthy" >&2; exit 1; } ;;
+esac
 STUB
 cat > "$tmp/bin/apt-get" <<'STUB'
 #!/bin/sh
@@ -97,6 +101,8 @@ STUB
 cat > "$tmp/bin/ufw" <<'STUB'
 #!/bin/sh
 echo "ufw $*" >> "$CALLS"
+# The real one answers nobody but root.
+[ -n "${AS_ROOT:-}" ] || { echo "ERROR: You need to be root to run this script" >&2; exit 1; }
 if [ "$1" = status ]; then
   if [ -f "$CASE/ufw-active" ]; then echo "Status: active"; else echo "Status: inactive"; fi
 fi
@@ -167,20 +173,38 @@ new_case() { # new_case <name>: a fresh install directory and fixtures
   os_release "$c" ubuntu 24.04 noble
 }
 
-run_at() { # run_at <case dir> <installer arguments…>
-  d=$1; shift
-  [ -f "$d/tty" ] && tty=$d/tty || tty=/nonexistent
+run_with() { # run_with <case dir> <terminal> <command…>: with the fake commands and that case's fixtures
+  d=$1 tty=$2; shift 2
   env CALLS="$d/calls" CASE="$d" LOG="$d/log" \
     YATO_OS_RELEASE="$d/os-release" \
     YATO_SYSCTL_DIR="$d/sysctl" YATO_SYSTEMD_DIR="$d/systemd" \
     YATO_RELEASES="https://releases.test/download" \
     YATO_DOH="https://doh.test/dns-query" YATO_MYIP="https://ip.test" \
-    YATO_TTY="$tty" PATH="$tmp/bin:/usr/bin:/bin" \
-    sh "$tmp/install.sh" "$@"
+    YATO_TTY="$tty" SHELL=/bin/sh PATH="$tmp/bin:/usr/bin:/bin" \
+    "$@"
+}
+
+run_at() { # run_at <case dir> <installer arguments…>
+  d=$1; shift
+  [ -f "$d/tty" ] && tty=$d/tty || tty=/nonexistent
+  run_with "$d" "$tty" sh "$tmp/install.sh" "$@"
 }
 
 install() { run_at "$c" --dir "$c/opt" --bundle "$bundle" "$@"; }
 quiet() { install --yes --site-name Test --access lan --tls internal "$@"; }
+
+# A file stands in for the terminal in most cases. It cannot show what only a
+# terminal does: refuse a background reader, or be missing although /dev/tty
+# looks readable. These two use the real thing, and give up on a run that hangs.
+# On a terminal the script comes through a pipe, as from curl.
+on_terminal() { # on_terminal <typed text> <installer arguments…>
+  typed=$1; shift
+  printf '%b' "$typed" | run_with "$c" /dev/tty timeout 15 \
+    script -qec "cat $tmp/install.sh | sh -s -- --dir $c/opt --bundle $bundle $*" /dev/null
+}
+without_terminal() { # without_terminal <installer arguments…>
+  run_with "$c" /dev/tty setsid -w timeout 15 sh "$tmp/install.sh" --dir "$c/opt" --bundle "$bundle" "$@"
+}
 
 # ---------------------------------------------------------------- supported systems
 system_passes() {
@@ -503,6 +527,16 @@ eab_key() {
     grep -qx 'YATO_EAB_HMAC="s3cret"' "$c/opt/yato/.env.production"
 }
 
+eab_empty_answer() {
+  new_case eab-empty
+  # The name resolves already, so the HMAC is the only prompt.
+  printf '{"Status":0,"Answer":[{"name":"judge.example.edu.tw.","type":1,"TTL":60,"data":"203.0.113.7"}]}\n' \
+    > "$c/doh/judge.example.edu.tw.A.json"
+  on_terminal '\ns3cret\n' --site-name Test --access internet --domain judge.example.edu.tw --tls auto \
+    --public-address 203.0.113.7 --lan-address 192.168.10.5 --acme-ca https://acme.test/directory --eab-kid kid1 &&
+    grep -qx 'YATO_EAB_HMAC="s3cret"' "$c/opt/yato/.env.production"
+}
+
 refused_with "tls: auto with Let's Encrypt under that CAA, offers the ways out" tls_caa_refused \
   "digicert.com" "school.edu.tw" "--acme-ca" "--tls files"
 refused "tls: internal for internet, is lan only" "--tls internal" internal_internet_refused
@@ -512,6 +546,7 @@ ok "tls: proxy on this machine, keeps loopback" proxy_local
 ok "tls: an EAB key, never reaches the Caddyfile" eab_key
 ok "address: the public lookup is down, asks for it instead" public_lookup_down_asks
 ok "tls: the EAB HMAC prompt, does not echo the typing" eab_prompt_hides_typing
+ok "tls: an empty EAB HMAC, is asked for again" eab_empty_answer
 
 # ------------------------------------------------------------------ DNS instructions
 dns_both() {
@@ -559,6 +594,23 @@ ok "dns: public address on no interface, explains port forwarding" dns_forwardin
 ok "dns: public IPv6, adds an AAAA record" dns_ipv6
 ok "dns: waits until the name answers the public address" dns_waits
 ok "dns: --yes, skips the wait" dns_skip
+
+# Every answer comes from a flag, so only the wait reads the terminal.
+unresolved() { "$@" --site-name Test --access internet --domain judge.example.edu.tw \
+  --public-address 203.0.113.7 --lan-address 192.168.10.5 --tls proxy --proxy-address 127.0.0.1; }
+
+dns_enter() {
+  new_case dns-enter
+  unresolved on_terminal '\n'
+}
+
+dns_no_terminal() {
+  new_case dns-no-terminal
+  unresolved without_terminal
+}
+
+ok "dns: Enter on a terminal, skips the wait" dns_enter
+ok "dns: no terminal to press Enter on, does not wait" dns_no_terminal
 
 # -------------------------------------------------------------------------- firewall
 firewall_open() {
@@ -729,9 +781,84 @@ rerun_proxy_removes_caddy() {
     grep -q 'rm -sf caddy' "$c/calls"
 }
 
+rerun_proxy_leaves_caddy() {
+  new_case rerun-proxy-reload
+  proxied() { install --yes --site-name Test --access lan --tls proxy --proxy-address 10.0.0.2; }
+  proxied && : > "$c/calls" && proxied && ! grep -q 'caddy reload' "$c/calls"
+}
+
+rerun_stops_at_backup() {
+  new_case rerun-stop
+  quiet || return 1
+  echo 'the old version' > "$c/opt/yato/compose.prod.yaml"
+  : > "$c/calls"
+  # The terminal ends without an Enter. Only the backup question reads it.
+  if on_terminal '' --site-name New --access lan --lan-address 192.168.10.5 --domain 192.168.10.5 \
+    --tls internal; then return 1; fi
+  [ "$(cat "$c/opt/yato/compose.prod.yaml")" = 'the old version' ] &&
+    grep -qx 'SITE_NAME="Test"' "$c/opt/yato/.env.production" &&
+    ! grep -q ' up -d ' "$c/calls"
+}
+
+rerun_backup_command() {
+  new_case rerun-backup-command
+  quiet || return 1
+  out=$(quiet 2>&1) || return 1
+  printf '%s\n' "$out" | grep -qF "sudo docker compose -f $c/opt/yato/compose.prod.yaml \
+--env-file $c/opt/yato/.env.production exec -T postgres pg_dump"
+}
+
+rerun_backup_private() {
+  new_case rerun-backup-private
+  quiet || return 1
+  cmd=$(quiet 2>&1 | grep pg_dump) || return 1
+  (umask 022; cd "$c" && run_with "$c" /nonexistent sh -c "$cmd") && [ "$(stat -c %a "$c/yato.dump")" = 600 ]
+}
+
+eab_site() { # eab_site: an installed site whose certificate authority needs an EAB key
+  (
+    export YATO_EAB_HMAC=s3cret
+    install --yes --site-name Test --access internet --domain judge.example.edu.tw --tls auto \
+      --acme-ca https://acme.test/directory --eab-kid kid1
+  )
+}
+eab_kept() { grep -qx 'YATO_EAB_HMAC="s3cret"' "$c/opt/yato/.env.production"; }
+
+rerun_eab_unattended() {
+  new_case rerun-eab-yes
+  eab_site && install --yes && eab_kept
+}
+
+rerun_eab_enter() {
+  new_case rerun-eab-enter
+  eab_site || return 1
+  printf '\n' > "$c/tty"
+  # Asked again and again, it would read that same empty line forever.
+  run_with "$c" "$c/tty" timeout 15 sh "$tmp/install.sh" --dir "$c/opt" --bundle "$bundle" && eab_kept
+}
+
+rerun_eab_other_key() {
+  new_case rerun-eab-other
+  eab_site && install --yes --eab-kid kid2
+}
+
+start_fails() {
+  new_case start-fails
+  : > "$c/unhealthy"
+  quiet
+}
+
 ok "rerun: earlier answers, are the defaults" rerun_defaults
 ok "rerun: reminds to back up before upgrading" rerun_backup
 ok "rerun: switching to proxy, removes the Caddy container" rerun_proxy_removes_caddy
+ok "rerun: behind another proxy, does not reload a Caddy that is not there" rerun_proxy_leaves_caddy
+ok "rerun: stopped at the backup question, changes nothing" rerun_stops_at_backup
+ok "rerun: shows the command that backs up this directory's site" rerun_backup_command
+ok "rerun: the backup it suggests, only its owner can read" rerun_backup_private
+ok "rerun: --yes, keeps the stored EAB HMAC" rerun_eab_unattended
+ok "rerun: Enter at the EAB HMAC prompt, keeps the stored one" rerun_eab_enter
+refused "rerun: another EAB key ID, does not reuse the old HMAC" "set YATO_EAB_HMAC" rerun_eab_other_key
+refused "start: a container is unhealthy, says how to read its log" "logs --tail" start_fails
 
 # -------------------------------------------------------------------------- finish
 finish_internal() {

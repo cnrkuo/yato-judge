@@ -30,7 +30,7 @@ The life of a running installation: deploying, upgrading, backing up, and the fi
 
 **A backup covers three things.** The PostgreSQL volume, the `DATA_DIR` blobs, and `.env.production`. With the `caddy` service enabled, also its `caddy_data` and `caddy_config` volumes, which hold what Caddy obtained and remembers. Everything else rebuilds: the judge's cache re-downloads by content hash, and the queues' lost work returns through the sweeper.
 
-**Health checks gate the startup.** PostgreSQL answers `pg_isready`, the API answers an authenticated probe, the web server answers `/`, and the judge self-tests its sandbox before accepting work. `prod.sh` waits for all of them, so a failed start is visible immediately instead of at the first student.
+**Health checks gate the startup.** PostgreSQL answers `pg_isready`, the API answers an authenticated probe, the web server answers `/`, the judge has passed its sandbox and toolchain self-tests, and Caddy runs with the site's settings. `prod.sh` waits for all of them, so a failed start is visible immediately instead of at the first student. A container that kept failing since an earlier start is replaced first, so the old failure does not count against the new start. The start does not wait for a certificate: in `auto` mode Caddy can get one only when the domain points at the server, and it keeps trying until then. When HTTPS does not answer, `docker compose -p yato logs caddy` says why.
 
 ## API walkthrough
 
@@ -42,7 +42,7 @@ The life of a running installation: deploying, upgrading, backing up, and the fi
 
 **`DatabaseModule`** waits for PostgreSQL, applies the migrations in `apps/api/migrations`, and hands the ready database to the rest of the API. The wait covers containers that start in order without being ready, up to `DATABASE_WAIT_SEC`, 60 seconds by default.
 
-**The installer upgrades in place.** Re-run the `curl … | sh` command on the server with the same `--dir`. It downloads the newest bundle, unpacks it over the old one, keeps `.env.production` and offers the earlier answers as the defaults at every prompt. Back up the database first; the reminder appears before the stack starts.
+**The installer upgrades in place.** Re-run the `curl … | sh` command on the server with the same `--dir`. It downloads the newest bundle, unpacks it over the old one, keeps `.env.production` and offers the earlier answers as the defaults at every prompt. Before anything changes it shows the command that backs up the database and waits for Enter; with `--yes`, or without a terminal, it shows the command and goes on. A new domain or HTTPS mode reaches the Caddy that is already running.
 
 **An upgrade reruns the installer in place.** The bundle's compose file carries the new image tag, so the same directory moves from the old version to the new one with one run, secrets untouched.
 
@@ -84,6 +84,35 @@ The life of a running installation: deploying, upgrading, backing up, and the fi
 
 **Queues hold work in flight.** RabbitMQ's durable queues survive a broker restart, and submissions whose queue messages were lost come back through the sweeper, which makes the queue volume the least critical piece to back up.
 
+**A backup is taken while the site runs.** Run this as root in `/opt/yato/yato`, then copy the `backup` folder to another machine. Keep it private: it holds the site's passwords and secrets. In `proxy` mode there is no Caddy, so leave out its line.
+
+```sh
+compose() { docker compose -f compose.prod.yaml --env-file .env.production "$@"; }
+install -d -m 700 backup
+compose exec -T postgres pg_dump -U yato -Fc yato > backup/yato.dump
+compose cp api:/var/lib/yato/data - > backup/data.tar
+compose cp caddy:/data - > backup/caddy.tar
+cp .env.production backup/env.production
+```
+
+**A new server gets the old secrets before the installer runs.** With the `backup` folder in the current directory, put the settings back as root and run the installer. It offers the old answers; nothing is there to back up yet, so press Enter at its reminder.
+
+```sh
+install -D -m 600 backup/env.production /opt/yato/yato/.env.production
+curl -fsSL https://github.com/cnrkuo/yato-judge/releases/latest/download/install.sh | sh
+```
+
+**A restore replaces everything the site holds.** Copy the `backup` folder into `/opt/yato/yato` and run this there as root. The version may be newer than the backup's: the API migrates the old database when it starts. In `proxy` mode, leave out the two mentions of Caddy.
+
+```sh
+compose() { docker compose -f compose.prod.yaml --env-file .env.production "$@"; }
+compose stop caddy web api judge
+compose exec -T postgres pg_restore -U yato -d postgres --clean --if-exists --create --exit-on-error < backup/yato.dump
+compose cp - api:/var/lib/yato < backup/data.tar
+compose cp - caddy:/ < backup/caddy.tar
+sh docker/prod.sh
+```
+
 ### Troubleshooting a stuck site
 
 **`docker compose ps`** shows the state of every service — five, or six with `caddy` enabled — and `docker compose logs api`, `logs judge` or `logs caddy` explains a failure. The judge also writes its log to a file when its config names a log directory, rotated and kept.
@@ -98,6 +127,6 @@ The life of a running installation: deploying, upgrading, backing up, and the fi
 
 **Pushing a version tag starts the release workflow.** CI runs the linters, the message checks, typechecks, unit tests, compose validation, the installer and Caddyfile tests, judge coverage and a full-stack test on a fresh runner, and exports the images that passed.
 
-**The release job runs the bundle like a server.** It strips the build sections from the compose file, packs the bundle with `prod.sh`, the seccomp profile and the empty certificate directory the `caddy` service mounts, stamps `install.sh` with the version, runs the installer unattended on a fresh runner with `--tls internal`, and asserts that six services come up before anything is published. The release uploads `install.sh` next to the bundle, and its notes carry the one-line install command.
+**The release job runs the bundle like a server.** It strips the build sections from the compose file, packs the bundle with `prod.sh`, the seccomp profile and the empty certificate directory the `caddy` service mounts, stamps `install.sh` with the version, and runs the installer unattended on a fresh runner with `--tls internal`. A second run gives the site another name. Before anything is published, all six services must be up, and the site must answer to the new name over HTTPS with the certificate authority it hands out. The release uploads `install.sh` next to the bundle, and its notes carry the one-line install command.
 
 **Only tested images get published.** The workflow pushes exactly the images CI stack-tested, tags them with the version, and moves `latest` only to the highest version. The GitHub release carries the bundle and the upgrade instructions.
