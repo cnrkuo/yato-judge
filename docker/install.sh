@@ -886,6 +886,16 @@ finish() {
 start_stack() {
   ( cd "$install_dir/yato" && $sudo sh docker/prod.sh ) ||
     die "the site did not start properly; the reason is above. If it names a container, its log says more: $(compose_command) logs --tail 20"
+  if [ -n "$upgrade" ] && [ "$tls_mode" != proxy ]; then reload_caddy; fi
+}
+
+# Compose replaces a container only when its own settings change, so a Caddy
+# that was already running still has the old Caddyfile and certificate files.
+reload_caddy() {
+  _out=$( cd "$install_dir/yato" && $sudo docker compose -f compose.prod.yaml --env-file .env.production \
+    exec -T caddy caddy reload --config /etc/caddy/Caddyfile --force 2>&1 < /dev/null ) && return 0
+  say "$_out"
+  die 'Caddy refused the new settings and keeps serving the old ones; its message is above'
 }
 
 main() {

@@ -42,7 +42,7 @@ The life of a running installation: deploying, upgrading, backing up, and the fi
 
 **`DatabaseModule`** waits for PostgreSQL, applies the migrations in `apps/api/migrations`, and hands the ready database to the rest of the API. The wait covers containers that start in order without being ready, up to `DATABASE_WAIT_SEC`, 60 seconds by default.
 
-**The installer upgrades in place.** Re-run the `curl … | sh` command on the server with the same `--dir`. It downloads the newest bundle, unpacks it over the old one, keeps `.env.production` and offers the earlier answers as the defaults at every prompt. Before anything changes it shows the command that backs up the database and waits for Enter; with `--yes`, or without a terminal, it shows the command and goes on.
+**The installer upgrades in place.** Re-run the `curl … | sh` command on the server with the same `--dir`. It downloads the newest bundle, unpacks it over the old one, keeps `.env.production` and offers the earlier answers as the defaults at every prompt. Before anything changes it shows the command that backs up the database and waits for Enter; with `--yes`, or without a terminal, it shows the command and goes on. A new domain or HTTPS mode reaches the Caddy that is already running.
 
 **An upgrade reruns the installer in place.** The bundle's compose file carries the new image tag, so the same directory moves from the old version to the new one with one run, secrets untouched.
 

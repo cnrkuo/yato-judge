@@ -106,6 +106,18 @@ ca_over_http() {
   run_installer judge.example.edu.tw && serves judge.example.edu.tw
 }
 
+rerun_new_name() {
+  new_site ''
+  run_installer old.example.edu.tw && serves old.example.edu.tw || return 1
+  run_installer new.example.edu.tw rerun && serves new.example.edu.tw
+}
+
+rerun_refused_name() {
+  new_site ''
+  run_installer judge.example.edu.tw || return 0
+  run_installer judge.example.edu.tw:443443 rerun
+}
+
 port_taken() {
   new_site 'nc -lk -p 80 -e true &'
   run_installer judge.example.edu.tw
@@ -126,6 +138,8 @@ port_free_again() {
 
 sh docker/release.sh bundle 1.2.3 "$tmp/dist" > /dev/null
 ok "caddy: its own authority, hands out the certificate over plain HTTP" ca_over_http
+ok "caddy: the site gets another name, the running Caddy serves it" rerun_new_name
+refused "caddy: it refuses the new name, the installer says so" "keeps serving the old ones" rerun_refused_name
 refused "caddy: another program has port 80, the start fails" "the site did not start" port_taken
 ok "caddy: port 80 is free again, a second run starts the site" port_free_again
 

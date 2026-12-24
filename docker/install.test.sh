@@ -781,6 +781,12 @@ rerun_proxy_removes_caddy() {
     grep -q 'rm -sf caddy' "$c/calls"
 }
 
+rerun_proxy_leaves_caddy() {
+  new_case rerun-proxy-reload
+  proxied() { install --yes --site-name Test --access lan --tls proxy --proxy-address 10.0.0.2; }
+  proxied && : > "$c/calls" && proxied && ! grep -q 'caddy reload' "$c/calls"
+}
+
 rerun_stops_at_backup() {
   new_case rerun-stop
   quiet || return 1
@@ -838,6 +844,7 @@ start_fails() {
 ok "rerun: earlier answers, are the defaults" rerun_defaults
 ok "rerun: reminds to back up before upgrading" rerun_backup
 ok "rerun: switching to proxy, removes the Caddy container" rerun_proxy_removes_caddy
+ok "rerun: behind another proxy, does not reload a Caddy that is not there" rerun_proxy_leaves_caddy
 ok "rerun: stopped at the backup question, changes nothing" rerun_stops_at_backup
 ok "rerun: shows the command that backs up this directory's site" rerun_backup_command
 ok "rerun: --yes, keeps the stored EAB HMAC" rerun_eab_unattended
