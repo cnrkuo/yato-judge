@@ -808,6 +808,13 @@ rerun_backup_command() {
 --env-file $c/opt/yato/.env.production exec -T postgres pg_dump"
 }
 
+rerun_backup_private() {
+  new_case rerun-backup-private
+  quiet || return 1
+  cmd=$(quiet 2>&1 | grep pg_dump) || return 1
+  (umask 022; cd "$c" && run_with "$c" /nonexistent sh -c "$cmd") && [ "$(stat -c %a "$c/yato.dump")" = 600 ]
+}
+
 eab_site() { # eab_site: an installed site whose certificate authority needs an EAB key
   (
     export YATO_EAB_HMAC=s3cret
@@ -847,6 +854,7 @@ ok "rerun: switching to proxy, removes the Caddy container" rerun_proxy_removes_
 ok "rerun: behind another proxy, does not reload a Caddy that is not there" rerun_proxy_leaves_caddy
 ok "rerun: stopped at the backup question, changes nothing" rerun_stops_at_backup
 ok "rerun: shows the command that backs up this directory's site" rerun_backup_command
+ok "rerun: the backup it suggests, only its owner can read" rerun_backup_private
 ok "rerun: --yes, keeps the stored EAB HMAC" rerun_eab_unattended
 ok "rerun: Enter at the EAB HMAC prompt, keeps the stored one" rerun_eab_enter
 refused "rerun: another EAB key ID, does not reuse the old HMAC" "set YATO_EAB_HMAC" rerun_eab_other_key

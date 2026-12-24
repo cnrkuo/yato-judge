@@ -212,7 +212,8 @@ compose_command() {
 confirm_backup() {
   say "YATO is already installed in $install_dir; this run brings it to version $version."
   say 'Back up the database first: the new version may change it when it starts.'
-  say "  $(compose_command) exec -T postgres pg_dump -U yato -Fc yato > yato.dump"
+  # The dump holds password hashes, so nobody else on the machine may read it.
+  say "  (umask 077; $(compose_command) exec -T postgres pg_dump -U yato -Fc yato > yato.dump)"
   if [ -n "$yes" ] || ! has_terminal; then return 0; fi
   say 'Run that in another terminal, then press Enter here. Nothing has changed yet; Ctrl-C stops.'
   IFS= read -r _ < "$YATO_TTY" || die 'stopped; nothing has changed'
