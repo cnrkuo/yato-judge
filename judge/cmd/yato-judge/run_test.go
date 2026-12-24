@@ -229,3 +229,15 @@ func TestRun_SelfTestsFailed_LeavesNoReadyFileFromTheLastStart(t *testing.T) {
 		})
 	}
 }
+
+// The file is only for the health check: a judge that works goes on without it.
+func TestRun_ReadyFileCannotBeWritten_JudgesAndSaysSo(t *testing.T) {
+	ready := filepath.Join(t.TempDir(), "no-such-directory", "ready")
+	api := newFakeAPI(t)
+	log := logged(t, func() {
+		run([]string{"--config", daemonConfig(t, nil), "--once"}, withReadyFile(environment(api.server.URL), ready))
+	})
+	if len(api.reports) != 1 || !strings.Contains(log, "cannot write "+ready) {
+		t.Errorf("reports %v, log %q", api.reports, log)
+	}
+}
