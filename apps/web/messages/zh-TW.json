@@ -673,7 +673,7 @@
   "settings_username_hint": "請管理員協助變更。",
   "settings_nickname": "暱稱",
   "settings_nickname_hint": "選填。",
-  "settings_avatar": "頭像網址",
+  "settings_avatar": "大頭貼網址",
   "settings_avatar_hint": "圖片連結，選填。沒有填寫時，會顯示您的 Gravatar（與電子郵件關聯的圖片）。",
   "settings_introduction": "自我介紹",
   "settings_introduction_hint": "顯示在您的個人檔案上，和題敘一樣，支援 Markdown 和 TeX 數學。",
