@@ -18,7 +18,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@orpc/contract": "^1.17.3",
+    "@orpc/contract": "^1.17.4",
     "arktype": "^2.2.10"
   },
   "devDependencies": {
