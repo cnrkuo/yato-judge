@@ -19,15 +19,7 @@ export type Tone = 'neutral' | 'success' | 'danger' | 'warning' | 'info';
 
 /** Kinds of verdict; each has its own colour (see `--oj-verdict-*` in app.css). */
 export type VerdictKind =
-  | 'accepted'
-  | 'presentation'
-  | 'wrong'
-  | 'limit'
-  | 'output'
-  | 'runtime'
-  | 'compile'
-  | 'restricted'
-  | 'neutral';
+  'accepted' | 'presentation' | 'wrong' | 'limit' | 'output' | 'runtime' | 'compile' | 'restricted' | 'neutral';
 export const VERDICT_KINDS: readonly VerdictKind[] = [
   'accepted',
   'presentation',
