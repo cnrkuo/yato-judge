@@ -45,31 +45,41 @@ get trust.html trust
 get ca.crt yato-ca.crt
 
 # ------------------------------------------------------------- browsers, by remote control
-ask() { curl -sS --retry 30 --retry-delay 1 --retry-connrefused -H 'Content-Type: application/json' "$@" 2>> driver.log; }
-opens() { # opens <driver> <what makes it work without a window>: the site, not a warning
-  port=$((port + 1))
+ask() { curl -sS --retry 30 --retry-delay 1 --retry-connrefused -H 'Content-Type: application/json' "$@" 2>> driver.log | tee -a driver.log; }
+value() { jq -r "$1" | tr -d '\r'; }
+# Windows ignores case in the name of a variable, Git Bash doesn't.
+driver() { printf '%s/%s' "$(cygpath "$(env | sed -n "s/^$1=//Ip")")" "$2"; }
+visit() { # visit <driver> <what makes it work without a window>: $title, and $why there is none
+  port=$((port + 1)) title= why='it did not start'
   "$1" --port="$port" >> driver.log 2>&1 &
   session=$(ask "http://127.0.0.1:$port/session" -d "{\"capabilities\":{\"alwaysMatch\":{\"acceptInsecureCerts\":false,$2}}}" |
-    tee -a driver.log | jq -r .value.sessionId)
-  went=$(ask "http://127.0.0.1:$port/session/$session/url" -d "{\"url\":\"https://$address/\"}" | jq -r '.value.message? // empty' | head -n 1)
-  title=$(ask "http://127.0.0.1:$port/session/$session/title" | jq -r .value)
+    value '.value.sessionId // empty')
+  [ -n "$session" ] || return 0
+  for _try in 1 2 3; do # like somebody who opens the page again
+    # Firefox returns an error. Chrome and Edge show a page, in the computer's language, with a code.
+    why=$(ask "http://127.0.0.1:$port/session/$session/url" -d "{\"url\":\"https://$address/\"}" | value '.value.error // empty')
+    why=$why$(ask "http://127.0.0.1:$port/session/$session/source" | grep -o 'ERR_CERT_[A-Z_]*' | head -n 1)
+    title=$(ask "http://127.0.0.1:$port/session/$session/title" | value '.value | strings')
+    [ "$title" != 'The site' ] || break
+    sleep 1
+  done
   ask -X DELETE "http://127.0.0.1:$port/session/$session" > /dev/null
-  echo "     $title${went:+, $went}"
-  [ "$title" = 'The site' ]
 }
-edge() { opens "$(cygpath "$EDGEWEBDRIVER")/msedgedriver.exe" '"ms:edgeOptions":{"args":["--headless=new"]}'; }
-chrome() { opens "$(cygpath "$CHROMEWEBDRIVER")/chromedriver.exe" '"goog:chromeOptions":{"args":["--headless=new"]}'; }
-firefox() { opens "$(cygpath "$GECKOWEBDRIVER")/geckodriver.exe" '"moz:firefoxOptions":{"args":["-headless"]}'; }
+edge() { visit "$(driver EdgeWebDriver msedgedriver.exe)" '"ms:edgeOptions":{"args":["--headless=new"]}'; }
+chrome() { visit "$(driver ChromeWebDriver chromedriver.exe)" '"goog:chromeOptions":{"args":["--headless=new"]}'; }
+firefox() { visit "$(driver GeckoWebDriver geckodriver.exe)" '"moz:firefoxOptions":{"args":["-headless"]}'; }
+opens() { "$1"; echo "     $title $why"; [ "$title" = 'The site' ]; }
+refuses() { "$1"; echo "     $title $why"; printf '%s' "$why" | grep -q 'ERR_CERT\|insecure certificate' && [ "$title" != 'The site' ]; }
 ok() { echo "ok   $1"; }
 fail() { echo "FAIL $1"; failed=1; }
 
 for browser in edge chrome firefox; do
-  if "$browser"; then fail "$browser: before the line, refuses the site"; else ok "$browser: before the line, refuses the site"; fi
+  if refuses "$browser"; then ok "$browser: before the line, refuses the site"; else fail "$browser: before the line, refuses the site"; fi
 done
 line=$(sed -n 's|.*<textarea[^>]*>\(.*\)</textarea>.*|\1|p' trust.html)
 echo "     $line"
 if [ -n "$line" ] && powershell.exe -NoProfile -Command "$line"; then ok 'page: its line, runs'; else fail 'page: its line, runs'; fi
 for browser in edge chrome firefox; do
-  if "$browser"; then ok "$browser: after the line, opens the site"; else fail "$browser: after the line, opens the site"; fi
+  if opens "$browser"; then ok "$browser: after the line, opens the site"; else fail "$browser: after the line, opens the site"; fi
 done
 exit "$failed"
