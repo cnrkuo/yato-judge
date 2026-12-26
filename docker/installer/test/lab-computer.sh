@@ -39,8 +39,9 @@ echo "$sum *caddy.zip" | sha256sum -c --quiet
 net.exe stop W3SVC > /dev/null 2>&1 || true # Windows' own web server, if it has port 80
 ./caddy.exe respond --listen 127.0.0.1:3000 --header 'Content-Type: text/html' --body '<title>The site</title>' > respond.log 2>&1 &
 XDG_DATA_HOME=/data ./caddy.exe run --config Caddyfile --adapter caddyfile > caddy.log 2>&1 &
-curl -fsS --retry 30 --retry-delay 1 --retry-all-errors -o trust.html "http://$address/trust" 2> /dev/null
-curl -fsS --retry 30 --retry-delay 1 --retry-all-errors -o ca.crt "http://$address/yato-ca.crt" 2> /dev/null
+get() { curl -fsSv --retry 30 --retry-delay 1 --retry-all-errors -o "$1" "http://$address/$2" 2>> get.log; }
+get trust.html trust
+get ca.crt yato-ca.crt
 
 # ------------------------------------------------------------- browsers, by remote control
 ask() { curl -sS --retry 30 --retry-delay 1 --retry-connrefused -H 'Content-Type: application/json' "$@" 2>> driver.log; }
