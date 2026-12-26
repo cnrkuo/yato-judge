@@ -6,15 +6,12 @@ fetch_bundle() {
   else
     bundle_file=$work/bundle.tar.gz
     url="$YATO_RELEASES/v$version/yato-v$version.tar.gz"
-    curl -fsSL -o "$bundle_file" "$url" || die "cannot download $url"
+    fetch "$url" > "$bundle_file" || die "cannot download $url"
   fi
   [ -r "$bundle_file" ] || die "cannot read $bundle_file"
   tar -tzf "$bundle_file" 2> /dev/null | grep -qx 'yato/compose.prod.yaml' ||
     die "$bundle_file is not a YATO bundle"
 }
-
-docker_installed() { docker --version > /dev/null 2>&1; }
-compose_installed() { docker compose version > /dev/null 2>&1; }
 
 install_docker() {
   keyring=/etc/apt/keyrings/docker.asc

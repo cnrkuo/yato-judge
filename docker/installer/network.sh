@@ -1,5 +1,24 @@
 # Addresses, public DNS and who may issue a certificate.
 
+# ---------------------------------------------------------------------- downloads
+# Debian comes with wget only. The installer adds curl together with Docker.
+fetch() { # fetch <url> [<header>]: its content
+  if command -v curl > /dev/null 2>&1; then
+    curl -fsSL --connect-timeout 10 ${2:+-H "$2"} "$1"
+  else
+    wget -qO- -T 10 -t 2 ${2:+--header "$2"} "$1"
+  fi
+}
+
+answers() { # answers <url>: somebody is there, whatever they say
+  if command -v curl > /dev/null 2>&1; then
+    curl -s -o /dev/null --max-time 8 "$1"
+  else
+    wget -q -O /dev/null -T 8 -t 1 "$1" 2> /dev/null || case $? in 6|8) ;; *) return 1 ;; esac
+  fi
+}
+
+# ---------------------------------------------------------------------- addresses
 is_ip() {
   case $1 in
     *[!0-9.]*)
@@ -11,7 +30,7 @@ is_ip() {
 
 public_address() {
   if [ -n "$f_public_address" ]; then printf '%s\n' "$f_public_address"; return 0; fi
-  curl -fsS "$YATO_MYIP" 2> /dev/null
+  fetch "$YATO_MYIP" 2> /dev/null
 }
 
 lan_address() {
@@ -30,7 +49,7 @@ on_interface() {
 
 # A DoH JSON answer as "<type><TAB><data>" lines, parsed without jq.
 doh_records() {
-  _json=$(curl -fsS -H 'accept: application/dns-json' "$YATO_DOH?name=$1&type=$2" 2> /dev/null) || return 0
+  _json=$(fetch "$YATO_DOH?name=$1&type=$2" 'accept: application/dns-json' 2> /dev/null) || return 0
   printf '%s' "$_json" | awk '
     function dat(obj,   p, q, c, n, out) {
       p = index(obj, "\"data\":\"")

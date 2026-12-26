@@ -1,17 +1,253 @@
-# What this server is.
+# What this server is, what is on it already, and whether YATO can be
+# installed. Everything in this part only looks.
 
 field() { sed -n "s/^$1=//p" "$YATO_OS_RELEASE" | head -n 1 | tr -d '"'; }
 
-machine() { uname -m; }
+newer() { # newer <a> <b>: version A is higher than B
+  [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -n 1)" = "$1" ]
+}
+
+# -------------------------------------------------------- what is there already
+docker_installed() { docker --version > /dev/null 2>&1; }
+compose_installed() { docker compose version > /dev/null 2>&1; }
+
+own_container() { # own_container <service>: this site's, if it runs
+  $sudo docker ps -q --filter "label=com.docker.compose.project=$project" \
+    --filter "label=com.docker.compose.service=$1" 2> /dev/null
+}
+
+# The images are the part that takes long to download. The database and the
+# rest came with them.
+images_here() {
+  [ "$docker_state" = running ] &&
+    $sudo docker image inspect "$registry/api:$version" "$registry/web:$version" "$registry/judge:$version" \
+      > /dev/null 2>&1
+}
+
+# YATO is installed when its database is there. A settings file alone is an
+# install that was stopped halfway.
+look_for_site() {
+  docker_state=missing compose_missing= site_state=new site_version=
+  if [ -n "$no_sudo" ]; then return 0; fi
+  if docker_installed; then
+    docker_state=running
+    $sudo docker info > /dev/null 2>&1 || docker_state=stopped
+    compose_installed || compose_missing=1
+  fi
+  if database_exists; then
+    site_state=installed
+    site_version=$(running_version)
+  elif $sudo test -f "$env_file"; then
+    site_state=unfinished
+  fi
+}
+
+database_exists() {
+  _volume=${project}_postgres
+  if [ "$docker_state" = running ]; then
+    $sudo docker volume ls --format '{{.Name}}' | grep -qxF "$_volume"
+  else
+    # Docker can't be asked, but its folder tells.
+    $sudo test -d "$(docker_folder)/volumes/$_volume"
+  fi
+}
+
+docker_folder() {
+  _folder=$($sudo sed -n 's/.*"data-root" *: *"\([^"]*\)".*/\1/p' "$YATO_DOCKER_CONFIG" 2> /dev/null || true)
+  printf '%s' "${_folder:-$YATO_DOCKER_DIR}"
+}
+
+running_version() { # the one pinned in the settings, or the one the files are for
+  _tag=$(get_env YATO_TAG)
+  [ -n "$_tag" ] || _tag=$($sudo sed -n 's/.*{YATO_TAG:-\([^}]*\)}.*/\1/p' "$install_dir/yato/compose.prod.yaml" 2> /dev/null | head -n 1)
+  case $_tag in [0-9]*.[0-9]*.[0-9]*) printf '%s' "$_tag" ;; esac
+}
+
+# ---------------------------------------------------------- "Checking this server"
+trouble() { # trouble <text>: a problem that stops the install, after the rest is listed
+  mark bad "$1"
+  troubles=1
+}
+
+# Every problem is listed before it stops, so one visit to the server is enough
+# to fix them all.
+check_server() {
+  troubles=
+  say 'Checking this server'
+  check_system
+  if [ -n "$no_sudo" ]; then
+    trouble 'Installing needs administrator rights, and this server has no sudo. Become root with `su -`, then run the same command again.'
+  else
+    check_ports
+  fi
+  check_downloads
+  if [ -z "$no_sudo" ]; then
+    check_docker
+    check_settings
+  fi
+  [ -n "$troubles" ] || return 0
+  say 'Nothing has changed on this server.'
+  exit 1
+}
 
 check_system() {
-  [ -r "$YATO_OS_RELEASE" ] || die "cannot read $YATO_OS_RELEASE"
+  [ -r "$YATO_OS_RELEASE" ] ||
+    die "This isn't a Linux server. YATO runs on Ubuntu 22.04, 24.04 and 26.04, and on Debian 12 and 13."
   os_id=$(field ID)
   version_id=$(field VERSION_ID)
   codename=$(field VERSION_CODENAME)
-  arch=$(machine)
-  case "$os_id $version_id $arch" in
-    'ubuntu 22.04 x86_64'|'ubuntu 24.04 x86_64'|'ubuntu 26.04 x86_64'|'debian 12 x86_64'|'debian 13 x86_64') ;;
-    *) die "unsupported system $os_id $version_id on $arch; supported: Ubuntu 22.04, 24.04, 26.04 and Debian 12, 13 on x86_64" ;;
+  case $os_id in
+    ubuntu) _name=Ubuntu ;;
+    debian) _name=Debian ;;
+    *) _name=$(field NAME) ;;
   esac
+  _facts="$_name $version_id, $(count "$(nproc)" CPU)"
+  _warning= _problem=
+
+  # In GiB, rounded: a server sold with 2 GB reports a little less.
+  _memory=$(awk '/^MemTotal:/ { print $2 }' "$YATO_MEMINFO")
+  if [ "$_memory" -lt 1677721 ]; then
+    _warning="This server has $(gigabytes "$_memory") of memory. YATO needs 2 GB, so judging may fail."
+  else
+    _facts="$_facts, $(((_memory + 524288) / 1048576)) GB of memory"
+  fi
+
+  _free=$(free_space)
+  case $site_state in installed) _needs=4 ;; *) _needs=6 ;; esac
+  if images_here || [ "$_free" -ge $((_needs * 976563)) ]; then
+    _facts="$_facts, $(gigabytes "$_free") free"
+  elif [ "$site_state" = unfinished ]; then
+    # Most of it may be here already.
+    _warning="${_warning:+$_warning }Only $(gigabytes "$_free") of disk space is free. That may not be enough to finish."
+  else
+    _problem="Only $(gigabytes "$_free") of disk space is free. YATO needs $_needs GB."
+  fi
+
+  case "$os_id $version_id" in
+    'ubuntu 22.04'|'ubuntu 24.04'|'ubuntu 26.04'|'debian 12'|'debian 13') mark ok "$_facts" ;;
+    *) trouble "$_name $version_id isn't supported. YATO runs on Ubuntu 22.04, 24.04 and 26.04, and on Debian 12 and 13." ;;
+  esac
+  _processor=$(uname -m)
+  [ "$_processor" = x86_64 ] ||
+    trouble "This server's processor is $_processor. YATO needs a 64-bit Intel or AMD one."
+  [ -z "$_problem" ] || trouble "$_problem"
+  [ -z "$_warning" ] || mark warn "$_warning"
+  if systemd-detect-virt --quiet --container 2> /dev/null; then
+    mark warn 'This server is itself a container, where the judge may not start. A virtual machine works.'
+  fi
+}
+
+count() { if [ "$1" = 1 ]; then printf '1 %s' "$2"; else printf '%s %ss' "$1" "$2"; fi; }
+
+gigabytes() { # gigabytes <kB>: "42 GB", and "1.5 GB" when it matters
+  awk -v kb="$1" 'BEGIN {
+    n = kb * 1024 / 1e9
+    s = (n < 10) ? sprintf("%.1f", n) : sprintf("%d", n)
+    sub(/\.0$/, "", s)
+    print s " GB"
+  }'
+}
+
+free_space() { # in kB, where Docker keeps the images
+  _folder=/var/lib/containerd # what a new Docker uses
+  if [ "$docker_state" != missing ]; then
+    _folder=$(docker_folder)
+    _info=$($sudo docker info --format '{{.DockerRootDir}} {{.DriverStatus}}' 2> /dev/null || true)
+    [ -z "$_info" ] || _folder=${_info%% *}
+    case $_info in *io.containerd.*) _folder=/var/lib/containerd ;; esac
+  fi
+  while [ ! -d "$_folder" ]; do _folder=$(dirname "$_folder"); done
+  df -Pk "$_folder" | awk 'NR == 2 { print $4 }'
+}
+
+# Ports 80 and 443, unless they are YATO's already or another web server is
+# meant to stand in front.
+check_ports() {
+  port_taken= port_holder=
+  [ "${f_tls:-$(get_env YATO_TLS)}" != proxy ] || return 0
+  [ -z "$(own_container caddy)" ] || return 0
+  _http=$(port_user 80)
+  _https=$(port_user 443)
+  if [ -z "$_http$_https" ]; then mark ok 'Ports 80 and 443 are free'; return 0; fi
+  port_taken=80
+  if [ -n "$_http" ] && [ "$_http" = "$_https" ]; then
+    _which='ports 80 and 443'
+  else
+    [ -n "$_http" ] || port_taken=443
+    _which="port $port_taken"
+  fi
+  port_holder=${_http:-$_https}
+  _in_docker=
+  case $port_holder in \"*) _in_docker=', which runs in Docker,' ;; esac
+  mark warn "$port_holder$_in_docker is using $_which, which YATO needs."
+}
+
+port_user() { # port_user <port>: who has it, with quotes when it runs in Docker
+  _app=$($sudo docker ps --filter "publish=$1" --format '{{.Names}}' 2> /dev/null | head -n 1)
+  if [ -n "$_app" ]; then printf '"%s"' "$_app"; return 0; fi
+  _row=$($sudo ss -H -ltnp "sport = :$1" 2> /dev/null | head -n 1)
+  [ -n "$_row" ] || return 0
+  _program=$(printf '%s' "$_row" | sed -n 's/.*users:(("\([^"]*\)".*/\1/p')
+  printf '%s' "${_program:-Another program}"
+}
+
+check_downloads() {
+  if images_here; then return 0; fi
+  _hosts='ghcr.io registry-1.docker.io'
+  [ "$docker_state" != missing ] || _hosts="$_hosts download.docker.com"
+  # All at once: a server that doesn't answer takes eight seconds to say so.
+  _asked=
+  for _host in $_hosts; do
+    ( answers "https://$_host/v2/" || : > "$work/silent-$_host" ) &
+    _asked="$_asked $!"
+  done
+  # shellcheck disable=SC2086 # one word per process
+  wait $_asked
+  _silent= _number=0
+  for _host in $_hosts; do
+    [ -e "$work/silent-$_host" ] || continue
+    _number=$((_number + 1))
+    case $_host in registry-1.docker.io) _host='Docker Hub' ;; esac
+    _silent="$_silent${_silent:+ and }$_host"
+  done
+  case $_number in
+    0) mark ok 'The download servers answer'; return 0 ;;
+    1) _doesnt="doesn't" _it=it ;;
+    *) _doesnt="don't" _it=them ;;
+  esac
+  trouble "$_silent $_doesnt answer, and the installer downloads from there. Check this server's internet connection, or ask whoever runs the network to allow $_it."
+}
+
+check_docker() {
+  case $docker_state in
+    missing) mark note 'Docker is missing, so the installer will add it'; return 0 ;;
+    stopped) mark note "Docker isn't running, so the installer will start it" ;;
+  esac
+  case $(command -v docker) in */snap/bin/*)
+    trouble "This Docker came from the snap store, which can't read YATO's files. If nothing else uses it, remove it with \`${sudo:+sudo }snap remove docker\`, then run the same command again."
+    return 0 ;;
+  esac
+  [ -n "$compose_missing" ] || return 0
+  if [ "$os_id $version_id" = 'debian 12' ] && package_installed docker.io; then
+    trouble "The Docker that comes with Debian 12 is too old for YATO. Remove it with \`${sudo:+sudo }apt-get remove docker.io\`, then run the same command again. The installer then adds a newer one."
+  else
+    mark note 'Docker Compose is missing, so the installer will add it'
+  fi
+}
+
+package_installed() { dpkg-query -W -f '${Status}' "$1" 2> /dev/null | grep -q '^install ok installed'; }
+
+# A database only opens with the passwords in its settings file.
+check_settings() {
+  [ "$site_state" = installed ] || return 0
+  if $sudo test -f "$env_file"; then return 0; fi
+  _there=$($sudo docker ps -a --filter "label=com.docker.compose.project=$project" \
+    --format '{{.Label "com.docker.compose.project.working_dir"}}' 2> /dev/null | head -n 1)
+  if [ -z "$_there" ] || ! $sudo test -f "$_there/.env.production"; then
+    trouble "YATO's database is here, but its settings file is missing. Put the copy from your backup at $env_file, then run the same command again."
+  elif [ "${_there##*/}" = yato ]; then
+    trouble "YATO is installed in ${_there%/yato}, not in $install_dir. Run the same command with \`--dir ${_there%/yato}\`."
+  else
+    trouble "YATO was started from $_there. To let the installer look after it, copy $_there/.env.production to $env_file, then run the same command again."
+  fi
 }

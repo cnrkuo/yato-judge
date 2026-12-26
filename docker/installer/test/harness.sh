@@ -11,33 +11,33 @@ failed=0
 pass() { echo "ok   $1"; }
 fail() { echo "FAIL $1"; cat "$tmp/out"; failed=1; }
 ok() { # ok <name> <command…>: the command succeeds
-  name=$1; shift
-  if "$@" > "$tmp/out" 2>&1; then pass "$name"; else fail "$name"; fi
+  case_name=$1; shift
+  if "$@" > "$tmp/out" 2>&1; then pass "$case_name"; else fail "$case_name"; fi
 }
 exits() { # exits <name> <status> <command…>: exactly this status
-  name=$1 want=$2 got=0; shift 2
+  case_name=$1 case_status=$2 got=0; shift 2
   "$@" > "$tmp/out" 2>&1 || got=$?
-  if [ "$got" = "$want" ]; then pass "$name"; else fail "$name (status $got)"; fi
+  if [ "$got" = "$case_status" ]; then pass "$case_name"; else fail "$case_name (status $got)"; fi
 }
 # says <file> <message…>: every message is in it, whatever line breaks it got.
 says() {
   tr -d '\r' < "$1" | tr -s '\n ' ' ' > "$tmp/one-line"; shift
-  for message in "$@"; do
-    grep -qF -- "$message" "$tmp/one-line" || { echo "missing: $message"; return 1; }
+  for wording in "$@"; do
+    grep -qF -- "$wording" "$tmp/one-line" || { echo "missing: $wording"; return 1; }
   done
 }
 refused() { # refused <name> <message> <command…>: fails, and says why
-  name=$1 message=$2; shift 2
-  if ! "$@" > "$tmp/out" 2>&1 && says "$tmp/out" "$message" > /dev/null; then pass "$name"; else fail "$name"; fi
+  case_name=$1 case_message=$2; shift 2
+  if ! "$@" > "$tmp/out" 2>&1 && says "$tmp/out" "$case_message" > /dev/null; then pass "$case_name"; else fail "$case_name"; fi
 }
 refused_and() { # refused_and <name> <message> <check> <command…>: fails, says why, and passes <check>
-  name=$1 message=$2 check=$3; shift 3
-  if ! "$@" > "$tmp/out" 2>&1 && says "$tmp/out" "$message" > /dev/null && "$check"; then pass "$name"; else fail "$name"; fi
+  case_name=$1 case_message=$2 case_check=$3; shift 3
+  if ! "$@" > "$tmp/out" 2>&1 && says "$tmp/out" "$case_message" > /dev/null && "$case_check"; then pass "$case_name"; else fail "$case_name"; fi
 }
 refused_with() { # refused_with <name> <command> <message…>: fails, and names every message
-  name=$1 cmd=$2; shift 2
-  if "$cmd" > "$tmp/out" 2>&1; then fail "$name"; return; fi
-  if says "$tmp/out" "$@" >> "$tmp/out"; then pass "$name"; else fail "$name"; fi
+  case_name=$1 case_command=$2; shift 2
+  if "$case_command" > "$tmp/out" 2>&1; then fail "$case_name"; return; fi
+  if says "$tmp/out" "$@" >> "$tmp/out"; then pass "$case_name"; else fail "$case_name"; fi
 }
 
 # ---------------------------------------------------------- the script and bundle
@@ -73,6 +73,30 @@ caa_fixture() { # caa_fixture <case> <name> <quoted JSON data>
   printf '{"Status":0,"Answer":[{"name":"%s.","type":257,"TTL":300,"data":%s}]}\n' "$2" "$3" > "$1/doh/$2.CAA.json"
 }
 
+# A site that version 0.4 or later left in $c/opt, with its database.
+installed_site() { # installed_site <version> [<settings line>…]
+  site_of=$1; shift
+  mkdir -p "$c/opt"
+  tar -xzf "$bundle" -C "$c/opt"
+  sed -i "s/YATO_TAG:-1.2.3/YATO_TAG:-$site_of/" "$c/opt/yato/compose.prod.yaml"
+  sed 's/=secret$/=t/' docker/installer/test/settings/school-address.env > "$c/opt/yato/.env.production"
+  for line in "$@"; do
+    sed -i "/^${line%%=*}=/d" "$c/opt/yato/.env.production"
+    printf '%s\n' "$line" >> "$c/opt/yato/.env.production"
+  done
+  echo yato_postgres >> "$c/volumes"
+}
+
+# /usr/bin without some commands, for servers that lack them.
+without() { # without <command…>: prints a PATH
+  few=$tmp/few/$(echo "$*" | tr ' ' -)
+  mkdir -p "$few/bin" "$few/fake"
+  ln -sf /usr/bin/* "$few/bin/" 2> /dev/null || true
+  ln -sf "$fake"/* "$few/fake/"
+  for missing in "$@"; do rm -f "${few:?}/bin/$missing" "${few:?}/fake/$missing"; done
+  echo "$few/fake:$few/bin"
+}
+
 run_with() { # run_with <case dir> <terminal> <command…>: with the fake commands and that case's fixtures
   d=$1 tty=$2; shift 2
   env CALLS="$d/calls" CASE="$d" LOG="$d/log" \
@@ -81,6 +105,7 @@ run_with() { # run_with <case dir> <terminal> <command…>: with the fake comman
     YATO_RELEASES="https://releases.test/download" \
     YATO_DOH="https://doh.test/dns-query" YATO_MYIP="https://ip.test" \
     YATO_LOG="$d/yato.log" YATO_MEMINFO="$d/meminfo" \
+    YATO_DOCKER_DIR="$d/docker" YATO_DOCKER_CONFIG="$d/daemon.json" \
     YATO_TTY="$tty" LC_ALL=C.UTF-8 TERM=xterm SHELL=/bin/sh PATH="$fake:/usr/bin:/bin" BUNDLE="$bundle" \
     "$@"
 }

@@ -52,7 +52,7 @@ refused "docker: without Compose, names the plugin" "docker-compose-plugin" comp
 # ----------------------------------------------------------------------- download
 download_refused() {
   new_case download
-  : > "$c/curl-fails"
+  echo releases.test > "$c/silent"
   run_at "$c" --dir "$c/opt" --yes --site-name Test --access lan --tls internal
 }
 

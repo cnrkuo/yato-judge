@@ -21,11 +21,17 @@ YATO_RELEASES=${YATO_RELEASES:-https://github.com/cnrkuo/yato-judge/releases/dow
 YATO_DOH=${YATO_DOH:-https://cloudflare-dns.com/dns-query}
 YATO_MYIP=${YATO_MYIP:-https://api.ipify.org}
 YATO_TTY=${YATO_TTY:-/dev/tty}
+YATO_MEMINFO=${YATO_MEMINFO:-/proc/meminfo}
+YATO_DOCKER_DIR=${YATO_DOCKER_DIR:-/var/lib/docker}
+YATO_DOCKER_CONFIG=${YATO_DOCKER_CONFIG:-/etc/docker/daemon.json}
 
+project=${COMPOSE_PROJECT_NAME:-yato}
+registry=ghcr.io/cnrkuo/yato-judge
 issues=https://github.com/cnrkuo/yato-judge/issues
 
 # Defaults; parse_flags and become_admin overwrite them.
 sudo=
+no_sudo=
 install_dir=/opt/yato
 env_file=
 bundle=
@@ -91,21 +97,28 @@ set_look() {
 }
 
 # wrap <first> <rest> <text>: TEXT in lines of at most 80 columns, the first
-# behind FIRST and the others behind REST, which looks as wide. Counts bytes:
-# that is never less than the columns.
+# behind FIRST and the others behind REST, which looks as wide. A command in
+# `backticks` stays on one line. Counts bytes: never less than the columns.
 wrap() {
   FIRST=$1 REST=$2 TEXT=$3 LC_ALL=C awk '
     BEGIN {
-      n = split(ENVIRON["TEXT"], word, " ")
+      n = split(ENVIRON["TEXT"], part, "`")
+      for (i = 1; i <= n; i++) {
+        if (i % 2 == 0) gsub(/ /, "\001", part[i])
+        text = text (i > 1 ? "`" : "") part[i]
+      }
+      n = split(text, word, " ")
       room = 80 - length(ENVIRON["REST"])
       lead = ENVIRON["FIRST"]
       for (i = 1; i <= n; i++) {
         if (line != "" && length(line) + 1 + length(word[i]) > room) {
+          gsub(/\001/, " ", line)
           print lead line
           lead = ENVIRON["REST"]
           line = word[i]
         } else line = line (line == "" ? "" : " ") word[i]
       }
+      gsub(/\001/, " ", line)
       print lead line
     }'
 }
@@ -191,6 +204,7 @@ interrupted() { # Ctrl-C, or the terminal is gone
 # download can take longer than sudo remembers.
 become_admin() {
   if [ "$(id -u)" = 0 ]; then return 0; fi
+  if ! command -v sudo > /dev/null 2>&1; then no_sudo=1; return 0; fi
   if ! sudo -n true 2> /dev/null; then
     has_terminal || die 'Installing needs administrator rights, and nobody is here to type a password. Run it as root.'
     say 'Installing needs administrator rights. Enter the password you log in with.'

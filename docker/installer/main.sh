@@ -55,9 +55,10 @@ parse_flags() {
 main() {
   start_up
   parse_flags "$@"
-  if [ -f "$env_file" ]; then upgrade=1; fi
   become_admin
-  check_system
+  look_for_site
+  check_server
+  if [ "$site_state" = installed ]; then upgrade=1; fi
   fetch_bundle
   if [ -n "$upgrade" ]; then confirm_backup; fi
   ensure_docker

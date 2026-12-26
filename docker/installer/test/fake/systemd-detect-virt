@@ -1,3 +1,4 @@
 #!/bin/sh
 # $CASE/virt: the kind of container this server is.
+case " $* " in *' --quiet '*) [ -f "$CASE/virt" ]; exit ;; esac
 if [ -f "$CASE/virt" ]; then cat "$CASE/virt"; else echo none; exit 1; fi

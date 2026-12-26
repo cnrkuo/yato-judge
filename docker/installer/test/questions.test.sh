@@ -68,7 +68,7 @@ eab_prompt_hides_typing() {
 
 public_lookup_down_asks() {
   new_case lookup-down
-  : > "$c/curl-fails"
+  echo ip.test > "$c/silent"
   printf '198.51.100.9\n' > "$c/tty"
   mkdir -p "$c/srv/tls"
   : > "$c/srv/tls/a.crt"

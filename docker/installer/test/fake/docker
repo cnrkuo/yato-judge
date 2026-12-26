@@ -17,6 +17,8 @@ if [ -f "$CASE/docker-stopped" ]; then
   exit 1
 fi
 have() { cat "$CASE/$1" 2> /dev/null || true; }
+all=$*
+after() { value=${all#*"$1"}; echo "${value%% *}"; } # after <text>: the word behind it
 case "$1 $2" in
   'info '*) echo /var/lib/docker ;;
   'volume ls') [ -z "${DOCKER_FAILS:-}" ] || exit 1; have volumes ;;
@@ -26,12 +28,10 @@ case "$1 $2" in
   'ps '*)
     case "$*" in
       *publish=*)
-        port=${*#*publish=}; port=${port%% *}
-        have others | sed -n "s/^$port //p" ;;
+        have others | sed -n "s/^$(after publish=) //p" ;;
       *working_dir*) have containers | cut -d ' ' -f 3 ;;
       *service=*)
-        service=${*#*service=}; service=${service%% *}
-        have containers | grep "^$service " | cut -d ' ' -f 1 ;;
+        have containers | grep "^$(after compose.service=) " | cut -d ' ' -f 1 ;;
     esac ;;
 esac
 case " $* " in
