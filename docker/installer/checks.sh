@@ -1,15 +1,5 @@
 # What this server is.
 
-set_sudo() {
-  if [ "$(id -u)" = 0 ]; then
-    sudo=
-  elif command -v sudo > /dev/null 2>&1; then
-    sudo=sudo
-  else
-    die 'run it as root or install sudo'
-  fi
-}
-
 field() { sed -n "s/^$1=//p" "$YATO_OS_RELEASE" | head -n 1 | tr -d '"'; }
 
 machine() { uname -m; }

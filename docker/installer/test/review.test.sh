@@ -20,7 +20,7 @@ rerun_backup() {
   new_case rerun-backup
   first_internet || return 1
   : > "$c/log"
-  install --yes 2>> "$c/log" || return 1
+  install --yes >> "$c/log" 2>&1 || return 1
   backup=$(grep -n 'Back up the database' "$c/log" | head -n 1 | cut -d: -f1)
   up=$(grep -n ' up -d ' "$c/log" | head -n 1 | cut -d: -f1)
   [ -n "$backup" ] && [ -n "$up" ] && [ "$backup" -lt "$up" ]

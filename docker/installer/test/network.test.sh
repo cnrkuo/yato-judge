@@ -6,7 +6,7 @@ set -eu
 # --------------------------------------------------------------------------- CAA
 caa_call() { # caa_call <domain> <issuer>: caa_allows with this case's DoH fixtures
   (
-    PATH=$tmp/bin:/usr/bin:/bin
+    PATH=$fake:/usr/bin:/bin
     CASE=$c
     YATO_DOH=https://doh.test/dns-query
     export PATH CASE YATO_DOH

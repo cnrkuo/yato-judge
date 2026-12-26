@@ -1,0 +1,7 @@
+#!/bin/sh
+echo "ufw $*" >> "$CALLS"
+# The real one answers nobody but root.
+[ -n "${AS_ROOT:-}" ] || { echo "ERROR: You need to be root to run this script" >&2; exit 1; }
+if [ "$1" = status ]; then
+  if [ -f "$CASE/ufw-active" ]; then echo "Status: active"; else echo "Status: inactive"; fi
+fi

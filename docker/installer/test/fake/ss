@@ -1,0 +1,11 @@
+#!/bin/sh
+# $CASE/ports: "<port> <program>" for every port somebody listens on. As with
+# the real one, only root sees the programs.
+echo "ss $*" >> "$CALLS"
+[ -f "$CASE/ports" ] || exit 0
+while read -r port program; do
+  case "$*" in *":$port"*) ;; *) continue ;; esac
+  printf 'LISTEN 0      511          0.0.0.0:%s       0.0.0.0:*   ' "$port"
+  [ -z "${AS_ROOT:-}" ] || printf ' users:(("%s",pid=1234,fd=6),("%s",pid=1233,fd=6))' "$program" "$program"
+  echo
+done < "$CASE/ports"

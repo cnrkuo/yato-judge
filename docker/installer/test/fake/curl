@@ -1,0 +1,29 @@
+#!/bin/sh
+# The internet. $CASE/curl-fails: nothing answers. $CASE/silent: hosts that don't.
+echo "curl $*" >> "$CALLS"
+[ ! -f "$CASE/curl-fails" ] || exit 22
+url=
+while [ $# -gt 0 ]; do
+  case $1 in
+    -o|-H|-w|--connect-timeout|--max-time) shift 2 ;;
+    -*) shift ;;
+    *) url=$1; shift ;;
+  esac
+done
+host=${url#*://}
+host=${host%%/*}
+if grep -qx -- "$host" "$CASE/silent" 2> /dev/null; then exit 28; fi
+case "$url" in
+  "$YATO_MYIP") echo 203.0.113.7 ;;
+  "$YATO_DOH"*)
+    q=${url#*\?}
+    name=$(printf '%s' "$q" | sed -n 's/^name=\([^&]*\).*/\1/p')
+    type=$(printf '%s' "$q" | sed -n 's/.*&type=\([^&]*\).*/\1/p')
+    f="$CASE/doh/$name.$type.json"
+    qf="$CASE/doh/$name.$type.queue"
+    if [ -f "$f" ]; then cat "$f"
+    elif [ -f "$qf" ]; then head -n 1 "$qf"; sed -i '1d' "$qf"
+    else printf '{"Status":0}'; fi ;;
+  "$YATO_RELEASES"*) cat "$BUNDLE" ;;
+  *) printf 'fake-answer' ;;
+esac

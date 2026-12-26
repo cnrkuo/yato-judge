@@ -1,0 +1,22 @@
+#!/bin/sh
+# Runs the command as whoever runs the tests, and says so in $CALLS. Writes
+# under /etc end up in the case's folder, so nothing touches this machine.
+# $CASE/sudo-asks: it wants a password first, as on most servers.
+echo "sudo $*" >> "$CALLS"
+export AS_ROOT=1
+if [ "$1" = -n ]; then
+  shift
+  [ ! -f "$CASE/sudo-asks" ] || { echo "sudo: a password is required" >&2; exit 1; }
+fi
+if [ "$1" = -v ]; then rm -f "$CASE/sudo-asks"; exit 0; fi
+case "$1" in
+  chown) exit 0 ;;
+  tee|chmod)
+    case " $* " in *" /etc/"*)
+      if [ "$1" = tee ]; then cat >> "$CASE/etc-tee"; fi
+      exit 0
+    esac ;;
+  install|mkdir)
+    case " $* " in *" /etc/"*) exit 0 ;; esac ;;
+esac
+exec "$@"

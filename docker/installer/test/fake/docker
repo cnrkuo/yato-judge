@@ -1,0 +1,41 @@
+#!/bin/sh
+# A Docker with a memory. In $CASE:
+#   no-docker, no-compose, docker-stopped   what is missing
+#   volumes, images   what there is, a name on each line
+#   containers        "<service> <published port> <project folder>" for each running one of this site
+#   others            "<port> <name>" for the ones that aren't YATO's
+#   unhealthy         starting the site fails
+echo "docker $*" >> "$CALLS"
+[ -z "${LOG:-}" ] || echo "docker $*" >> "$LOG"
+[ ! -f "$CASE/no-docker" ] || [ -f "$CASE/docker-installed" ] || exit 127
+case "$*" in
+  --version) echo 'Docker version 29.1.3, build f52814d'; exit ;;
+  'compose version') if [ -f "$CASE/no-compose" ]; then exit 1; fi; echo 'Docker Compose version v5.0.1'; exit ;;
+esac
+if [ -f "$CASE/docker-stopped" ]; then
+  echo 'Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?' >&2
+  exit 1
+fi
+have() { cat "$CASE/$1" 2> /dev/null || true; }
+case "$1 $2" in
+  'info '*) echo /var/lib/docker ;;
+  'volume ls') [ -z "${DOCKER_FAILS:-}" ] || exit 1; have volumes ;;
+  'image inspect')
+    shift 2
+    for image in "$@"; do have images | grep -qxF -- "$image" || exit 1; done ;;
+  'ps '*)
+    case "$*" in
+      *publish=*)
+        port=${*#*publish=}; port=${port%% *}
+        have others | sed -n "s/^$port //p" ;;
+      *working_dir*) have containers | cut -d ' ' -f 3 ;;
+      *service=*)
+        service=${*#*service=}; service=${service%% *}
+        have containers | grep "^$service " | cut -d ' ' -f 1 ;;
+    esac ;;
+esac
+case " $* " in
+  *' up -d '*)
+    [ ! -f "$CASE/unhealthy" ] || { echo 'container yato-judge-1 is unhealthy' >&2; exit 1; }
+    have volumes | grep -qx yato_postgres || echo yato_postgres >> "$CASE/volumes" ;;
+esac

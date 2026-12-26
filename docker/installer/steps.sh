@@ -4,8 +4,7 @@ fetch_bundle() {
   if [ -n "$bundle" ]; then
     bundle_file=$bundle
   else
-    bundle_file=$(mktemp)
-    downloaded=$bundle_file
+    bundle_file=$work/bundle.tar.gz
     url="$YATO_RELEASES/v$version/yato-v$version.tar.gz"
     curl -fsSL -o "$bundle_file" "$url" || die "cannot download $url"
   fi

@@ -1,0 +1,3 @@
+#!/bin/sh
+echo "apt-get $*" >> "$CALLS"
+case "$*" in *docker-ce*) : > "$CASE/docker-installed" ;; esac

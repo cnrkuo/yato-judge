@@ -1,10 +1,11 @@
 # Shared by the tests in this folder: fake commands, fixtures and assertions.
-# Names read "subject: scenario, result". Fake commands on PATH record their
-# arguments in $CALLS; the bundle under test is the real release bundle.
+# Names read "subject: scenario, result". The bundle under test is the real
+# release bundle.
 set -eu
 cd "$(dirname "$0")/../../.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+trap '' PIPE # an answer typed for a program that has just ended
 failed=0
 
 pass() { echo "ok   $1"; }
@@ -18,21 +19,25 @@ exits() { # exits <name> <status> <command…>: exactly this status
   "$@" > "$tmp/out" 2>&1 || got=$?
   if [ "$got" = "$want" ]; then pass "$name"; else fail "$name (status $got)"; fi
 }
+# says <file> <message…>: every message is in it, whatever line breaks it got.
+says() {
+  tr -d '\r' < "$1" | tr -s '\n ' ' ' > "$tmp/one-line"; shift
+  for message in "$@"; do
+    grep -qF -- "$message" "$tmp/one-line" || { echo "missing: $message"; return 1; }
+  done
+}
 refused() { # refused <name> <message> <command…>: fails, and says why
   name=$1 message=$2; shift 2
-  if ! "$@" > "$tmp/out" 2>&1 && grep -qF -- "$message" "$tmp/out"; then pass "$name"; else fail "$name"; fi
+  if ! "$@" > "$tmp/out" 2>&1 && says "$tmp/out" "$message" > /dev/null; then pass "$name"; else fail "$name"; fi
 }
 refused_and() { # refused_and <name> <message> <check> <command…>: fails, says why, and passes <check>
   name=$1 message=$2 check=$3; shift 3
-  if ! "$@" > "$tmp/out" 2>&1 && grep -qF -- "$message" "$tmp/out" && "$check"; then pass "$name"; else fail "$name"; fi
+  if ! "$@" > "$tmp/out" 2>&1 && says "$tmp/out" "$message" > /dev/null && "$check"; then pass "$name"; else fail "$name"; fi
 }
 refused_with() { # refused_with <name> <command> <message…>: fails, and names every message
   name=$1 cmd=$2; shift 2
   if "$cmd" > "$tmp/out" 2>&1; then fail "$name"; return; fi
-  for message in "$@"; do
-    grep -qF -- "$message" "$tmp/out" || { fail "$name"; return; }
-  done
-  pass "$name"
+  if says "$tmp/out" "$@" >> "$tmp/out"; then pass "$name"; else fail "$name"; fi
 }
 
 # ---------------------------------------------------------- the script and bundle
@@ -42,120 +47,9 @@ installer=$tmp/dist/install.sh
 # The functions alone: everything but the last line, which runs them.
 sed '$d' "$installer" > "$tmp/lib.sh"
 
-# ------------------------------------------------------------------ fake commands
-mkdir -p "$tmp/bin"
-cat > "$tmp/bin/id" <<'STUB'
-#!/bin/sh
-[ "$1" = -u ] && { echo 1000; exit 0; }
-echo 1000
-STUB
-cat > "$tmp/bin/uname" <<'STUB'
-#!/bin/sh
-if [ -f "$CASE/arch" ]; then cat "$CASE/arch"; else echo x86_64; fi
-STUB
-cat > "$tmp/bin/sudo" <<'STUB'
-#!/bin/sh
-# Logs what it was asked to do. Writes under /etc stay in the case directory,
-# so the tests never touch the machine; everything else runs for real.
-echo "sudo $*" >> "$CALLS"
-export AS_ROOT=1
-case "$1" in
-  tee|chmod)
-    case " $* " in *" /etc/"*)
-      if [ "$1" = tee ]; then cat >> "$CASE/etc-tee"; fi
-      exit 0
-    esac ;;
-  install|mkdir)
-    case " $* " in *" /etc/"*) exit 0 ;; esac ;;
-esac
-exec "$@"
-STUB
-cat > "$tmp/bin/docker" <<'STUB'
-#!/bin/sh
-echo "docker $*" >> "$CALLS"
-[ -z "${LOG:-}" ] || echo "docker $*" >> "$LOG"
-[ ! -f "$CASE/no-docker" ] || [ -f "$CASE/docker-installed" ] || exit 127
-if [ -f "$CASE/no-compose" ] && [ "$1 $2" = "compose version" ]; then exit 1; fi
-case "$1 $2" in
-  "volume ls") [ -z "${DOCKER_FAILS:-}" ] || exit 1; echo "${VOLUME:-}" ;;
-  "image inspect") echo "YATO_VERSION=${STAMP:-}" ;;
-esac
-case " $* " in
-  *" up -d "*) [ ! -f "$CASE/unhealthy" ] || { echo "container yato-judge-1 is unhealthy" >&2; exit 1; } ;;
-esac
-STUB
-cat > "$tmp/bin/apt-get" <<'STUB'
-#!/bin/sh
-echo "apt-get $*" >> "$CALLS"
-case "$*" in *docker-ce*) : > "$CASE/docker-installed" ;; esac
-STUB
-cat > "$tmp/bin/git" <<'STUB'
-#!/bin/sh
-exit 1
-STUB
-cat > "$tmp/bin/sysctl" <<'STUB'
-#!/bin/sh
-echo "sysctl $*" >> "$CALLS"
-STUB
-cat > "$tmp/bin/ufw" <<'STUB'
-#!/bin/sh
-echo "ufw $*" >> "$CALLS"
-# The real one answers nobody but root.
-[ -n "${AS_ROOT:-}" ] || { echo "ERROR: You need to be root to run this script" >&2; exit 1; }
-if [ "$1" = status ]; then
-  if [ -f "$CASE/ufw-active" ]; then echo "Status: active"; else echo "Status: inactive"; fi
-fi
-STUB
-cat > "$tmp/bin/systemctl" <<'STUB'
-#!/bin/sh
-echo "systemctl $*" >> "$CALLS"
-STUB
-cat > "$tmp/bin/sleep" <<'STUB'
-#!/bin/sh
-echo "sleep $*" >> "$CALLS"
-STUB
-cat > "$tmp/bin/ip" <<'STUB'
-#!/bin/sh
-echo "ip $*" >> "$CALLS"
-case "$*" in
-  "-6 "*)
-    [ -f "$CASE/ip6" ] && cat "$CASE/ip6" ;;
-  "route get "*)
-    echo "1.1.1.1 via 192.168.1.1 dev eth0 src 192.168.10.5 uid 0" ;;
-  "-o addr"*|-o\ addr*)
-    if [ -f "$CASE/ipaddr" ]; then cat "$CASE/ipaddr"; else
-      echo "1: lo    inet 127.0.0.1/8 scope host lo"
-      echo "2: eth0    inet 192.168.10.5/24 brd 192.168.10.255 scope global eth0"
-    fi ;;
-esac
-STUB
-cat > "$tmp/bin/curl" <<'STUB'
-#!/bin/sh
-echo "curl $*" >> "$CALLS"
-[ -f "$CASE/curl-fails" ] && exit 22
-url=
-while [ $# -gt 0 ]; do
-  case $1 in
-    -o|-H) shift 2 ;;
-    -*) shift ;;
-    *) url=$1; shift ;;
-  esac
-done
-case "$url" in
-  "$YATO_MYIP") echo 203.0.113.7 ;;
-  "$YATO_DOH"*)
-    q=${url#*\?}
-    name=$(printf '%s' "$q" | sed -n 's/^name=\([^&]*\).*/\1/p')
-    type=$(printf '%s' "$q" | sed -n 's/.*&type=\([^&]*\).*/\1/p')
-    f="$CASE/doh/$name.$type.json"
-    qf="$CASE/doh/$name.$type.queue"
-    if [ -f "$f" ]; then cat "$f"
-    elif [ -f "$qf" ]; then head -n 1 "$qf"; sed -i '1d' "$qf"
-    else printf '{"Status":0}' ; fi ;;
-  *) printf 'fake-answer' ;;
-esac
-STUB
-chmod +x "$tmp/bin"/*
+# The fake commands are in fake/. They come first on PATH, remember things in
+# the case's folder ($CASE) and write what they were asked to $CALLS.
+fake=$PWD/docker/installer/test/fake
 
 # ------------------------------------------------------------------ test setup
 os_release() { # os_release <dir> <id> <version> <codename> [arch]
@@ -168,6 +62,8 @@ new_case() { # new_case <name>: a fresh install directory and fixtures
   c=$tmp/cases/$1
   rm -rf "$c"
   mkdir -p "$c/doh" "$c/sysctl" "$c/systemd"
+  : > "$c/screen"
+  echo 'MemTotal:        8131012 kB' > "$c/meminfo"
   : > "$c/calls"
   os_release "$c" ubuntu 24.04 noble
 }
@@ -184,7 +80,8 @@ run_with() { # run_with <case dir> <terminal> <command…>: with the fake comman
     YATO_SYSCTL_DIR="$d/sysctl" YATO_SYSTEMD_DIR="$d/systemd" \
     YATO_RELEASES="https://releases.test/download" \
     YATO_DOH="https://doh.test/dns-query" YATO_MYIP="https://ip.test" \
-    YATO_TTY="$tty" SHELL=/bin/sh PATH="$tmp/bin:/usr/bin:/bin" \
+    YATO_LOG="$d/yato.log" YATO_MEMINFO="$d/meminfo" \
+    YATO_TTY="$tty" LC_ALL=C.UTF-8 TERM=xterm SHELL=/bin/sh PATH="$fake:/usr/bin:/bin" BUNDLE="$bundle" \
     "$@"
 }
 
@@ -209,3 +106,50 @@ on_terminal() { # on_terminal <typed text> <installer arguments…>
 without_terminal() { # without_terminal <installer arguments…>
   run_with "$c" /dev/tty setsid -w timeout 15 sh "$installer" --dir "$c/opt" --bundle "$bundle" "$@"
 }
+
+# soon <command…>: it succeeds within five seconds.
+soon() {
+  tries=0
+  until "$@"; do
+    tries=$((tries + 1))
+    [ "$tries" -lt 250 ] || { echo "not within five seconds: $*"; return 1; }
+    sleep 0.02
+  done
+}
+
+# dialog <command> [<question> <typed>]…: runs COMMAND on a real terminal and
+# types each answer once its question shows. TYPED is a printf format: \n is
+# Enter, \003 is Ctrl-C. What was on the screen stays in $c/screen.
+dialog() {
+  command=$1; shift
+  rm -f "$c/keys"
+  mkfifo "$c/keys"
+  : > "$c/screen"
+  # A command in the background starts with Ctrl-C ignored, and a shell can't undo that.
+  run_with "$c" /dev/tty env --default-signal=INT,PIPE timeout 20 script -qefc "$command" /dev/null < "$c/keys" > "$c/screen" 2>&1 &
+  dialog_pid=$!
+  exec 9> "$c/keys"
+  seen=0
+  while [ $# -gt 0 ]; do
+    until tail -c "+$((seen + 1))" "$c/screen" | grep -qF -- "$1"; do
+      kill -0 "$dialog_pid" 2> /dev/null || { echo "ended before: $1"; break 2; }
+      sleep 0.02
+    done
+    seen=$(wc -c < "$c/screen")
+    # shellcheck disable=SC2059
+    printf "$2" >&9 || true
+    shift 2
+  done
+  if wait "$dialog_pid"; then status=0; else status=$?; fi
+  exec 9>&-
+  return "$status"
+}
+
+# part <name>: reads a script on standard input that uses the installer's
+# functions, and leaves it in $c/<name>.sh.
+part() {
+  { echo ". $tmp/lib.sh"; cat; } > "$c/$1.sh"
+}
+part_plain() { run_with "$c" /nonexistent sh "$c/$1.sh"; } # without a terminal
+# The screen after the last line was redrawn: no carriage returns, no colours.
+final_screen() { sed -e 's/\r$//' -e 's/.*\r//' -e "s/$(printf '\033')\[[0-9;]*[mK]//g" "$c/screen"; }

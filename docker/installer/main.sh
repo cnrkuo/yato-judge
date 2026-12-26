@@ -53,12 +53,12 @@ parse_flags() {
 }
 
 main() {
+  start_up
   parse_flags "$@"
   if [ -f "$env_file" ]; then upgrade=1; fi
-  set_sudo
+  become_admin
   check_system
   fetch_bundle
-  trap cleanup EXIT
   if [ -n "$upgrade" ]; then confirm_backup; fi
   ensure_docker
   apply_kernel_setting

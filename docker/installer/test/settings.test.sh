@@ -42,7 +42,7 @@ ok "set_env: leaves the secrets alone" secrets_untouched
 # ------------------------------------------------------------------ prod.sh --env-only
 prod_env_only() {
   new_case env-only
-  env CALLS="$c/calls" CASE="$c" ENV_FILE="$c/env" PATH="$tmp/bin:/usr/bin:/bin" \
+  env CALLS="$c/calls" CASE="$c" ENV_FILE="$c/env" PATH="$fake:/usr/bin:/bin" \
     sh docker/prod.sh --env-only &&
     [ -s "$c/env" ] && grep -q 'docker volume ls' "$c/calls" && ! grep -q 'compose' "$c/calls"
 }

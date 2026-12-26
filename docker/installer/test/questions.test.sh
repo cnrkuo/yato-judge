@@ -54,13 +54,6 @@ proxy_local() {
     ! grep -q '^TRUSTED_PROXIES=' "$c/opt/yato/.env.production"
 }
 
-# A stty that records its use, so the test can see echo go off and come back.
-cat > "$tmp/bin/stty" <<'STUB'
-#!/bin/sh
-echo "stty $*" >> "$CALLS"
-STUB
-chmod +x "$tmp/bin/stty"
-
 eab_prompt_hides_typing() {
   new_case eab-hide
   printf 's3cret\n' > "$c/tty"
@@ -156,8 +149,8 @@ dns_waits() {
 dns_skip() {
   new_case dns-skip
   install --yes --site-name Test --access internet --domain judge.example.edu.tw \
-    --public-address 203.0.113.7 --lan-address 192.168.10.5 --tls auto &&
-    ! grep -q '^sleep' "$c/calls"
+    --public-address 203.0.113.7 --lan-address 192.168.10.5 --tls auto > "$c/said" &&
+    ! grep -q 'Waiting for' "$c/said"
 }
 
 ok "dns: both, prints the public and school records" dns_both
