@@ -5,7 +5,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
-project=yato-caddy-test-$$
+test_project=yato-caddy-test-$$
 cleanup() {
   remove_site
   rm -rf "$tmp"
@@ -21,15 +21,15 @@ ok() { # ok <name> <command…>: the command succeeds
 }
 refused() { # refused <name> <message> <command…>: fails, and says why
   name=$1 message=$2; shift 2
-  if ! "$@" > "$tmp/out" 2>&1 && grep -qF -- "$message" "$tmp/out"; then pass "$name"; else fail "$name"; fi
+  if ! "$@" > "$tmp/out" 2>&1 && tr -s '\n ' ' ' < "$tmp/out" | grep -qF -- "$message"; then pass "$name"; else fail "$name"; fi
 }
 
 remove_site() {
-  mine="label=com.docker.compose.project=$project"
+  mine="label=com.docker.compose.project=$test_project"
   docker ps -aq --filter "$mine" | xargs -r docker rm -f > /dev/null
   docker volume ls -q --filter "$mine" | xargs -r docker volume rm > /dev/null
   docker network ls -q --filter "$mine" | xargs -r docker network rm > /dev/null
-  docker rm -f "$project" > /dev/null 2>&1 || true
+  docker rm -f "$test_project" > /dev/null 2>&1 || true
 }
 
 sh docker/release.sh installer 1.2.3 | sed '$d' > "$tmp/lib.sh"
@@ -72,15 +72,15 @@ ok "caddyfile: internal, validates" internal
 
 # ------------------------------------------------------------- a running Caddy
 # The files of a release, without the other services. Caddy gets the network
-# of a container named $project instead of the machine's: no port here is used.
+# of a container named $test_project instead of the machine's: no port here is used.
 site=$tmp/site/yato
 new_site() { # new_site <shell command>: runs beside Caddy, for as long as the site exists
   remove_site
   rm -rf "$tmp/site"
   mkdir "$tmp/site"
   tar -xzf "$tmp/dist/yato-v1.2.3.tar.gz" -C "$tmp/site"
-  docker run -d --name "$project" docker.io/library/caddy:2-alpine sh -c "$1 sleep 300" > /dev/null
-  sed -i "s|network_mode: host|network_mode: container:$project\n    security_opt: [label=disable]|" "$site/compose.prod.yaml"
+  docker run -d --name "$test_project" docker.io/library/caddy:2-alpine sh -c "$1 sleep 300" > /dev/null
+  sed -i "s|network_mode: host|network_mode: container:$test_project\n    security_opt: [label=disable]|" "$site/compose.prod.yaml"
   mv "$site/docker/prod.sh" "$site/docker/everything.sh"
   echo 'exec sh "$(dirname "$0")/everything.sh" --no-deps caddy' > "$site/docker/prod.sh"
   printf '%s=t\n' POSTGRES_PASSWORD RABBITMQ_PASSWORD SESSION_SECRET PROXY_SECRET JUDGE_TOKEN > "$site/.env.production"
@@ -88,8 +88,11 @@ new_site() { # new_site <shell command>: runs beside Caddy, for as long as the s
 }
 
 run_installer() ( # run_installer <name of the site> [rerun]: its last steps, from the Caddyfile on
+  # Before the installer's own variables, or it would work on a site of this machine.
+  export COMPOSE_PROJECT_NAME="$test_project"
   . "$tmp/lib.sh"
-  export COMPOSE_PROJECT_NAME="$project"
+  [ "$project" = "$test_project" ] || exit 1
+  set_look
   work=$tmp install_dir=$tmp/site env_file=$site/.env.production
   open_settings
   tls_mode=internal domain=$1 upgrade=${2:-}
@@ -97,7 +100,7 @@ run_installer() ( # run_installer <name of the site> [rerun]: its last steps, fr
   start_stack
 )
 
-caddy() { docker ps -aq --filter "label=com.docker.compose.project=$project"; }
+caddy() { docker ps -aq --filter "label=com.docker.compose.project=$test_project"; }
 serves() { # serves <name>: that site hands out the certificate the installer's last screen points at
   docker exec "$(caddy)" wget -qO- --header "Host: $1" http://127.0.0.1/yato-ca.crt | grep -q 'BEGIN CERTIFICATE'
 }
@@ -133,7 +136,7 @@ port_free_again() {
     [ "$(docker inspect -f '{{.RestartCount}}' "$(caddy)")" -lt 5 ] || break
     sleep 0.2
   done
-  docker exec "$project" pkill nc
+  docker exec "$test_project" pkill nc
   run_installer judge.example.edu.tw rerun
 }
 
