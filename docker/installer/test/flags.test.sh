@@ -39,6 +39,7 @@ address_as_domain() { # 0.4 took it for a school-network site
   install --yes --domain 203.0.113.9 && grep -qx 'YATO_ACCESS="lan"' "$c/opt/yato/.env.production" &&
     grep -qx 'YATO_LAN_ADDRESS="203.0.113.9"' "$c/opt/yato/.env.production"
 }
+internet_by_address() { new_case internet-by-address; install --yes --access internet --domain 203.0.113.9; }
 short_name_flag() { # as in a Windows network; typed, it is taken for half a name
   new_case short-name
   install --yes --access lan --domain Judge && grep -qx 'YATO_DOMAIN="judge"' "$c/opt/yato/.env.production"
@@ -62,6 +63,8 @@ refused_with "unattended: several answers missing or wrong, names them all" bad_
 refused_and "unattended: a wrong answer, writes nothing" "Nothing has changed" nothing_written bad_flags
 refused "unattended: the internet without a name, says both ways on" \
   "✗ --domain is missing. A site on the internet needs a name of its own. For one on the school network, use --access lan." no_domain_flag
+refused "unattended: the internet with an address, asks for a name" \
+  "✗ --domain: 203.0.113.9 is an address. The site needs a name, such as judge.school.edu." internet_by_address
 refused "unattended: one owner answer, wants all three" \
   "✗ --owner-email and YATO_OWNER_PASSWORD are missing. The owner account needs all three" lone_owner_flag
 refused "unattended: nobody knows such an access, lists the choices" "--access: Choose internet, lan or both." wrong_access
@@ -134,6 +137,17 @@ eab_key() {
 }
 eab_key_missing() { new_case eab-missing; eab_flags; }
 certificates_in "$tmp"
+flags_alone() { # each of these would change nothing
+  new_case flags-alone
+  install --yes --access lan --cert "$tmp/judge.crt" --key "$tmp/judge.key" --proxy-address 10.0.0.2 \
+    --acme-ca https://acme.test/directory
+}
+key_id_alone() { new_case key-id-alone; install --yes --access internet --domain judge.school.edu --eab-kid kid1; }
+only_the_typo() {
+  new_case only-the-typo
+  ! quiet --access lan --tls file --cert "$tmp/judge.crt" --key "$tmp/judge.key" > "$c/said" 2>&1 &&
+    said '✗ --tls: Choose internal, files or proxy.' && unsaid 'goes with'
+}
 files_missing() { new_case files-missing; install --yes --access lan --tls files; }
 files_wrong() {
   new_case files-wrong
@@ -149,6 +163,11 @@ ok "tls: proxy on another machine, publishes the site to it" proxy_remote
 ok "tls: proxy on this machine, keeps loopback" proxy_local
 ok "tls: an EAB key, never reaches the Caddyfile" eab_key
 refused "tls: an EAB key ID without its key, names the variable" "YATO_EAB_HMAC is missing" eab_key_missing
+refused_with "tls: flags for another kind of certificate, says what each goes with" flags_alone \
+  "✗ --cert goes with --tls files." "✗ --key goes with --tls files." "✗ --proxy-address goes with --tls proxy." \
+  "✗ --acme-ca goes with --tls auto."
+refused "tls: an EAB key ID without its authority, says what it goes with" "--eab-kid goes with --acme-ca." key_id_alone
+ok "tls: a wrong kind with a certificate, names only the kind" only_the_typo
 refused "tls: files without their paths, names both flags" "--cert and --key are missing" files_missing
 refused "tls: a certificate for another site, says which" "--cert: This certificate isn't for judge.school.edu." files_wrong
 

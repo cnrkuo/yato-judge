@@ -95,21 +95,21 @@ The installer writes these into the same `.env.production`, and re-running it ch
 
 ### Installer flags
 
-`curl … | sh -s -- <flags>` passes flags to the installer, which then asks only for what they leave open.
+`curl … | sh -s -- <flags>` passes flags to the installer, which then asks only for what they leave open. A wrong value stops it before anything changes, and so does a flag that would have no effect, such as `--cert` without `--tls files`.
 
 | Flag | Answer |
 |---|---|
 | `--site-name NAME` | `SITE_NAME` |
 | `--access lan\|internet\|both` | `YATO_ACCESS` |
-| `--domain NAME` | `YATO_DOMAIN`; one of the server's addresses here means a `lan` site without a name |
+| `--domain NAME` | `YATO_DOMAIN`; a `lan` site can have one of the server's addresses here, and without `--access` an address means `lan` |
 | `--lan-address ADDRESS` | `YATO_LAN_ADDRESS` |
 | `--public-address ADDRESS` | `YATO_PUBLIC_ADDRESS` |
 | `--timezone ZONE` | `SITE_TIMEZONE` |
 | `--owner-username NAME`, `--owner-email ADDRESS` | The owner account; its password comes from the variable `YATO_OWNER_PASSWORD` |
 | `--tls internal\|auto\|files\|proxy` | `YATO_TLS` |
-| `--acme-ca URL`, `--eab-kid ID` | `YATO_ACME_CA`, `YATO_EAB_KID`; the key comes from the variable `YATO_EAB_HMAC` |
-| `--cert FILE`, `--key FILE` | `YATO_CERT`, `YATO_KEY` |
-| `--proxy-address ADDRESS` | `TRUSTED_PROXIES`; `gateway` for a web server in a container on this machine |
+| `--acme-ca URL`, `--eab-kid ID` | With `--tls auto`: `YATO_ACME_CA`, `YATO_EAB_KID`; the key comes from the variable `YATO_EAB_HMAC` |
+| `--cert FILE`, `--key FILE` | With `--tls files`: `YATO_CERT`, `YATO_KEY` |
+| `--proxy-address ADDRESS` | With `--tls proxy`: `TRUSTED_PROXIES`; `gateway` for a web server in a container on this machine |
 
 | Flag | Meaning |
 |---|---|

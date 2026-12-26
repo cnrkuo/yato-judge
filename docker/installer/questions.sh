@@ -284,6 +284,14 @@ flag() { # flag <flag> <rule> <variable>: takes the flag, if it was given and is
   if "$2" "$_given"; then eval "$3=\$value"; else trouble "--$1: $why"; fi
 }
 
+goes_with() { # goes_with <what it needs> <flag>…: one that was given, but would change nothing
+  _needs=$1; shift
+  for _flag in "$@"; do
+    eval "_given=\$f_$(printf '%s' "$_flag" | tr - _)"
+    [ -z "$_given" ] || trouble "--$_flag goes with $_needs."
+  done
+}
+
 missing() { # missing <flag>…: "--a is missing.", "--a and --b are missing."
   if [ $# = 1 ]; then _are=is; else _are=are; fi
   printf '%s %s missing.' "$(printf '%s\n' "$@" | in_words)" "$_are"
@@ -303,7 +311,7 @@ take_flags() {
   if [ -n "$f_domain" ]; then
     # An address means a site that is opened by it. A short name is fine on a
     # school network, where computers complete it themselves.
-    if check_address "$f_domain"; then
+    if [ "${f_access:-lan}" = lan ] && check_address "$f_domain"; then
       access=lan lan_addr=$value domain=
     elif check_name "$f_domain" ||
       { [ "$access" = lan ] && printf '%s\n' "$value" | grep -qE '^[a-z0-9]([a-z0-9-]*[a-z0-9])?$'; }; then
@@ -350,6 +358,12 @@ check_https() {
 take_https_flags() {
   flag tls check_tls tls_mode
   fit_https
+  if [ "${f_tls:-$tls_mode}" = "$tls_mode" ]; then # else the kind itself is wrong
+    [ "$tls_mode" = files ] || goes_with '--tls files' cert key
+    [ "$tls_mode" = proxy ] || goes_with '--tls proxy' proxy-address
+    [ "$tls_mode" = auto ] || goes_with '--tls auto' acme-ca
+    [ -n "$f_acme_ca$acme_ca" ] || goes_with --acme-ca eab-kid
+  fi
   case $tls_mode in
     auto)
       flag acme-ca check_authority acme_ca
