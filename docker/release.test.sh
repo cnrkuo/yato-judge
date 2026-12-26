@@ -56,8 +56,13 @@ config() { # config <compose file> <jq filter>: fails if Compose cannot read it
     jq -S "$2" "$tmp/config"
 }
 files() { [ "$(cd "$tmp/x" && find . -type f | LC_ALL=C sort | tr '\n' ' ')" = \
-  "./yato/LICENSE ./yato/caddy/certs/.keep ./yato/compose.prod.yaml ./yato/docker/prod.sh ./yato/judge/seccomp.json " ]; }
+  "./yato/LICENSE ./yato/caddy/certs/.keep ./yato/compose.prod.yaml ./yato/docker/prod.sh ./yato/docker/yato.sh ./yato/judge/seccomp.json " ]; }
 empty_cert_mount() { [ -f "$tmp/x/yato/caddy/certs/.keep" ] && [ ! -s "$tmp/x/yato/caddy/certs/.keep" ]; }
+installer_joined() { sh docker/release.sh installer 1.2.3 | cmp - "$tmp/dist/install.sh"; }
+ends_with_main() { [ "$(tail -n 1 "$tmp/dist/install.sh")" = 'main "$@"' ]; }
+command_in_bundle() {
+  [ -x "$tmp/x/yato/docker/yato.sh" ] && cmp "$tmp/x/yato/docker/yato.sh" "$tmp/dist/install.sh"
+}
 installer_stamped() {
   [ -x "$tmp/dist/install.sh" ] &&
     grep -qx 'version=1.2.3' "$tmp/dist/install.sh" &&
@@ -89,10 +94,13 @@ otherwise_unchanged() {
     diff "$tmp/want" "$tmp/got"
 }
 
-ok "bundle: contents, are the five files a server needs" files
+ok "bundle: contents, are the six files a server needs" files
 ok "bundle: has an empty certificate mount" empty_cert_mount
 ok "bundle: Caddy mounts only its own certificate directory" caddy_cert_mount
 ok "bundle: writes install.sh for the version" installer_stamped
+ok "bundle: install.sh, is the parts of docker/installer in one file" installer_joined
+ok "bundle: install.sh, runs only once its last line has arrived" ends_with_main
+ok "bundle: holds the same file as the server's yato command" command_in_bundle
 ok "bundle: compose runs Caddy only in its profile" caddy_only_in_profile
 ok "bundle: its compose file, names the published images of that version" published
 ok "bundle: its compose file, differs from the checkout's only in images and builds" otherwise_unchanged

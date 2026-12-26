@@ -3,8 +3,10 @@
 #
 #   sh docker/release.sh version <git-ref>    the version to build (0.0.0 for a dry run)
 #   sh docker/release.sh is-latest <version>  reads `git ls-remote --tags --refs`
+#   sh docker/release.sh installer <version>  prints install.sh
 #   sh docker/release.sh bundle <version> <dir>
-#       writes <dir>/yato-v<version>.tar.gz, what a server needs to run it
+#       writes <dir>/yato-v<version>.tar.gz, what a server needs to run it,
+#       and <dir>/install.sh
 #   sh docker/release.sh publish <version> <bundle>
 #       pushes the local yato/*:latest images and creates the GitHub release
 set -eu
@@ -44,6 +46,16 @@ release_compose() {
     sed -e "s|\${YATO_IMAGES:-yato}|\${YATO_IMAGES:-$registry}|" -e "s|\${YATO_TAG:-latest}|\${YATO_TAG:-$1}|"
 }
 
+# One file from the parts in docker/installer: install.sh, which stays on the
+# server as the `yato` command. The last part runs it, so nothing happens when
+# only half of it arrives through a pipe.
+installer() {
+  for part in base settings network checks questions caddy steps site main; do
+    cat "$root/docker/installer/$part.sh"
+    if [ "$part" != main ]; then echo; fi
+  done | sed "s/@VERSION@/$1/g"
+}
+
 bundle() {
   stage=$(mktemp -d)
   trap 'rm -rf "$stage"' EXIT
@@ -53,9 +65,10 @@ bundle() {
   cp "$root/docker/prod.sh" "$stage/yato/docker/"
   cp "$root/judge/seccomp.json" "$stage/yato/judge/"
   : > "$stage/yato/caddy/certs/.keep"
+  installer "$1" > "$2/install.sh"
+  chmod 755 "$2/install.sh"
+  cp -p "$2/install.sh" "$stage/yato/docker/yato.sh"
   tar -czf "$2/yato-v$1.tar.gz" --owner=0 --group=0 -C "$stage" yato
-  sed "s/@VERSION@/$1/g" "$root/docker/install.sh" > "$2/install.sh"
-  chmod +x "$2/install.sh"
   echo "$2/yato-v$1.tar.gz"
 }
 
@@ -94,7 +107,8 @@ push_images() { # push_images <tag>
 case "${1:-}" in
   version) version "${2:?usage: release.sh version <git-ref>}" ;;
   is-latest) is_latest "${2:?usage: release.sh is-latest <version>}" ;;
+  installer) installer "${2:?usage: release.sh installer <version>}" ;;
   bundle) bundle "${2:?usage: release.sh bundle <version> <dir>}" "${3:?usage: release.sh bundle <version> <dir>}" ;;
   publish) publish "${2:?usage: release.sh publish <version> <bundle>}" "${3:?usage: release.sh publish <version> <bundle>}" ;;
-  *) die "usage: release.sh version|is-latest|bundle|publish <argument…>" ;;
+  *) die "usage: release.sh version|is-latest|installer|bundle|publish <argument…>" ;;
 esac

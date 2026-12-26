@@ -32,7 +32,7 @@ remove_site() {
   docker rm -f "$project" > /dev/null 2>&1 || true
 }
 
-sed '$d' docker/install.sh > "$tmp/lib.sh"
+sh docker/release.sh installer 1.2.3 | sed '$d' > "$tmp/lib.sh"
 printf 'WEB_PORT=3000\n' > "$tmp/env"
 mkdir -p "$tmp/certs"
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=judge.example.edu.tw' \
