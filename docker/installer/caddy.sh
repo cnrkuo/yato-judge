@@ -1,35 +1,51 @@
 # HTTPS: the Caddyfile and the certificate files.
 
 render_caddyfile() {
-  _site=$domain
-  [ -n "$_site" ] || _site=$lan_addr
+  _site=${domain:-$lan_addr}
   [ -n "$_site" ] || die 'no domain or LAN address to serve'
-  _port=$(get_env WEB_PORT)
-  [ -n "$_port" ] || _port=3000
+  _web=$(get_env WEB_PORT)
+  _upload=$(get_env MAX_UPLOAD_MB)
+
+  {
+    if [ "$tls_mode" = internal ]; then printf '\tskip_install_trust\n'; fi
+    # A browser that opens an address doesn't name it, and behind a router Caddy
+    # can't tell either which one was meant.
+    if [ -z "$domain" ]; then printf '\tdefault_sni %s\n' "$_site"; fi
+    if [ "$tls_mode" = auto ] && [ -n "$acme_ca" ]; then
+      printf '\tacme_ca %s\n' "$acme_ca"
+      if [ -n "$eab_kid" ]; then
+        printf '\tacme_eab {\n\t\tkey_id %s\n\t\tmac_key {env.YATO_EAB_HMAC}\n\t}\n' "$eab_kid"
+      fi
+    fi
+  } > "$work/options"
+  if [ -s "$work/options" ]; then printf '{\n%s\n}\n\n' "$(cat "$work/options")"; fi
 
   if [ "$tls_mode" = internal ]; then
-    printf '{\n\tskip_install_trust\n}\n\n'
-  elif [ "$tls_mode" = auto ] && [ -n "$acme_ca" ]; then
-    printf '{\n\tacme_ca %s\n' "$acme_ca"
-    if [ -n "$eab_kid" ]; then
-      printf '\tacme_eab {\n\t\tkey_id %s\n\t\tmac_key {env.YATO_EAB_HMAC}\n\t}\n' "$eab_kid"
-    fi
-    printf '}\n\n'
+    cat <<'EOF'
+(authority) {
+	handle /yato-ca.crt {
+		root * /data/caddy/pki/authorities/local
+		rewrite * /root.crt
+		file_server
+	}
+}
+
+EOF
   fi
 
   printf '%s {\n' "$_site"
   case $tls_mode in
     files) printf '\ttls /certs/cert.pem /certs/key.pem\n' ;;
-    internal) printf '\ttls internal\n' ;;
+    internal)
+      # Browsers try HTTPS first: a computer that trusts the site already gets here.
+      printf '\ttls internal\n\timport authority\n\tredir /trust /\n' ;;
   esac
   cat <<EOF
-  encode zstd gzip
-
-  request_body {
-    max_size 256MB
-  }
-
-  reverse_proxy 127.0.0.1:$_port
+	encode zstd gzip
+	request_body {
+		max_size ${_upload:-256}MiB
+	}
+	reverse_proxy 127.0.0.1:${_web:-3000}
 }
 EOF
 
@@ -37,18 +53,50 @@ EOF
     cat <<EOF
 
 http://$_site {
-  handle /yato-ca.crt {
-    root * /data/caddy/pki/authorities/local
-    rewrite * /root.crt
-    file_server
-  }
-  # In a handle of its own: Caddy runs a bare redir before every handle.
-  handle {
-    redir https://{host}{uri} permanent
-  }
+	import authority
+	handle /trust {
+		header Content-Type "text/html; charset=utf-8"
+		respond <<HTML
+$(trust_page "$_site" | sed 's/^/			/')
+			HTML 200
+	}
+	# In a handle of its own: Caddy runs a bare redir before every handle.
+	handle {
+		redir https://{host}{uri} permanent
+	}
 }
 EOF
   fi
+}
+
+# For someone at a lab computer: what to do so that its browsers trust the site.
+trust_page() { # trust_page <name or address of the site>
+  cat <<EOF
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Trust $1</title>
+<style>
+  body { max-width: 42rem; margin: 2.5rem auto; padding: 0 1.25rem; font: 1rem/1.6 system-ui, sans-serif }
+  h1 { font-size: 1.6rem; line-height: 1.3 }
+  h2 { font-size: 1.15rem; margin-top: 2.5rem }
+  li { margin: .75rem 0 }
+  textarea { box-sizing: border-box; width: 100%; margin-top: .5rem; padding: .75rem; resize: none; field-sizing: content; font: .875rem/1.5 Consolas, monospace }
+</style>
+<h1>Let this computer trust the site</h1>
+<p>Browsers warn about https://$1 because its certificate was made on the server itself. Two steps, once on each computer, and the warning is gone.</p>
+<ol>
+  <li>Right-click the Start button and choose <strong>Terminal (Admin)</strong>. On Windows 10 it is called <strong>Windows PowerShell (Admin)</strong>.</li>
+  <li><label for="line">Click this line to select it, copy it, paste it there and press Enter:</label>
+    <textarea id="line" rows="3" readonly spellcheck="false" onclick="this.select()">curl.exe -sSfo C:\Windows\Temp\yato-ca.crt http://$1/yato-ca.crt; certutil -addstore -f Root C:\Windows\Temp\yato-ca.crt</textarea></li>
+</ol>
+<p>Then close every browser window and open <a href="https://$1">https://$1</a>.</p>
+<h2>macOS, Linux, or all computers at once</h2>
+<p><a href="$github/blob/v$version/docs/getting-started.md#lab-computers">The guide</a> has the commands for macOS and Linux, and shows how to do it for a whole lab with Group Policy. They use this file: <a href="/yato-ca.crt" download>yato-ca.crt</a></p>
+</html>
+EOF
 }
 
 write_caddyfile() {
