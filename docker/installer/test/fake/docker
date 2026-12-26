@@ -7,6 +7,7 @@
 #   others            "<port> <name>" for the ones that aren't YATO's
 #   api-version       the version that runs, when it isn't the one of the settings or files
 #   accounts          who has registered, a name on each line
+#   refuses           what the site refuses at each registration: username, email, password
 #   pull-json         what a download reports
 #   pull-hangs        a download that never ends
 #   pull-fails, base-fails, up-fails   what YATO's images, the others or the start fail with
@@ -14,6 +15,7 @@
 #   status-<service>, log-<service>    one that isn't well, and what it says
 echo "docker $*" >> "$CALLS"
 [ -z "${LOG:-}" ] || echo "docker $*" >> "$LOG"
+env >> "$CASE/environment"
 [ ! -f "$CASE/no-docker" ] || [ -f "$CASE/docker-installed" ] || exit 127
 case "$*" in
   --version) echo 'Docker version 29.1.3, build f52814d'; exit ;;
@@ -78,6 +80,12 @@ case " $* " in
     fails pull-fails
     have pull-json
     for name in api web judge; do echo "ghcr.io/cnrkuo/yato-judge/$name:$YATO_TAG"; done >> "$CASE/images" ;;
+  *' exec -T api '*) # what the installer's script in the API's container answers
+    cat > "$CASE/account"
+    field=$(have refuses | head -n 1)
+    if [ -n "$field" ]; then sed -i 1d "$CASE/refuses"; echo "refused $field"; exit 0; fi
+    if [ -s "$CASE/accounts" ]; then echo member; else echo owner; fi
+    head -n 1 "$CASE/account" >> "$CASE/accounts" ;;
   *' up -d '*)
     if [ -f "$CASE/ports-later" ]; then mv "$CASE/ports-later" "$CASE/ports"; fi
     have volumes | grep -qx yato_postgres || echo yato_postgres >> "$CASE/volumes"

@@ -242,17 +242,108 @@ show_progress() {
 # -------------------------------------------------------------------------- start
 start_site() {
   step 'Starting the site' 'The site did not start'
+  if [ "$accounts" != yes ]; then
+    # What an account needs, and nothing yet that others can reach.
+    run start_containers api
+    look_for_accounts
+    make_owner
+    step_trouble='The site did not start'
+  fi
   run start_everything
-  step_done 'Site started'
+  step_done "Site started${owner_made:+, owner account made}"
+}
+
+# With the answers from before Enter. While the database was off, the installer
+# couldn't tell whether the site has accounts, so it asks here.
+make_owner() {
+  [ "$accounts" = no ] || return 0
+  if [ -n "$interactive" ] && [ -z "$owner_password" ]; then
+    stop_ticking
+    find_owner
+    step 'Starting the site' ''
+  fi
+  [ -n "$owner_password" ] || return 0
+  while :; do
+    step_trouble='The owner account was not made'
+    run register_owner
+    case $(cat "$work/owner") in
+      'refused username')
+        refused_field username "username $owner_username" --owner-username
+        ask Username '' check_username
+        owner_username=$value ;;
+      'refused email')
+        refused_field 'e-mail address' "e-mail address $owner_email" --owner-email
+        ask E-mail '' check_email
+        owner_email=$value ;;
+      'refused password')
+        refused_field password 'password in YATO_OWNER_PASSWORD' password
+        ask_password ;;
+      owner) owner_made=1; break ;;
+      *) break ;; # an account, but somebody else has registered since
+    esac
+    step 'Starting the site' ''
+  done
+  accounts=yes
+  run forget_owner
+}
+
+refused_field() { # refused_field <what> <what, with its value> <what to change>: goes on if someone can answer
+  [ -n "$interactive" ] || step_failed "The site doesn't accept the $2. Run the same command again with another $3."
+  stop_ticking
+  say ''
+  mark bad "The site doesn't accept this $1. Type another one."
+}
+
+register_owner() { # what the site answers goes to a file; the password only through the pipe
+  printf '%s\n' "$owner_username" "$owner_email" "$owner_password" |
+    compose exec -T api /nodejs/bin/node -e "$(owner_script)" > "$work/owner"
+  cat "$work/owner"
+  case $(cat "$work/owner") in owner|refused*) ;; *) return 1 ;; esac
+}
+
+# Runs in the API's container, as its own health check does: makes the account,
+# then ends the session that comes with it.
+owner_script() {
+  cat <<'JS'
+const [username, email, password] = require('fs').readFileSync(0, 'utf8').split('\n');
+const call = (path, body, token) =>
+  fetch(`http://127.0.0.1:3001${path}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(token && { authorization: `Bearer ${token}` }) },
+    body: JSON.stringify(body),
+  });
+(async () => {
+  const response = await call('/auth/register', { username, email, password });
+  const answer = await response.json();
+  if (response.ok) {
+    await call('/auth/logout', {}, answer.token);
+    console.log(answer.user.level === 100 ? 'owner' : 'member');
+    return;
+  }
+  const taken = /username|email/.exec(answer.data?.key);
+  const field = answer.data?.issues?.[0]?.path?.[0] ?? taken?.[0];
+  console.log(field ? `refused ${field}` : `failed ${response.status} ${answer.message}`);
+})();
+JS
+}
+
+forget_owner() { # their name and address were only kept for a run that is stopped before this
+  open_settings
+  unset_env YATO_OWNER_USERNAME
+  unset_env YATO_OWNER_EMAIL
+  save_settings
+}
+
+start_containers() { # start_containers [<service>]: with everything that one needs, or all of them
+  ( cd "$install_dir/yato" && $sudo sh docker/prod.sh "$@" ) && return 0
+  ask_containers
+  return 1
 }
 
 start_everything() {
   [ "$tls_mode" != proxy ] || remove_caddy
   _caddy=$(own_container caddy)
-  if ! ( cd "$install_dir/yato" && $sudo sh docker/prod.sh ); then
-    ask_containers
-    return 1
-  fi
+  start_containers
   [ -z "$_caddy" ] || reload_caddy
 }
 

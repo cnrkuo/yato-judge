@@ -104,9 +104,12 @@ save_answers() {
   fi
 
   # Until the account exists, so that an install that stops goes on with it.
-  if [ -n "$owner_username" ] && [ -n "$owner_email" ]; then
+  if [ "$accounts" != yes ] && [ -n "$owner_username" ] && [ -n "$owner_email" ]; then
     set_env YATO_OWNER_USERNAME "$owner_username"
     set_env YATO_OWNER_EMAIL "$owner_email"
+  else
+    unset_env YATO_OWNER_USERNAME
+    unset_env YATO_OWNER_EMAIL
   fi
 
   set_env YATO_TLS "$tls_mode"

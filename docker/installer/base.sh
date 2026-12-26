@@ -99,6 +99,7 @@ keeper=
 log_open=
 step_name=
 doing=install # or upgrade, "start it", "apply these settings"
+owner_made=
 
 # ------------------------------------------------------------------- the screen
 say() { printf '%s\n' "$*"; }
@@ -343,11 +344,11 @@ step_done() { # step_done <finished text>
   step_name=
 }
 
-step_failed() {
+step_failed() { # step_failed [<why>]: ends the installer. Without a reason, the log tells it.
   stop_ticking
   {
     mark bad "$step_trouble"
-    explain_failure
+    if [ $# -gt 0 ]; then say ''; wrap '' '' "$1"; else explain_failure; fi
   } >&2
   exit 1
 }

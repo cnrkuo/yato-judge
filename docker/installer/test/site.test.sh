@@ -16,7 +16,7 @@ finish_internal() {
 finish_owner_settings() {
   new_case finish-owner
   out=$(quiet 2>&1) || return 1
-  printf '%s\n' "$out" | grep -qF 'the first account becomes the site owner' &&
+  printf '%s\n' "$out" | grep -qF 'whoever registers first owns the site' &&
     printf '%s\n' "$out" | grep -qF "$c/opt/yato/.env.production"
 }
 

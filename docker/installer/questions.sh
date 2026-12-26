@@ -426,7 +426,8 @@ collect_answers() {
   if [ -z "$time_zone" ]; then
     if [ -n "$interactive" ]; then ask_time_zone; else time_zone=Asia/Taipei; fi
   fi
-  [ "$accounts" != no ] || find_owner
+  # While the database is off, only a terminal can be asked later.
+  case $accounts/$interactive in no/*|unknown/) find_owner ;; esac
   stop_if_trouble
 }
 
@@ -475,7 +476,7 @@ find_owner() {
     return 0
   fi
   # Without any of the three, whoever registers first becomes the owner.
-  if [ -z "$f_owner_username$f_owner_email$given_password" ]; then return 0; fi
+  if [ -z "$f_owner_username$f_owner_email$given_password" ]; then owner_username= owner_email=; return 0; fi
   set --
   [ -n "$f_owner_username$owner_username" ] || set -- "$@" --owner-username
   [ -n "$f_owner_email$owner_email" ] || set -- "$@" --owner-email

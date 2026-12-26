@@ -2,6 +2,7 @@
 # Runs the command as whoever runs the tests, and says so in $CALLS.
 # $CASE/sudo-asks: it wants a password first, as on most servers.
 echo "sudo $*" >> "$CALLS"
+env >> "$CASE/environment"
 export AS_ROOT=1
 if [ "$1" = -n ]; then
   shift

@@ -4,8 +4,10 @@ finish() {
   _addr=$domain
   [ -n "$_addr" ] || _addr=$lan_addr
   say ''
-  say 'Register first: the first account becomes the site owner.'
-  say "Open https://$_addr/ and create it."
+  if [ "$accounts" = no ]; then
+    mark warn 'Nobody has an account yet, and whoever registers first owns the site. Register now:'
+    say "    https://$_addr/register"
+  fi
   if [ "$access" = lan ] && [ -n "$domain" ]; then
     say "From one lab machine, nslookup $domain must answer $lan_addr;"
     say 'otherwise students reach the site through the router and IP restriction sees only the router.'
