@@ -16,9 +16,9 @@ Run YATO for a school computer lab: deploy it, author problems, run contests, im
 
 Each step names what the reader does, and which components it covers.
 
-1. **Starting YATO on a server** — clone the repo (or unpack a release bundle), run `docker/prod.sh`, get `.env.production` with generated secrets; meet the five services (web :3000, api :3001, PostgreSQL, RabbitMQ, judge). Covers: `compose.prod.yaml`, `docker/prod.sh`, the Ubuntu user-namespaces sysctl note.
-2. **Serving the site through TLS** — put Caddy (or another proxy) in front; why `X-Forwarded-For` and `TRUSTED_PROXIES` matter for IP restriction and login rate limits. Covers: web server, reverse proxy, trust model.
-3. **Creating the owner account** — the first registered account becomes the site owner; tour the admin page (users, judges, site settings incl. the IP-restriction switch). Covers: auth module, admin module, session cookie.
+1. **Starting YATO on a server** — run the installer: its checks, questions and review screen; let lab computers trust the site; check it with `yato status`; or run a release bundle or a clone by hand with `docker/prod.sh`, and keep `.env.production`; meet the five services (web :3000, api :3001, PostgreSQL, RabbitMQ, judge). Covers: `docker/installer/`, `compose.prod.yaml`, `docker/prod.sh`, the Ubuntu user-namespaces sysctl note.
+2. **Serving the site through TLS** — the installer's Caddy, or another web server in front; why `X-Forwarded-For` and `TRUSTED_PROXIES` matter for IP restriction and login rate limits. Covers: web server, reverse proxy, trust model.
+3. **Creating the owner account** — made by the installer, or the first registered account; tour the admin page (users, judges, site settings incl. the IP-restriction switch). Covers: auth module, admin module, session cookie.
 4. **Writing the first problem** — the problem editor: statement in Markdown (with TeX math), time/memory limits, submission opening, testdata zip upload, testcase preview, attachments. Covers: problem module, storage service, web problem editor (Monaco, MarkdownInput).
 5. **Adding the students** — open registration, or bulk-import accounts with allowed lab networks (the import file format). Covers: auth, admin bulk import, `import-users.ts`.
 6. **Creating a contest** — the contest editor: schedule (site timezone), ICPC vs IOI, registration type and password, problems as slots, language restriction, submission cooldown, freeze and penalty. Covers: contest module, contest form.

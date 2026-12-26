@@ -68,6 +68,19 @@ installer_stamped() {
     grep -qx 'version=1.2.3' "$tmp/dist/install.sh" &&
     ! grep -q '@VERSION@' "$tmp/dist/install.sh"
 }
+# In this version's guide, where its messages and the page for lab computers send people.
+links_exist() {
+  links=$(sed 's/\$guide/getting-started.md/g' "$tmp/dist/install.sh" |
+    grep -oE '((diving-deeper|reference)/)?[a-z-]+\.md(#[a-z0-9-]+)?' | sort -u)
+  [ "$(printf '%s\n' "$links" | grep -c '#')" -ge 3 ] || { echo "found only: $links"; return 1; }
+  for link in $links; do
+    page=docs/${link%%#*}
+    [ -f "$page" ] || { echo "no page: $link"; return 1; }
+    case $link in *#*) ;; *) continue ;; esac
+    sed -n 's/^##* //p' "$page" | tr 'A-Z' 'a-z' | sed -e 's/[^a-z0-9 -]//g' -e 's/ /-/g' |
+      grep -qxF -- "${link#*#}" || { echo "no heading: $link"; return 1; }
+  done
+}
 caddy_only_in_profile() {
   { cat "$tmp/env"; echo COMPOSE_PROFILES=caddy; } > "$tmp/env-caddy"
   with=$(docker compose -f "$tmp/x/yato/compose.prod.yaml" --env-file "$tmp/env-caddy" config --services) &&
@@ -100,6 +113,7 @@ ok "bundle: Caddy mounts only its own certificate directory" caddy_cert_mount
 ok "bundle: writes install.sh for the version" installer_stamped
 ok "bundle: install.sh, is the parts of docker/installer in one file" installer_joined
 ok "bundle: install.sh, runs only once its last line has arrived" ends_with_main
+ok "bundle: install.sh, every page and heading it links to exists" links_exist
 ok "bundle: holds the same file as the server's yato command" command_in_bundle
 ok "bundle: compose runs Caddy only in its profile" caddy_only_in_profile
 ok "bundle: its compose file, names the published images of that version" published
