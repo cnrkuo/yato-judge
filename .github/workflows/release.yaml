@@ -103,8 +103,8 @@ jobs:
         run: sh docker/installer/test/real.sh "${{ matrix.how }}" dist
       - if: failure()
         run: |
-          sudo cat /var/log/yato.log
-          sudo docker compose -p yato ps -a
+          sudo cat /var/log/yato.log || true # 0.4.1 has none
+          sudo docker compose -p yato ps -a || true
           sudo docker compose -p yato logs --no-color --tail 200
 
   # The line on the page for lab computers, in the browsers people have there.

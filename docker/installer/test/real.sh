@@ -29,6 +29,7 @@ trap 'exit 1' INT TERM HUP
 well() { # well <what> <command…>
   what=$1; shift
   if "$@" > "$tmp/out" 2>&1; then echo "ok   $what"; else echo "FAIL $what"; cat "$tmp/out"; exit 1; fi
+  sed -n 's/^note: /     /p' "$tmp/out"
 }
 
 # ------------------------------------------------------------ the site, as a browser
@@ -36,17 +37,21 @@ site() { # site <path> [<curl option>…]: with the cookies, and trusting the si
   path=$1; shift
   curl -fsS --max-time 30 --cacert "$tmp/ca.crt" -b "$tmp/cookies" -c "$tmp/cookies" "$@" "https://$address$path"
 }
-send() { # send <path> <field=value>…: a form; prints where it leads
-  form=$1; shift
+send() { # send <path> <where it leads> <field=value>…: a form
+  form=$1 there=$2; shift 2
   for field in "$@"; do shift; set -- "$@" --data-urlencode "$field"; done
-  site "$form" -o "$tmp/answer" -w '%{redirect_url}' -H "Origin: https://$address" "$@"
+  went=$(site "$form" -o "$tmp/answer" -w '%{redirect_url}' -H "Origin: https://$address" "$@") || return 1
+  [ "$went" != "https://$address$there" ] || return 0
+  # A form that is refused comes back, with the reason in it.
+  echo "$form leads to '$went': $(tr '\n' ' ' < "$tmp/answer" | sed -n 's|.*role="alert"[^>]*>\([^<]*\)<.*|\1|p')"
+  return 1
 }
 opens() {
   curl -fsSo "$tmp/ca.crt" "http://$address/yato-ca.crt" && site / > /dev/null
 }
 sign_in() { # sign_in <username> <password>: on a computer that hasn't been here before
   rm -f "$tmp/cookies"
-  [ "$(send /login "identifier=$1" "password=$2")" = "https://$address/" ] && site /settings | grep -qF "$1"
+  send /login / "identifier=$1" "password=$2" && site /settings | grep -qF "$1"
 }
 owners() { # the accounts and their levels
   sudo docker exec yato-postgres-1 psql -U yato -tAc 'select username, level from users order by id'
@@ -82,10 +87,17 @@ published() { # as it told people to, without a terminal
     sh "$tmp/published.sh" --yes --site-name Before --access lan --domain "$address" --tls internal
 }
 people_use_it() {
+  # 0.4.1 says that it is up even while its Caddy can't start and tries again.
+  tries=30
   # From Caddy itself: 0.4.1 doesn't give the file to a computer that doesn't trust it yet.
-  sudo docker exec yato-caddy-1 cat /data/caddy/pki/authorities/local/root.crt > "$tmp/ca.crt" &&
-    [ "$(send /register email=mrchen@school.edu username=mrchen 'password=correct horse' 'repeat=correct horse')" = "https://$address/" ] &&
-    [ "$(send /problems 'title=Sum of two numbers')" = "https://$address/problems/1/edit" ]
+  until sudo docker exec yato-caddy-1 cat /data/caddy/pki/authorities/local/root.crt > "$tmp/ca.crt"; do
+    tries=$((tries - 1))
+    [ "$tries" -gt 0 ] || { sudo docker logs --tail 20 yato-caddy-1; return 1; }
+    sleep 2
+  done
+  [ "$tries" = 30 ] || echo "note: its Caddy needed more than one try: $(sudo docker logs yato-caddy-1 2>&1 | grep -i error | tail -n 1)"
+  send /register / email=mrchen@school.edu username=mrchen 'password=correct horse' 'repeat=correct horse' &&
+    send /problems /problems/1/edit 'title=Sum of two numbers'
 }
 one_enter() { # many people type `sudo sh`
   dialog "cat '$1/install.sh' | sudo sh -s -- --bundle '$(ls "$1"/yato-v*.tar.gz)'" 'Press Enter to upgrade' '\n'
