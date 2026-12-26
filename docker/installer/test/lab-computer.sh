@@ -35,7 +35,7 @@ cd "$tmp"
 version=2.11.9 sum=ad93112d335ee687100c4c9f11bced16ca590377976b7fe7883882b9e797e472
 curl -fsSLo caddy.zip "https://github.com/caddyserver/caddy/releases/download/v$version/caddy_${version}_windows_amd64.zip"
 echo "$sum *caddy.zip" | sha256sum -c --quiet
-unzip -q caddy.zip caddy.exe
+"$(cygpath "$SYSTEMROOT")/System32/tar.exe" -xf caddy.zip caddy.exe # Git Bash may have no unzip
 net.exe stop W3SVC > /dev/null 2>&1 || true # Windows' own web server, if it has port 80
 ./caddy.exe respond --listen 127.0.0.1:3000 --header 'Content-Type: text/html' --body '<title>The site</title>' > respond.log 2>&1 &
 XDG_DATA_HOME=/data ./caddy.exe run --config Caddyfile --adapter caddyfile > caddy.log 2>&1 &
