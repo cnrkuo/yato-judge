@@ -312,7 +312,7 @@ start_up
 become_admin
 PART
   if dialog "sh $c/rights.sh"; then return 1; fi
-  says "$c/screen" 'sudo: 3 incorrect password attempts' "✗ sudo didn't let the installer go on." \
+  says "$c/screen" 'sudo: 3 incorrect password attempts' "✗ sudo didn't give administrator rights." \
     'If the password was wrong, run the same command again. If this account may not use sudo, log in with one that may, or become root with `su -`.' \
     'Nothing has changed on this server.'
 }

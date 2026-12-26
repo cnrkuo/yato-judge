@@ -308,7 +308,7 @@ become_admin() {
   if ! sudo -n true 2> /dev/null; then
     has_terminal || die "$_this needs administrator rights, and nobody is here to type a password. Run it as root."
     say "$_this needs administrator rights. Enter the password you log in with."
-    sudo -v || die "sudo didn't let the installer go on." \
+    sudo -v || die "sudo didn't give administrator rights." \
       'If the password was wrong, run the same command again. If this account may not use sudo, log in with one that may, or become root with `su -`.'
     say ''
   fi

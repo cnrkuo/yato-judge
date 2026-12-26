@@ -411,6 +411,14 @@ yato_nobody_there() {
   : > "$c/sudo-asks"
   yato status
 }
+yato_wrong_password() {
+  new_case wrong-password
+  : > "$c/sudo-asks"
+  echo 'sudo: 3 incorrect password attempts' > "$c/sudo-refuses"
+  if typed_yato status; then return 1; fi
+  showed "✗ sudo didn't give administrator rights. If the password was wrong, run the same command again." &&
+    ! final_screen | grep -e install -e 'has changed'
+}
 
 ok "yato: called without a command, prints the help" yato_alone
 refused "yato: a command that doesn't exist, says so" 'There is no command upgrade.' yato_unknown
@@ -423,5 +431,6 @@ refused "yato: no sudo and not root, says how to become root" \
   'This needs administrator rights, and this server has no sudo. Become root with `su -`' yato_without_sudo
 refused "yato: a password is needed and nobody is there, says so" \
   'This needs administrator rights, and nobody is here to type a password.' yato_nobody_there
+ok "yato: sudo refuses, says what it can be and nothing about installing" yato_wrong_password
 
 done_testing
