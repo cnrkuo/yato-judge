@@ -130,11 +130,16 @@ ask_lab_address() { # the one a name in the school's DNS leads to
     set -- "$@" "$_own"
     if [ "$_own" = "$lan_addr" ]; then _now=$#; fi
   done
+  # The network may have given this server another one since.
+  if [ -n "$lan_addr" ] && ! on_interface "$lan_addr"; then
+    set -- "$@" "$lan_addr, which this server doesn't have"
+  fi
   if [ $# -gt 1 ]; then
     say ''
     say 'Which address of this server do lab computers use?'
     pick "$_now" "$@"
     eval "lan_addr=\${$value}"
+    lan_addr=${lan_addr%%,*}
   elif [ -z "$lan_addr" ]; then
     lan_addr=${1:-}
   fi

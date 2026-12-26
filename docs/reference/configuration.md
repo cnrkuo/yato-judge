@@ -126,7 +126,7 @@ The installer links `/usr/local/bin/yato` to `docker/yato.sh` in the site's fold
 
 | Command | What it does | Returns |
 |---|---|---|
-| `yato status` | Opens the site as a visitor would, and checks its DNS name, certificate, judge, disk space and version | 0 when everything works, 1 otherwise |
+| `yato status` | Opens the site as a visitor would, and checks its address, DNS name, certificate, judge, disk space and version | 0 when everything works, 1 otherwise |
 | `yato logs [-f] [SERVICE]…` | Shows the last 200 log lines of `api`, `web`, `judge`, `caddy`, `postgres` or `rabbitmq`, all of them without a name; `-f` keeps following | |
 | `yato help` | Lists these | 0 |
 

@@ -3,7 +3,8 @@
 # --------------------------------------------------------------------- the check
 # check_site <seconds to wait for a certificate>: comes in the way visitors do.
 #   judge_state  ready, silent, starting, stopped
-#   dns_state    here, elsewhere, nowhere, also (to other servers too), unknown
+#   dns_state    here, elsewhere, nowhere, also (to other servers too), unknown,
+#                gone (the address that people use isn't this server's any more)
 #   open_state   yes, untrusted (by this server), refused (by browsers), missing
 #                (a certificate), elsewhere, closed, down (YATO itself)
 check_site() {
@@ -21,7 +22,8 @@ check_site() {
   own_page || return 0
   if [ -z "$address" ]; then open_state=yes; return 0; fi # set up by hand: it isn't in the settings
   open_address
-  case $tls_mode/$dns_state in auto/elsewhere|auto/nowhere) return 0 ;; esac # it can't come
+  arrives || dns_state=gone
+  case $tls_mode/$dns_state in auto/elsewhere|auto/nowhere|*/gone) return 0 ;; esac # it can't come
   wait_for_certificate "$1"
 }
 
@@ -89,8 +91,9 @@ own_page() { # YATO's own port answers; $our_page tells its pages from other one
   our_page=$(grep -o '/assets/[A-Za-z0-9._-]*\.js' "$work/page" | head -n 1)
 }
 
-visit() { # visit [<curl option>…]: the page that people get at the address
-  if in_front_here; then set -- --connect-to "$address:443:127.0.0.1:443" "$@"; fi
+visit() { # visit <where it arrives> [<curl option>…]: the page that people get at the address
+  _at=$1; shift
+  if in_front_here; then set -- --connect-to "$address:443:$_at:443" "$@"; fi
   curl -fsS --noproxy '*' --connect-timeout 8 --max-time 15 -o "$work/page" "$@" "https://$address/" 2> /dev/null &&
     grep -qF -- "$our_page" "$work/page"
 }
@@ -109,8 +112,8 @@ open_address() {
     compose exec -T caddy cat /data/caddy/pki/authorities/local/root.crt > "$work/ca.crt" 2> /dev/null || true
     set -- --cacert "$work/ca.crt"
   fi
-  if visit "$@"; then return 0; fi
-  if visit -k; then _curl=0; else _curl=$?; fi
+  if visit 127.0.0.1 "$@"; then return 0; fi
+  if visit 127.0.0.1 -k; then _curl=0; else _curl=$?; fi
   case $tls_mode/$_curl in
     */0)
       # curl stops at an unknown authority, even when the date is wrong too.
@@ -121,6 +124,18 @@ open_address() {
     auto/35) open_state=missing ;; # somebody is there, and has none to show
     *) open_state=closed ;;
   esac
+}
+
+# The visit above can't fail to arrive, because this server visits itself. People
+# in the school use $lan_addr. When the network has given this server another
+# address, only something that passes them on still brings them here.
+arrives() {
+  [ "$access" != internet ] && [ -n "$lan_addr" ] && in_front_here || return 0
+  if on_interface "$lan_addr"; then return 0; fi
+  for _address in ${domain:+$(own_dns)}; do # the school's DNS may know already
+    if on_interface "$_address"; then return 0; fi
+  done
+  visit "$lan_addr" -k
 }
 
 # Let's Encrypt looks at the site before it gives a certificate, which takes a
@@ -174,6 +189,7 @@ find_problem() {
   case $dns_state/$open_state in
     */down) problem="YATO doesn't answer" ;;
     */closed) problem="https://$address doesn't open" ;;
+    gone/*) problem="this server doesn't have the address $lan_addr" ;;
     elsewhere/*|nowhere/*) problem="$domain doesn't lead here$_yet" ;;
     also/*) problem="$domain also leads to another server" ;;
     */elsewhere) problem="the web server in front doesn't send visitors here$_yet" ;;
@@ -193,6 +209,7 @@ explain_problem() { # what to do about it
   say ''
   case $dns_state/$open_state in
     */closed) say "What it says: $yato logs caddy"; return 0 ;;
+    gone/*) explain_address ;;
     elsewhere/*|nowhere/*) explain_record ;;
     also/*)
       case $strays in *' '*' '*) _these='these records' ;; *) _these='this record' ;; esac
@@ -215,6 +232,19 @@ explain_problem() { # what to do about it
     unknown/*) explain_record ;;
   esac
   say "  $yato status"
+}
+
+explain_address() {
+  _has=$(own_addresses | in_words)
+  if [ -z "$_has" ]; then
+    wrap '' '' 'It has none at all. Check its network cable, then check again with:'
+    return 0
+  fi
+  wrap '' '' "It has $_has. Unless something passes visitors on to it, lab computers can't open the site."
+  say ''
+  wrap '' '' "Ask whoever runs the network to always give it $lan_addr. Or run the installer again and type 3 to change the address:"
+  say "  $installer_line"
+  say 'Then check again with:'
 }
 
 explain_record() {
@@ -343,7 +373,11 @@ last_screen() {
 say_first_time() { # what goes with this kind of certificate
   if [ "$tls_mode" = internal ]; then
     say ''
-    wrap '' '' "Each lab computer shows a warning until it trusts this site. On each one, open http://$address/trust and follow the two steps there."
+    case $saved_https in
+      *'|internal|'*) _who='Lab computers that already trust this site need nothing new. On any other' ;; # same authority
+      *) _who='Each lab computer shows a warning until it trusts this site. On each one' ;;
+    esac
+    wrap '' '' "$_who, open http://$address/trust and follow the two steps there."
   fi
   if [ "$open_state" = untrusted ]; then
     say ''

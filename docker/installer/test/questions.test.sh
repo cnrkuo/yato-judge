@@ -145,6 +145,23 @@ both_ways() {
     'Which address of this server do lab computers use?' '' 'Choose [1]:' '2\n' &&
     answered access=both domain=judge.school.edu public_addr=203.0.113.7 lan_addr=10.0.0.5 tls_mode=auto
 }
+lost_lab_address() { # the review screen said to type 3, because the network gave the server another one
+  new_case lost-lab-address
+  installed_site 1.2.3 YATO_DOMAIN=judge.school.edu YATO_LAN_ADDRESS=192.168.10.9
+  : > "$c/containers"
+  look '' "$start_key" '3\n' 'Choose [2]:' '\n' 'Name, such as judge.school.edu [judge.school.edu]:' '\n' \
+    'Which address of this server do lab computers use?' '' 'Choose [1]:' '\n' "$start_key" '\n' &&
+    showed "1) 192.168.10.5 2) 192.168.10.9, which this server doesn't have" \
+      "It needs this record in the school's own DNS: judge.school.edu A 192.168.10.5" &&
+    answered access=lan domain=judge.school.edu lan_addr=192.168.10.5
+}
+passed_on_lab_address() { # something passes visitors on to it: only the name changes
+  new_case passed-on-lab-address
+  installed_site 1.2.3 YATO_ACCESS=both YATO_DOMAIN=judge.school.edu YATO_LAN_ADDRESS=192.168.10.9 YATO_TLS=auto
+  : > "$c/containers"
+  look '' "$start_key" '3\n' 'Domain name' 'exam.school.edu\n' 'Choose [1]:' '2\n' "$start_key" '\n' &&
+    answered access=both domain=exam.school.edu lan_addr=192.168.10.9
+}
 public_lookup_down() {
   new_case lookup-down
   echo ip.test > "$c/silent"
@@ -206,6 +223,8 @@ ok "questions: no domain yet, offers the school network" no_domain_way_on
 ok "questions: several addresses, offers each and a name" several_addresses
 ok "questions: a name in the school's DNS, asks which address it leads to" school_name
 ok "questions: both, asks which address lab computers use" both_ways
+ok "questions: the lab computers' address is gone, offers the one there is" lost_lab_address
+ok "questions: the lab computers' address is another machine's, can be kept" passed_on_lab_address
 ok "questions: the public address can't be looked up, asks for it" public_lookup_down
 ok "questions: a clock on UTC, asks for the time zone" utc_asks_zone
 ok "questions: a clock on local time, uses its zone" own_clock

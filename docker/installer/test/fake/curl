@@ -5,15 +5,17 @@
 #   opens (without the file), opens-later (the third time), unknown-authority,
 #   no-certificate, opens-after-reload (until Caddy is told to reload), other-page,
 #   nobody (listens there), nobody-yet (not the first two times)
+# $CASE/at-<address>: what a visit does that goes to this address of the server's.
 echo "curl $*" >> "$CALLS"
 [ ! -f "$CASE/curl-fails" ] || exit 22
-url= trusting= out= tells=
+url= trusting= out= tells= to=
 while [ $# -gt 0 ]; do
   case $1 in
     -o) out=$2; shift 2 ;;
     -k) trusting=1; shift ;;
     -w) tells=$2; shift 2 ;;
-    -H|--connect-timeout|--max-time|--connect-to|--cacert|--noproxy) shift 2 ;;
+    --connect-to) to=${2%:*}; to=${to##*:}; shift 2 ;;
+    -H|--connect-timeout|--max-time|--cacert|--noproxy) shift 2 ;;
     -*) shift ;;
     *) url=$1; shift ;;
   esac
@@ -43,7 +45,7 @@ case "$url" in
   http://127.0.0.1:*/)
     [ ! -f "$CASE/site-down" ] || { echo 'curl: (7) Failed to connect to 127.0.0.1 port 3000' >&2; exit 7; }
     page ;;
-  https://"$host"/) visit "$(cat "$CASE/visit" 2> /dev/null || echo opens)" ;;
+  https://"$host"/) visit "$(cat "$CASE/at-$to" 2> /dev/null || cat "$CASE/visit" 2> /dev/null || echo opens)" ;;
   */latest)
     [ "$tells" != '%{redirect_url}' ] ||
       echo "https://releases.test/tag/v$(cat "$CASE/newest" 2> /dev/null || echo 1.2.3)" >&3 ;;

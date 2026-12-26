@@ -109,6 +109,54 @@ status_new_address() { # the provider gave this server another one, and the name
   online status-new-address YATO_PUBLIC_ADDRESS=203.0.113.99
   works && said '✓ https://judge.school.edu opens'
 }
+has_address() { # has_address <address>: the network gave the server this one
+  echo "2: eth0    inet $1/24 brd 192.168.10.255 scope global dynamic eth0" > "$c/ipaddr"
+}
+status_lost_address() { # it still answers itself, but nobody else
+  new_case status-lost-address
+  running_site 1.2.3
+  has_address 192.168.10.77
+  echo nobody > "$c/at-192.168.10.5"
+  yato status > "$c/said" 2>&1 && return 1
+  cat > "$c/want" <<WANT
+Test, YATO 1.2.3
+  ✗ This server doesn't have the address 192.168.10.5
+  ✓ The judge is ready
+  ✓ 42 GB of disk space free
+
+It has 192.168.10.77. Unless something passes visitors on to it, lab computers
+can't open the site.
+
+Ask whoever runs the network to always give it 192.168.10.5. Or run the
+installer again and type 3 to change the address:
+  $installer_line
+Then check again with:
+  yato status
+WANT
+  diff "$c/said" "$c/want"
+}
+status_passed_on() { # such as from the computer that this virtual one runs on
+  new_case status-passed-on
+  running_site 1.2.3
+  has_address 10.0.2.15
+  works && said '✓ https://192.168.10.5 opens'
+}
+status_no_address() {
+  new_case status-no-address
+  running_site 1.2.3
+  echo '1: lo    inet 127.0.0.1/8 scope host lo' > "$c/ipaddr"
+  echo nobody > "$c/at-192.168.10.5"
+  trouble "✗ This server doesn't have the address 192.168.10.5" \
+    'It has none at all. Check its network cable, then check again with: yato status'
+}
+status_name_moved() { # the school's DNS leads to the new address already
+  new_case status-name-moved
+  running_site 1.2.3 YATO_DOMAIN=judge.school.edu
+  has_address 192.168.10.77
+  echo 'judge.school.edu 192.168.10.77' > "$c/hosts"
+  echo nobody > "$c/at-192.168.10.5"
+  works && said '✓ https://judge.school.edu opens'
+}
 status_unknown_name() { # it may well work for lab computers, which ask another DNS
   new_case status-unknown-name
   running_site 1.2.3 YATO_DOMAIN=judge.school.edu
@@ -254,6 +302,10 @@ ok "status: the name leads here now, Caddy tries again at once" status_retries
 ok "status: a try that the reload cancels, is no refusal" status_retries_running_try
 ok "status: the name leads elsewhere, gives the record" status_elsewhere
 ok "status: the server's public address has changed with the name, works" status_new_address
+ok "status: the network gave the server another address, says that nobody gets here" status_lost_address
+ok "status: another address, but something passes visitors on, works" status_passed_on
+ok "status: no address at all, says to check the cable" status_no_address
+ok "status: another address, and the school's DNS leads to it, works" status_name_moved
 ok "status: this server's DNS doesn't know the name, gives the check and exits 0" status_unknown_name
 ok "status: an authority this server doesn't know, warns and exits 0" status_unknown_authority
 ok "status: own certificate that expires soon, warns" status_expires_soon

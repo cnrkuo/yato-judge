@@ -48,7 +48,7 @@ The life of a running installation: deploying, upgrading, backing up, and the fi
 
 ### Checking the site
 
-**`yato status` comes in the way a visitor does.** It opens the site's address, looks its name up in the DNS, reads the last day of the certificate, and asks the site whether it hears from the judge. It also shows the free disk space and tells when a newer version is out. For everything that doesn't work it names the next step, such as the DNS record to change or the reason the certificate authority gave. It returns 0 only when everything works, so a monitoring job can run it.
+**`yato status` comes in the way a visitor does.** It opens the site's address, checks that the server still has it, looks its name up in the DNS, reads the last day of the certificate, and asks the site whether it hears from the judge. It also shows the free disk space and tells when a newer version is out. For everything that doesn't work it names the next step, such as the DNS record to change or the reason the certificate authority gave. It returns 0 only when everything works, so a monitoring job can run it.
 
 **`yato logs [service]` shows what the site has been saying:** the last 200 lines of one service, or of all of them, and `-f` keeps following. The services are `api`, `web`, `judge`, `caddy`, `postgres` and `rabbitmq`.
 

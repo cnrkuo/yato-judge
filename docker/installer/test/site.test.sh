@@ -64,6 +64,13 @@ trust_after_change() { # the certificate wasn't made here before
   running_site 1.2.3 YATO_TLS=proxy
   run install --yes --tls internal && said 'Test is ready.' 'open http://192.168.10.5/trust' && unsaid 'now with'
 }
+trusted_already() { # the address is another one, but the certificate comes from the same authority
+  new_case trusted-already
+  running_site 1.2.3 YATO_LAN_ADDRESS=192.168.10.9
+  run install --yes --lan-address 192.168.10.5 &&
+    said 'Lab computers that already trust this site need nothing new. On any other, open http://192.168.10.5/trust and follow the two steps there.' &&
+    unsaid 'Each lab computer'
+}
 nobody_yet() {
   new_case nobody-yet
   run quiet && said 'Test is ready.' \
@@ -75,6 +82,7 @@ ok "end: everything works, says ready with address and owner" says_ready
 ok "end: Let's Encrypt takes a moment, waits for it" ready_on_the_internet
 ok "end: after an upgrade, says ready and leaves the first steps out" ready_after_upgrade
 ok "end: the certificate is made here from now on, points at the page for lab computers" trust_after_change
+ok "end: another address, spares the lab computers that trust the site" trusted_already
 ok "end: nobody has an account, says to register now" nobody_yet
 
 # -------------------------------------------------------------------- the name's records
@@ -103,6 +111,26 @@ no_record_yet() {
   echo no-certificate > "$c/visit"
   run internet && said "judge.school.edu doesn't lead here yet" 'judge.school.edu A 203.0.113.7' \
     'Add the record where the domain is managed.' && unsaid 'Today'
+}
+not_its_address() { # it was warned about before Enter, and nothing passes visitors on
+  new_case not-its-address
+  echo nobody > "$c/at-192.168.10.9"
+  run school --lan-address 192.168.10.9 || return 1
+  cat > "$c/want" <<'WANT'
+  ! Only the address doesn't work yet       0 s
+
+YATO is installed, but this server doesn't have the address 192.168.10.9.
+
+It has 192.168.10.5. Unless something passes visitors on to it, lab computers
+can't open the site.
+
+Ask whoever runs the network to always give it 192.168.10.9. Or run the
+installer again and type 3 to change the address:
+  curl -fsSL https://github.com/cnrkuo/yato-judge/releases/latest/download/install.sh | sh
+Then check again with:
+  yato status
+WANT
+  ends_with
 }
 also_elsewhere() {
   new_case also-elsewhere
@@ -171,6 +199,7 @@ both_record() { # ready, and lab computers need one record more
 
 ok "end: the name leads elsewhere, does not say ready and exits 0" not_yet
 ok "end: the name has no record, says to add it" no_record_yet
+ok "end: this server doesn't have the address, says who can help" not_its_address
 ok "end: another record leads elsewhere, says to remove it" also_elsewhere
 ok "end: not open yet and nobody has an account, says to register then" not_yet_and_nobody
 ok "end: a name in the school's DNS, gives the record and the check" school_record
@@ -334,7 +363,7 @@ nobody_there() { # Caddy ended right after it had started
   echo nobody > "$c/visit"
   quiet
 }
-nobody_yet() {
+nobody_there_yet() {
   new_case nobody-yet
   echo nobody-yet > "$c/visit"
   run quiet && said 'Test is ready.'
@@ -348,6 +377,6 @@ refused "end: YATO doesn't answer, says where to look" \
 exits "end: nothing answers at the address, exits 1" 1 nobody_there
 refused "end: nothing answers at the address, says where to look" \
   "YATO runs, but https://192.168.10.5 doesn't open. What it says: \`yato logs caddy\`" nobody_there
-ok "end: the address needs a moment more, waits for it" nobody_yet
+ok "end: the address needs a moment more, waits for it" nobody_there_yet
 
 done_testing

@@ -53,6 +53,8 @@ HTTPS needs no question. A site on the internet gets a free certificate from Let
 
 A name needs a DNS record that leads to the server. When the record is missing, the screen shows it, ready to copy. You can install first and add it later. Run `yato status` once the name leads to the server, and the site asks for its certificate right away.
 
+An address that the network only lent the server can change, for example after a power cut, and then nobody finds the site. The screen warns about such an address, so ask whoever runs the network for a fixed one. If it has changed already, `yato status` says so. Run the installer again and type 3 to choose the new one. Lab computers that trust the site keep trusting it.
+
 ### Lab computers
 
 A certificate made on the server is unknown to every browser, so each lab computer shows a warning until it trusts the site. A site with a certificate from Let's Encrypt doesn't need this.
