@@ -12,7 +12,7 @@ The life of a running installation: deploying, upgrading, backing up, and the fi
 
 **The installer and the `yato` command are one program.** Its source is in `docker/installer/`, in parts that `docker/release.sh` joins into one plain `sh` file. That file is published as `install.sh` and comes with the bundle as `docker/yato.sh`, where `/usr/local/bin/yato` leads. The command therefore knows the same rules, settings and words as the installer that made the site. The last line starts the program, so a download that breaks off runs nothing.
 
-**Certificate files reload Caddy on their own.** In `files` mode Caddy gets copies of the two files, in `caddy/certs`, and never sees the folders they come from. The installer writes `yato-tls-reload.path`, which watches the folders of both files and of the files they link to: certbot's `live/` files are links into `archive/`. When something changes there, `yato-tls-reload.service` copies the files again and runs `caddy reload --force`, so any renewal tool works without hooks.
+**Certificate files reload Caddy on their own.** In `files` mode Caddy gets copies of the two files, in `caddy/certs`, and never sees the folders they come from. The installer writes `yato-tls-reload.path`, which watches the folders of both files and of the files they link to: certbot's `live/` files are links into `archive/`. When something changes there, `yato-tls-reload.service` gives the tool ten seconds to write all its files, copies them again and runs `caddy reload --force`, so any renewal tool works without hooks.
 
 **Secrets are generated once and kept.** The script writes `.env.production` with owner-only permissions from random bytes, and it refuses to write new secrets over an existing database volume, because a volume initialized with old passwords cannot be opened by new ones. Every later run reuses the file, and older files missing `PROXY_SECRET` get it backfilled.
 
@@ -76,7 +76,7 @@ The life of a running installation: deploying, upgrading, backing up, and the fi
 
 ### Renewing certificates kept in files
 
-**The installer watches the two files it was given.** In `files` mode, `yato-tls-reload.path` fires when either the certificate chain or the key changes, and `yato-tls-reload.service` runs `caddy reload --force` in the Caddy container, so the renewed certificate is loaded even though the Caddyfile did not change. This works with certbot, acme.sh and any other tool that replaces or relinks the files.
+**The installer watches the two files it was given.** In `files` mode, `yato-tls-reload.path` fires when either the certificate chain or the key changes. `yato-tls-reload.service` waits ten seconds, so that both files have arrived, and runs `caddy reload --force` in the Caddy container, so the renewed certificate is loaded even though the Caddyfile did not change. This works with certbot, acme.sh and any other tool that replaces or relinks the files.
 
 **Checking it.** `systemctl status yato-tls-reload.path` shows whether the watch is active, and `journalctl -u yato-tls-reload.service` shows the last reload. Switching away from `files` mode removes the unit and disables it on the next installer run.
 

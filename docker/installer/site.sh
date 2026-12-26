@@ -204,7 +204,7 @@ explain_problem() { # what to do about it
     */missing) explain_refusal ;;
     */refused)
       if [ "$tls_mode" = files ]; then
-        wrap '' '' "$fault Put a new one at $cert. The site notices by itself. Then check again with:"
+        wrap '' '' "$fault Put a new one at $cert. The site notices within a minute. Then check again with:"
       else
         wrap '' '' "$fault"
         say ''

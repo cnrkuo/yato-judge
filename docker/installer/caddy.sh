@@ -123,6 +123,12 @@ write_units() {
     # Directories, not the files: a renewal swaps a live/ symlink for another and writes
     # new archive/ files, and a watch on the symlink keeps following the old target.
     # The service copies the current targets into caddy/certs before reloading Caddy.
+    #
+    # It waits first. The files arrive one after another, and systemd doesn't notice what
+    # changes while the service runs: a new certificate beside the old key would keep Caddy
+    # from starting. Without the wait, a folder where a lot changes at once, such as
+    # /etc/ssl/certs, also starts it more than five times in ten seconds, and then systemd
+    # stops looking for good.
     _watch=
     for _f in "$cert" "$key"; do
       for _d in "$(dirname "$_f")" "$(dirname "$(resolved_path "$_f")")"; do
@@ -151,6 +157,7 @@ Description=Reload Caddy with the renewed YATO certificate
 
 [Service]
 Type=oneshot
+ExecStartPre=/usr/bin/sleep 10
 ExecStartPre=/usr/bin/install -m 0644 "$cert" $install_dir/yato/caddy/certs/cert.pem
 ExecStartPre=/usr/bin/install -m 0600 "$key" $install_dir/yato/caddy/certs/key.pem
 ExecStart=/usr/bin/docker compose -f $install_dir/yato/compose.prod.yaml --env-file $install_dir/yato/.env.production exec -T caddy caddy reload --config /etc/caddy/Caddyfile --force

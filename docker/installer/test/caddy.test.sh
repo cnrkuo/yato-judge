@@ -91,6 +91,26 @@ forced_reload() {
       "$c/systemd/yato-tls-reload.service"
 }
 
+run_service() ( # what the service runs, as systemd does it: one after another, until one fails
+  export CALLS="$c/calls" CASE="$c" PATH="$c/slow:$fake:$PATH"
+  sed -n 's|^ExecStart\(Pre\)\{0,1\}=/usr/bin/||p' "$c/systemd/yato-tls-reload.service" > "$c/commands"
+  while IFS= read -r line; do sh -c "$line" < /dev/null || return 1; done < "$c/commands"
+)
+
+one_after_another() { # the certificate came and started the service; the key is still on its way
+  new_case units-one-after-another
+  tls_pair "$c/srv/tls"
+  install --yes --site-name Test --access lan --tls files \
+    --cert "$c/srv/tls/a.crt" --key "$c/srv/tls/a.key" || return 1
+  mkdir "$c/slow"
+  printf '#!/bin/sh\necho "$1" > "%s"\ncp "%s" "%s"\n' "$c/waited" "$tmp/judge.key" "$c/srv/tls/a.key" > "$c/slow/sleep"
+  chmod +x "$c/slow/sleep"
+  cp "$tmp/judge.crt" "$c/srv/tls/a.crt"
+  run_service && copied judge &&
+    # After five starts within ten seconds, systemd would stop looking at the files for good.
+    [ "$(cat "$c/waited")" -gt 2 ]
+}
+
 enabled_units() {
   new_case units-enable
   tls_pair "$c/srv/tls"
@@ -127,6 +147,7 @@ ok "units: plain files, copy them out of their directory" plain_units
 ok "units: relative certificate paths, are made absolute" relative_units
 ok "units: unrelated directories, never get a host mount" split_dirs
 ok "units: the reload is forced" forced_reload
+ok "units: files that arrive one after another, are taken together" one_after_another
 ok "units: enabled with systemctl" enabled_units
 ok "units: leaving files mode, removes them" leaving_files
 ok "units: re-running clears a leftover certificate directory" upgrading_clears_cert_dir

@@ -181,7 +181,7 @@ show_certificate() { # behind another web server it is that one's business
   if of_certificate -checkend 1209600 > /dev/null; then # two weeks
     mark ok "$_what is valid until $(last_day)$_renews"
   elif [ "$tls_mode" = files ]; then
-    mark warn "The certificate expires on $(last_day). Put a new one at $cert. The site notices by itself."
+    mark warn "The certificate expires on $(last_day). Put a new one at $cert. The site notices within a minute."
   else
     mark warn "The certificate expires on $(last_day), and no new one came. What Caddy says: \`$yato logs caddy\`"
   fi

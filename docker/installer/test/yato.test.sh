@@ -116,7 +116,7 @@ status_expires_soon() {
   online status-expires-soon YATO_ACCESS=lan YATO_TLS=files YATO_CERT=/etc/ssl/judge.crt YATO_KEY=/etc/ssl/judge.key
   echo 'judge.school.edu 192.168.10.5' > "$c/hosts"
   served_until 5
-  works && said "! The certificate expires on $last_day. Put a new one at /etc/ssl/judge.crt. The site notices by itself."
+  works && said "! The certificate expires on $last_day. Put a new one at /etc/ssl/judge.crt. The site notices within a minute."
 }
 status_front() {
   online status-front YATO_TLS=proxy WEB_PORT=3002

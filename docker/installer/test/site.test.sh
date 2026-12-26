@@ -254,7 +254,7 @@ browsers_refuse() { # its authority is unknown too, which is all that curl says
   echo unknown-authority > "$c/visit"
   echo 'judge.school.edu 192.168.10.5' > "$c/hosts"
   run install --yes && said "! Only the certificate doesn't work" "YATO is installed, but browsers refuse the site's certificate." \
-    'This certificate expired on' "Put a new one at $c/old.crt. The site notices by itself." && unsaid 'is ready'
+    'This certificate expired on' "Put a new one at $c/old.crt. The site notices within a minute." && unsaid 'is ready'
 }
 open_to_the_internet() { # only Let's Encrypt proves that visitors get here
   new_case from-the-internet
