@@ -223,6 +223,35 @@ stopped_in_step() {
   stop_in_step > "$tmp/stopped" 2>&1 &&
     says "$tmp/stopped" 'Stopped while downloading YATO. Run the same command again to continue.' && ! grep -q 'went on' "$tmp/stopped"
 }
+# A command fails where none should. Kept out of what done_testing looks through.
+own_error() { # own_error <stage>
+  new_case own-error
+  part own-error <<PART
+start_up
+stage=$1
+/usr/bin/false
+echo 'went on'
+PART
+  if part_plain own-error > "$tmp/stopped" 2>&1 || grep -q 'went on' "$tmp/stopped"; then return 1; fi
+  sed "$colours" "$tmp/stopped" | diff "$tmp/want" -
+}
+own_error_early() {
+  cat > "$tmp/want" <<'WANT'
+  ✗ The installer stopped because of an error in the installer itself.
+Nothing has changed on this server.
+Run the same command again. If it stops here again, report what it printed:
+https://github.com/cnrkuo/yato-judge/issues
+WANT
+  own_error asking
+}
+own_error_later() {
+  cat > "$tmp/want" <<'WANT'
+  ✗ The installer stopped because of an error in the installer itself.
+Run the same command again. If it stops here again, report what it printed:
+https://github.com/cnrkuo/yato-judge/issues
+WANT
+  own_error installing
+}
 cleans_up() {
   new_case clean-up
   part tidy <<'PART'
@@ -237,6 +266,8 @@ ok "stopping: Ctrl-C before Enter, says that nothing has changed" stopped_early
 ok "stopping: Ctrl-C in a step, names the step" stopped_in_step
 refused "stopping: the terminal is gone at a question, ends the same way" \
   "Stopped. Nothing has changed on this server." end_of_input
+ok "stopping: an error of the installer itself, says so and that nothing has changed" own_error_early
+ok "stopping: an error of the installer itself after Enter, says how to go on" own_error_later
 ok "stopping: its temporary folder is private, and removed at the end" cleans_up
 
 # ------------------------------------------------------------------------------ rights

@@ -18,9 +18,9 @@ to_install() { # what this server lacks, if anything
   fi
 }
 
-own_container() { # own_container <service>: this site's, if it runs
+own_container() { # own_container <service>: this site's, if it runs. None does while Docker is off.
   $sudo docker ps -q --filter "label=com.docker.compose.project=$project" \
-    --filter "label=com.docker.compose.service=$1" 2> /dev/null
+    --filter "label=com.docker.compose.service=$1" 2> /dev/null || true
 }
 
 container_name() { # container_name <service>: this site's, running or not
@@ -50,7 +50,7 @@ look_for_site() {
   fi
   if database_exists; then
     site_state=installed
-    site_runs=$(own_container api) || site_runs=
+    site_runs=$(own_container api)
     find_version
   elif $sudo test -f "$env_file"; then
     site_state=unfinished
@@ -137,7 +137,7 @@ check_server() {
   fi
   [ -n "$troubles" ] || return 0
   say 'Nothing has changed on this server.'
-  exit 1
+  give_up
 }
 
 # A newer version may have changed the database in a way this one can't read,

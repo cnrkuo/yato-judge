@@ -60,6 +60,15 @@ not_running() {
   : > "$c/containers"
   look '' "$start_key" '\n' && showed "Test has YATO 1.2.3, but it isn't running."
 }
+docker_off() { # Docker can't be asked about the site then
+  new_case docker-off
+  installed_site 1.2.3
+  : > "$c/docker-stopped"
+  mkdir -p "$c/docker/volumes/yato_postgres"
+  dialog "sh $installer --dir $c/opt --bundle $bundle" "$start_key" '\n' &&
+    showed "- Docker isn't running, so the installer will start it" "Test has YATO 1.2.3, but it isn't running." \
+      'This will: - start Docker' '✓ Docker started' 'Test is ready.' && grep -q '^systemctl enable --now docker' "$c/calls"
+}
 upgrade_while_off() {
   new_case upgrade-while-off
   installed_site 1.2.0
@@ -110,6 +119,7 @@ ok "installed: the backup it suggests, only its owner can read" backup_private
 ok "installed: the same version, says so and applies the settings" same_version
 ok "installed: an upgrade that was stopped halfway, is offered again" halfway
 ok "installed: the same version, but it isn't running, offers to start it" not_running
+ok "installed: Docker itself is off, starts it and the site" docker_off
 ok "installed: an upgrade while the site is off, doesn't promise that it keeps running" upgrade_while_off
 refused_with "installed: an older installer, is refused" older_installer \
   "✗ This installer is for 1.2.3, but this site runs 1.3.0." "Nothing has changed on this server."

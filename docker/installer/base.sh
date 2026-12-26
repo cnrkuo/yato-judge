@@ -88,6 +88,7 @@ saved_https=
 
 # asking: nothing has changed yet. installing: after Enter. command: `yato …`.
 stage=asking
+explained=
 interactive=
 introduced=
 hidden=
@@ -178,7 +179,7 @@ die() {
     for _more in "$@"; do wrap '    ' '    ' "$_more"; done
     if [ "$stage" = asking ]; then say 'Nothing has changed on this server.'; fi
   } >&2
-  exit 1
+  give_up
 }
 
 duration() { # duration <seconds>: "40 s", "3 min 38 s"
@@ -246,11 +247,29 @@ show_typing() {
 }
 
 clean_up() {
+  _ended=$?
   stop_ticking
   show_typing
+  [ "$_ended" = 0 ] || [ -n "$explained" ] || [ "$stage" = command ] || own_error
   if [ -n "$keeper" ]; then kill "$keeper" 2> /dev/null || true; fi
   if [ -n "$log_open" ]; then $sudo chown 0:0 "$YATO_LOG" 2> /dev/null || true; fi
   if [ -n "$work" ]; then rm -rf "$work"; fi
+}
+
+# Every end that says why goes through here. clean_up speaks up for any other:
+# a command that failed where none should.
+give_up() { # give_up [<exit status>]
+  explained=1
+  exit "${1:-1}"
+}
+
+own_error() {
+  {
+    mark bad 'The installer stopped because of an error in the installer itself.'
+    if [ "$stage" = asking ]; then say 'Nothing has changed on this server.'; fi
+    say 'Run the same command again. If it stops here again, report what it printed:'
+    say "$github/issues"
+  } >&2
 }
 
 interrupted() { # Ctrl-C, or the terminal is gone
@@ -265,7 +284,7 @@ interrupted() { # Ctrl-C, or the terminal is gone
       wrap '' '' "Stopped$_while. Run the same command again to continue."
       ;;
   esac >&2
-  exit 130
+  give_up 130
 }
 
 # Asks for the password once, before anything else, and keeps it valid: a
@@ -375,7 +394,7 @@ step_failed() { # step_failed [<why>]: ends the installer. Without a reason, the
     mark bad "$step_trouble"
     if [ $# -gt 0 ]; then say ''; wrap '' '' "$1"; else explain_failure; fi
   } >&2
-  exit 1
+  give_up
 }
 
 explain_failure() {

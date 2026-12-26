@@ -63,8 +63,13 @@ all_lines_fit() {
     }' | sort -u > "$tmp/wide"
   if [ -s "$tmp/wide" ]; then cat "$tmp/wide"; return 1; fi
 }
+always_a_reason() {
+  if cat "$tmp"/cases/*/screen "$tmp"/cases/*/said "$tmp/everything" 2> /dev/null |
+    grep -B 6 'an error in the installer itself'; then return 1; fi
+}
 done_testing() {
   ok "width: every line these tests printed, fits 80 columns" all_lines_fit
+  ok "stopping: whenever the installer stopped in these tests, it said why" always_a_reason
   exit "$failed"
 }
 

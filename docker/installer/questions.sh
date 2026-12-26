@@ -274,7 +274,7 @@ share_ports() {
   esac
   wrap '' '' "$_how, then run the same command again."
   say 'Nothing has changed on this server.'
-  exit 1
+  give_up
 }
 
 # ----------------------------------------------------------------------- the flags
@@ -300,7 +300,7 @@ missing() { # missing <flag>…: "--a is missing.", "--a and --b are missing."
 stop_if_trouble() {
   [ -n "$troubles" ] || return 0
   say 'Nothing has changed on this server.'
-  exit 1
+  give_up
 }
 
 take_flags() {
