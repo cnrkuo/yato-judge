@@ -6,6 +6,7 @@ cd "$(dirname "$0")/../../.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 trap '' PIPE # an answer typed for a program that has just ended
+unset SUDO_USER # whoever runs the tests isn't part of them
 failed=0
 : > "$tmp/everything"
 

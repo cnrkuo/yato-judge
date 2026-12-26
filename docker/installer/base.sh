@@ -40,6 +40,7 @@ unset YATO_OWNER_PASSWORD
 # Defaults; parse_flags and become_admin overwrite them.
 sudo=
 no_sudo=
+as_root= # in front of a command that people type themselves
 install_dir=/opt/yato
 env_file=
 bundle=
@@ -290,7 +291,10 @@ interrupted() { # Ctrl-C, or the terminal is gone
 # Asks for the password once, before anything else, and keeps it valid: a
 # download can take longer than sudo remembers.
 become_admin() {
-  if [ "$(id -u)" = 0 ]; then return 0; fi
+  if [ "$(id -u)" = 0 ]; then
+    as_root=${SUDO_USER:+sudo } # `sudo sh`: their other terminals aren't root
+    return 0
+  fi
   if [ "$stage" = command ]; then _this=This; else _this=Installing; fi
   if ! command -v sudo > /dev/null 2>&1; then no_sudo=1; return 0; fi
   if ! sudo -n true 2> /dev/null; then
@@ -299,7 +303,7 @@ become_admin() {
     sudo -v || die "This account can't use sudo. Become root with \`su -\`, then run the same command again."
     say ''
   fi
-  sudo=sudo
+  sudo=sudo as_root='sudo '
   # Nothing of the installer's stays open in it: whoever waits for the end of
   # the installer's output would wait for its last sleep too.
   while kill -0 "$$" 2> /dev/null && sudo -n -v; do sleep 50; done < /dev/null > /dev/null 2>&1 3<&- 5>&- &

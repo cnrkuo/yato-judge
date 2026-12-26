@@ -273,9 +273,9 @@ share_ports() {
   case $port_holder in
     \"*)
       _app=${port_holder#\"}
-      _how="If nothing here needs $_it, stop it with \`${sudo:+sudo }docker stop ${_app%\"}\`" ;;
+      _how="If nothing here needs $_it, stop it with \`${as_root}docker stop ${_app%\"}\`" ;;
     nginx|apache2|caddy|lighttpd|haproxy|traefik)
-      _how="If nothing here needs $_it, turn it off with \`${sudo:+sudo }systemctl disable --now $_it\`" ;;
+      _how="If nothing here needs $_it, turn it off with \`${as_root}systemctl disable --now $_it\`" ;;
   esac
   wrap '' '' "$_how, then run the same command again."
   say 'Nothing has changed on this server.'

@@ -77,10 +77,10 @@ yato_status() { # returns 0 only when everything works
   say "${site_name:+$site_name, }YATO ${site_version:-$version}"
   if [ "$docker_state" != running ]; then
     fails "Docker isn't running, so the site is offline. Start it with:"
-    say "    ${sudo:+sudo }systemctl start docker"
+    say "    ${as_root}systemctl start docker"
   elif [ -z "$site_runs" ]; then
     fails "The site isn't running. Start it with:"
-    say "    ${sudo:+sudo }sh $install_dir/yato/docker/prod.sh"
+    say "    ${as_root}sh $install_dir/yato/docker/prod.sh"
   else
     [ "$tls_mode" != proxy ] || proxy_address=${proxy_address:-127.0.0.1}
     asked_at=24h

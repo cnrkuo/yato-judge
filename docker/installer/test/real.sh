@@ -90,6 +90,10 @@ people_use_it() {
 one_enter() { # many people type `sudo sh`
   dialog "cat '$1/install.sh' | sudo sh -s -- --bundle '$(ls "$1"/yato-v*.tar.gz)'" 'Press Enter to upgrade' '\n'
 }
+backs_up() { # the shown command, in a terminal of the person who typed `sudo sh`
+  shown=$(final_screen | sed -n 's/^ *\((umask .*)\)$/\1/p')
+  (cd "$tmp" && sh -c "$shown") && [ "$(head -c 5 "$tmp/yato.dump")" = PGDMP ]
+}
 newer_now() { showed "Before is ready, now with YATO $version."; }
 problem_there() { site /problems/1/edit | grep -qF 'Sum of two numbers'; }
 
@@ -111,6 +115,7 @@ case $1 in
     well 'upgrade: an account and a problem, are made on it' people_use_it
     well 'upgrade: one Enter, installs this version' one_enter "$folder"
     well 'upgrade: the last screen, says ready with the new version' newer_now
+    well 'upgrade: the backup command it showed, makes a backup' backs_up
     well 'upgrade: the same account, signs in' sign_in mrchen 'correct horse'
     well 'upgrade: the problem, is still there' problem_there ;;
   *) echo 'usage: real.sh typed|upgrade <folder>' >&2; exit 1 ;;

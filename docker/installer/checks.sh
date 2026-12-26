@@ -308,12 +308,12 @@ check_docker() {
     stopped) mark note "Docker isn't running, so the installer will start it" ;;
   esac
   case $(command -v docker) in */snap/bin/*)
-    trouble "This Docker came from the snap store, which can't read YATO's files. If nothing else uses it, remove it with \`${sudo:+sudo }snap remove docker\`, then run the same command again."
+    trouble "This Docker came from the snap store, which can't read YATO's files. If nothing else uses it, remove it with \`${as_root}snap remove docker\`, then run the same command again."
     return 0 ;;
   esac
   [ -n "$compose_missing" ] || return 0
   if [ "$os_id $version_id" = 'debian 12' ] && package_installed docker.io; then
-    trouble "The Docker that comes with Debian 12 is too old for YATO. Remove it with \`${sudo:+sudo }apt-get remove docker.io\`, then run the same command again. The installer then adds a newer one."
+    trouble "The Docker that comes with Debian 12 is too old for YATO. Remove it with \`${as_root}apt-get remove docker.io\`, then run the same command again. The installer then adds a newer one."
   else
     mark note 'Docker Compose is missing, so the installer will add it'
   fi

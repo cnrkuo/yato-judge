@@ -40,6 +40,23 @@ backup_private() {
   command=$(final_screen | grep pg_dump) || return 1
   (umask 022; cd "$c" && run_with "$c" /nonexistent sh -c "$command") && [ "$(stat -c %a "$c/yato.dump")" = 600 ]
 }
+# After `curl … | sudo sh` the installer is root, but other terminals aren't.
+backup_below_sudo() {
+  new_case backup-below-sudo
+  : > "$c/root"
+  installed_site 1.2.0
+  export SUDO_USER=teacher
+  look '' "$upgrade_key" '\003' || true
+  unset SUDO_USER
+  showed '(umask 077; sudo docker exec yato-postgres-1 pg_dump -U yato -Fc yato > yato.dump)'
+}
+backup_as_root() { # there may be no sudo at all
+  new_case backup-as-root
+  : > "$c/root"
+  installed_site 1.2.0
+  look '' "$upgrade_key" '\003' || true
+  showed '(umask 077; docker exec yato-postgres-1 pg_dump -U yato -Fc yato > yato.dump)'
+}
 same_version() {
   new_case same-version
   installed_site 1.2.3
@@ -116,6 +133,8 @@ stopped_at_review() {
 
 ok "installed: one Enter, upgrades and keeps every setting" one_enter_upgrade
 ok "installed: the backup it suggests, only its owner can read" backup_private
+ok "installed: an upgrade through sudo sh, gives a backup command for other terminals" backup_below_sudo
+ok "installed: an upgrade as root, gives a backup command without sudo" backup_as_root
 ok "installed: the same version, says so and applies the settings" same_version
 ok "installed: an upgrade that was stopped halfway, is offered again" halfway
 ok "installed: the same version, but it isn't running, offers to start it" not_running

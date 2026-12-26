@@ -31,7 +31,7 @@ command_name() { # how to call this program later
   if [ "$(readlink "$YATO_BIN/yato" 2> /dev/null)" = "$install_dir/yato/docker/yato.sh" ]; then
     printf yato
   else
-    printf '%ssh %s' "${sudo:+sudo }" "$install_dir/yato/docker/yato.sh"
+    printf '%ssh %s' "$as_root" "$install_dir/yato/docker/yato.sh"
   fi
 }
 

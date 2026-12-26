@@ -243,7 +243,7 @@ show_backup() {
   _database=$(container_name postgres)
   say ''
   wrap '' '' 'Back up the database first, because the new version may change it. Run this in another terminal:'
-  [ -n "$(own_container postgres)" ] || say "  ${sudo:+sudo }docker start $_database"
+  [ -n "$(own_container postgres)" ] || say "  ${as_root}docker start $_database"
   # It holds the password hashes, so nobody else on the server may read it.
-  say "  (umask 077; ${sudo:+sudo }docker exec $_database pg_dump -U yato -Fc yato > yato.dump)"
+  say "  (umask 077; ${as_root}docker exec $_database pg_dump -U yato -Fc yato > yato.dump)"
 }
