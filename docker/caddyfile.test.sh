@@ -41,8 +41,8 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=judge.example.edu.t
 render() { # render <mode> <domain> <lan address> <acme ca> <eab kid> <cert> <key>
   (
     . "$tmp/lib.sh"
-    sudo=
-    env_file=$tmp/env
+    work=$tmp env_file=$tmp/env
+    open_settings
     tls_mode=$1 domain=$2 lan_addr=$3 acme_ca=$4 eab_kid=$5 cert=$6 key=$7
     render_caddyfile
   ) > "$tmp/Caddyfile"
@@ -90,7 +90,8 @@ new_site() { # new_site <shell command>: runs beside Caddy, for as long as the s
 run_installer() ( # run_installer <name of the site> [rerun]: its last steps, from the Caddyfile on
   . "$tmp/lib.sh"
   export COMPOSE_PROJECT_NAME="$project"
-  sudo= install_dir=$tmp/site env_file=$site/.env.production
+  work=$tmp install_dir=$tmp/site env_file=$site/.env.production
+  open_settings
   tls_mode=internal domain=$1 upgrade=${2:-}
   render_caddyfile > "$site/caddy/Caddyfile"
   start_stack

@@ -1,4 +1,16 @@
-# The settings file, .env.production.
+# The settings file, .env.production. Reading and changing happen in a private
+# copy, which replaces the file in one move.
+
+open_settings() {
+  : > "$work/settings"
+  if $sudo test -f "$env_file"; then $sudo cat "$env_file" > "$work/settings"; fi
+}
+
+save_settings() { # a full disk or a power cut leaves the old file as it was
+  { $sudo cp -p "$env_file" "$env_file.new" && # for its owner and mode
+    $sudo tee "$env_file.new" < "$work/settings" > /dev/null &&
+    $sudo mv "$env_file.new" "$env_file"; } || { $sudo rm -f "${env_file:?}.new"; return 1; }
+}
 
 # Compose's env-file format has no escape for a single quote inside single
 # quotes, so values are double-quoted and these three characters escaped.
@@ -6,49 +18,44 @@ escape_env() {
   printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/\$/$$/g'
 }
 
-# get_env reads both the installer's quoted lines and prod.sh's unquoted ones.
-get_env() {
-  _line=$($sudo grep -m 1 "^$1=" "$env_file" 2> /dev/null || true)
-  [ -n "$_line" ] || return 0
-  _val=${_line#*=}
-  case $_val in
-    \"*\") _val=${_val#\"}; _val=${_val%\"} ;;
-  esac
-  printf '%s' "$_val" | awk '
-    { v=$0; out=""; i=1; n=length(v)
-      while (i <= n) { c=substr(v,i,1); i++
-        if (c=="\\") { if (i <= n) { out=out substr(v,i,1); i++ } else out=out c }
-        else if (c=="$" && substr(v,i,1)=="$") { out=out "$"; i++ }
-        else out=out c }
-      printf "%s", out }
-  '
+get_env() { # get_env <key>: read the way Compose does, also what people wrote by hand
+  awk -v key="$1=" '
+    index($0, key) == 1 { v = substr($0, length(key) + 1); found = 1 }
+    END {
+      if (!found) exit
+      sub(/^[ \t]+/, "", v)
+      quote = substr(v, 1, 1)
+      if (quote != "\"" && quote != "\047") {
+        sub(/[ \t]+#.*/, "", v)
+        sub(/[ \t]+$/, "", v)
+        gsub(/\$\$/, "$", v)
+        printf "%s", v
+        exit
+      }
+      for (i = 2; i <= length(v); i++) {
+        c = substr(v, i, 1)
+        if (c == quote) break
+        n = substr(v, i + 1, 1)
+        if ((c == "\\" && n == quote) || (quote == "\"" &&
+            ((c == "\\" && (n == "\\" || n == "$")) || (c == "$" && n == "$")))) { c = n; i++ }
+        out = out c
+      }
+      printf "%s", out
+    }' "$work/settings"
 }
 
-set_env() {
-  _key=$1 _value=$2
-  _line="$_key=\"$(escape_env "$_value")\""
-  _tmp=$(mktemp)
-  if [ -f "$env_file" ] && $sudo grep -q "^$_key=" "$env_file"; then
-    $sudo cat "$env_file" | KEY=$_key LINE=$_line awk '
-      BEGIN { key=ENVIRON["KEY"]; line=ENVIRON["LINE"] }
-      index($0, key "=") == 1 { if (!done) { print line; done=1 }; next }
-      { print }
-    ' > "$_tmp"
-  else
-    if [ -f "$env_file" ]; then $sudo cat "$env_file" > "$_tmp"; fi
-    printf '%s\n' "$_line" >> "$_tmp"
-  fi
-  $sudo cp "$_tmp" "$env_file"
-  rm -f "$_tmp"
+set_env() { # set_env <key> <value>
+  KEY="$1=" LINE="$1=\"$(escape_env "$2")\"" awk '
+    index($0, ENVIRON["KEY"]) == 1 { if (!done) print ENVIRON["LINE"]; done = 1; next }
+    { print }
+    END { if (!done) print ENVIRON["LINE"] }
+  ' "$work/settings" > "$work/settings.next"
+  mv "$work/settings.next" "$work/settings"
 }
 
 unset_env() {
-  [ -f "$env_file" ] || return 0
-  $sudo grep -q "^$1=" "$env_file" || return 0
-  _tmp=$(mktemp)
-  $sudo cat "$env_file" | awk -v key="$1" 'index($0, key "=") == 1 { next } { print }' > "$_tmp"
-  $sudo cp "$_tmp" "$env_file"
-  rm -f "$_tmp"
+  awk -v key="$1=" 'index($0, key) != 1' "$work/settings" > "$work/settings.next"
+  mv "$work/settings.next" "$work/settings"
 }
 
 # --------------------------------------------------------------------- the answers
@@ -68,17 +75,23 @@ load_answers() {
   time_zone=$(get_env SITE_TIMEZONE)
   owner_username=$(get_env YATO_OWNER_USERNAME)
   owner_email=$(get_env YATO_OWNER_EMAIL)
-  if [ -n "$access" ]; then return 0; fi
   if [ "$site_state" = installed ]; then
     # Set up by hand. What it says about the web server in front still counts.
-    [ -z "$proxy_address" ] || tls_mode=proxy
-  else
+    if [ -z "$access" ] && [ -n "$proxy_address" ]; then tls_mode=proxy; fi
+    saved_name=$site_name saved_address=$(address_now) saved_https=$(https_now)
+  elif [ -z "$access" ]; then
     # Only prod.sh wrote this file: its values are nobody's answers.
     site_name= time_zone=
   fi
 }
 
+# For comparing with what an installed site has been running with.
+address_now() { printf '%s|%s|%s' "$access" "$domain" "$lan_addr"; }
+https_now() { printf '%s|%s|%s|%s' "$(address_now)" "$tls_mode" "$cert" "$key"; }
+
 save_answers() {
+  unset_env YATO_TAG # a version held by hand
+  unset_env YATO_CERT_DIR # from before 0.4
   set_env SITE_NAME "$site_name"
   [ "$(get_env SITE_TIMEZONE)" = "$time_zone" ] || set_env SITE_TIMEZONE "$time_zone"
   set_env YATO_ACCESS "$access"

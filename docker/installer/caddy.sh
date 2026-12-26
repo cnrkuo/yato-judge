@@ -65,7 +65,6 @@ resolved_path() {
 }
 
 write_units() {
-  unset_env YATO_CERT_DIR
   if [ "$tls_mode" = files ]; then
     # Caddy sees only these two files, not the host directory holding them.
     # install follows symlinks, so the copies get the content they point at.

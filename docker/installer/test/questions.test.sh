@@ -23,11 +23,6 @@ PART
   flags=$1; shift
   dialog "sh $c/talk.sh --dir $c/opt $flags" "$@"
 }
-answered() { # answered <name=value>…: each is among the answers
-  for line in "$@"; do
-    grep -qxF -- "$line" "$c/answers" || { echo "missing: $line"; cat "$c/answers"; return 1; }
-  done
-}
 # For conversations about something else.
 owner='--owner-username mrchen --owner-email mrchen@school.edu'
 export YATO_OWNER_PASSWORD=s3cret-1

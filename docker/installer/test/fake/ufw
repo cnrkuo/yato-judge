@@ -2,6 +2,8 @@
 echo "ufw $*" >> "$CALLS"
 # The real one answers nobody but root.
 [ -n "${AS_ROOT:-}" ] || { echo "ERROR: You need to be root to run this script" >&2; exit 1; }
-if [ "$1" = status ]; then
-  if [ -f "$CASE/ufw-active" ]; then echo "Status: active"; else echo "Status: inactive"; fi
-fi
+# $CASE/ufw-active: it is on, with these rules.
+case $1 in
+  status) if [ -f "$CASE/ufw-active" ]; then echo 'Status: active'; cat "$CASE/ufw-active"; else echo 'Status: inactive'; fi ;;
+  allow) printf '%-26s ALLOW       Anywhere\n' "$2" >> "$CASE/ufw-active" ;;
+esac

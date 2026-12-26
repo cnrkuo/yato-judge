@@ -58,7 +58,7 @@ download_refused() {
 
 download_touches_nothing() { [ ! -e "$c/opt" ]; }
 
-refused_and "download: fails, touches nothing" "cannot download" download_touches_nothing download_refused
+refused_and "download: fails, touches nothing" "releases.test doesn't answer" download_touches_nothing download_refused
 
 # -------------------------------------------------------------------------- firewall
 firewall_open() {
@@ -69,6 +69,12 @@ firewall_open() {
     grep -q 'ufw allow 443/tcp' "$c/calls"
 }
 
+firewall_open_already() {
+  firewall_open && : > "$c/calls" && install --yes > "$c/said" 2>&1 &&
+    ! grep -q 'ufw allow' "$c/calls" && ! grep -q 'in the firewall' "$c/said"
+}
+
 ok "firewall: active ufw, opens 80 and 443" firewall_open
+ok "firewall: both ports open already, leaves it alone" firewall_open_already
 
 exit "$failed"

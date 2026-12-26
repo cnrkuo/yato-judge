@@ -59,10 +59,14 @@ parse_flags() {
     esac
   done
   [ $# -eq 0 ] || die "unexpected argument $1; try --help"
+  # From the root: systemd and the shown commands use it from other folders.
+  install_dir=${install_dir%/}
+  case $install_dir in /*) ;; *) install_dir=$PWD/${install_dir#./} ;; esac
   env_file=$install_dir/yato/.env.production
 }
 
-main() {
+# Everything before Enter on the review screen. It only looks and asks.
+prepare() {
   start_up
   parse_flags "$@"
   say "YATO Judge $version"
@@ -72,15 +76,20 @@ main() {
   look_for_site
   check_server
   collect_answers
+  review
+}
+
+main() {
+  prepare "$@"
+  stage=installing
   if [ "$site_state" = installed ]; then upgrade=1; fi
-  fetch_bundle
-  if [ -n "$upgrade" ]; then confirm_backup; fi
   ensure_docker
   apply_kernel_setting
   unpack_bundle
   prepare_env
+  open_settings
   save_answers
-  print_dns_records
+  save_settings
   write_caddyfile
   if [ "$tls_mode" = proxy ]; then remove_caddy; fi
   open_firewall

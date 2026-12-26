@@ -31,6 +31,8 @@ case "$1 $2" in
       *publish=*)
         have others | sed -n "s/^$(after publish=) //p" ;;
       *working_dir*) have containers | cut -d ' ' -f 3 ;;
+      *service=*'{{.Names}}'*)
+        have containers | sed -n "s/^\($(after compose.service=)\) .*/yato-\1-1/p" ;;
       *service=*)
         have containers | grep "^$(after compose.service=) " | cut -d ' ' -f 1 ;;
     esac ;;

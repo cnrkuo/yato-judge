@@ -5,6 +5,7 @@
 intro() { # before the first question
   [ -z "$introduced" ] || return 0
   introduced=1
+  forget_typing
   say ''
   say 'Press Enter to accept the answer in [brackets]. You can still change'
   say 'everything before the install starts.'
@@ -320,13 +321,34 @@ take_flags() {
   fi
 }
 
+fit_https() { # what suited the old answers may not suit the new ones
+  if [ -n "$tls_mode" ] && check_tls "$tls_mode"; then return 0; fi
+  if [ "$access" = lan ]; then tls_mode=internal; else tls_mode=auto; fi
+}
+
+# Whether the site's certificate will work. If not, $why says it, and $fatal
+# is set when it couldn't work at all.
+check_https() {
+  fatal=1
+  case $tls_mode in
+    auto)
+      look_up_name
+      if [ -z "$only_from" ] || [ -n "$acme_ca" ]; then return 0; fi
+      refuse "${only_from%% *} only allows certificates from $(printf '%s' "${only_from#* }" | tr ' ' '\n' | in_words)." ;;
+    files)
+      if ! check_certificate "$cert"; then
+        # An installed site has been running with it.
+        if [ -n "$usable" ] && [ "$(https_now)" = "$saved_https" ]; then fatal=; fi
+        return 1
+      fi
+      check_key "$key" ;;
+  esac
+}
+
 # These depend on who uses the site and under which address.
 take_https_flags() {
   flag tls check_tls tls_mode
-  # What suited the old answers may not suit the new ones.
-  if [ -z "$tls_mode" ] || ! check_tls "$tls_mode"; then
-    if [ "$access" = lan ]; then tls_mode=internal; else tls_mode=auto; fi
-  fi
+  fit_https
   case $tls_mode in
     auto)
       flag acme-ca check_authority acme_ca
@@ -387,12 +409,18 @@ collect_answers() {
     fi
   fi
   find_addresses
+  _before=$troubles
+  troubles=
   take_https_flags
-  if [ -z "$interactive" ]; then
-    _rule=$(forbidding_rule) ||
-      trouble "${_rule%% *} only allows certificates from $(printf '%s' "${_rule#* }" | tr ' ' '\n' | in_words). Use --tls files with a certificate of your own, or --acme-ca with that authority's directory address."
+  if [ -n "$interactive" ]; then
+    stop_if_trouble
+  elif [ -z "$troubles" ] && ! check_https && [ -n "$fatal" ]; then
+    case $tls_mode in
+      auto) trouble "$why Use --tls files with a certificate of your own, or --acme-ca with that authority's directory address." ;;
+      files) trouble "$why Name the right files with --cert and --key." ;;
+    esac
   fi
-  if [ -n "$interactive" ]; then stop_if_trouble; fi
+  troubles=$troubles$_before
 
   [ -n "$time_zone" ] || time_zone=$(own_time_zone)
   if [ -z "$time_zone" ]; then
@@ -414,11 +442,22 @@ find_addresses() {
       esac
     fi
   fi
-  if [ "$access" = lan ] || [ -n "$public_addr" ]; then return 0; fi
-  public_addr=$(public_address || true)
-  if [ -n "$public_addr" ]; then return 0; fi
-  if [ -n "$interactive" ]; then ask_public_address; return 0; fi
-  trouble "$(missing --public-address) This server's public address can't be looked up."
+  [ "$access" = lan ] || [ -n "$f_public_address" ] || find_public_address
+}
+
+find_public_address() {
+  _looked_up=$(public_address || true)
+  if [ -n "$_looked_up" ]; then
+    # What this server sends can take another way than what it gets, so the
+    # saved address stays as long as the name leads to it.
+    look_up_name
+    if [ -z "$public_addr" ] || ! printf '%s\n' "$leads_to" | grep -qxF -- "$public_addr"; then
+      public_addr=$_looked_up
+    fi
+  elif [ -n "$public_addr" ]; then return 0
+  elif [ -n "$interactive" ]; then ask_public_address
+  else trouble "$(missing --public-address) This server's public address can't be looked up."
+  fi
 }
 
 find_owner() {

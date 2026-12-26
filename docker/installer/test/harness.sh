@@ -19,9 +19,10 @@ exits() { # exits <name> <status> <command…>: exactly this status
   "$@" > "$tmp/out" 2>&1 || got=$?
   if [ "$got" = "$case_status" ]; then pass "$case_name"; else fail "$case_name (status $got)"; fi
 }
-# says <file> <message…>: every message is in it, whatever line breaks it got.
+colours="s/$(printf '\033')\[[0-9;]*[mK]//g"
+# says <file> <message…>: every message is in it, whatever line breaks and colours it got.
 says() {
-  tr -d '\r' < "$1" | tr -s '\n ' ' ' > "$tmp/one-line"; shift
+  sed "$colours" "$1" | tr -d '\r' | tr -s '\n ' ' ' > "$tmp/one-line"; shift
   for wording in "$@"; do
     grep -qF -- "$wording" "$tmp/one-line" || { echo "missing: $wording"; return 1; }
   done
@@ -214,4 +215,42 @@ part() {
 }
 part_plain() { run_with "$c" /nonexistent sh "$c/$1.sh"; } # without a terminal
 # The screen after the last line was redrawn: no carriage returns, no colours.
-final_screen() { sed -e 's/\r$//' -e 's/.*\r//' -e "s/$(printf '\033')\[[0-9;]*[mK]//g" "$c/screen"; }
+final_screen() { sed -e 's/\r$//' -e 's/.*\r//' -e "$colours" "$c/screen"; }
+
+# look "<flags>" [<question> <typed>]…: everything up to Enter on the review
+# screen, on a terminal. The answers are in $c/answers when it went on.
+look() {
+  part look <<'PART'
+prepare "$@"
+for name in site_name access domain lan_addr public_addr tls_mode acme_ca cert key proxy_address time_zone \
+  owner_username owner_email; do
+  eval "printf '%s=%s\n' $name \"\$$name\""
+done > "$CASE/answers"
+PART
+  flags=$1; shift
+  rm -f "$c/answers"
+  dialog "sh $c/look.sh --dir $c/opt --bundle $bundle $flags" "$@"
+}
+answered() { # answered <name=value…>: with exactly these answers
+  for line in "$@"; do
+    grep -qxF -- "$line" "$c/answers" || { echo "missing: $line"; cat "$c/answers"; return 1; }
+  done
+}
+hid() { if says "$c/screen" "$@" > /dev/null; then echo "shown: $*"; return 1; fi; }
+from() { final_screen | sed 's/ $//' | sed -n "/$1/,\$p"; } # from <text>: the screen from there on
+install_key='Press Enter to install, or type a number to change a line:'
+upgrade_key='Press Enter to upgrade, or type a number to change a line:'
+apply_key='Press Enter to apply these settings, or type a number to change a line:'
+
+public_dns() { # public_dns <name> <type> <address…>: what it says from now on
+  number=1
+  [ "$2" = A ] || number=28
+  { printf '{"Status":0,"Answer":['
+    comma=
+    for address in "$@"; do
+      case $address in "$1"|"$2") continue ;; esac
+      printf '%s{"name":"%s.","type":%s,"TTL":300,"data":"%s"}' "$comma" "$1" "$number" "$address"
+      comma=,
+    done
+    printf ']}\n'; } > "$c/doh/$1.$2.json"
+}

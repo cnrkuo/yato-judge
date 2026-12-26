@@ -150,6 +150,7 @@ wget_only() {
   cat > "$tmp/few/curl/fake/wget" <<'STUB'
 #!/bin/sh
 echo "wget $*" >> "$CALLS"
+case $* in *"$YATO_RELEASES"/v*) cat "$BUNDLE" ;; esac
 exit 6 # what it does with the 401 of a registry
 STUB
   chmod +x "$tmp/few/curl/fake/wget"
@@ -164,6 +165,25 @@ refused "downloads: Docker's own server doesn't answer, matters when Docker is m
   "download.docker.com doesn't answer" no_docker_repo
 ok "downloads: everything is here already, asks nobody and needs no space" images_here
 ok "downloads: only wget, works" wget_only
+
+no_such_bundle() { new_case no-such-bundle; run_at "$c" --dir "$c/opt" --yes --access lan --bundle "$c/yato.tar.gz"; }
+not_a_release() {
+  new_case not-a-release
+  echo x > "$c/x"
+  tar -czf "$c/yato.tar.gz" -C "$c" x
+  run_at "$c" --dir "$c/opt" --yes --access lan --bundle "$c/yato.tar.gz"
+}
+other_release() {
+  new_case other-release
+  sh docker/release.sh bundle 1.1.0 "$c/dist" > /dev/null
+  run_at "$c" --dir "$c/opt" --yes --access lan --bundle "$c/dist/yato-v1.1.0.tar.gz"
+}
+withdrawn_release() { new_case withdrawn; : > "$c/no-release"; run_at "$c" --dir "$c/opt" --yes --access lan; }
+
+refused "release: the file isn't there, says so" "There is no file $tmp/cases/no-such-bundle/yato.tar.gz on this server." no_such_bundle
+refused "release: another kind of file, says so" "isn't a YATO release." not_a_release
+refused "release: a file of another version, says so" "holds YATO 1.1.0, but this installer is for 1.2.3." other_release
+refused "release: it was withdrawn, sends to the newest one" "YATO 1.2.3 can't be downloaded any more." withdrawn_release
 looks_in=
 
 # ----------------------------------------------------------------------------- Docker

@@ -1,5 +1,6 @@
 #!/bin/sh
 # The internet. $CASE/curl-fails: nothing answers. $CASE/silent: hosts that don't.
+# $CASE/no-release: the release isn't there any more.
 echo "curl $*" >> "$CALLS"
 [ ! -f "$CASE/curl-fails" ] || exit 22
 url=
@@ -25,6 +26,6 @@ case "$url" in
     if [ -f "$f" ]; then cat "$f"
     elif [ -f "$qf" ]; then head -n 1 "$qf"; sed -i '1d' "$qf"
     else printf '{"Status":0}'; fi ;;
-  "$YATO_RELEASES"*) cat "$BUNDLE" ;;
+  "$YATO_RELEASES"/v*) if [ -f "$CASE/no-release" ]; then exit 22; fi; cat "$BUNDLE" ;;
   *) printf 'fake-answer' ;;
 esac

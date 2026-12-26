@@ -16,6 +16,12 @@ own_container() { # own_container <service>: this site's, if it runs
     --filter "label=com.docker.compose.service=$1" 2> /dev/null
 }
 
+container_name() { # container_name <service>: this site's, running or not
+  _names=$($sudo docker ps -a --filter "label=com.docker.compose.project=$project" \
+    --filter "label=com.docker.compose.service=$1" --format '{{.Names}}' 2> /dev/null | head -n 1)
+  printf '%s' "${_names:-$project-$1-1}"
+}
+
 # The images are the part that takes long to download. The database and the
 # rest came with them.
 images_here() {
@@ -27,8 +33,9 @@ images_here() {
 # YATO is installed when its database is there. A settings file alone is an
 # install that was stopped halfway.
 look_for_site() {
-  docker_state=missing compose_missing= site_state=new site_version=
+  docker_state=missing compose_missing= site_state=new site_version= files_version= pinned=
   if [ -n "$no_sudo" ]; then return 0; fi
+  open_settings
   if docker_installed; then
     docker_state=running
     $sudo docker info > /dev/null 2>&1 || docker_state=stopped
@@ -36,7 +43,7 @@ look_for_site() {
   fi
   if database_exists; then
     site_state=installed
-    site_version=$(running_version)
+    find_version
   elif $sudo test -f "$env_file"; then
     site_state=unfinished
   fi
@@ -75,11 +82,14 @@ docker_folder() {
   printf '%s' "${_folder:-$YATO_DOCKER_DIR}"
 }
 
-running_version() { # the one pinned in the settings, or the one the files are for
-  _tag=$(get_env YATO_TAG)
-  [ -n "$_tag" ] || _tag=$($sudo sed -n 's/.*{YATO_TAG:-\([^}]*\)}.*/\1/p' "$install_dir/yato/compose.prod.yaml" 2> /dev/null | head -n 1)
-  case $_tag in [0-9]*.[0-9]*.[0-9]*) printf '%s' "$_tag" ;; esac
+find_version() { # the one held by hand in the settings, or the one the files are for
+  pinned=$(get_env YATO_TAG)
+  files_version=$($sudo cat "$install_dir/yato/compose.prod.yaml" 2> /dev/null | version_in_compose)
+  site_version=${pinned:-$files_version}
+  case $site_version in *[!0-9.]*) site_version= ;; esac
 }
+
+version_in_compose() { sed -n 's/.*{YATO_TAG:-\([0-9.]*\)}.*/\1/p' | head -n 1; }
 
 # ---------------------------------------------------------- "Checking this server"
 trouble() { # trouble <text>: a problem that stops the install, after the rest is listed
@@ -101,6 +111,7 @@ check_server() {
   if [ -n "$no_sudo" ]; then
     trouble 'Installing needs administrator rights, and this server has no sudo. Become root with `su -`, then run the same command again.'
   else
+    check_version
     check_ports
   fi
   check_downloads
@@ -111,6 +122,16 @@ check_server() {
   [ -n "$troubles" ] || return 0
   say 'Nothing has changed on this server.'
   exit 1
+}
+
+# A newer version may have changed the database in a way this one can't read,
+# also when somebody has gone back by hand since.
+check_version() {
+  for _theirs in $site_version $files_version; do
+    newer "$_theirs" "$version" || continue
+    trouble "This installer is for $version, but this site runs $_theirs. An older version can't read a newer one's database. Run the newest installer instead."
+    return 0
+  done
 }
 
 check_system() {
@@ -214,31 +235,54 @@ port_user() { # port_user <port>: who has it, with quotes when it runs in Docker
   printf '%s' "${_program:-Another program}"
 }
 
+# The release itself, 12 kB of files, is downloaded here already.
 check_downloads() {
-  if images_here; then return 0; fi
-  _hosts='ghcr.io registry-1.docker.io'
-  [ "$docker_state" != missing ] || _hosts="$_hosts download.docker.com"
+  bundle_file=${bundle:-$work/bundle.tar.gz}
+  _hosts= _asked=
+  if ! images_here; then
+    _hosts='ghcr.io registry-1.docker.io'
+    [ "$docker_state" != missing ] || _hosts="$_hosts download.docker.com"
+  fi
   # All at once: a server that doesn't answer takes eight seconds to say so.
-  _asked=
   for _host in $_hosts; do
     ( answers "https://$_host/v2/" || : > "$work/silent-$_host" ) &
     _asked="$_asked $!"
   done
+  if [ -z "$bundle" ]; then
+    _host=${YATO_RELEASES#*://}
+    _host=${_host%%/*}
+    _hosts="$_hosts $_host"
+    ( fetch 60 "$YATO_RELEASES/v$version/yato-v$version.tar.gz" > "$bundle_file" 2> /dev/null ||
+        answers "$YATO_RELEASES" || : > "$work/silent-$_host" ) &
+    _asked="$_asked $!"
+  fi
   # shellcheck disable=SC2086 # one word per process
-  wait $_asked
-  _silent= _number=0
+  [ -z "$_asked" ] || wait $_asked
+  set --
   for _host in $_hosts; do
     [ -e "$work/silent-$_host" ] || continue
-    _number=$((_number + 1))
     case $_host in registry-1.docker.io) _host='Docker Hub' ;; esac
-    _silent="$_silent${_silent:+ and }$_host"
+    set -- "$@" "$_host"
   done
-  case $_number in
-    0) mark ok 'The download servers answer'; return 0 ;;
+  case $# in
+    0) [ -z "$_hosts" ] || mark ok 'The download servers answer'; check_bundle; return 0 ;;
     1) _doesnt="doesn't" _it=it ;;
     *) _doesnt="don't" _it=them ;;
   esac
-  trouble "$_silent $_doesnt answer, and the installer downloads from there. Check this server's internet connection, or ask whoever runs the network to allow $_it."
+  trouble "$(printf '%s\n' "$@" | in_words) $_doesnt answer, and the installer downloads from there. Check this server's internet connection, or ask whoever runs the network to allow $_it."
+}
+
+check_bundle() { # it is a release, and the one this installer is for
+  if [ -n "$bundle" ] && [ ! -r "$bundle" ]; then trouble "There is no file $bundle on this server."; return 0; fi
+  _holds=$(tar -xzOf "$bundle_file" yato/compose.prod.yaml 2> /dev/null | version_in_compose)
+  if [ "$_holds" = "$version" ]; then return 0; fi
+  if [ -z "$bundle" ]; then
+    trouble "YATO $version can't be downloaded any more. Get the newest installer from https://github.com/cnrkuo/yato-judge and run that one."
+  elif [ -z "$_holds" ]; then
+    trouble "$bundle isn't a YATO release. Its name looks like yato-v$version.tar.gz."
+  else
+    trouble "$bundle holds YATO $_holds, but this installer is for $version. Use the installer that belongs to it."
+  fi
 }
 
 check_docker() {

@@ -179,11 +179,15 @@ a_file() {
 # Root's files too, and the first certificate of the file: the site's own.
 of_certificate() { $sudo cat "$value" | openssl x509 -noout "$@" 2> /dev/null; }
 
-check_certificate() { # the file with the site's certificate and the ones above it
+# The file with the site's certificate and the ones above it. $usable tells
+# that a site would start with it, even if browsers complain.
+check_certificate() {
+  usable=
   value=$(typed_path "$1")
   a_file "$value" || return
   if ! command -v openssl > /dev/null 2>&1; then return 0; fi
   of_certificate || refuse "$value isn't a certificate. Such a file starts with -----BEGIN CERTIFICATE-----." || return
+  usable=1
   _for=${domain:-$lan_addr}
   _names=$(of_certificate -ext subjectAltName | tr ',' '\n' | sed -n 's/^ *\(DNS\|IP Address\)://p')
   case $_for in *[!0-9.]*) _kind=-checkhost ;; *) _kind=-checkip ;; esac

@@ -50,7 +50,7 @@ release_compose() {
 # server as the `yato` command. The last part runs it, so nothing happens when
 # only half of it arrives through a pipe.
 installer() {
-  for part in base settings network checks rules questions caddy steps site main; do
+  for part in base settings network checks rules questions review caddy steps site main; do
     cat "$root/docker/installer/$part.sh"
     if [ "$part" != main ]; then echo; fi
   done | sed "s/@VERSION@/$1/g"

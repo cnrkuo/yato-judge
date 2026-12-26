@@ -80,6 +80,11 @@ owner_username=
 owner_email=
 owner_password=
 
+# What an installed site has now.
+saved_name=
+saved_address=
+saved_https=
+
 # asking: nothing has changed yet. installing: after Enter. command: `yato …`.
 stage=asking
 interactive=
@@ -87,6 +92,7 @@ introduced=
 hidden=
 troubles=
 heading=
+looked_up=
 work=
 ticker=
 keeper=
@@ -142,13 +148,17 @@ wrap() {
     }'
 }
 
-mark() { # mark ok|note|warn|bad <text>: one line of a list
+sign() { # sign ok|note|warn|bad: in $_sign
   case $1 in
     ok) _sign=$green$good$plain ;;
     note) _sign=- ;;
     warn) _sign=$yellow!$plain ;;
     bad) _sign=$red$bad$plain ;;
   esac
+}
+
+mark() { # mark ok|note|warn|bad <text>: one line of a list
+  sign "$1"
   wrap "  $_sign " '    ' "$2"
 }
 
@@ -183,6 +193,12 @@ open_terminal() { # answers come from descriptor 3: standard input is the script
   interactive=1
 }
 
+# What was typed before its question showed was meant for nothing on the screen.
+forget_typing() {
+  [ -t 3 ] || return 0
+  dd if="$YATO_TTY" of=/dev/null iflag=nonblock bs=4096 count=64 2> /dev/null || true
+}
+
 read_line() { # what is typed next, in $line, without the spaces around it
   IFS= read -r line <&3 || interrupted
   line=$(printf '%s' "$line" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
@@ -197,6 +213,7 @@ start_up() {
   unset LANGUAGE
   exec 5>&1 # the screen, for a step whose output goes to the log
   work=$(mktemp -d)
+  : > "$work/settings"
   trap clean_up EXIT
   trap interrupted INT TERM HUP
 }

@@ -74,6 +74,22 @@ title_first() { # also when sudo wants a password
     [ "$(final_screen | head -n 1)" = 'YATO Judge 1.2.3' ] &&
     showed 'YATO Judge 1.2.3 Installing needs administrator rights. Enter the password you log in with. Checking this server'
 }
+dir_from_root() { # systemd and the shown commands use the folder from elsewhere
+  new_case dir-from-root
+  part dir <<'PART'
+for given in opt ./opt/ /srv/yato/; do
+  parse_flags --dir "$given"
+  echo "$given $install_dir $env_file"
+done
+PART
+  cat > "$c/want" <<WANT
+opt $c/opt $c/opt/yato/.env.production
+./opt/ $c/opt $c/opt/yato/.env.production
+/srv/yato/ /srv/yato /srv/yato/yato/.env.production
+WANT
+  ( cd "$c" && part_plain dir ) | diff "$c/want" -
+}
+ok "flags: a relative --dir, is kept from the root" dir_from_root
 ok "start: the title, comes before the password question" title_first
 ok "flags: an address as the domain, is a school-network site" address_as_domain
 ok "flags: a short name on the school network, is taken" short_name_flag

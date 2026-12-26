@@ -2,11 +2,11 @@
 
 # ---------------------------------------------------------------------- downloads
 # Debian comes with wget only. The installer adds curl together with Docker.
-fetch() { # fetch <url> [<header>]: its content
+fetch() { # fetch <seconds> <url> [<header>]: its content
   if command -v curl > /dev/null 2>&1; then
-    curl -fsSL --connect-timeout 8 ${2:+-H "$2"} "$1"
+    curl -fsSL --connect-timeout 8 --max-time "$1" ${3:+-H "$3"} "$2"
   else
-    wget -qO- -T 8 -t 2 ${2:+--header "$2"} "$1"
+    timeout "$1" wget -qO- -T 8 -t 2 ${3:+--header "$3"} "$2"
   fi
 }
 
@@ -29,21 +29,68 @@ own_addresses() { # the ones people could type, on a line each, the usual one fi
 }
 
 public_address() { # fails when nobody can say
-  _seen_as=$(fetch "$YATO_MYIP" 2> /dev/null) && check_address "$_seen_as" && printf '%s' "$value"
+  _seen_as=$(fetch 8 "$YATO_MYIP" 2> /dev/null) && check_address "$_seen_as" && printf '%s' "$value"
 }
 
-public_ipv6() {
-  ip -6 -o addr show scope global 2> /dev/null |
-    sed -n 's/.* inet6 \([0-9a-fA-F:]*\)\/.*/\1/p' | head -n 1
+public_ipv6() { # one that lasts and that the internet can reach, if there is any
+  ip -6 -o addr show scope global 2> /dev/null | grep -vwE 'temporary|deprecated|tentative|dadfailed' |
+    sed -n 's/.* inet6 \([0-9a-fA-F:]*\)\/.*/\1/p' | grep -vi '^f[cd]' | head -n 1
 }
 
-on_interface() {
-  ip -o addr show 2> /dev/null | grep -qF " $1/"
+on_interface() { ip -o addr show 2> /dev/null | grep -qF " $1/"; }
+
+lent() { # lent <address>: a router gave it out, for a while
+  ip -o -4 addr show 2> /dev/null | grep -F " $1/" | grep -qw dynamic
+}
+
+private_address() { # one that only works inside a network
+  case $1 in 10.*|192.168.*|172.1[6-9].*|172.2?.*|172.3[01].*) ;; *) return 1 ;; esac
+}
+
+# ---------------------------------------------------------------------------- DNS
+# What the DNS says about the site's name, asked once: the addresses it leads
+# to in $leads_to and $leads_to_v6, and in $only_from "<name with the rule>
+# <authority>…" when a rule there keeps Let's Encrypt out.
+look_up_name() {
+  [ "$looked_up" != "$access $domain" ] || return 0
+  looked_up="$access $domain" leads_to= leads_to_v6= only_from=
+  [ -n "$domain" ] || return 0
+  # The public DNS, because the school's own may answer differently. Where it
+  # is blocked, this server's own has to do.
+  if [ "$access" = lan ] || ! leads_to=$(doh_addresses A); then
+    leads_to=$(own_dns)
+    return 0
+  fi
+  leads_to_v6=$(doh_addresses AAAA || true)
+  only_from=$(caa_allows "$domain" letsencrypt.org || true)
+}
+
+own_dns() { # the name's addresses in this server's own DNS, on a line each
+  timeout 8 getent ahostsv4 "$domain" 2> /dev/null | awk '$1 !~ /^127\./ && !seen[$1]++ { print $1 }'
+}
+
+doh_addresses() { # doh_addresses A|AAAA: in the public DNS; fails when it doesn't answer
+  _found=$(doh_records "$domain" "$1") || return 1
+  # Not the names on the way there.
+  printf '%s\n' "$_found" | awk '$1 == 1 || $1 == 28 { print $2 }'
+}
+
+this_server() { # this_server <address the name leads to>: visitors arrive here
+  if [ "$1" = "$public_addr" ]; then return 0; fi
+  if [ "$access" != lan ] && private_address "$1"; then return 1; fi
+  on_interface "$1"
+}
+
+leads_here() { # the name does
+  for _record in $leads_to; do
+    if this_server "$_record"; then return 0; fi
+  done
+  return 1
 }
 
 # A DoH JSON answer as "<type><TAB><data>" lines, parsed without jq.
 doh_records() {
-  _json=$(fetch "$YATO_DOH?name=$1&type=$2" 'accept: application/dns-json' 2> /dev/null) || return 0
+  _json=$(fetch 8 "$YATO_DOH?name=$1&type=$2" 'accept: application/dns-json' 2> /dev/null) || return 1
   printf '%s' "$_json" | awk '
     function dat(obj,   p, q, c, n, out) {
       p = index(obj, "\"data\":\"")
@@ -78,10 +125,6 @@ doh_records() {
     }'
 }
 
-doh_a() {
-  doh_records "$1" A | awk -F'\t' '$1 == 1 { print $2; exit }'
-}
-
 # One CAA answer, either presentation format or RFC 3597 hex, as "flags tag value".
 caa_normalize() {
   DATA=$1 awk '
@@ -110,7 +153,7 @@ caa_normalize() {
         split(d, f, " ")
         val = ""
         q = index(d, "\"")
-        if (q) { v = substr(d, q + 1); sub(/\".*$/, "", v); val = v }
+        if (q) { v = substr(d, q + 1); sub(/".*$/, "", v); val = v }
         printf "%d %s \"%s\"\n", f[1], f[2], val
       }
     }'
@@ -121,13 +164,6 @@ caa_set() { # caa_set <name>: normalized records, if the name has a CAA set
     [ "$_type" = 257 ] || continue
     caa_normalize "$_data"
   done
-}
-
-# Fails when the domain's DNS keeps Let's Encrypt from giving it a certificate,
-# and prints "<name with the rule> <authority it allows>…".
-forbidding_rule() {
-  [ "$tls_mode$acme_ca" = auto ] && [ -n "$domain" ] || return 0
-  caa_allows "$domain" letsencrypt.org
 }
 
 # caa_allows <domain> <issuer>: 0 if ISSUER may issue; otherwise prints

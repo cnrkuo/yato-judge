@@ -1,0 +1,153 @@
+#!/bin/sh
+# Running the installer again.
+set -eu
+. "$(dirname "$0")/harness.sh"
+
+# ------------------------------------------------------------------------ installed already
+settings_now() { sed -e '/^#/d' -e '/^$/d' "$c/opt/yato/.env.production" | LC_ALL=C sort; }
+one_enter_upgrade() {
+  new_case one-enter
+  installed_site 1.2.0 'SITE_NAME="Lab Judge"' SITE_TIMEZONE=Asia/Tokyo 'MAX_UPLOAD_MB=512'
+  settings_now > "$c/before"
+  dialog "sh $installer --dir $c/opt --bundle $bundle" "$upgrade_key" '\n' &&
+    settings_now | diff "$c/before" - && grep -q 'YATO_TAG:-1.2.3' "$c/opt/yato/compose.prod.yaml" || return 1
+  cat > "$c/want" <<'WANT'
+Lab Judge runs YATO 1.2.0. This brings it to 1.2.3.
+
+  1  Site name   Lab Judge
+  2  Used from   the school network
+  3  Address     https://192.168.10.5
+  4  HTTPS       certificate made on this server
+  5  Time zone   Asia/Tokyo
+
+This will:
+  - download YATO 1.2.3, up to 1.1 GB, while the site keeps running
+  - lift an Ubuntu restriction that stops the judge's sandbox
+  - take the site offline for about a minute
+
+Back up the database first, because the new version may change it. Run this in
+another terminal:
+  (umask 077; sudo docker exec yato-postgres-1 pg_dump -U yato -Fc yato > yato.dump)
+
+Press Enter to upgrade, or type a number to change a line:
+WANT
+  from 'Lab Judge runs' | sed '/^Press Enter/q' | diff "$c/want" -
+}
+backup_private() {
+  new_case backup-private
+  installed_site 1.2.0
+  look '' "$upgrade_key" '\003' || true
+  command=$(final_screen | grep pg_dump) || return 1
+  (umask 022; cd "$c" && run_with "$c" /nonexistent sh -c "$command") && [ "$(stat -c %a "$c/yato.dump")" = 600 ]
+}
+same_version() {
+  new_case same-version
+  installed_site 1.2.3
+  for name in api web judge; do echo "ghcr.io/cnrkuo/yato-judge/$name:1.2.3"; done > "$c/images"
+  : > "$c/sysctl/99-yato.conf"
+  look '' "$apply_key" '\n' &&
+    showed 'Test already runs YATO 1.2.3.' && hid 'This will:' && hid pg_dump
+}
+older_installer() { new_case older-installer; installed_site 1.3.0; install --yes; }
+older_than_files() { new_case older-than-files; installed_site 1.3.0 YATO_TAG=1.2.0; install --yes; }
+pinned() {
+  new_case pinned
+  installed_site 1.2.0 YATO_TAG=1.1.0
+  dialog "sh $installer --dir $c/opt --bundle $bundle" "$upgrade_key" '\n' &&
+    showed 'Test runs YATO 1.1.0. This brings it to 1.2.3.' \
+      '! The settings file holds YATO at 1.1.0 (YATO_TAG). Upgrading removes that line.' &&
+    ! grep -q '^YATO_TAG=' "$c/opt/yato/.env.production"
+}
+unknown_version() {
+  new_case unknown-version
+  installed_site 1.2.0 YATO_TAG=latest
+  look '' "$upgrade_key" '\n' && showed 'Test is installed already. This brings it to 1.2.3.' 'holds YATO at latest (YATO_TAG)'
+}
+unfinished() {
+  new_case unfinished
+  installed_site 1.2.3 'YATO_OWNER_USERNAME="mrchen"' 'YATO_OWNER_EMAIL="mrchen@school.edu"'
+  rm "${c:?}/volumes"
+  look '' "The owner's password isn't saved, so type it once more." '' 'Password' 's3cret-1\n' 'again' 's3cret-1\n' \
+    "$install_key" '\n' && showed 'Ready to finish the install that was stopped.' '6 Owner mrchen (mrchen@school.edu)'
+}
+by_hand() {
+  new_case by-hand
+  installed_site 1.2.0
+  sed -i '/^YATO_\|^COMPOSE_PROFILES/d' "$c/opt/yato/.env.production"
+  echo 'TRUSTED_PROXIES=10.0.0.2' >> "$c/opt/yato/.env.production"
+  look '' 'Who will use the site?' '' 'Choose' '\n' "$upgrade_key" '\n' &&
+    showed '4 HTTPS the web server at 10.0.0.2 takes care of it'
+}
+stopped_at_review() {
+  new_case stopped-at-review
+  installed_site 1.2.0
+  find "$c/opt" -type f -exec md5sum {} + > "$c/before"
+  dialog "sh $installer --dir $c/opt --bundle $bundle" "$upgrade_key" '1\n' 'Site name' 'New\n' "$upgrade_key" '\003' || true
+  showed 'Stopped. Nothing has changed on this server.' && find "$c/opt" -type f -exec md5sum {} + | diff "$c/before" -
+}
+
+ok "installed: one Enter, upgrades and keeps every setting" one_enter_upgrade
+ok "installed: the backup it suggests, only its owner can read" backup_private
+ok "installed: the same version, says so and applies the settings" same_version
+refused_with "installed: an older installer, is refused" older_installer \
+  "✗ This installer is for 1.2.3, but this site runs 1.3.0." "Nothing has changed on this server."
+refused "installed: held at an old version, still knows the newer database" \
+  "this site runs 1.3.0" older_than_files
+ok "installed: a version pinned by hand, is shown and removed" pinned
+ok "installed: a version nobody can name, is upgraded" unknown_version
+ok "installed: set up by hand, keeps the web server in front" by_hand
+ok "installed: stopped at the screen, changes nothing" stopped_at_review
+ok "unfinished: the answers are remembered, only the password is asked" unfinished
+
+# --------------------------------------------------------------------- changing the kind
+first_internet() { install --yes --site-name Test --access internet --domain a.example --tls auto; }
+rerun_proxy_removes_caddy() {
+  new_case rerun-proxy
+  quiet || return 1
+  : > "$c/calls"
+  install --yes --site-name Test --access lan --tls proxy --proxy-address 10.0.0.2 &&
+    grep -q 'rm -sf caddy' "$c/calls"
+}
+rerun_proxy_leaves_caddy() {
+  new_case rerun-proxy-reload
+  proxied() { install --yes --site-name Test --access lan --tls proxy --proxy-address 10.0.0.2; }
+  proxied && : > "$c/calls" && proxied && ! grep -q 'caddy reload' "$c/calls"
+}
+eab_site() { # eab_site: an installed site whose certificate authority needs an EAB key
+  (
+    export YATO_EAB_HMAC=s3cret
+    install --yes --site-name Test --access internet --domain judge.example.edu.tw --tls auto \
+      --acme-ca https://acme.test/directory --eab-kid kid1
+  )
+}
+eab_kept() { grep -qx 'YATO_EAB_HMAC="s3cret"' "$c/opt/yato/.env.production"; }
+rerun_eab_unattended() {
+  new_case rerun-eab-yes
+  eab_site && install --yes && eab_kept
+}
+rerun_eab_enter() {
+  new_case rerun-eab-enter
+  eab_site || return 1
+  dialog "sh $installer --dir $c/opt --bundle $bundle" "$apply_key" '4\n' 'Choose [3]:' '3\n' \
+    'Directory address' '\n' 'Key ID' '\n' 'HMAC key (hidden) [keep the saved one]:' '\n' \
+    "$apply_key" '\n' && eab_kept
+}
+rerun_eab_other_key() {
+  new_case rerun-eab-other
+  eab_site && install --yes --eab-kid kid2
+}
+start_fails() {
+  new_case start-fails
+  : > "$c/unhealthy"
+  quiet
+}
+unset YATO_OWNER_PASSWORD
+
+ok "rerun: switching to another web server in front, removes the Caddy container" rerun_proxy_removes_caddy
+ok "rerun: behind another web server, does not reload a Caddy that is not there" rerun_proxy_leaves_caddy
+ok "rerun: --yes, keeps the stored EAB HMAC" rerun_eab_unattended
+ok "rerun: Enter at the EAB HMAC question, keeps the stored one" rerun_eab_enter
+refused "rerun: another EAB key ID, does not reuse the old HMAC" "YATO_EAB_HMAC is missing" rerun_eab_other_key
+refused "start: a container is unhealthy, says how to read its log" "logs --tail" start_fails
+
+exit "$failed"
