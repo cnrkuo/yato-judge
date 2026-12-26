@@ -147,18 +147,19 @@ add_docker_source() { # unless it is there: a second one with another key is an 
 
 # Servers install their own updates right after they first start, and only one
 # program can install at a time. An installation that was cut off is finished first.
-apt_get() {
+apt_get() { # in a step: what it says goes straight to the log, and is read from there
   _left=120 _waited=
-  until $sudo env DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 LC_ALL=C.UTF-8 \
-    sh -c 'dpkg --configure -a && exec apt-get "$@"' apt-get "$@" > "$work/apt" 2>&1; do
-    cat "$work/apt"
-    grep -qE 'Could not get lock|frontend lock' "$work/apt" && [ "$_left" -gt 0 ] || return 1
+  until
+    _said_from=$(($(wc -l < "$YATO_LOG") + 1))
+    $sudo env DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 LC_ALL=C.UTF-8 \
+      sh -c 'dpkg --configure -a && exec apt-get "$@"' apt-get "$@"
+  do
+    tail -n "+$_said_from" "$YATO_LOG" | grep -qE 'Could not get lock|frontend lock' && [ "$_left" -gt 0 ] || return 1
     _left=$((_left - 1))
     [ -n "$_waited" ] || now_doing "Waiting for the system's own updates"
     _waited=1
     sleep 5
   done
-  cat "$work/apt"
   [ -z "$_waited" ] || now_doing "$step_name"
 }
 

@@ -125,7 +125,9 @@ cat > "$tmp/bin/docker" <<'STUB'
 #!/bin/sh
 echo "docker $*" >> "$CALLS"
 case "$1 $2" in
-  "volume ls") [ -z "${DOCKER_FAILS:-}" ] && echo "${VOLUME:-}" ;;
+  "volume ls")
+    [ -z "${DOCKER_FAILS:-}" ] || { echo 'Cannot connect to the Docker daemon' >&2; exit 1; }
+    echo "${VOLUME:-}" ;;
   "image inspect") echo "YATO_VERSION=${STAMP:-}" ;;
   "manifest inspect") cat "$MANIFESTS/$(basename "$4")" ;;
 esac
@@ -159,11 +161,12 @@ unreachable_docker() {
 }
 
 only_the_file() { # the installer saves the answers before it installs Docker
-  DOCKER_FAILS=yes prod "$tmp/early" "" --env-only && [ -s "$tmp/early" ] && ! started
+  DOCKER_FAILS=yes prod "$tmp/early" "" --env-only > "$tmp/said" 2>&1 && [ -s "$tmp/early" ] && ! started &&
+    [ "$(cat "$tmp/said")" = "Created $tmp/early with new secrets." ] || { cat "$tmp/said"; return 1; }
 }
 
 ok "prod.sh: Docker cannot be asked, writes no env file and starts nothing" unreachable_docker
-ok "prod.sh: --env-only before Docker is there, writes the file" only_the_file
+ok "prod.sh: --env-only before Docker is there, writes the file and doesn't complain" only_the_file
 refused "prod.sh: --env-only, still guards a lost env file" \
   "is missing, but the volume yato_postgres already exists" prod "$tmp/lost" yato_postgres --env-only
 refused "prod.sh: env file lost but data kept, is refused" \

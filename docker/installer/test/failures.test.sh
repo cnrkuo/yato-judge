@@ -35,10 +35,20 @@ hang_up() { # the connection to the server drops during the download
   rm "${c:?}/pull-hangs"
   upgraded && [ "$(settings SITE_NAME)" = Lab ]
 }
+cut_off_apt() { # whoever asks why it took so long finds an answer
+  new_case cut-off-apt
+  : > "$c/no-docker"
+  : > "$c/apt-hangs"
+  owner_password dialog \
+    "sh $installer --dir $c/opt --bundle $bundle --site-name Lab --access lan $owner; exit" "$install_key" '\n' \
+    'Installing Docker' HANG-UP || true
+  soon nobody_left && grep -F 'Unpacking docker-ce' "$c/yato.log"
+}
 nobody_left() { ! pgrep -f -- "--dir $c/opt" > /dev/null; }
 
 ok "stopped: in each step, a second run continues" continue_after_each_step
 ok "stopped: the connection drops, ends and cleans up like Ctrl-C" hang_up
+ok "stopped: while it installs Docker, the log has what was done until then" cut_off_apt
 
 # --------------------------------------------------------------------- why a step failed
 fails_with() { # fails_with <case> <fixture>: what the program said comes on standard input

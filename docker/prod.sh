@@ -16,14 +16,15 @@ if [ ! -f "$env_file" ]; then
   # New passwords cannot open a database initialised with the old ones.
   volume="${COMPOSE_PROJECT_NAME:-yato}_postgres"
   # Not `volume inspect`: it fails the same way when Docker cannot be asked.
-  if ! volumes=$(docker volume ls --format '{{.Name}}'); then
+  case " $* " in
     # The installer writes its answers down before Docker is there, and has
     # looked for a database itself.
-    case " $* " in *" --env-only "*) ;; *)
+    *" --env-only "*) volumes=$(docker volume ls --format '{{.Name}}' 2> /dev/null || true) ;;
+    *) volumes=$(docker volume ls --format '{{.Name}}') || {
       echo "Cannot ask Docker which volumes exist. Run this as a user who can use Docker." >&2
-      exit 1 ;;
-    esac
-  fi
+      exit 1
+    } ;;
+  esac
   if printf '%s\n' "$volumes" | grep -qxF "$volume"; then
     echo "$env_file is missing, but the volume $volume already exists and only accepts that file's passwords." >&2
     echo "Copy the old file here or point ENV_FILE at it. To start over instead, remove the old volumes." >&2
