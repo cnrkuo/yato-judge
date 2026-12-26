@@ -66,14 +66,42 @@ new_case() { # new_case <name>: a fresh install directory and fixtures
   echo 'MemTotal:        8131012 kB' > "$c/meminfo"
   : > "$c/calls"
   os_release "$c" ubuntu 24.04 noble
+  mkdir -p "$c/zoneinfo/Asia" "$c/zoneinfo/Etc" "$c/zoneinfo/posix/Asia"
+  for zone in UTC Etc/UTC Asia/Taipei Asia/Tokyo posix/Asia/Taipei; do printf 'TZif2' > "$c/zoneinfo/$zone"; done
+  echo '# version 2026a' > "$c/zoneinfo/tzdata.zi"
+  clock_on Asia/Taipei
 }
+clock_on() { ln -sfn "$c/zoneinfo/$1" "$c/localtime"; } # clock_on <time zone>
 
 caa_fixture() { # caa_fixture <case> <name> <quoted JSON data>
   mkdir -p "$1/doh"
   printf '{"Status":0,"Answer":[{"name":"%s.","type":257,"TTL":300,"data":%s}]}\n' "$2" "$3" > "$1/doh/$2.CAA.json"
 }
 
-# A site that version 0.4 or later left in $c/opt, with its database.
+# Certificates and keys: judge.school.edu (judge, wild), for others (other,
+# address) and one that has expired (old).
+certificates_in() { # certificates_in <dir>
+  pair() { # pair <name> <subjectAltName>
+    openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -subj "/CN=$1" \
+      -addext "subjectAltName=$2" -days 30 -keyout "$certs/$1.key" -out "$certs/$1.crt" 2> /dev/null
+  }
+  signed() {
+    openssl x509 -req -in "$certs/old.csr" -signkey "$certs/old.key" -extfile "$certs/old.ext" \
+      -out "$certs/old.crt" "$@" 2> /dev/null
+  }
+  certs=$1
+  pair judge DNS:judge.school.edu,DNS:www.school.edu
+  pair wild 'DNS:*.school.edu'
+  pair other DNS:mail.school.edu,DNS:school.edu
+  pair address IP:192.168.10.5
+  echo 'subjectAltName=DNS:judge.school.edu' > "$certs/old.ext"
+  openssl req -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -subj /CN=old \
+    -keyout "$certs/old.key" -out "$certs/old.csr" 2> /dev/null
+  # OpenSSL 3.4 takes the dates, older ones a negative number of days.
+  signed -not_before 20250101000000Z -not_after 20250203000000Z || signed -days -1
+}
+
+# A site that version 0.4 or later left in $c/opt, with its database and an account.
 installed_site() { # installed_site <version> [<settings line>…]
   site_of=$1; shift
   mkdir -p "$c/opt"
@@ -85,6 +113,8 @@ installed_site() { # installed_site <version> [<settings line>…]
     printf '%s\n' "$line" >> "$c/opt/yato/.env.production"
   done
   echo yato_postgres >> "$c/volumes"
+  echo mrchen > "$c/accounts"
+  echo 'postgres 5432 x' > "$c/containers"
 }
 
 # /usr/bin without some commands, for servers that lack them.
@@ -106,6 +136,7 @@ run_with() { # run_with <case dir> <terminal> <command…>: with the fake comman
     YATO_DOH="https://doh.test/dns-query" YATO_MYIP="https://ip.test" \
     YATO_LOG="$d/yato.log" YATO_MEMINFO="$d/meminfo" \
     YATO_DOCKER_DIR="$d/docker" YATO_DOCKER_CONFIG="$d/daemon.json" \
+    YATO_LOCALTIME="$d/localtime" YATO_ZONEINFO="$d/zoneinfo" \
     YATO_TTY="$tty" LC_ALL=C.UTF-8 TERM=xterm SHELL=/bin/sh PATH="$fake:/usr/bin:/bin" BUNDLE="$bundle" \
     "$@"
 }
@@ -144,7 +175,8 @@ soon() {
 
 # dialog <command> [<question> <typed>]…: runs COMMAND on a real terminal and
 # types each answer once its question shows. TYPED is a printf format: \n is
-# Enter, \003 is Ctrl-C. What was on the screen stays in $c/screen.
+# Enter, \003 is Ctrl-C, empty only waits for the text. What was on the screen
+# stays in $c/screen.
 dialog() {
   command=$1; shift
   rm -f "$c/keys"
@@ -156,11 +188,14 @@ dialog() {
   exec 9> "$c/keys"
   seen=0
   while [ $# -gt 0 ]; do
-    until tail -c "+$((seen + 1))" "$c/screen" | grep -qF -- "$1"; do
+    tries=0
+    until found_at=$(tail -c "+$((seen + 1))" "$c/screen" | grep -aobF -m 1 -- "$1" | head -n 1 | cut -d : -f 1); [ -n "$found_at" ]; do
       kill -0 "$dialog_pid" 2> /dev/null || { echo "ended before: $1"; break 2; }
+      tries=$((tries + 1))
+      [ "$tries" -lt 200 ] || { echo "never showed: $1"; kill "$dialog_pid"; break 2; }
       sleep 0.02
     done
-    seen=$(wc -c < "$c/screen")
+    seen=$((seen + found_at + $(printf '%s' "$1" | wc -c)))
     # shellcheck disable=SC2059
     printf "$2" >&9 || true
     shift 2
@@ -169,6 +204,8 @@ dialog() {
   exec 9>&-
   return "$status"
 }
+
+showed() { says "$c/screen" "$@"; } # showed <message…>: every message was on the screen
 
 # part <name>: reads a script on standard input that uses the installer's
 # functions, and leaves it in $c/<name>.sh.

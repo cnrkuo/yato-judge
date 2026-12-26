@@ -22,12 +22,18 @@ YATO_DOH=${YATO_DOH:-https://cloudflare-dns.com/dns-query}
 YATO_MYIP=${YATO_MYIP:-https://api.ipify.org}
 YATO_TTY=${YATO_TTY:-/dev/tty}
 YATO_MEMINFO=${YATO_MEMINFO:-/proc/meminfo}
+YATO_LOCALTIME=${YATO_LOCALTIME:-/etc/localtime}
+YATO_ZONEINFO=${YATO_ZONEINFO:-/usr/share/zoneinfo}
 YATO_DOCKER_DIR=${YATO_DOCKER_DIR:-/var/lib/docker}
 YATO_DOCKER_CONFIG=${YATO_DOCKER_CONFIG:-/etc/docker/daemon.json}
 
 project=${COMPOSE_PROJECT_NAME:-yato}
 registry=ghcr.io/cnrkuo/yato-judge
 issues=https://github.com/cnrkuo/yato-judge/issues
+
+# No other program sees the password in its environment.
+given_password=${YATO_OWNER_PASSWORD:-}
+unset YATO_OWNER_PASSWORD
 
 # Defaults; parse_flags and become_admin overwrite them.
 sudo=
@@ -49,12 +55,17 @@ f_eab_kid=
 f_cert=
 f_key=
 f_proxy_address=
+f_timezone=
+f_owner_username=
+f_owner_email=
 os_id=
 version_id=
 codename=
+
+# The answers.
+site_name=
 access=
 domain=
-domain_ip=
 public_addr=
 lan_addr=
 tls_mode=
@@ -64,10 +75,18 @@ eab_hmac=
 cert=
 key=
 proxy_address=
+time_zone=
+owner_username=
+owner_email=
+owner_password=
 
 # asking: nothing has changed yet. installing: after Enter. command: `yato …`.
 stage=asking
 interactive=
+introduced=
+hidden=
+troubles=
+heading=
 work=
 ticker=
 keeper=
@@ -172,14 +191,25 @@ read_line() { # what is typed next, in $line, without the spaces around it
 # ------------------------------------------------------------------ start and end
 start_up() {
   set_look
+  # From here on other programs speak English: some of what they say is read.
+  LC_ALL=C.UTF-8
+  export LC_ALL
+  unset LANGUAGE
   exec 5>&1 # the screen, for a step whose output goes to the log
   work=$(mktemp -d)
   trap clean_up EXIT
   trap interrupted INT TERM HUP
 }
 
+show_typing() {
+  [ -n "$hidden" ] || return 0
+  hidden=
+  stty echo <&3 2> /dev/null || true
+}
+
 clean_up() {
   stop_ticking
+  show_typing
   if [ -n "$keeper" ]; then kill "$keeper" 2> /dev/null || true; fi
   if [ -n "$log_open" ]; then $sudo chown 0:0 "$YATO_LOG" 2> /dev/null || true; fi
   if [ -n "$work" ]; then rm -rf "$work"; fi
@@ -209,6 +239,7 @@ become_admin() {
     has_terminal || die 'Installing needs administrator rights, and nobody is here to type a password. Run it as root.'
     say 'Installing needs administrator rights. Enter the password you log in with.'
     sudo -v || die "This account can't use sudo. Become root with \`su -\`, then run the same command again."
+    say ''
   fi
   sudo=sudo
   # Nothing of the installer's stays open in it: whoever waits for the end of

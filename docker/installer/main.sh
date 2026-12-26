@@ -2,26 +2,33 @@
 
 usage() {
   cat <<'USAGE'
-usage: install.sh [--dir DIR] [--bundle FILE] [--yes] [question flags]
+usage: install.sh [--dir DIR] [--bundle FILE] [--yes] [answers]
 
-Questions and their flags:
-  --site-name NAME            Display name, default: YATO Judge
-  --access internet|lan|both  Who reaches the site, default: internet
-  --domain NAME               Public or school DNS name; for lan, the LAN
-                              address means no name
-  --public-address ADDR       Public address the name points at (detected)
-  --lan-address ADDR          LAN address the name points at (detected)
-  --tls auto|files|proxy|internal
-                              HTTPS: ACME, a kept-current certificate pair,
-                              another proxy, or Caddy's own CA
-  --acme-ca URL               ACME directory URL, for --tls auto
-  --eab-kid ID                External Account Binding key id, for --tls auto
-  --cert FILE --key FILE      Certificate chain and key, for --tls files
-  --proxy-address ADDR        The proxy that terminates TLS, for --tls proxy
+It asks what the flags don't answer. With --yes, or without a terminal, it
+asks nothing: what is missing gets its default, or is named before anything
+changes.
 
---yes takes every default. Without a readable terminal every answer must
-come from its flag. The EAB HMAC is never a flag: it comes from
-YATO_EAB_HMAC or its prompt, and is stored in .env.production only.
+  --site-name NAME            the name shown on every page (YATO Judge)
+  --access lan|internet|both  who uses the site: people on the school network,
+                              on the internet, or both (internet)
+  --domain NAME               the site's name; with --access lan it can be the
+                              server's address
+  --lan-address ADDRESS       this server's address on the school network
+  --public-address ADDRESS    its address on the internet
+  --timezone ZONE             for contest times, such as Asia/Taipei
+  --owner-username NAME       the owner account; its password comes from the
+  --owner-email ADDRESS       variable YATO_OWNER_PASSWORD, never from a flag
+  --tls KIND                  where the HTTPS certificate comes from:
+      internal                  made on this server, for --access lan
+      auto                      Let's Encrypt, or the authority in --acme-ca
+      files                     the files in --cert and --key
+      proxy                     another web server in front of YATO
+  --acme-ca URL               another authority's directory address
+  --eab-kid ID                its key ID; the key comes from YATO_EAB_HMAC
+  --cert FILE --key FILE      the certificate with its chain, and its key
+  --proxy-address ADDRESS     where that other web server is (127.0.0.1)
+  --dir DIR                   where YATO is installed (/opt/yato)
+  --bundle FILE               a downloaded release instead of the newest one
 USAGE
 }
 
@@ -42,6 +49,9 @@ parse_flags() {
       --cert) [ $# -ge 2 ] || die '--cert needs a value'; f_cert=$2; shift 2 ;;
       --key) [ $# -ge 2 ] || die '--key needs a value'; f_key=$2; shift 2 ;;
       --proxy-address) [ $# -ge 2 ] || die '--proxy-address needs a value'; f_proxy_address=$2; shift 2 ;;
+      --timezone) [ $# -ge 2 ] || die '--timezone needs a value'; f_timezone=$2; shift 2 ;;
+      --owner-username) [ $# -ge 2 ] || die '--owner-username needs a value'; f_owner_username=$2; shift 2 ;;
+      --owner-email) [ $# -ge 2 ] || die '--owner-email needs a value'; f_owner_email=$2; shift 2 ;;
       --help|-h) usage; exit 0 ;;
       --) shift; break ;;
       -*) die "unknown flag $1; try --help" ;;
@@ -55,9 +65,13 @@ parse_flags() {
 main() {
   start_up
   parse_flags "$@"
+  say "YATO Judge $version"
+  say ''
   become_admin
+  open_terminal
   look_for_site
   check_server
+  collect_answers
   if [ "$site_state" = installed ]; then upgrade=1; fi
   fetch_bundle
   if [ -n "$upgrade" ]; then confirm_backup; fi
@@ -65,9 +79,11 @@ main() {
   apply_kernel_setting
   unpack_bundle
   prepare_env
-  configure_site
-  configure_access
-  configure_tls
+  save_answers
+  print_dns_records
+  write_caddyfile
+  if [ "$tls_mode" = proxy ]; then remove_caddy; fi
+  open_firewall
   write_units
   start_stack
   finish

@@ -52,6 +52,24 @@ database_exists() {
   fi
 }
 
+# Whether anybody has registered: yes, no, or unknown while the database is off.
+look_for_accounts() {
+  accounts=no
+  [ "$site_state" = installed ] || return 0
+  accounts=unknown
+  _database=$(own_container postgres)
+  [ -n "$_database" ] || return 0
+  _first=$($sudo docker exec "$_database" psql -U yato -tAc 'select 1 from users limit 1' 2> /dev/null) || return 0
+  if [ "$_first" = 1 ]; then accounts=yes; else accounts=no; fi
+}
+
+own_time_zone() { # the server's; empty on UTC, where the clock of a rented server is
+  _zone=$(readlink "$YATO_LOCALTIME" 2> /dev/null || true)
+  _zone=${_zone##*zoneinfo/}
+  case $_zone in ''|/*|Etc/*|UTC|UCT|GMT*|Universal|Zulu|Greenwich) return 0 ;; esac
+  if check_time_zone "$_zone"; then printf '%s' "$_zone"; fi
+}
+
 docker_folder() {
   _folder=$($sudo sed -n 's/.*"data-root" *: *"\([^"]*\)".*/\1/p' "$YATO_DOCKER_CONFIG" 2> /dev/null || true)
   printf '%s' "${_folder:-$YATO_DOCKER_DIR}"
@@ -65,6 +83,11 @@ running_version() { # the one pinned in the settings, or the one the files are f
 
 # ---------------------------------------------------------- "Checking this server"
 trouble() { # trouble <text>: a problem that stops the install, after the rest is listed
+  if [ -n "$heading" ]; then
+    say ''
+    say "$heading"
+    heading=
+  fi
   mark bad "$1"
   troubles=1
 }
@@ -163,7 +186,7 @@ free_space() { # in kB, where Docker keeps the images
 # Ports 80 and 443, unless they are YATO's already or another web server is
 # meant to stand in front.
 check_ports() {
-  port_taken= port_holder=
+  port_taken= port_holder= port_names=
   [ "${f_tls:-$(get_env YATO_TLS)}" != proxy ] || return 0
   [ -z "$(own_container caddy)" ] || return 0
   _http=$(port_user 80)
@@ -171,15 +194,15 @@ check_ports() {
   if [ -z "$_http$_https" ]; then mark ok 'Ports 80 and 443 are free'; return 0; fi
   port_taken=80
   if [ -n "$_http" ] && [ "$_http" = "$_https" ]; then
-    _which='ports 80 and 443'
+    port_names='ports 80 and 443'
   else
     [ -n "$_http" ] || port_taken=443
-    _which="port $port_taken"
+    port_names="port $port_taken"
   fi
   port_holder=${_http:-$_https}
   _in_docker=
   case $port_holder in \"*) _in_docker=', which runs in Docker,' ;; esac
-  mark warn "$port_holder$_in_docker is using $_which, which YATO needs."
+  mark warn "$port_holder$_in_docker is using $port_names, which YATO needs."
 }
 
 port_user() { # port_user <port>: who has it, with quotes when it runs in Docker

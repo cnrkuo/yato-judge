@@ -1,321 +1,445 @@
-# The questions, and the flags that answer them.
+# The questions, and the flags that answer them. The answers stay in variables:
+# save_answers writes them down after the review screen.
 
-# ask <var> <prompt> <default> <flag>: a flag wins, then a prompt answer, then
-# a default. With --yes a default is taken and a question without one needs
-# its flag; without a readable terminal every answer must come from its flag.
-ask() {
-  _var=$1 _prompt=$2 _default=$3 _flag=$4
-  _fname=f_$(printf '%s' "$_flag" | tr '-' '_')
-  eval "_given=\${$_fname-}"
-  if [ -n "$_given" ]; then eval "$_var=\$_given"; return 0; fi
-  if [ -n "$yes" ]; then
-    [ -n "$_default" ] || die "no terminal to ask; pass --$_flag"
-    eval "$_var=\$_default"
-    return 0
-  fi
-  [ -r "$YATO_TTY" ] || die "no terminal to ask; pass --$_flag"
+# ----------------------------------------------------------------------- how to ask
+intro() { # before the first question
+  [ -z "$introduced" ] || return 0
+  introduced=1
+  say ''
+  say 'Press Enter to accept the answer in [brackets]. You can still change'
+  say 'everything before the install starts.'
+}
+
+prompt() { # prompt <question> [<answer for Enter>]: what is typed, in $line
+  printf '%s%s: ' "$1" "${2:+ [$2]}"
+  read_line
+  [ -n "$line" ] || line=${2:-}
+}
+
+ask() { # ask <question> <answer for Enter> <rule>: until the rule takes the answer
   while :; do
-    if [ -n "$_default" ]; then
-      printf '%s [%s]: ' "$_prompt" "$_default" >&2
-    else
-      printf '%s: ' "$_prompt" >&2
-    fi
-    _answer=
-    IFS= read -r _answer < "$YATO_TTY" || die "no terminal to ask; pass --$_flag"
-    if [ -z "$_answer" ]; then
-      if [ -n "$_default" ]; then eval "$_var=\$_default"; return 0; fi
-      say 'An answer is required.'
-      continue
-    fi
-    eval "$_var=\$_answer"
-    return 0
+    prompt "$1" "$2"
+    if "$3" "$line"; then return 0; fi
+    mark bad "$why"
   done
 }
 
-# choose <var> <prompt> <default> <flag> <option…>: ask takes numbers or names.
-choose() {
-  _var=$1 _prompt=$2 _default=$3 _flag=$4
-  shift 4
-  _fname=f_$(printf '%s' "$_flag" | tr '-' '_')
-  eval "_given=\${$_fname-}"
-  if [ -n "$_given" ]; then
-    _valid=
-    for _o in "$@"; do if [ "$_given" = "$_o" ]; then _valid=1; fi; done
-    [ -n "$_valid" ] || die "--$_flag must be one of: $*"
-    eval "$_var=\$_given"
-    return 0
-  fi
-  if [ -n "$yes" ]; then
-    [ -n "$_default" ] || die "no terminal to ask; pass --$_flag"
-    eval "$_var=\$_default"
-    return 0
-  fi
-  [ -r "$YATO_TTY" ] || die "no terminal to ask; pass --$_flag"
+pick() { # pick <number for Enter> <choice>…: the chosen number, in $value
+  _preset=$1; shift
+  _count=0
+  for _choice in "$@"; do _count=$((_count + 1)); say "  $_count) $_choice"; done
   while :; do
-    _i=0
-    for _o in "$@"; do
-      _i=$((_i + 1))
-      printf '  %d) %s\n' "$_i" "$_o" >&2
-    done
-    if [ -n "$_default" ]; then
-      printf '%s [%s]: ' "$_prompt" "$_default" >&2
-    else
-      printf '%s: ' "$_prompt" >&2
+    prompt Choose "$_preset"
+    value=$(plain "$line")
+    value=${value%[).]}
+    case $value in [1-9]) if [ "$value" -le "$_count" ]; then return 0; fi ;; esac
+    mark bad "Type a number from 1 to $_count."
+  done
+}
+
+# ask_hidden <question>: what is typed, in $line, spaces kept. Typing stays
+# hidden until show_typing, so nothing typed ahead shows up either.
+ask_hidden() {
+  if [ -z "$hidden" ]; then
+    hidden=1
+    stty -echo <&3 2> /dev/null || true
+  fi
+  printf '%s: ' "$1"
+  IFS= read -r line <&3 || interrupted
+  say ''
+}
+
+# ------------------------------------------------------------------- the questions
+ask_site_name() {
+  intro
+  say ''
+  ask 'Site name' "${site_name:-YATO Judge}" check_site_name
+  site_name=$value
+}
+
+ask_access() { # with the name a site on the internet can't do without
+  while :; do
+    intro
+    say ''
+    say 'Who will use the site?'
+    case $access in internet) _now=2 ;; both) _now=3 ;; *) _now=1 ;; esac
+    pick "$_now" 'People on the school network' 'People on the internet' \
+      'Both, with lab computers connecting directly'
+    case $value in
+      1)
+        # From inside, a public name leads to the router.
+        if [ "$access" = internet ]; then domain=; fi
+        access=lan
+        return 0 ;;
+      2) _access=internet ;;
+      3) _access=both ;;
+    esac
+    say ''
+    if ask_domain; then access=$_access; return 0; fi
+  done
+}
+
+ask_domain() { # fails when there is none yet
+  while :; do
+    prompt "Domain name, such as judge.school.edu" "$domain"
+    if [ -z "$line" ]; then
+      wrap '' '' 'A site on the internet needs a name of its own. Ask your school for one, or choose the school network for now.'
+      return 1
     fi
-    _answer=
-    IFS= read -r _answer < "$YATO_TTY" || die "no terminal to ask; pass --$_flag"
-    [ -n "$_answer" ] || _answer=$_default
-    [ -n "$_answer" ] || { say 'An answer is required.'; continue; }
-    _i=0
-    for _o in "$@"; do
-      _i=$((_i + 1))
-      [ "$_answer" = "$_o" ] || [ "$_answer" = "$_i" ] || continue
-      eval "$_var=\$_o"
+    if check_name "$line"; then domain=$value; return 0; fi
+    mark bad "$why"
+  done
+}
+
+ask_school_address() {
+  while :; do
+    intro
+    say ''
+    say 'Which address will people type?'
+    set -- # the choices
+    _now=1
+    for _own in $(own_addresses); do
+      set -- "$@" "$_own"
+      if [ "$_own" = "$lan_addr" ]; then _now=$#; fi
+    done
+    [ -z "$domain" ] || _now=$(($# + 1))
+    pick "$_now" "$@" "A name in the school's DNS"
+    if [ "$value" -le $# ]; then
+      eval "lan_addr=\${$value}"
+      domain=
+      return 0
+    fi
+    while :; do
+      prompt 'Name, such as judge.school.edu' "$domain"
+      [ -n "$line" ] || break # back to the choice
+      if ! check_school_address "$line"; then mark bad "$why"; continue; fi
+      case $value in
+        *[!0-9.]*) domain=$value; ask_lab_address ;;
+        *) lan_addr=$value domain= ;;
+      esac
       return 0
     done
-    say "Choose one of: $*"
   done
 }
 
-configure_site() {
-  _default=$(get_env SITE_NAME)
-  [ -n "$_default" ] || _default='YATO Judge'
-  ask site_name 'Site name' "$_default" site-name
-  set_env SITE_NAME "$site_name"
+ask_lab_address() { # the one a name in the school's DNS leads to
+  set --
+  _now=1
+  for _own in $(own_addresses); do
+    set -- "$@" "$_own"
+    if [ "$_own" = "$lan_addr" ]; then _now=$#; fi
+  done
+  if [ $# -gt 1 ]; then
+    say ''
+    say 'Which address of this server do lab computers use?'
+    pick "$_now" "$@"
+    eval "lan_addr=\${$value}"
+  elif [ -z "$lan_addr" ]; then
+    lan_addr=${1:-}
+  fi
 }
 
-configure_access() {
-  domain_ip=
-  if [ -n "$f_domain" ] && is_ip "$f_domain"; then
-    domain_ip=$f_domain
-    f_domain=
-    f_access=lan
-  fi
+ask_public_address() {
+  say ''
+  say "This server's public address can't be looked up."
+  ask 'Public address, such as 203.0.113.7' "$public_addr" check_address
+  public_addr=$value
+}
 
-  _default=$(get_env YATO_ACCESS)
-  [ -n "$_default" ] || _default=internet
-  [ -z "$f_access" ] || _default=$f_access
-  choose access 'Who reaches the site (internet, lan, both)' "$_default" access internet lan both
-
-  _default=$(get_env YATO_LAN_ADDRESS)
-  [ -n "$_default" ] || _default=$(lan_address)
-  [ -z "$domain_ip" ] || _default=$domain_ip
-  ask lan_addr 'LAN address' "$_default" lan-address
-
+ask_address() { # line 3 of the review screen
   case $access in
-    internet|both)
-      _default=$(get_env YATO_PUBLIC_ADDRESS)
-      [ -n "$_default" ] || _default=$(public_address || true)
-      ask public_addr 'Public address' "$_default" public-address
-      ask domain 'Domain name' "$(get_env YATO_DOMAIN)" domain
-      ;;
-    lan)
-      _default=$(get_env YATO_DOMAIN)
-      [ -n "$_default" ] || _default=$lan_addr
-      ask domain 'Domain name or LAN address' "$_default" domain
-      if is_ip "$domain"; then
-        lan_addr=$domain
-        domain=
-      fi
-      if [ "$domain" = "$lan_addr" ]; then domain=; fi
-      ;;
-  esac
-
-  set_env YATO_ACCESS "$access"
-  set_env YATO_DOMAIN "$domain"
-  set_env YATO_LAN_ADDRESS "$lan_addr"
-  if [ "$access" = lan ]; then
-    unset_env YATO_PUBLIC_ADDRESS
-  else
-    set_env YATO_PUBLIC_ADDRESS "$public_addr"
-  fi
-
-  print_dns_records
-  wait_for_dns
+    lan) ask_school_address; return ;;
+    both) say ''; ask_domain && ask_lab_address ;;
+    internet) say ''; ask_domain ;;
+  esac || ask_access
 }
 
-print_dns_records() {
-  case $access in
-    internet|both)
-      say "Point $domain at this server in the public DNS:"
-      say "  $domain A $public_addr"
-      _v6=$(public_ipv6)
-      [ -z "$_v6" ] || say "  $domain AAAA $_v6"
-      if ! on_interface "$public_addr"; then
-        say 'That address is not on any interface here, so forward TCP ports 80 and 443'
-        say "from the router to the LAN address $lan_addr."
-      fi
-      ;;
-  esac
-  if [ "$access" = both ] || { [ "$access" = lan ] && [ -n "$domain" ]; }; then
-    say "In the school's DNS, point the same name at the LAN address:"
-    say "  $domain A $lan_addr"
-    say "Check from one lab machine: nslookup $domain"
-  fi
-}
-
-wait_for_dns() {
-  case $access in internet|both) ;; *) return 0 ;; esac
-  [ -n "$domain" ] || return 0
-  if [ -n "$yes" ]; then
-    say 'Not waiting for DNS: --yes was given.'
-    return 0
-  fi
-  if ! has_terminal; then
-    say 'Not waiting for DNS: there is no terminal to skip the wait from.'
-    return 0
-  fi
+ask_https() {
   while :; do
-    if [ "$(doh_a "$domain")" = "$public_addr" ]; then return 0; fi
-    say "Waiting for $domain to answer $public_addr."
-    say 'Press Enter to skip, or press Ctrl-C and re-run with --yes.'
-    # Without --foreground, timeout runs the command in a process group of its
-    # own, which may not read the terminal.
-    if timeout --foreground 10 sh -c 'read -r _' < "$YATO_TTY"; then return 0; fi
+    say ''
+    say 'Where does the HTTPS certificate come from?'
+    if [ "$access" = lan ]; then
+      case $tls_mode in files) _now=2 ;; proxy) _now=3 ;; *) _now=1 ;; esac
+      pick "$_now" 'Made on this server. Each lab computer has to trust it once' \
+        'My own certificate files' 'Another web server in front of YATO takes care of it'
+      case $value in 1) _source=internal ;; 2) _source=files ;; 3) _source=proxy ;; esac
+    else
+      case $tls_mode$acme_ca in auto?*) _now=3 ;; files*) _now=2 ;; proxy*) _now=4 ;; *) _now=1 ;; esac
+      pick "$_now" "Let's Encrypt, free and renewed by itself" 'My own certificate files' \
+        'Another authority (ACME)' 'Another web server in front of YATO takes care of it'
+      case $value in 1) _source=auto ;; 2) _source=files ;; 3) _source=authority ;; 4) _source=proxy ;; esac
+    fi
+    say ''
+    case $_source in
+      auto) acme_ca= eab_kid= eab_hmac= ;;
+      files) ask_files || continue ;;
+      authority) ask_authority || continue; _source=auto ;;
+      proxy)
+        ask 'Address of that web server, if it runs elsewhere' "${proxy_address:-127.0.0.1}" check_proxy
+        proxy_address=$value ;;
+    esac
+    tls_mode=$_source
+    return 0
   done
 }
 
-ask_optional() { # ask_optional <var> <prompt> <default> <flag>: an empty default is an answer
-  _var=$1 _prompt=$2 _default=$3 _flag=$4
-  _fname=f_$(printf '%s' "$_flag" | tr '-' '_')
-  eval "_given=\${$_fname-}"
-  if [ -n "$_given" ]; then eval "$_var=\$_given"; return 0; fi
-  if [ -n "$yes" ] || [ ! -r "$YATO_TTY" ]; then
-    eval "$_var=\$_default"
-    return 0
-  fi
-  printf '%s%s: ' "$_prompt" "${_default:+ [$_default]}" >&2
-  _answer=
-  IFS= read -r _answer < "$YATO_TTY" || { eval "$_var=\$_default"; return 0; }
-  [ -n "$_answer" ] || _answer=$_default
-  eval "$_var=\$_answer"
-}
-
-ask_secret() { # ask_secret <var> <prompt> <stored>: never a flag, only YATO_EAB_HMAC, a prompt or the stored one
-  _var=$1 _prompt=$2 _default=$3
-  if [ -n "${YATO_EAB_HMAC:-}" ]; then eval "$_var=\$YATO_EAB_HMAC"; return 0; fi
-  if [ -n "$yes" ] || ! has_terminal; then
-    [ -n "$_default" ] || die 'no terminal to ask; set YATO_EAB_HMAC'
-    eval "$_var=\$_default"
-    return 0
-  fi
+ask_files() { # Enter without an answer goes back: to the certificate, then out of here
+  _old_cert=$cert _old_key=$key
   while :; do
-    printf '%s%s: ' "$_prompt" "${_default:+ [keep the stored one]}" >&2
-    stty -echo < "$YATO_TTY" 2> /dev/null || true
-    IFS= read -r _answer < "$YATO_TTY" || { stty echo < "$YATO_TTY" 2> /dev/null || true; die 'no terminal to ask; set YATO_EAB_HMAC'; }
-    stty echo < "$YATO_TTY" 2> /dev/null || true
-    printf '\n' >&2
-    [ -n "$_answer" ] || _answer=$_default
-    if [ -n "$_answer" ]; then eval "$_var=\$_answer"; return 0; fi
-    say 'An answer is required.'
+    prompt 'Certificate file, with the whole chain' "$_old_cert"
+    if [ -z "$line" ]; then cert= key=; return 1; fi
+    if ! check_certificate "$line"; then _old_cert=; mark bad "$why"; continue; fi
+    cert=$value
+    while :; do
+      prompt 'Key file' "$_old_key"
+      [ -n "$line" ] || break
+      if check_key "$line"; then key=$value; return 0; fi
+      _old_key=
+      mark bad "$why"
+    done
   done
 }
 
-configure_tls() {
-  case $access in
-    internet|both) _options='auto files proxy' ;;
-    lan) _options='files proxy internal' ;;
-  esac
-  if [ "$f_tls" = internal ] && [ "$access" != lan ]; then
-    die '--tls internal is only for a lan install; use --tls auto or --tls files'
-  fi
-  _default=$(get_env YATO_TLS)
-  case " $_options " in *" $_default "*) ;; *) _default= ;; esac
-  if [ -z "$_default" ]; then
-    case $access in internet|both) _default=auto ;; *) _default=internal ;; esac
-  fi
-  choose tls_mode 'HTTPS for the site (auto, files, proxy, internal)' "$_default" tls $_options
+ask_authority() { # Enter without an answer goes back
+  while :; do
+    prompt 'Directory address, such as https://acme.example.org/directory' "$acme_ca"
+    [ -n "$line" ] || return 1
+    if check_authority "$line"; then break; fi
+    mark bad "$why"
+  done
+  acme_ca=$value
+  prompt 'Key ID, or just Enter if the authority needs none' "$eab_kid"
+  [ "$line" = "$eab_kid" ] || eab_hmac= # it belongs to the old ID
+  eab_kid=$line
+  [ -z "$eab_kid" ] || ask_eab_hmac
+}
 
-  eab_kid= eab_hmac= acme_ca= cert= key= proxy_address=
+ask_eab_hmac() {
+  while :; do
+    ask_hidden "HMAC key (hidden)${eab_hmac:+ [keep the saved one]}"
+    [ -z "$line" ] || eab_hmac=$line
+    if [ -n "$eab_hmac" ]; then show_typing; return 0; fi
+    mark bad 'The authority gives it together with the key ID.'
+  done
+}
+
+ask_time_zone() {
+  intro
+  say ''
+  ask 'Time zone for contest times' "${time_zone:-Asia/Taipei}" check_time_zone
+  time_zone=$value
+}
+
+ask_owner() { # everything about the account again: line 6 of the review screen
+  say ''
+  ask Username "$owner_username" check_username
+  owner_username=$value
+  ask E-mail "$owner_email" check_email
+  owner_email=$value
+  ask_password
+}
+
+ask_password() { # twice, because nobody sees what they type
+  while :; do
+    ask_hidden 'Password (hidden, at least 6 characters)'
+    if ! check_password "$line"; then mark bad "$why"; continue; fi
+    owner_password=$line
+    ask_hidden 'The same password again'
+    if [ "$line" = "$owner_password" ]; then show_typing; return 0; fi
+    mark bad 'The two passwords differ. Type both again.'
+  done
+}
+
+# Another web server has the ports. It can stay, with YATO behind it.
+share_ports() {
+  _it=$port_holder
+  case $port_holder in Another*) _it=it ;; esac
+  say ''
+  say "Only one program can use $port_names."
+  pick 1 "Stop here, to turn $_it off first" "Keep $_it, and put YATO behind it"
+  if [ "$value" = 2 ]; then
+    f_tls=proxy
+    case $port_holder in \"*) proxy_address=gateway ;; *) proxy_address=127.0.0.1 ;; esac
+    return 0
+  fi
+  _how="Turn $_it off"
+  case $port_holder in
+    \"*)
+      _app=${port_holder#\"}
+      _how="If nothing here needs $_it, stop it with \`${sudo:+sudo }docker stop ${_app%\"}\`" ;;
+    nginx|apache2|caddy|lighttpd|haproxy|traefik)
+      _how="If nothing here needs $_it, turn it off with \`${sudo:+sudo }systemctl disable --now $_it\`" ;;
+  esac
+  wrap '' '' "$_how, then run the same command again."
+  say 'Nothing has changed on this server.'
+  exit 1
+}
+
+# ----------------------------------------------------------------------- the flags
+flag() { # flag <flag> <rule> <variable>: takes the flag, if it was given and is fine
+  eval "_given=\$f_$(printf '%s' "$1" | tr - _)"
+  [ -n "$_given" ] || return 0
+  if "$2" "$_given"; then eval "$3=\$value"; else trouble "--$1: $why"; fi
+}
+
+missing() { # missing <flag>…: "--a is missing.", "--a and --b are missing."
+  if [ $# = 1 ]; then _are=is; else _are=are; fi
+  printf '%s %s missing.' "$(printf '%s\n' "$@" | in_words)" "$_are"
+}
+
+stop_if_trouble() {
+  [ -n "$troubles" ] || return 0
+  say 'Nothing has changed on this server.'
+  exit 1
+}
+
+take_flags() {
+  flag site-name check_site_name site_name
+  flag access check_access access
+  flag lan-address check_address lan_addr
+  flag public-address check_address public_addr
+  if [ -n "$f_domain" ]; then
+    # An address means a site that is opened by it. A short name is fine on a
+    # school network, where computers complete it themselves.
+    if check_address "$f_domain"; then
+      access=lan lan_addr=$value domain=
+    elif check_name "$f_domain" ||
+      { [ "$access" = lan ] && printf '%s\n' "$value" | grep -qE '^[a-z0-9]([a-z0-9-]*[a-z0-9])?$'; }; then
+      domain=$value
+    else
+      trouble "--domain: $why"
+    fi
+  fi
+  flag timezone check_time_zone time_zone
+  if [ "$accounts" = no ]; then
+    flag owner-username check_username owner_username
+    flag owner-email check_email owner_email
+    if [ -n "$given_password" ]; then
+      if check_password "$given_password"; then owner_password=$value; else trouble "YATO_OWNER_PASSWORD: $why"; fi
+    fi
+  fi
+}
+
+# These depend on who uses the site and under which address.
+take_https_flags() {
+  flag tls check_tls tls_mode
+  # What suited the old answers may not suit the new ones.
+  if [ -z "$tls_mode" ] || ! check_tls "$tls_mode"; then
+    if [ "$access" = lan ]; then tls_mode=internal; else tls_mode=auto; fi
+  fi
   case $tls_mode in
     auto)
-      ask_optional acme_ca "ACME directory URL (empty for Let's Encrypt)" "$(get_env YATO_ACME_CA)" acme-ca
-      if [ -n "$acme_ca" ]; then
-        ask_optional eab_kid 'EAB key ID (empty if the authority needs none)' "$(get_env YATO_EAB_KID)" eab-kid
-        if [ -n "$eab_kid" ]; then
-          # The stored HMAC belongs to the stored key ID.
-          _stored=
-          [ "$eab_kid" != "$(get_env YATO_EAB_KID)" ] || _stored=$(get_env YATO_EAB_HMAC)
-          ask_secret eab_hmac 'EAB HMAC' "$_stored"
-        fi
+      flag acme-ca check_authority acme_ca
+      if [ -n "$f_eab_kid" ] && [ "$f_eab_kid" != "$eab_kid" ]; then
+        eab_kid=$f_eab_kid eab_hmac=
       fi
-      if [ -z "$acme_ca" ]; then
-        _caa=$(caa_allows "$domain" letsencrypt.org) ||
-          die "the CAA record at ${_caa%% *} allows ${_caa#* }, not letsencrypt.org; re-run with --tls auto --acme-ca <its directory URL> (and --eab-kid), or --tls files with a certificate you keep current"
-      fi
-      set_env YATO_ACME_CA "$acme_ca"
-      if [ -n "$eab_kid" ]; then
-        set_env YATO_EAB_KID "$eab_kid"
-        set_env YATO_EAB_HMAC "$eab_hmac"
-      else
-        unset_env YATO_EAB_KID
-        unset_env YATO_EAB_HMAC
-      fi
-      unset_env YATO_CERT
-      unset_env YATO_KEY
-      ;;
+      [ -z "${YATO_EAB_HMAC:-}" ] || eab_hmac=$YATO_EAB_HMAC
+      if [ -z "$acme_ca" ]; then eab_kid=; fi
+      if [ -z "$eab_kid" ]; then eab_hmac=; return 0; fi
+      if [ -n "$eab_hmac" ]; then return 0; fi
+      if [ -n "$interactive" ]; then say ''; ask_eab_hmac; else trouble "$(missing YATO_EAB_HMAC) The authority gives it together with the key ID $eab_kid."; fi ;;
     files)
-      ask cert 'Certificate chain file' "$(get_env YATO_CERT)" cert
-      ask key 'Certificate key file' "$(get_env YATO_KEY)" key
-      cert=$(absolute_path "$cert")
-      key=$(absolute_path "$key")
-      set_env YATO_CERT "$cert"
-      set_env YATO_KEY "$key"
-      unset_env YATO_ACME_CA
-      unset_env YATO_EAB_KID
-      unset_env YATO_EAB_HMAC
-      ;;
-    internal)
-      unset_env YATO_ACME_CA
-      unset_env YATO_EAB_KID
-      unset_env YATO_EAB_HMAC
-      unset_env YATO_CERT
-      unset_env YATO_KEY
-      ;;
+      flag cert check_certificate cert
+      if [ -n "$cert" ]; then flag key check_key key; fi
+      if [ -n "$cert" ] && [ -n "$key" ]; then return 0; fi
+      if [ -n "$interactive" ]; then stop_if_trouble; ask_https; return 0; fi
+      if [ -z "$f_cert$cert" ]; then set -- --cert; else set --; fi
+      if [ -z "$f_key$key" ]; then set -- "$@" --key; fi
+      [ $# = 0 ] || trouble "$(missing "$@") A site with its own certificate needs both files." ;;
     proxy)
-      _default=$(get_env TRUSTED_PROXIES)
-      [ -n "$_default" ] || _default=127.0.0.1
-      ask proxy_address 'Address of the proxy' "$_default" proxy-address
-      case $proxy_address in
-        127.*|localhost)
-          set_env WEB_BIND 127.0.0.1
-          unset_env TRUSTED_PROXIES
-          ;;
-        *)
-          set_env WEB_BIND 0.0.0.0
-          set_env TRUSTED_PROXIES "$proxy_address"
-          ;;
-      esac
-      # Turning a profile off does not stop the container it started.
-      ( cd "$install_dir/yato" &&
-        $sudo docker compose -f compose.prod.yaml --env-file .env.production --profile caddy rm -sf caddy > /dev/null 2>&1 ) || true
-      unset_env YATO_ACME_CA
-      unset_env YATO_EAB_KID
-      unset_env YATO_EAB_HMAC
-      unset_env YATO_CERT
-      unset_env YATO_KEY
-      ;;
+      flag proxy-address check_proxy proxy_address
+      proxy_address=${proxy_address:-127.0.0.1} ;;
   esac
+}
 
-  if [ "$tls_mode" = proxy ]; then
-    unset_env COMPOSE_PROFILES
+# ------------------------------------------------------------------- all together
+# A question is asked when its answer isn't saved, given or found out. With
+# nobody to ask, everything that is wrong or missing is listed at once.
+collect_answers() {
+  troubles=
+  heading='Checking the answers'
+  look_for_accounts
+  load_answers
+  take_flags
+  if [ -n "$interactive" ]; then stop_if_trouble; fi
+
+  if [ -n "$port_taken" ]; then
+    if [ -n "$interactive" ]; then
+      share_ports
+    else
+      case $port_holder in Another*) _it=it ;; *) _it=$port_holder ;; esac
+      trouble "Turn $_it off, or put YATO behind it with --tls proxy."
+    fi
+  fi
+
+  if [ -n "$interactive" ]; then
+    [ -n "$site_name" ] || ask_site_name
+    [ -n "$access" ] || ask_access
+    if [ "$access" != lan ] && [ -z "$domain" ]; then
+      say ''
+      ask_domain || ask_access
+    fi
   else
-    set_env COMPOSE_PROFILES caddy
-    set_env WEB_BIND 127.0.0.1
-    unset_env TRUSTED_PROXIES
+    site_name=${site_name:-YATO Judge}
+    access=${access:-internet}
+    if [ "$access" != lan ] && [ -z "$domain$f_domain" ]; then
+      trouble "$(missing --domain) A site on the internet needs a name of its own. For one on the school network, use --access lan."
+    fi
   fi
-  set_env YATO_TLS "$tls_mode"
-
-  _dir=$install_dir/yato/caddy
-  $sudo mkdir -p "$_dir"
-  _tmp=$(mktemp)
-  render_caddyfile > "$_tmp"
-  $sudo cp "$_tmp" "$_dir/Caddyfile"
-  $sudo chmod 644 "$_dir/Caddyfile"
-  rm -f "$_tmp"
-
-  if $sudo ufw status 2> /dev/null | grep -q 'Status: active'; then
-    $sudo ufw allow 80/tcp
-    $sudo ufw allow 443/tcp
+  find_addresses
+  take_https_flags
+  if [ -z "$interactive" ]; then
+    _rule=$(forbidding_rule) ||
+      trouble "${_rule%% *} only allows certificates from $(printf '%s' "${_rule#* }" | tr ' ' '\n' | in_words). Use --tls files with a certificate of your own, or --acme-ca with that authority's directory address."
   fi
+  if [ -n "$interactive" ]; then stop_if_trouble; fi
+
+  [ -n "$time_zone" ] || time_zone=$(own_time_zone)
+  if [ -z "$time_zone" ]; then
+    if [ -n "$interactive" ]; then ask_time_zone; else time_zone=Asia/Taipei; fi
+  fi
+  [ "$accounts" != no ] || find_owner
+  stop_if_trouble
+}
+
+find_addresses() {
+  if [ -z "$lan_addr" ]; then
+    lan_addr=$(own_addresses | head -n 1)
+    if [ -z "$lan_addr" ]; then
+      [ -n "$interactive" ] || trouble "$(missing --lan-address) This server has no address of its own."
+    elif [ -n "$interactive" ] && [ "$(own_addresses | grep -c .)" -gt 1 ]; then
+      case $access/$domain in
+        lan/) ask_school_address ;;
+        lan/*|both/*) ask_lab_address ;;
+      esac
+    fi
+  fi
+  if [ "$access" = lan ] || [ -n "$public_addr" ]; then return 0; fi
+  public_addr=$(public_address || true)
+  if [ -n "$public_addr" ]; then return 0; fi
+  if [ -n "$interactive" ]; then ask_public_address; return 0; fi
+  trouble "$(missing --public-address) This server's public address can't be looked up."
+}
+
+find_owner() {
+  if [ -n "$owner_username" ] && [ -n "$owner_email" ] && [ -n "$owner_password" ]; then return 0; fi
+  if [ -n "$interactive" ]; then
+    say ''
+    if [ -n "$owner_username" ] && [ -n "$owner_email" ] && [ -z "$f_owner_username" ]; then
+      say "The owner's password isn't saved, so type it once more."
+    else
+      say 'The owner account manages the whole site. Make yours now.'
+    fi
+    if [ -z "$owner_username" ]; then ask Username '' check_username; owner_username=$value; fi
+    if [ -z "$owner_email" ]; then ask E-mail '' check_email; owner_email=$value; fi
+    [ -n "$owner_password" ] || ask_password
+    return 0
+  fi
+  # Without any of the three, whoever registers first becomes the owner.
+  if [ -z "$f_owner_username$f_owner_email$given_password" ]; then return 0; fi
+  set --
+  [ -n "$f_owner_username$owner_username" ] || set -- "$@" --owner-username
+  [ -n "$f_owner_email$owner_email" ] || set -- "$@" --owner-email
+  [ -n "$given_password" ] || set -- "$@" YATO_OWNER_PASSWORD
+  [ $# = 0 ] || trouble "$(missing "$@") The owner account needs all three: --owner-username, --owner-email and the password in YATO_OWNER_PASSWORD."
 }

@@ -1,179 +1,350 @@
 #!/bin/sh
-# The questions and their flags.
+# The questions, on a real terminal.
 set -eu
 . "$(dirname "$0")/harness.sh"
 
-# ------------------------------------------------------------------------ prompts
-no_terminal_refused() {
-  new_case no-terminal
-  run_at "$c" --dir "$c/opt" --bundle "$bundle" --access lan --tls internal
+# ---------------------------------------------------------------------- conversations
+# talk "<flags>" [<question> <typed>]…: checks and questions alone, on a terminal.
+# The answers are in $c/answers afterwards.
+talk() {
+  part talk <<'PART'
+start_up
+parse_flags "$@"
+become_admin
+open_terminal
+look_for_site
+check_server > /dev/null
+collect_answers
+for name in site_name access domain lan_addr public_addr tls_mode acme_ca eab_kid eab_hmac cert key \
+  proxy_address time_zone owner_username owner_email owner_password; do
+  eval "printf '%s=%s\n' $name \"\$$name\""
+done > "$CASE/answers"
+PART
+  flags=$1; shift
+  dialog "sh $c/talk.sh --dir $c/opt $flags" "$@"
 }
-
-yes_takes_defaults() {
-  new_case yes-defaults
-  install --yes --access lan --tls internal &&
-    grep -qx 'SITE_NAME="YATO Judge"' "$c/opt/yato/.env.production"
+answered() { # answered <name=value>…: each is among the answers
+  for line in "$@"; do
+    grep -qxF -- "$line" "$c/answers" || { echo "missing: $line"; cat "$c/answers"; return 1; }
+  done
 }
+# For conversations about something else.
+owner='--owner-username mrchen --owner-email mrchen@school.edu'
+export YATO_OWNER_PASSWORD=s3cret-1
+no_owner() ( unset YATO_OWNER_PASSWORD; "$@" )
 
-refused "prompts: no terminal, names the flag" "pass --site-name" no_terminal_refused
-ok "prompts: --yes, takes the defaults" yes_takes_defaults
-
-# ----------------------------------------------------------------------- TLS choices
-tls_caa_refused() {
-  new_case tls-caa
-  caa_fixture "$c" school.edu.tw '"0 issue \"digicert.com\""'
-  run_at "$c" --dir "$c/opt" --bundle "$bundle" --yes --site-name Test --access both \
-    --domain judge.cs.school.edu.tw --tls auto
+enter_enter_enter() {
+  new_case enter
+  no_owner talk '' 'Site name [YATO Judge]:' '\n' 'Choose [1]:' '\n' 'Username:' 'mrchen\n' \
+    'E-mail:' 'mrchen@school.edu\n' 'Password (hidden, at least 6 characters):' 's3cret-1\n' \
+    'The same password again:' 's3cret-1\n' &&
+    answered 'site_name=YATO Judge' access=lan domain= lan_addr=192.168.10.5 tls_mode=internal \
+      time_zone=Asia/Taipei owner_username=mrchen owner_email=mrchen@school.edu owner_password=s3cret-1
 }
+on_the_screen() { # the words and their order, as approved
+  new_case on-the-screen
+  no_owner talk '' 'Site name' 'Lab Judge\n' 'Choose' '1\n' 'Username' 'mrchen\n' 'E-mail' 'mrchen@school.edu\n' \
+    'Password' 's3cret-1\n' 'again' 's3cret-1\n' || return 1
+  cat > "$c/want" <<'WANT'
 
-internal_internet_refused() {
-  new_case tls-internal
-  run_at "$c" --dir "$c/opt" --bundle "$bundle" --yes --site-name Test --access both \
-    --domain judge.example.edu.tw --tls internal
+Press Enter to accept the answer in [brackets]. You can still change
+everything before the install starts.
+
+Site name [YATO Judge]: Lab Judge
+
+Who will use the site?
+  1) People on the school network
+  2) People on the internet
+  3) Both, with lab computers connecting directly
+Choose [1]: 1
+
+The owner account manages the whole site. Make yours now.
+Username: mrchen
+E-mail: mrchen@school.edu
+Password (hidden, at least 6 characters):
+The same password again:
+WANT
+  final_screen | sed 's/ $//' | diff "$c/want" -
 }
-
-lan_uses_address() {
-  new_case lan-address
-  quiet &&
-    grep -q '^192.168.10.5 {' "$c/opt/yato/caddy/Caddyfile" &&
-    grep -qx 'YATO_DOMAIN=""' "$c/opt/yato/.env.production"
+password_hidden() { # also the second one, when it is typed before its question shows
+  new_case password-hidden
+  no_owner talk "$owner" 'Site name' '\n' 'Choose' '\n' 'Password' 's3cret-1\ns3cret-1\n' &&
+    answered owner_password=s3cret-1 && ! grep -q 's3cret' "$c/screen" "$c/calls" &&
+    # afterwards the terminal shows typing again
+    [ "$(grep '^stty -\?echo' "$c/calls")" = "$(printf 'stty -echo\nstty echo')" ]
 }
-
-proxy_remote() {
-  new_case proxy-remote
-  install --yes --site-name Test --access lan --tls proxy --proxy-address 10.0.0.2 &&
-    grep -qx 'TRUSTED_PROXIES="10.0.0.2"' "$c/opt/yato/.env.production" &&
-    grep -qx 'WEB_BIND="0.0.0.0"' "$c/opt/yato/.env.production" &&
-    ! grep -q '^COMPOSE_PROFILES=' "$c/opt/yato/.env.production"
+passwords_differ() {
+  new_case passwords-differ
+  no_owner talk "$owner" 'Site name' '\n' 'Choose' '\n' 'Password' 's3cret-1\n' 'again' 's3cret-2\n' \
+    'The two passwords differ.' '' 'Password' '12345\n' 'at least 6 characters.' '' 'Password' 's3cret-3\n' \
+    'again' 's3cret-3\n' && answered owner_password=s3cret-3
 }
-
-proxy_local() {
-  new_case proxy-local
-  install --yes --site-name Test --access lan --tls proxy --proxy-address 127.0.0.1 &&
-    grep -qx 'WEB_BIND="127.0.0.1"' "$c/opt/yato/.env.production" &&
-    ! grep -q '^TRUSTED_PROXIES=' "$c/opt/yato/.env.production"
+stopped_at_password() {
+  new_case stopped-at-password
+  part stopped <<'PART'
+trap : INT
+sh "$CASE/talk.sh" "$@" || true
+stty -a < /dev/tty > "$CASE/terminal"
+PART
+  # The same terminal goes on after the installer stopped.
+  no_owner talk "$owner" 'Site name' '\n' 'Choose' '\n' 'Password' '\003' || true
+  no_owner dialog "sh $c/stopped.sh --dir $c/opt $owner" 'Site name' '\n' 'Choose' '\n' 'Password' 's3\003' || true
+  showed 'Stopped. Nothing has changed on this server.' && grep -q '[ ;]echo ' "$c/terminal"
 }
-
-eab_prompt_hides_typing() {
-  new_case eab-hide
-  printf 's3cret\n' > "$c/tty"
-  # The fake terminal is a file read afresh each time, so the HMAC is the only prompt.
-  install --site-name Test --access internet --domain judge.example.edu.tw --tls auto \
-    --acme-ca https://acme.test/directory --eab-kid kid1 < /dev/null > /dev/null 2>&1 || return 1
-  grep -qx 'YATO_EAB_HMAC="s3cret"' "$c/opt/yato/.env.production" &&
-    off=$(grep -n '^stty -echo' "$c/calls" | cut -d: -f1 | head -1) &&
-    on=$(grep -n '^stty echo' "$c/calls" | cut -d: -f1 | head -1) &&
-    [ "$off" -lt "$on" ]
+wrong_then_right() {
+  new_case wrong-then-right
+  no_owner talk '' 'Site name' '\n' 'Choose' '4\n' 'Type a number from 1 to 3.' '' 'Choose' '1)\n' \
+    'Username:' 'mr chen\n' 'a to z, digits' '' 'Username:' 'MrChen\n' 'E-mail:' 'mrchen\n' \
+    'One looks like name@school.edu.' '' 'E-mail:' 'mrchen@school.edu\n' 'Password' 's3cret-1\n' 'again' 's3cret-1\n' &&
+    answered access=lan owner_username=mrchen
 }
-
-public_lookup_down_asks() {
+chinese_keyboard() {
+  new_case chinese-keyboard
+  no_owner talk '' 'Site name' 'Ａ１\n' 'Choose' '２\n' 'Domain name' 'judge．school．edu\n' 'Username:' 'ｍｒｃｈｅｎ\n' \
+    'E-mail:' 'mrchen＠school．edu\n' 'Password' 'ｓｅｃｒｅｔ１\n' 'again' 'ｓｅｃｒｅｔ１\n' &&
+    answered 'site_name=Ａ１' access=internet domain=judge.school.edu owner_username=mrchen \
+      owner_email=mrchen@school.edu owner_password=ｓｅｃｒｅｔ１
+}
+internet_site() {
+  new_case internet-site
+  talk "$owner" 'Site name' '\n' 'Choose' '2\n' 'Domain name, such as judge.school.edu:' 'https://judge.school.edu/\n' &&
+    answered access=internet domain=judge.school.edu public_addr=203.0.113.7 lan_addr=192.168.10.5 tls_mode=auto
+}
+no_domain_way_on() {
+  new_case no-domain
+  talk "$owner" 'Site name' '\n' 'Choose [1]:' '3\n' 'Domain name' '\n' \
+    'Ask your school for one' '' 'Choose [1]:' '\n' &&
+    showed 'A site on the internet needs a name of its own. Ask your school for one, or choose the school network for now.' &&
+    answered access=lan domain= lan_addr=192.168.10.5 tls_mode=internal
+}
+two_addresses() {
+  cat > "$c/ipaddr" <<'IP'
+1: lo    inet 127.0.0.1/8 scope host lo\       valid_lft forever preferred_lft forever
+2: eth0    inet 192.168.10.5/24 brd 192.168.10.255 scope global eth0\       valid_lft forever preferred_lft forever
+3: eth1    inet 10.0.0.5/24 brd 10.0.0.255 scope global eth1\       valid_lft forever preferred_lft forever
+4: docker0    inet 172.17.0.1/16 brd 172.17.255.255 scope global docker0\       valid_lft forever preferred_lft forever
+5: br-0123456789ab    inet 172.18.0.1/16 brd 172.18.255.255 scope global br-0123456789ab\       valid_lft forever preferred_lft forever
+IP
+}
+several_addresses() {
+  new_case several-addresses
+  two_addresses
+  talk "$owner" 'Site name' '\n' 'Choose' '1\n' 'Which address will people type?' '' \
+    "3) A name in the school's DNS" '' 'Choose [1]:' '2\n' &&
+    showed '1) 192.168.10.5 2) 10.0.0.5 3) A name' && answered domain= lan_addr=10.0.0.5
+}
+school_name() {
+  new_case school-name
+  two_addresses
+  talk "$owner" 'Site name' '\n' 'Choose' '1\n' 'Choose [1]:' '3\n' 'Name, such as judge.school.edu' '\n' \
+    'Which address will people type?' '' 'Choose' '3\n' 'Name, such as' '192.168.10.9\n' \
+    "doesn't have the address 192.168.10.9." '' 'Name, such as' 'Judge.school.edu\n' \
+    'Which address of this server do lab computers use?' '' 'Choose [1]:' '2\n' &&
+    showed 'It has 192.168.10.5 and 10.0.0.5.' &&
+    answered access=lan domain=judge.school.edu lan_addr=10.0.0.5 tls_mode=internal
+}
+both_ways() {
+  new_case both-ways
+  two_addresses
+  talk "$owner" 'Site name' '\n' 'Choose' '3\n' 'Domain name' 'judge.school.edu\n' \
+    'Which address of this server do lab computers use?' '' 'Choose [1]:' '2\n' &&
+    answered access=both domain=judge.school.edu public_addr=203.0.113.7 lan_addr=10.0.0.5 tls_mode=auto
+}
+public_lookup_down() {
   new_case lookup-down
   echo ip.test > "$c/silent"
-  printf '198.51.100.9\n' > "$c/tty"
-  mkdir -p "$c/srv/tls"
-  : > "$c/srv/tls/a.crt"
-  : > "$c/srv/tls/a.key"
-  # The fake terminal is a file read afresh each time, so the public address is the only prompt.
-  install --site-name Test --access internet --lan-address 10.0.0.5 --domain judge.example.edu.tw \
-    --tls files --cert "$c/srv/tls/a.crt" --key "$c/srv/tls/a.key" < /dev/null > /dev/null 2>&1 &&
-    grep -qx 'YATO_PUBLIC_ADDRESS="198.51.100.9"' "$c/opt/yato/.env.production"
+  talk "$owner" 'Site name' '\n' 'Choose' '2\n' 'Domain name' 'judge.school.edu\n' \
+    "This server's public address can't be looked up." '' 'Public address, such as 203.0.113.7:' '198.51.100\n' \
+    "198.51.100 isn't an address." '' 'Public address' '198.51.100.9\n' &&
+    answered public_addr=198.51.100.9
+}
+utc_asks_zone() {
+  new_case utc
+  clock_on Etc/UTC
+  talk "$owner" 'Site name' '\n' 'Choose' '\n' 'Time zone for contest times [Asia/Taipei]:' 'Tokyo\n' \
+    'Use a name such as Asia/Tokyo.' '' 'Time zone' 'Asia/Tokyo\n' && answered time_zone=Asia/Tokyo
+}
+own_clock() {
+  new_case own-clock
+  clock_on Asia/Tokyo
+  talk "$owner" 'Site name' '\n' 'Choose' '\n' && answered time_zone=Asia/Tokyo
+}
+flags_answer() { # what a flag says isn't asked
+  new_case flags-answer
+  talk "$owner --site-name Lab --access internet --domain judge.school.edu --timezone Asia/Tokyo" &&
+    answered site_name=Lab access=internet domain=judge.school.edu time_zone=Asia/Tokyo &&
+    ! grep -q 'Press Enter' "$c/screen"
+}
+some_flags() {
+  new_case some-flags
+  talk "$owner --site-name Lab --access internet" 'Domain name' 'judge.school.edu\n' &&
+    answered access=internet domain=judge.school.edu
+}
+first_question_soon() {
+  new_case first-question
+  dialog "sh $installer --dir $c/opt --bundle $bundle" 'Site name' '\003' || true
+  final_screen | sed '/^Site name/,$d' | grep -c . > "$c/lines"
+  [ "$(cat "$c/lines")" -le 10 ]
 }
 
-eab_key() {
-  new_case eab
-  export YATO_EAB_HMAC=s3cret
-  if install --yes --site-name Test --access internet --domain judge.example.edu.tw --tls auto \
-    --acme-ca https://acme.test/directory --eab-kid kid1; then st=0; else st=1; fi
-  unset YATO_EAB_HMAC
-  [ "$st" = 0 ] &&
-    grep -qF '{env.YATO_EAB_HMAC}' "$c/opt/yato/caddy/Caddyfile" &&
-    ! grep -qF 's3cret' "$c/opt/yato/caddy/Caddyfile" &&
-    grep -qx 'YATO_EAB_HMAC="s3cret"' "$c/opt/yato/.env.production"
+ok "questions: Enter at every default, is a school-network site" enter_enter_enter
+ok "questions: the screen, has the approved words" on_the_screen
+ok "questions: the password, is never shown" password_hidden
+ok "questions: another password the second time, asks both again" passwords_differ
+ok "questions: Ctrl-C at the password, turns visible typing back on" stopped_at_password
+ok "questions: a wrong answer, says why and asks again" wrong_then_right
+ok "questions: a Chinese keyboard left on, counts like plain letters" chinese_keyboard
+ok "questions: people on the internet, asks for the domain name" internet_site
+ok "questions: no domain yet, offers the school network" no_domain_way_on
+ok "questions: several addresses, offers each and a name" several_addresses
+ok "questions: a name in the school's DNS, asks which address it leads to" school_name
+ok "questions: both, asks which address lab computers use" both_ways
+ok "questions: the public address can't be looked up, asks for it" public_lookup_down
+ok "questions: a clock on UTC, asks for the time zone" utc_asks_zone
+ok "questions: a clock on local time, uses its zone" own_clock
+ok "questions: every answer from a flag, asks nothing" flags_answer
+ok "questions: some answers from flags, asks for the rest" some_flags
+ok "questions: the first one, comes after at most 10 lines" first_question_soon
+
+# ------------------------------------------------------------------ what is there already
+owner_asked() {
+  new_case no-account
+  installed_site 1.2.0
+  rm -f "${c:?}/accounts"
+  no_owner talk '' 'Username:' 'mrchen\n' 'E-mail:' 'mrchen@school.edu\n' 'Password' 's3cret-1\n' 'again' 's3cret-1\n' &&
+    ! grep -q 'Site name' "$c/screen" && answered owner_username=mrchen
+}
+owner_there() {
+  new_case has-account
+  installed_site 1.2.0
+  no_owner talk '' && answered site_name=Test access=lan lan_addr=192.168.10.5 tls_mode=internal owner_username=
+}
+by_hand() { # with docker/prod.sh: secrets and a name, but none of the installer's answers
+  new_case by-hand
+  installed_site 1.2.0
+  sed -i '/^YATO_\|^COMPOSE_PROFILES/d' "$c/opt/yato/.env.production"
+  no_owner talk '' 'Who will use the site?' '' 'Choose [1]:' '\n' && ! grep -q 'Site name' "$c/screen" &&
+    answered site_name=Test access=lan lan_addr=192.168.10.5 tls_mode=internal
+}
+never_answered() { # version 0.4 wrote the file before its first question
+  new_case never-answered
+  installed_site 1.2.3 'SITE_NAME=YATO Judge'
+  rm "${c:?}/volumes"
+  sed -i '/^YATO_\|^COMPOSE_PROFILES/d' "$c/opt/yato/.env.production"
+  talk "$owner" 'Site name [YATO Judge]:' 'Lab\n' 'Choose [1]:' '\n' && answered site_name=Lab access=lan
+}
+stopped_halfway() {
+  new_case stopped-halfway
+  installed_site 1.2.3 'YATO_OWNER_USERNAME="mrchen"' 'YATO_OWNER_EMAIL="mrchen@school.edu"'
+  rm "${c:?}/volumes"
+  no_owner talk '' "The owner's password isn't saved, so type it once more." '' \
+    'Password' 's3cret-1\n' 'again' 's3cret-1\n' &&
+    ! grep -q 'Site name\|Username:' "$c/screen" &&
+    answered site_name=Test owner_username=mrchen owner_email=mrchen@school.edu owner_password=s3cret-1
 }
 
-eab_empty_answer() {
-  new_case eab-empty
-  # The name resolves already, so the HMAC is the only prompt.
-  printf '{"Status":0,"Answer":[{"name":"judge.example.edu.tw.","type":1,"TTL":60,"data":"203.0.113.7"}]}\n' \
-    > "$c/doh/judge.example.edu.tw.A.json"
-  on_terminal '\ns3cret\n' --site-name Test --access internet --domain judge.example.edu.tw --tls auto \
-    --public-address 203.0.113.7 --lan-address 192.168.10.5 --acme-ca https://acme.test/directory --eab-kid kid1 &&
-    grep -qx 'YATO_EAB_HMAC="s3cret"' "$c/opt/yato/.env.production"
+ok "installed: a site without any account, asks for the owner" owner_asked
+ok "installed: a site with accounts, asks nothing" owner_there
+ok "installed: set up by hand, asks only what is missing" by_hand
+ok "unfinished: stopped before the first answer, asks everything" never_answered
+ok "unfinished: stopped after the answers, asks only for the password" stopped_halfway
+
+# ------------------------------------------------------------- another program on port 80
+behind_other_server() {
+  new_case behind-nginx
+  printf '80 nginx\n443 nginx\n' > "$c/ports"
+  talk "$owner" 'Only one program can use ports 80 and 443.' '' '2) Keep nginx, and put YATO behind it' '' \
+    'Choose [1]:' '2\n' 'Site name' '\n' 'Choose' '\n' &&
+    answered tls_mode=proxy proxy_address=127.0.0.1 access=lan
+}
+free_the_port() {
+  new_case free-the-port
+  echo '80 nginx' > "$c/ports"
+  if talk "$owner" 'Only one program can use port 80.' '' 'Choose [1]:' '\n'; then return 1; fi
+  showed 'If nothing here needs nginx, turn it off with `sudo systemctl disable --now nginx`, then run the same command again.' \
+    'Nothing has changed on this server.' && ! grep -q '^systemctl' "$c/calls"
+}
+behind_container() {
+  new_case behind-container
+  printf '80 docker-proxy\n' > "$c/ports"
+  echo '80 npm' > "$c/others"
+  talk "$owner" '1) Stop here' '' '2) Keep "npm"' '' 'Choose [1]:' '2\n' 'Site name' '\n' 'Choose' '\n' &&
+    answered tls_mode=proxy proxy_address=gateway || return 1
+  if talk "$owner" 'Choose [1]:' '1\n'; then return 1; fi
+  showed 'stop it with `sudo docker stop npm`'
 }
 
-refused_with "tls: auto with Let's Encrypt under that CAA, offers the ways out" tls_caa_refused \
-  "digicert.com" "school.edu.tw" "--acme-ca" "--tls files"
-refused "tls: internal for internet, is lan only" "--tls internal" internal_internet_refused
-ok "tls: lan without a domain, uses the LAN address" lan_uses_address
-ok "tls: proxy on another machine, publishes the site to it" proxy_remote
-ok "tls: proxy on this machine, keeps loopback" proxy_local
-ok "tls: an EAB key, never reaches the Caddyfile" eab_key
-ok "address: the public lookup is down, asks for it instead" public_lookup_down_asks
-ok "tls: the EAB HMAC prompt, does not echo the typing" eab_prompt_hides_typing
-ok "tls: an empty EAB HMAC, is asked for again" eab_empty_answer
+ok "port 80: nginx has it, offers to go behind it" behind_other_server
+ok "port 80: nginx has it, says how to turn it off" free_the_port
+ok "port 80: an app in Docker has it, offers the same" behind_container
 
-# ------------------------------------------------------------------ DNS instructions
-dns_both() {
-  new_case dns-both
-  out=$(install --yes --site-name Test --access both --domain judge.example.edu.tw --tls auto 2>&1) || return 1
-  printf '%s\n' "$out" | grep -qF 'judge.example.edu.tw A 203.0.113.7' &&
-    printf '%s\n' "$out" | grep -qF 'judge.example.edu.tw A 192.168.10.5' &&
-    printf '%s\n' "$out" | grep -qF 'nslookup judge.example.edu.tw'
+# ------------------------------------------------------------------------------- HTTPS
+certs=$tmp/certs
+mkdir "$certs"
+certificates_in "$certs"
+# https "<flags>" [<question> <typed>]…: the question behind line 4 of the review screen
+https() {
+  part https <<'PART'
+start_up
+parse_flags "$@"
+become_admin
+open_terminal
+look_for_site
+check_server > /dev/null
+collect_answers
+ask_https
+for name in tls_mode acme_ca eab_kid eab_hmac cert key proxy_address; do
+  eval "printf '%s=%s\n' $name \"\$$name\""
+done > "$CASE/answers"
+PART
+  flags=$1; shift
+  dialog "sh $c/https.sh --dir $c/opt $owner --site-name Lab $flags" "$@"
+}
+school='--access lan'
+internet='--access internet --domain judge.school.edu'
+
+https_files() {
+  new_case https-files
+  https "$school --domain judge.school.edu" '1) Made on this server' '' '2) My own certificate files' '' \
+    '3) Another web server in front of YATO' '' 'Choose [1]:' '2\n' \
+    'Certificate file' "$certs/other.crt\\n" "isn't for judge.school.edu" '' 'Certificate file' "$certs/judge.crt\\n" \
+    'Key file' "$certs/other.key\\n" "doesn't belong to that certificate" '' 'Key file' "$certs/judge.key\\n" &&
+    answered tls_mode=files "cert=$certs/judge.crt" "key=$certs/judge.key"
+}
+https_back() { # Enter without an answer goes back, first to the certificate, then to the choices
+  new_case https-back
+  https "$school --domain judge.school.edu" 'Choose [1]:' '2\n' 'Certificate file' "$certs/judge.crt\\n" 'Key file' '\n' \
+    'Certificate file' '\n' '1) Made on this server' '' 'Choose [1]:' '\n' && answered tls_mode=internal cert= key=
+}
+https_authority() {
+  new_case https-authority
+  https "$internet" "1) Let's Encrypt" '' '3) Another authority (ACME)' '' '4) Another web server in front of YATO' '' \
+    'Choose [1]:' '3\n' 'Directory address' 'acme.test\n' 'starts with https://' '' \
+    'Directory address' 'https://acme.test/directory\n' 'Key ID' 'kid1\n' 'HMAC key (hidden)' '\n' \
+    'The authority gives it together with the key ID.' '' 'HMAC key' 's3cret\n' &&
+    answered tls_mode=auto acme_ca=https://acme.test/directory eab_kid=kid1 eab_hmac=s3cret && ! grep -q s3cret "$c/screen"
+}
+https_no_key() {
+  new_case https-no-key
+  https "$internet" 'Choose' '3\n' 'Directory address' 'https://acme.test/directory\n' 'Key ID' '\n' &&
+    answered acme_ca=https://acme.test/directory eab_kid= eab_hmac=
+}
+https_back_to_lets_encrypt() {
+  new_case https-lets-encrypt
+  https "$internet --acme-ca https://acme.test/directory" 'Choose [3]:' '1\n' && answered tls_mode=auto acme_ca= eab_kid=
+}
+https_behind() {
+  new_case https-behind
+  https "$school" 'Choose' '3\n' 'Address of that web server, if it runs elsewhere [127.0.0.1]:' 'proxy.school.edu\n' \
+    'Type its address, such as 10.0.0.2.' '' 'Address of that web server' '10.0.0.2\n' &&
+    answered tls_mode=proxy proxy_address=10.0.0.2
 }
 
-dns_forwarding() {
-  new_case dns-forwarding
-  out=$(install --yes --site-name Test --access internet --domain judge.example.edu.tw --tls auto 2>&1) || return 1
-  printf '%s\n' "$out" | grep -qF '80' &&
-    printf '%s\n' "$out" | grep -qF '443' &&
-    printf '%s\n' "$out" | grep -qF '192.168.10.5'
-}
-
-dns_ipv6() {
-  new_case dns-ipv6
-  echo '2: eth0    inet6 2001:db8::5/64 scope global' > "$c/ip6"
-  out=$(install --yes --site-name Test --access internet --domain judge.example.edu.tw --tls auto 2>&1) || return 1
-  printf '%s\n' "$out" | grep -qF 'judge.example.edu.tw AAAA 2001:db8::5'
-}
-
-dns_waits() {
-  new_case dns-wait
-  : > "$c/tty"
-  printf '{"Status":0}\n{"Status":0,"Answer":[{"name":"judge.example.edu.tw.","type":1,"TTL":60,"data":"203.0.113.7"}]}\n' \
-    > "$c/doh/judge.example.edu.tw.A.queue"
-  install --site-name Test --access internet --domain judge.example.edu.tw \
-    --public-address 203.0.113.7 --lan-address 192.168.10.5 --tls auto &&
-    [ "$(grep -c 'type=A' "$c/calls")" -ge 2 ]
-}
-
-dns_skip() {
-  new_case dns-skip
-  install --yes --site-name Test --access internet --domain judge.example.edu.tw \
-    --public-address 203.0.113.7 --lan-address 192.168.10.5 --tls auto > "$c/said" &&
-    ! grep -q 'Waiting for' "$c/said"
-}
-
-ok "dns: both, prints the public and school records" dns_both
-ok "dns: public address on no interface, explains port forwarding" dns_forwarding
-ok "dns: public IPv6, adds an AAAA record" dns_ipv6
-ok "dns: waits until the name answers the public address" dns_waits
-ok "dns: --yes, skips the wait" dns_skip
-
-# Every answer comes from a flag, so only the wait reads the terminal.
-unresolved() { "$@" --site-name Test --access internet --domain judge.example.edu.tw \
-  --public-address 203.0.113.7 --lan-address 192.168.10.5 --tls proxy --proxy-address 127.0.0.1; }
-
-dns_enter() {
-  new_case dns-enter
-  unresolved on_terminal '\n'
-}
-
-dns_no_terminal() {
-  new_case dns-no-terminal
-  unresolved without_terminal
-}
-
-ok "dns: Enter on a terminal, skips the wait" dns_enter
-ok "dns: no terminal to press Enter on, does not wait" dns_no_terminal
+ok "HTTPS: own files, checks both and asks again" https_files
+ok "HTTPS: Enter without an answer, goes back" https_back
+ok "HTTPS: another authority, asks for its address and key" https_authority
+ok "HTTPS: another authority without a key, leaves it out" https_no_key
+ok "HTTPS: back to Let's Encrypt, forgets the other authority" https_back_to_lets_encrypt
+ok "HTTPS: another web server in front, asks where it is" https_behind
 
 exit "$failed"

@@ -50,11 +50,12 @@ http://$_site {
 EOF
   fi
 }
-absolute_path() { # absolute_path <path>: relative to where the installer was started
-  case $1 in
-    /*) printf '%s\n' "$1" ;;
-    *) printf '%s/%s\n' "$PWD" "${1#./}" ;;
-  esac
+
+write_caddyfile() {
+  $sudo mkdir -p "$install_dir/yato/caddy"
+  render_caddyfile > "$work/Caddyfile"
+  $sudo cp "$work/Caddyfile" "$install_dir/yato/caddy/Caddyfile"
+  $sudo chmod 644 "$install_dir/yato/caddy/Caddyfile"
 }
 
 resolved_path() {

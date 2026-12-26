@@ -8,12 +8,11 @@ first_internet() {
   install --yes --site-name Test --access internet --domain a.example --tls auto
 }
 
-rerun_defaults() {
-  new_case rerun-defaults
+rerun_asks_nothing() {
+  new_case rerun-asks-nothing
   first_internet || return 1
-  printf '\n\n\n\n\n\n\n\n\n\n' > "$c/tty"
-  out=$(install 2>&1) || return 1
-  printf '%s\n' "$out" | grep -qF 'Domain name [a.example]:'
+  dialog "sh $installer --dir $c/opt --bundle $bundle" 'then press Enter here' '\n' &&
+    ! grep -q 'Site name\|Domain name\|Choose' "$c/screen" && grep -qx 'YATO_DOMAIN="a.example"' "$c/opt/yato/.env.production"
 }
 
 rerun_backup() {
@@ -101,7 +100,7 @@ start_fails() {
   quiet
 }
 
-ok "rerun: earlier answers, are the defaults" rerun_defaults
+ok "rerun: earlier answers, are not asked for again" rerun_asks_nothing
 ok "rerun: reminds to back up before upgrading" rerun_backup
 ok "rerun: switching to proxy, removes the Caddy container" rerun_proxy_removes_caddy
 ok "rerun: behind another proxy, does not reload a Caddy that is not there" rerun_proxy_leaves_caddy
@@ -110,7 +109,7 @@ ok "rerun: shows the command that backs up this directory's site" rerun_backup_c
 ok "rerun: the backup it suggests, only its owner can read" rerun_backup_private
 ok "rerun: --yes, keeps the stored EAB HMAC" rerun_eab_unattended
 ok "rerun: Enter at the EAB HMAC prompt, keeps the stored one" rerun_eab_enter
-refused "rerun: another EAB key ID, does not reuse the old HMAC" "set YATO_EAB_HMAC" rerun_eab_other_key
+refused "rerun: another EAB key ID, does not reuse the old HMAC" "YATO_EAB_HMAC is missing" rerun_eab_other_key
 refused "start: a container is unhealthy, says how to read its log" "logs --tail" start_fails
 
 exit "$failed"

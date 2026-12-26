@@ -50,3 +50,75 @@ unset_env() {
   $sudo cp "$_tmp" "$env_file"
   rm -f "$_tmp"
 }
+
+# --------------------------------------------------------------------- the answers
+load_answers() {
+  site_name=$(get_env SITE_NAME)
+  access=$(get_env YATO_ACCESS)
+  domain=$(get_env YATO_DOMAIN)
+  lan_addr=$(get_env YATO_LAN_ADDRESS)
+  public_addr=$(get_env YATO_PUBLIC_ADDRESS)
+  tls_mode=$(get_env YATO_TLS)
+  acme_ca=$(get_env YATO_ACME_CA)
+  eab_kid=$(get_env YATO_EAB_KID)
+  eab_hmac=$(get_env YATO_EAB_HMAC)
+  cert=$(get_env YATO_CERT)
+  key=$(get_env YATO_KEY)
+  proxy_address=$(get_env TRUSTED_PROXIES)
+  time_zone=$(get_env SITE_TIMEZONE)
+  owner_username=$(get_env YATO_OWNER_USERNAME)
+  owner_email=$(get_env YATO_OWNER_EMAIL)
+  if [ -n "$access" ]; then return 0; fi
+  if [ "$site_state" = installed ]; then
+    # Set up by hand. What it says about the web server in front still counts.
+    [ -z "$proxy_address" ] || tls_mode=proxy
+  else
+    # Only prod.sh wrote this file: its values are nobody's answers.
+    site_name= time_zone=
+  fi
+}
+
+save_answers() {
+  set_env SITE_NAME "$site_name"
+  [ "$(get_env SITE_TIMEZONE)" = "$time_zone" ] || set_env SITE_TIMEZONE "$time_zone"
+  set_env YATO_ACCESS "$access"
+  set_env YATO_DOMAIN "$domain"
+  set_env YATO_LAN_ADDRESS "$lan_addr"
+  if [ "$access" = lan ]; then
+    unset_env YATO_PUBLIC_ADDRESS
+  else
+    set_env YATO_PUBLIC_ADDRESS "$public_addr"
+  fi
+
+  # Until the account exists, so that an install that stops goes on with it.
+  if [ -n "$owner_username" ] && [ -n "$owner_email" ]; then
+    set_env YATO_OWNER_USERNAME "$owner_username"
+    set_env YATO_OWNER_EMAIL "$owner_email"
+  fi
+
+  set_env YATO_TLS "$tls_mode"
+  if [ "$tls_mode" = auto ]; then set_env YATO_ACME_CA "$acme_ca"; else unset_env YATO_ACME_CA; fi
+  if [ "$tls_mode" = auto ] && [ -n "$eab_kid" ]; then
+    set_env YATO_EAB_KID "$eab_kid"
+    set_env YATO_EAB_HMAC "$eab_hmac"
+  else
+    unset_env YATO_EAB_KID
+    unset_env YATO_EAB_HMAC
+  fi
+  if [ "$tls_mode" = files ]; then
+    set_env YATO_CERT "$cert"
+    set_env YATO_KEY "$key"
+  else
+    unset_env YATO_CERT
+    unset_env YATO_KEY
+  fi
+  if [ "$tls_mode" = proxy ]; then unset_env COMPOSE_PROFILES; else set_env COMPOSE_PROFILES caddy; fi
+  case $tls_mode/$proxy_address in
+    proxy/127.*|proxy/localhost|[!p]*)
+      set_env WEB_BIND 127.0.0.1
+      unset_env TRUSTED_PROXIES ;;
+    *)
+      set_env WEB_BIND 0.0.0.0
+      set_env TRUSTED_PROXIES "$proxy_address" ;;
+  esac
+}

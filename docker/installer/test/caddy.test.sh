@@ -4,15 +4,16 @@ set -eu
 . "$(dirname "$0")/harness.sh"
 
 # -------------------------------------------------------------------------- units
-tls_pair() { # tls_pair <dir>: a certificate and key with different content
+certificates_in "$tmp"
+tls_pair() { # tls_pair <dir>: a certificate and key for this server's address
   mkdir -p "$1"
-  printf 'certificate\n' > "$1/a.crt"
-  printf 'private key\n' > "$1/a.key"
+  cp "$tmp/address.crt" "$1/a.crt"
+  cp "$tmp/address.key" "$1/a.key"
 }
 
-copied() { # copied <case dir>: the two files, with the certificate's content and modes
-  [ "$(cat "$c/opt/yato/caddy/certs/cert.pem")" = certificate ] &&
-    [ "$(cat "$c/opt/yato/caddy/certs/key.pem")" = 'private key' ] &&
+copied() { # copied [<name>]: both files, with the content of that pair and the right modes
+  cmp "$c/opt/yato/caddy/certs/cert.pem" "$tmp/${1:-address}.crt" &&
+    cmp "$c/opt/yato/caddy/certs/key.pem" "$tmp/${1:-address}.key" &&
     [ "$(stat -c %a "$c/opt/yato/caddy/certs/cert.pem")" = 644 ] &&
     [ "$(stat -c %a "$c/opt/yato/caddy/certs/key.pem")" = 600 ]
 }
@@ -20,13 +21,13 @@ copied() { # copied <case dir>: the two files, with the certificate's content an
 certbot_units() {
   new_case units-certbot
   mkdir -p "$c/letsencrypt/archive/x" "$c/letsencrypt/live/x"
-  printf 'certificate\n' > "$c/letsencrypt/archive/x/fullchain1.pem"
-  printf 'private key\n' > "$c/letsencrypt/archive/x/privkey1.pem"
+  cp "$tmp/judge.crt" "$c/letsencrypt/archive/x/fullchain1.pem"
+  cp "$tmp/judge.key" "$c/letsencrypt/archive/x/privkey1.pem"
   ln -s ../../archive/x/fullchain1.pem "$c/letsencrypt/live/x/fullchain.pem"
   ln -s ../../archive/x/privkey1.pem "$c/letsencrypt/live/x/privkey.pem"
-  install --yes --site-name Test --access internet --domain judge.example.edu.tw --tls files \
+  install --yes --site-name Test --access internet --domain judge.school.edu --tls files \
     --cert "$c/letsencrypt/live/x/fullchain.pem" --key "$c/letsencrypt/live/x/privkey.pem" &&
-    copied &&
+    copied judge &&
     ! grep -q '^YATO_CERT_DIR=' "$c/opt/yato/.env.production" &&
     grep -qF 'tls /certs/cert.pem /certs/key.pem' "$c/opt/yato/caddy/Caddyfile" &&
     # A renewal swaps the live/ symlinks and writes new archive/ files; a watch on a symlink
@@ -70,8 +71,8 @@ relative_units() {
 split_dirs() {
   new_case units-split
   mkdir -p "$c/home/u" "$c/etc/k"
-  printf 'certificate\n' > "$c/home/u/cert.pem"
-  printf 'private key\n' > "$c/etc/k/key.pem"
+  cp "$tmp/address.crt" "$c/home/u/cert.pem"
+  cp "$tmp/address.key" "$c/etc/k/key.pem"
   install --yes --site-name Test --access lan --tls files \
     --cert "$c/home/u/cert.pem" --key "$c/etc/k/key.pem" &&
     copied &&

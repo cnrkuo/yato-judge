@@ -52,6 +52,7 @@ ok "prod.sh: --env-only, writes the file and starts nothing" prod_env_only
 # ------------------------------------------------------------- unattended installs
 # What version 0.4 wrote for these commands. An unattended install that works
 # today has to give the same site tomorrow.
+certificates_in "$tmp"
 settings_kept() { # settings_kept <file in settings/>: this case's file has the same lines
   sed -e '/^#/d' -e '/^$/d' -e "s|$c|CASE|g" \
     -e 's/^\(POSTGRES_PASSWORD\|RABBITMQ_PASSWORD\|SESSION_SECRET\|PROXY_SECRET\|JUDGE_TOKEN\)=.*/\1=secret/' \
@@ -61,8 +62,8 @@ unattended() { # unattended <file in settings/> <installer arguments…>
   file=$1; shift
   new_case "unattended-$file"
   mkdir -p "$c/srv"
-  printf 'certificate\n' > "$c/srv/a.crt"
-  printf 'private key\n' > "$c/srv/a.key"
+  cp "$tmp/address.crt" "$c/srv/a.crt"
+  cp "$tmp/address.key" "$c/srv/a.key"
   install --yes "$@" && settings_kept "$file"
 }
 with_eab_key() ( YATO_EAB_HMAC=s3cret; export YATO_EAB_HMAC; "$@" )

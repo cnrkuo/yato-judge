@@ -50,6 +50,19 @@ unpack_bundle() {
   $sudo tar -xzf "$bundle_file" -C "$install_dir"
 }
 
+open_firewall() {
+  if [ "$tls_mode" != proxy ] && $sudo ufw status 2> /dev/null | grep -q 'Status: active'; then
+    $sudo ufw allow 80/tcp
+    $sudo ufw allow 443/tcp
+  fi
+}
+
+# Turning a profile off does not stop the container it started.
+remove_caddy() {
+  ( cd "$install_dir/yato" &&
+    $sudo docker compose -f compose.prod.yaml --env-file .env.production --profile caddy rm -sf caddy > /dev/null 2>&1 ) || true
+}
+
 prepare_env() {
   ( cd "$install_dir/yato" && $sudo sh docker/prod.sh --env-only )
 }
@@ -57,6 +70,27 @@ prepare_env() {
 # How a Compose command starts, for people to paste from any directory.
 compose_command() {
   printf '%s' "${sudo:+sudo }docker compose -f $install_dir/yato/compose.prod.yaml --env-file $env_file"
+}
+
+# What to put in the DNS, and the wait for it.
+print_dns_records() {
+  case $access in
+    internet|both)
+      say "Point $domain at this server in the public DNS:"
+      say "  $domain A $public_addr"
+      _v6=$(public_ipv6)
+      [ -z "$_v6" ] || say "  $domain AAAA $_v6"
+      if ! on_interface "$public_addr"; then
+        say 'That address is not on any interface here, so forward TCP ports 80 and 443'
+        say "from the router to the LAN address $lan_addr."
+      fi
+      ;;
+  esac
+  if [ "$access" = both ] || { [ "$access" = lan ] && [ -n "$domain" ]; }; then
+    say "In the school's DNS, point the same name at the LAN address:"
+    say "  $domain A $lan_addr"
+    say "Check from one lab machine: nslookup $domain"
+  fi
 }
 
 # Migrations cannot be undone, so this comes before anything changes.

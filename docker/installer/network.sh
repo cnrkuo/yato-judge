@@ -4,9 +4,9 @@
 # Debian comes with wget only. The installer adds curl together with Docker.
 fetch() { # fetch <url> [<header>]: its content
   if command -v curl > /dev/null 2>&1; then
-    curl -fsSL --connect-timeout 10 ${2:+-H "$2"} "$1"
+    curl -fsSL --connect-timeout 8 ${2:+-H "$2"} "$1"
   else
-    wget -qO- -T 10 -t 2 ${2:+--header "$2"} "$1"
+    wget -qO- -T 8 -t 2 ${2:+--header "$2"} "$1"
   fi
 }
 
@@ -19,23 +19,17 @@ answers() { # answers <url>: somebody is there, whatever they say
 }
 
 # ---------------------------------------------------------------------- addresses
-is_ip() {
-  case $1 in
-    *[!0-9.]*)
-      case $1 in *:*) return 0 ;; *) return 1 ;; esac ;;
-    *)
-      case $1 in *.*.*.*) return 0 ;; *) return 1 ;; esac ;;
-  esac
+own_addresses() { # the ones people could type, on a line each, the usual one first
+  {
+    ip route get 1.1.1.1 2> /dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p'
+    # Not the bridges of Docker and of virtual machines.
+    ip -o -4 addr show 2> /dev/null |
+      awk '$3 == "inet" && $2 !~ /^(lo|docker|br-|veth|virbr|lxcbr|lxdbr|podman|cni)/ { sub("/.*", "", $4); print $4 }'
+  } | awk 'NF && !seen[$0]++'
 }
 
-public_address() {
-  if [ -n "$f_public_address" ]; then printf '%s\n' "$f_public_address"; return 0; fi
-  fetch "$YATO_MYIP" 2> /dev/null
-}
-
-lan_address() {
-  if [ -n "$f_lan_address" ]; then printf '%s\n' "$f_lan_address"; return 0; fi
-  ip route get 1.1.1.1 2> /dev/null | sed -n 's/.* src \([0-9a-fA-F:.]*\).*/\1/p' | head -n 1
+public_address() { # fails when nobody can say
+  _seen_as=$(fetch "$YATO_MYIP" 2> /dev/null) && check_address "$_seen_as" && printf '%s' "$value"
 }
 
 public_ipv6() {
@@ -127,6 +121,13 @@ caa_set() { # caa_set <name>: normalized records, if the name has a CAA set
     [ "$_type" = 257 ] || continue
     caa_normalize "$_data"
   done
+}
+
+# Fails when the domain's DNS keeps Let's Encrypt from giving it a certificate,
+# and prints "<name with the rule> <authority it allows>…".
+forbidding_rule() {
+  [ "$tls_mode$acme_ca" = auto ] && [ -n "$domain" ] || return 0
+  caa_allows "$domain" letsencrypt.org
 }
 
 # caa_allows <domain> <issuer>: 0 if ISSUER may issue; otherwise prints

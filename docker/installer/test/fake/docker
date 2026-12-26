@@ -4,6 +4,7 @@
 #   volumes, images   what there is, a name on each line
 #   containers        "<service> <published port> <project folder>" for each running one of this site
 #   others            "<port> <name>" for the ones that aren't YATO's
+#   accounts          who has registered, a name on each line
 #   unhealthy         starting the site fails
 echo "docker $*" >> "$CALLS"
 [ -z "${LOG:-}" ] || echo "docker $*" >> "$LOG"
@@ -33,6 +34,8 @@ case "$1 $2" in
       *service=*)
         have containers | grep "^$(after compose.service=) " | cut -d ' ' -f 1 ;;
     esac ;;
+  'exec '*)
+    case "$*" in *psql*'from users'*) if [ -s "$CASE/accounts" ]; then echo 1; fi ;; esac ;;
 esac
 case " $* " in
   *' up -d '*)
