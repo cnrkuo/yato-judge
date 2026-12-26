@@ -72,8 +72,55 @@ jobs:
           name: release-bundle
           path: dist/
 
+  # What people do, each on a machine of its own.
+  install:
+    name: install (${{ matrix.how }})
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # Everything typed on a terminal; the newest published release first, then this one.
+        how: [typed, upgrade]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-images
+      - name: Load the tested images
+        shell: bash
+        run: |
+          zstd -dc images.tar.zst | docker load
+          rm images.tar.zst
+      - name: Bundle, newer than any published release
+        run: |
+          sh docker/release.sh bundle 999.0.0 dist
+          for name in api web judge; do
+            docker tag "yato/$name:latest" "ghcr.io/cnrkuo/yato-judge/$name:999.0.0"
+          done
+      - name: Install it and use it
+        run: sh docker/installer/test/real.sh "${{ matrix.how }}" dist
+      - if: failure()
+        run: |
+          sudo cat /var/log/yato.log
+          sudo docker compose -p yato ps -a
+          sudo docker compose -p yato logs --no-color --tail 200
+
+  # The line on the page for lab computers, in the browsers people have there.
+  lab-computer:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - run: sh docker/installer/test/lab-computer.sh
+
   publish:
-    needs: bundle
+    needs: [bundle, install, lab-computer]
     if: github.event_name == 'push' && github.repository == 'cnrkuo/yato-judge'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -103,3 +150,5 @@ jobs:
         run: |
           version=$(sh docker/release.sh version "$GITHUB_REF")
           sh docker/release.sh publish "$version" "dist/yato-v$version.tar.gz"
+          # A registry that can't be asked doesn't undo the release.
+          sh docker/release.sh size "$version" || true

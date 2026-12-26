@@ -9,6 +9,9 @@ trap '' PIPE # an answer typed for a program that has just ended
 failed=0
 : > "$tmp/everything"
 
+. docker/installer/test/terminal.sh
+around() { run_with "$c" /dev/tty "$@"; } # what dialog runs its command with
+
 pass() { echo "ok   $1"; }
 fail() { echo "FAIL $1"; cat "$tmp/out"; failed=1; }
 ok() { # ok <name> <command…>: the command succeeds
@@ -20,22 +23,17 @@ exits() { # exits <name> <status> <command…>: exactly this status
   case_name=$1 case_status=$2 got=0; shift 2
   "$@" > "$tmp/out" 2>&1 || got=$?
   if [ "$got" = "$case_status" ]; then pass "$case_name"; else fail "$case_name (status $got)"; fi
-}
-colours="s/$(printf '\033')\[[0-9;]*[mK]//g"
-# says <file> <message…>: every message is in it, whatever line breaks and colours it got.
-says() {
-  sed "$colours" "$1" | tr -d '\r' | tr -s '\n ' ' ' > "$tmp/one-line"; shift
-  for wording in "$@"; do
-    grep -qF -- "$wording" "$tmp/one-line" || { echo "missing: $wording"; return 1; }
-  done
+  cat "$tmp/out" >> "$tmp/everything"
 }
 refused() { # refused <name> <message> <command…>: fails, and says why
   case_name=$1 case_message=$2; shift 2
   if ! "$@" > "$tmp/out" 2>&1 && says "$tmp/out" "$case_message" > /dev/null; then pass "$case_name"; else fail "$case_name"; fi
+  cat "$tmp/out" >> "$tmp/everything"
 }
 refused_and() { # refused_and <name> <message> <check> <command…>: fails, says why, and passes <check>
   case_name=$1 case_message=$2 case_check=$3; shift 3
   if ! "$@" > "$tmp/out" 2>&1 && says "$tmp/out" "$case_message" > /dev/null && "$case_check"; then pass "$case_name"; else fail "$case_name"; fi
+  cat "$tmp/out" >> "$tmp/everything"
 }
 refused_with() { # refused_with <name> <command> <message…>: fails, and names every message
   case_name=$1 case_command=$2; shift 2
@@ -213,54 +211,6 @@ without_terminal() { # without_terminal <installer arguments…>
   run_with "$c" /dev/tty setsid -w timeout 15 sh "$installer" --dir "$c/opt" --bundle "$bundle" "$@"
 }
 
-# soon <command…>: it succeeds within five seconds.
-soon() {
-  tries=0
-  until "$@"; do
-    tries=$((tries + 1))
-    [ "$tries" -lt 250 ] || { echo "not within five seconds: $*"; return 1; }
-    sleep 0.02
-  done
-}
-
-# dialog <command> [<question> <typed>]…: runs COMMAND on a real terminal and
-# types each answer once its question shows. TYPED is a printf format: \n is
-# Enter, \003 is Ctrl-C, empty only waits for the text, and HANG-UP takes the
-# terminal away once a download hangs. What was on the screen stays in $c/screen.
-# It fails when a question never shows, whatever the command returns.
-dialog() {
-  command=$1; shift
-  rm -f "$c/keys"
-  mkfifo "$c/keys"
-  : > "$c/screen"
-  # A command in the background starts with Ctrl-C ignored, and a shell can't undo that.
-  run_with "$c" /dev/tty env --default-signal=INT,PIPE timeout 30 script -qefc "$command" /dev/null < "$c/keys" > "$c/screen" 2>&1 &
-  dialog_pid=$!
-  exec 9> "$c/keys"
-  seen=0 missed=
-  while [ $# -gt 0 ]; do
-    tries=0
-    until found_at=$(tail -c "+$((seen + 1))" "$c/screen" | grep -aobF -m 1 -- "$1" | head -n 1 | cut -d : -f 1); [ -n "$found_at" ]; do
-      kill -0 "$dialog_pid" 2> /dev/null || { echo "ended before: $1"; missed=1; break 2; }
-      tries=$((tries + 1))
-      [ "$tries" -lt 500 ] || { echo "never showed: $1"; missed=1; kill "$dialog_pid"; break 2; }
-      sleep 0.02
-    done
-    seen=$((seen + found_at + $(printf '%s' "$1" | wc -c)))
-    # shellcheck disable=SC2059
-    case $2 in
-      HANG-UP) soon test -e "$c/hanging" && pkill -9 -f -- "^script -qefc .*$c" ;;
-      *) printf "$2" >&9 || true; printf "$2" | tr -d '\003' >> "$c/typed" ;;
-    esac
-    shift 2
-  done
-  if wait "$dialog_pid" 2> /dev/null; then status=0; else status=$?; fi
-  exec 9>&-
-  [ -z "$missed" ] || return 1
-  return "$status"
-}
-
-showed() { says "$c/screen" "$@"; } # showed <message…>: every message was on the screen
 
 # part <name>: reads a script on standard input that uses the installer's
 # functions, and leaves it in $c/<name>.sh.
@@ -268,8 +218,6 @@ part() {
   { echo ". $tmp/lib.sh"; cat; } > "$c/$1.sh"
 }
 part_plain() { run_with "$c" /nonexistent sh "$c/$1.sh"; } # without a terminal
-# The screen after the last line was redrawn: no carriage returns, no colours.
-final_screen() { sed -e 's/\r$//' -e 's/.*\r//' -e "$colours" "$c/screen"; }
 
 # look "<flags>" [<question> <typed>]…: everything up to Enter on the review
 # screen, on a terminal. The answers are in $c/answers when it went on.

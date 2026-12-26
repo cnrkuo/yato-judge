@@ -113,6 +113,7 @@ echo "docker $*" >> "$CALLS"
 case "$1 $2" in
   "volume ls") [ -z "${DOCKER_FAILS:-}" ] && echo "${VOLUME:-}" ;;
   "image inspect") echo "YATO_VERSION=${STAMP:-}" ;;
+  "manifest inspect") cat "$MANIFESTS/$(basename "$4")" ;;
 esac
 STUB
 cat > "$tmp/bin/git" <<'STUB'
@@ -157,6 +158,47 @@ ok "prod.sh: refusal, writes no env file and starts nothing" no_side_effects
 ok "prod.sh: first install, writes the env file and starts" first_install
 ok "prod.sh: upgrade with its env file, starts" upgrade
 refused "prod.sh: another project name, guards that project's volume" "volume lab_postgres" other_project
+
+# ---------------------------------------------------------- how much there is to download
+# What `docker manifest inspect -v` prints: a list with every platform, or one
+# entry when there is only one. manifest <image> <digest>:<MB>…
+manifest() {
+  file=$tmp/manifests/$1; shift
+  layers=
+  for layer in "$@"; do
+    layers="$layers${layers:+,}{\"digest\":\"sha256:${layer%:*}\",\"size\":${layer#*:}000000}"
+  done
+  entry="{\"Descriptor\":{\"platform\":{\"os\":\"linux\",\"architecture\":\"amd64\"}},\"OCIManifest\":{\"layers\":[$layers]}}"
+  other='{"Descriptor":{"platform":{"os":"linux","architecture":"arm64"}},"OCIManifest":{"layers":[{"digest":"sha256:arm","size":900000000}]}}'
+  case $file in *web*) echo "$entry" ;; *) echo "[$entry,$other]" ;; esac > "$file"
+}
+said=$(sed -n "s/^download_size='\(.*\) GB'$/\1/p" docker/installer/review.sh)
+size() { # size <GB, all in all>
+  rm -rf "${tmp:?}/manifests"
+  mkdir "$tmp/manifests"
+  manifest postgres:18-alpine pg:120
+  manifest rabbitmq:4-alpine mq:90
+  manifest caddy:2-alpine caddy:30
+  manifest api:1.2.3 node:300 api:10
+  manifest web:1.2.3 node:300 web:20
+  manifest judge:1.2.3 "judge:$(awk -v all="$1" 'BEGIN { print all * 1000 - 570 }')"
+  env PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" MANIFESTS="$tmp/manifests" sh docker/release.sh size 1.2.3
+}
+size_fits() { [ "$(size "$said")" = "An install downloads $said GB, and the installer says so." ]; }
+size_off() { # off <factor>: one line that GitHub shows on the run
+  real=$(awk -v said="$said" -v by="$1" 'BEGIN { printf "%.1f", said * by }')
+  [ "$(size "$real")" = "::warning file=docker/installer/review.sh::An install downloads $real GB, but the installer says $said GB. Change download_size." ]
+}
+size_unknown() {
+  size "$said" > /dev/null
+  rm "${tmp:?}/manifests/caddy:2-alpine"
+  env PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" MANIFESTS="$tmp/manifests" sh docker/release.sh size 1.2.3
+}
+
+ok "size: as the installer says, counts shared layers once and one platform" size_fits
+ok "size: much more than the installer says, warns on the run" size_off 1.4
+ok "size: much less than the installer says, warns on the run" size_off 0.6
+refused "size: the registry doesn't answer, says for which image" "docker.io/library/caddy:2-alpine" size_unknown
 
 # ------------------------------------------------------------------- publish
 publish() { # publish <version> <version stamped in the web image> <tags on origin>

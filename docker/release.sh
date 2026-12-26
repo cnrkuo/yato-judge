@@ -9,6 +9,9 @@
 #       and <dir>/install.sh
 #   sh docker/release.sh publish <version> <bundle>
 #       pushes the local yato/*:latest images and creates the GitHub release
+#   sh docker/release.sh size <version>
+#       asks the registries how much an install downloads, and warns on the
+#       workflow's page when the installer says something else
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 registry=ghcr.io/cnrkuo/yato-judge
@@ -104,11 +107,29 @@ push_images() { # push_images <tag>
   done
 }
 
+# A layer that several images share is downloaded once.
+size() {
+  work=$(mktemp -d)
+  trap 'rm -rf "$work"' EXIT
+  for image in $(release_compose "$1" | sed -n 's/^ *image: *//p' | sed 's/\${[A-Z_]*:-\([^}]*\)}/\1/g'); do
+    docker manifest inspect -v "$image" >> "$work/manifests" || die "cannot ask the registry about $image"
+  done
+  real=$(jq -s '[flatten[] | select(.Descriptor.platform | .os == "linux" and .architecture == "amd64") |
+    (.OCIManifest // .SchemaV2Manifest).layers[]] | unique_by(.digest) | map(.size) | add' "$work/manifests")
+  said=$(sed -n "s/^download_size='\(.*\) GB'$/\1/p" "$root/docker/installer/review.sh")
+  awk -v real="$real" -v said="$said" 'BEGIN {
+    off = real / 1e9 / said
+    if (off > 0.85 && off < 1.15) printf "An install downloads %.1f GB, and the installer says so.\n", real / 1e9
+    else printf "::warning file=docker/installer/review.sh::An install downloads %.1f GB, but the installer says %s GB. Change download_size.\n", real / 1e9, said
+  }'
+}
+
 case "${1:-}" in
   version) version "${2:?usage: release.sh version <git-ref>}" ;;
   is-latest) is_latest "${2:?usage: release.sh is-latest <version>}" ;;
   installer) installer "${2:?usage: release.sh installer <version>}" ;;
   bundle) bundle "${2:?usage: release.sh bundle <version> <dir>}" "${3:?usage: release.sh bundle <version> <dir>}" ;;
   publish) publish "${2:?usage: release.sh publish <version> <bundle>}" "${3:?usage: release.sh publish <version> <bundle>}" ;;
-  *) die "usage: release.sh version|is-latest|installer|bundle|publish <argument…>" ;;
+  size) size "${2:?usage: release.sh size <version>}" ;;
+  *) die "usage: release.sh version|is-latest|installer|bundle|publish|size <argument…>" ;;
 esac
