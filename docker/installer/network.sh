@@ -50,15 +50,16 @@ private_address() { # one that only works inside a network
 # ---------------------------------------------------------------------------- DNS
 # What the DNS says about the site's name, asked once: the addresses it leads
 # to in $leads_to and $leads_to_v6, and in $only_from "<name with the rule>
-# <authority>…" when a rule there keeps Let's Encrypt out.
+# <authority>…" when a rule there keeps Let's Encrypt out. $own_dns_only: only
+# this server's own DNS was asked.
 look_up_name() {
   [ "$looked_up" != "$access $domain" ] || return 0
-  looked_up="$access $domain" leads_to= leads_to_v6= only_from=
+  looked_up="$access $domain" leads_to= leads_to_v6= only_from= own_dns_only=
   [ -n "$domain" ] || return 0
   # The public DNS, because the school's own may answer differently. Where it
   # is blocked, this server's own has to do.
   if [ "$access" = lan ] || ! leads_to=$(doh_addresses A); then
-    leads_to=$(own_dns)
+    leads_to=$(own_dns) own_dns_only=1
     return 0
   fi
   leads_to_v6=$(doh_addresses AAAA || true)
@@ -76,9 +77,11 @@ doh_addresses() { # doh_addresses A|AAAA: in the public DNS; fails when it doesn
 }
 
 this_server() { # this_server <address the name leads to>: visitors arrive here
-  if [ "$1" = "$public_addr" ]; then return 0; fi
-  if [ "$access" != lan ] && private_address "$1"; then return 1; fi
-  on_interface "$1"
+  if [ "$access" = lan ]; then
+    [ "$1" = "$lan_addr" ] || on_interface "$1"
+  elif [ "$1" != "$public_addr" ]; then
+    ! private_address "$1" && on_interface "$1"
+  fi
 }
 
 leads_here() { # the name does

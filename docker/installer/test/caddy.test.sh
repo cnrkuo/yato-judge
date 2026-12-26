@@ -131,4 +131,4 @@ ok "units: enabled with systemctl" enabled_units
 ok "units: leaving files mode, removes them" leaving_files
 ok "units: re-running clears a leftover certificate directory" upgrading_clears_cert_dir
 
-exit "$failed"
+done_testing

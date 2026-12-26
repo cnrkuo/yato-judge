@@ -17,6 +17,7 @@ YATO_OS_RELEASE=${YATO_OS_RELEASE:-/etc/os-release}
 YATO_SYSCTL_DIR=${YATO_SYSCTL_DIR:-/etc/sysctl.d}
 YATO_SYSTEMD_DIR=${YATO_SYSTEMD_DIR:-/etc/systemd/system}
 YATO_APT_DIR=${YATO_APT_DIR:-/etc/apt}
+YATO_BIN=${YATO_BIN:-/usr/local/bin}
 YATO_LOG=${YATO_LOG:-/var/log/yato.log}
 YATO_RELEASES=${YATO_RELEASES:-https://github.com/cnrkuo/yato-judge/releases/download}
 YATO_DOH=${YATO_DOH:-https://cloudflare-dns.com/dns-query}
@@ -100,6 +101,9 @@ log_open=
 step_name=
 doing=install # or upgrade, "start it", "apply these settings"
 owner_made=
+problem=
+refusal=
+asked_at=
 
 # ------------------------------------------------------------------- the screen
 say() { printf '%s\n' "$*"; }
@@ -253,10 +257,11 @@ interrupted() { # Ctrl-C, or the terminal is gone
 # download can take longer than sudo remembers.
 become_admin() {
   if [ "$(id -u)" = 0 ]; then return 0; fi
+  if [ "$stage" = command ]; then _this=This; else _this=Installing; fi
   if ! command -v sudo > /dev/null 2>&1; then no_sudo=1; return 0; fi
   if ! sudo -n true 2> /dev/null; then
-    has_terminal || die 'Installing needs administrator rights, and nobody is here to type a password. Run it as root.'
-    say 'Installing needs administrator rights. Enter the password you log in with.'
+    has_terminal || die "$_this needs administrator rights, and nobody is here to type a password. Run it as root."
+    say "$_this needs administrator rights. Enter the password you log in with."
     sudo -v || die "This account can't use sudo. Become root with \`su -\`, then run the same command again."
     say ''
   fi
@@ -338,9 +343,10 @@ now_doing() { # now_doing <text>: other words on the step's line, also from insi
   if [ -z "$live" ]; then mark note "$1" >&5; fi
 }
 
-step_done() { # step_done <finished text>
+step_done() { # step_done <finished text> [<sign>]
   stop_ticking
-  printf '  %s %-38s  %s\n' "$green$good$plain" "$1" "$(duration $(($(date +%s) - step_start)))"
+  sign "${2:-ok}"
+  printf '  %s %-38s  %s\n' "$_sign" "$1" "$(duration $(($(date +%s) - step_start)))"
   step_name=
 }
 

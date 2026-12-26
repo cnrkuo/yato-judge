@@ -139,4 +139,4 @@ ok "unattended: another web server here, as in 0.4" \
 ok "unattended: another web server elsewhere, as in 0.4" \
   unattended behind-server-elsewhere --site-name Test --access lan --tls proxy --proxy-address 10.0.0.2
 
-exit "$failed"
+done_testing

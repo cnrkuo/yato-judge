@@ -203,7 +203,8 @@ ask_files() { # Enter without an answer goes back: to the certificate, then out 
 
 ask_authority() { # Enter without an answer goes back
   while :; do
-    prompt 'Directory address, such as https://acme.example.org/directory' "$acme_ca"
+    if [ -n "$acme_ca" ]; then _such=; else _such=', such as https://acme.example.org/directory'; fi
+    prompt "Directory address$_such" "$acme_ca"
     [ -n "$line" ] || return 1
     if check_authority "$line"; then break; fi
     mark bad "$why"

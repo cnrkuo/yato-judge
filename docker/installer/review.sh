@@ -197,9 +197,7 @@ show_https() {
   case $tls_mode/$acme_ca in
     internal/*) row 4 HTTPS 'certificate made on this server' ;;
     auto/) row 4 HTTPS "free certificate from Let's Encrypt, renewed by itself" ;;
-    auto/*)
-      _authority=${acme_ca#*://}
-      row 4 HTTPS "certificate from ${_authority%%/*}, renewed by itself" ;;
+    auto/*) row 4 HTTPS "certificate from $(authority), renewed by itself" ;;
     files/*) row 4 HTTPS "the certificate in $cert" ;;
     proxy/*)
       _front="the web server at $proxy_address"

@@ -326,4 +326,4 @@ PART
 }
 ok "versions: 1.10.0 is newer than 1.9.0, and equal is not newer" newer_than
 
-exit "$failed"
+done_testing

@@ -152,4 +152,4 @@ refused "tls: an EAB key ID without its key, names the variable" "YATO_EAB_HMAC 
 refused "tls: files without their paths, names both flags" "--cert and --key are missing" files_missing
 refused "tls: a certificate for another site, says which" "--cert: This certificate isn't for judge.school.edu." files_wrong
 
-exit "$failed"
+done_testing

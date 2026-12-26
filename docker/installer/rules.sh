@@ -188,6 +188,10 @@ check_certificate() {
   if ! command -v openssl > /dev/null 2>&1; then return 0; fi
   of_certificate || refuse "$value isn't a certificate. Such a file starts with -----BEGIN CERTIFICATE-----." || return
   usable=1
+  certificate_fits
+}
+
+certificate_fits() { # browsers take the one in $value for this site, if they know who signed it
   _for=${domain:-$lan_addr}
   _names=$(of_certificate -ext subjectAltName | tr ',' '\n' | sed -n 's/^ *\(DNS\|IP Address\)://p')
   case $_for in *[!0-9.]*) _kind=-checkhost ;; *) _kind=-checkip ;; esac
@@ -196,9 +200,11 @@ check_certificate() {
   elif [ -n "$_for" ] && ! of_certificate "$_kind" "$_for" | grep -q 'does match'; then
     refuse "This certificate isn't for $_for. It is for $(printf '%s\n' "$_names" | head -n 3 | in_words)."
   elif ! of_certificate -checkend 0 > /dev/null; then
-    refuse "This certificate expired on $(date -d "$(of_certificate -enddate | cut -d= -f2)" '+%-d %B %Y')."
+    refuse "This certificate expired on $(last_day)."
   fi
 }
+
+last_day() { date -d "$(of_certificate -enddate | cut -d= -f2)" '+%-d %B %Y'; } # of the certificate in $value
 
 check_key() { # the key that belongs to $cert
   value=$(typed_path "$1")

@@ -14,5 +14,8 @@ case "$*" in
   *install*)
     if [ -f "$CASE/apt-fails" ]; then cat "$CASE/apt-fails" >&2; exit 100; fi
     case "$*" in *docker-ce*) : > "$CASE/docker-installed" ;; esac
-    case "$*" in *docker-compose*) rm -f "${CASE:?}/no-compose" ;; esac ;;
+    case "$*" in *docker-compose*) rm -f "${CASE:?}/no-compose" ;; esac
+    # In a folder of commands that lacks it, see harness.sh.
+    here=$(dirname "$0")
+    [ -e "$here/curl" ] || ln -s "$(dirname "$(readlink -f "$0")")/curl" "$here/curl" ;;
 esac

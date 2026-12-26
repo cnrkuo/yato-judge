@@ -270,4 +270,4 @@ ok "rights: sudo wants none, asks nothing" no_password_needed
 ok "rights: a long install, keeps the password valid until it ends" keeps_password
 refused "rights: sudo wants a password and nobody is there, says how" "Run it as root" nobody_to_ask
 
-exit "$failed"
+done_testing

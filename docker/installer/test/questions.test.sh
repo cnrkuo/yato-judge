@@ -342,4 +342,4 @@ ok "HTTPS: another authority without a key, leaves it out" https_no_key
 ok "HTTPS: back to Let's Encrypt, forgets the other authority" https_back_to_lets_encrypt
 ok "HTTPS: another web server in front, asks where it is" https_behind
 
-exit "$failed"
+done_testing

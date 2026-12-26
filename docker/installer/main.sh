@@ -80,6 +80,9 @@ prepare() {
 }
 
 main() {
+  case ${0##*/}/${1:-} in
+    yato/*|yato.sh/*|*/status|*/logs|*/help) yato_command "$@"; return ;;
+  esac
   prepare "$@"
   install_site
   finish

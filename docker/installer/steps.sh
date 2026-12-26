@@ -33,6 +33,7 @@ prepare_server() { # takes no time, so it gets no line of its own when it is don
 change_server() {
   $sudo mkdir -p "$install_dir"
   $sudo tar -xzf "$bundle_file" -C "$install_dir"
+  link_command
   ( cd "$install_dir/yato" && $sudo sh docker/prod.sh --env-only )
   open_settings
   pick_ports
@@ -42,6 +43,12 @@ change_server() {
   write_units
   lift_restriction
   open_firewall
+}
+
+link_command() { # `yato`, unless another program has that name
+  if [ -e "$YATO_BIN/yato" ] && [ ! -L "$YATO_BIN/yato" ]; then return 0; fi
+  $sudo mkdir -p "$YATO_BIN"
+  $sudo ln -sfn "$install_dir/yato/docker/yato.sh" "$YATO_BIN/yato"
 }
 
 # Other programs like 3000 and 3001 too. A site in use keeps its ports,
@@ -242,6 +249,7 @@ show_progress() {
 # -------------------------------------------------------------------------- start
 start_site() {
   step 'Starting the site' 'The site did not start'
+  asked_at=$step_start # Caddy asks for a certificate as soon as it runs
   if [ "$accounts" != yes ]; then
     # What an account needs, and nothing yet that others can reach.
     run start_containers api
@@ -385,10 +393,7 @@ known_cause() { # known_cause <what the programs said>: in plain words in $why, 
       _who=$(port_user "$_port")
       why="${_who:-Another program} is using port $_port, which YATO needs. Turn it off, then run the same command again."
       return 0 ;;
-    *'[FATAL]'*)
-      why="The judge did not start: $(printf '%s\n' "$1" | sed -n 's/.*\[FATAL\] //p' | tail -n 1)"
-      page='diving-deeper/operating.md#the-judge-does-not-start'
-      return 0 ;;
+    *'[FATAL]'*) judge_reason "$1"; return 0 ;;
     *'Caddy refused the new settings.'*)
       why="Caddy refused the new settings and keeps serving the old ones. Its reason is in $YATO_LOG."
       return 0 ;;
@@ -407,4 +412,11 @@ known_cause() { # known_cause <what the programs said>: in plain words in $why, 
     *.docker.io|*cloudflare.docker.com) _host='Docker Hub' ;;
   esac
   why="$_host did not answer. Check this server's internet connection, then run the same command again. It continues where it stopped."
+}
+
+judge_reason() { # judge_reason <its log>: why it stopped, in $why
+  why=$(printf '%s\n' "$1" | sed -n 's/.*\[FATAL\] //p' | tail -n 1)
+  [ -n "$why" ] || return 1
+  why="The judge did not start: $why"
+  page='diving-deeper/operating.md#the-judge-does-not-start'
 }

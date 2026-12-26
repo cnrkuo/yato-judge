@@ -173,4 +173,4 @@ refused_with "HTTPS: the certificate file is gone, stops" certificate_gone "✗ 
 ok "HTTPS: the certificate of an installed site has expired, warns" certificate_old
 ok "HTTPS: the certificate doesn't fit the new address, stops until one changes" certificate_other_address
 
-exit "$failed"
+done_testing

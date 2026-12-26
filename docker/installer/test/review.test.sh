@@ -162,4 +162,4 @@ ok "review: Enter pressed during the checks, does not answer it" early_enter
 ok "review: stopped at any question, has written nothing" stopped_anywhere
 ok "review: the terminal goes away, has written nothing" answers_end
 
-exit "$failed"
+done_testing

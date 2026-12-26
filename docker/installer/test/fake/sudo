@@ -2,7 +2,7 @@
 # Runs the command as whoever runs the tests, and says so in $CALLS.
 # $CASE/sudo-asks: it wants a password first, as on most servers.
 echo "sudo $*" >> "$CALLS"
-env >> "$CASE/environment"
+[ ! -f "$CASE/environment" ] || env >> "$CASE/environment"
 export AS_ROOT=1
 if [ "$1" = -n ]; then
   shift
@@ -12,7 +12,8 @@ if [ "$1" = -v ]; then rm -f "$CASE/sudo-asks"; exit 0; fi
 if [ "$1" = chown ]; then exit 0; fi
 # Nothing may touch this machine: the installer's hooks lead into the case's folder.
 case "$1 $*" in
-  tee*' /etc/'*|chmod*' /etc/'*|install*' /etc/'*|mkdir*' /etc/'*|cp*' /etc/'*|mv*' /etc/'*|rm*' /etc/'*)
+  tee*' /etc/'*|chmod*' /etc/'*|install*' /etc/'*|mkdir*' /etc/'*|cp*' /etc/'*|mv*' /etc/'*|rm*' /etc/'*|\
+  ln*' /usr/'*|mkdir*' /usr/'*|rm*' /usr/'*)
     echo "a test would have changed this machine: $*" >&2; exit 1 ;;
 esac
 exec "$@"

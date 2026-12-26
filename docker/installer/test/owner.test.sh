@@ -8,6 +8,7 @@ settings_has() { grep -q "$1" "$c/opt/yato/.env.production"; }
 order() { grep -n -m 1 -- "$1" "$c/calls" | cut -d : -f 1; } # order <command>: the line it is on
 new_site() { # new_site <case> [<fields the site refuses> [<question> <typed>]…]: a typed install
   new_case "$1"; shift
+  : > "$c/environment"
   if [ $# -gt 0 ]; then echo "$1" | tr ' ' '\n' > "$c/refuses"; shift; fi
   dialog "sh $installer --dir $c/opt --bundle $bundle --site-name Lab --access lan" \
     'Username' 'mrchen\n' 'E-mail' 'mrchen@school.edu\n' 'Password' 's3cret-1\n' 'again' 's3cret-1\n' \
@@ -53,6 +54,7 @@ odd_password_typed() {
 }
 password_nowhere() { # given in the variable, and typed
   new_case nowhere
+  : > "$c/environment"
   given || return 1
   nowhere || return 1
   new_site nowhere-typed && nowhere && ! grep -q s3cret-1 "$c/screen"
@@ -191,4 +193,4 @@ else
   echo "skip script: needs node"
 fi
 
-exit "$failed"
+done_testing

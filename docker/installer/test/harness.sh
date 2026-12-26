@@ -7,12 +7,14 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 trap '' PIPE # an answer typed for a program that has just ended
 failed=0
+: > "$tmp/everything"
 
 pass() { echo "ok   $1"; }
 fail() { echo "FAIL $1"; cat "$tmp/out"; failed=1; }
 ok() { # ok <name> <command…>: the command succeeds
   case_name=$1; shift
   if "$@" > "$tmp/out" 2>&1; then pass "$case_name"; else fail "$case_name"; fi
+  cat "$tmp/out" >> "$tmp/everything"
 }
 exits() { # exits <name> <status> <command…>: exactly this status
   case_name=$1 case_status=$2 got=0; shift 2
@@ -39,6 +41,33 @@ refused_with() { # refused_with <name> <command> <message…>: fails, and names 
   case_name=$1 case_command=$2; shift 2
   if "$case_command" > "$tmp/out" 2>&1; then fail "$case_name"; return; fi
   if says "$tmp/out" "$@" >> "$tmp/out"; then pass "$case_name"; else fail "$case_name"; fi
+  cat "$tmp/out" >> "$tmp/everything"
+}
+
+# The last test of every file that shows screens: no line on them was wider than
+# 80 columns. Addresses and commands to copy may be, and what people type.
+all_lines_fit() {
+  cat "$tmp"/cases/*/screen "$tmp"/cases/*/said "$tmp/everything" 2> /dev/null | sed -e 's/\r$//' -e 's/.*\r//' \
+    -e "$colours" -e "s|$tmp/cases/[^/]*|/srv|g" -e "s|$tmp|/srv|g" -e 's/✓/x/g' -e 's/✗/x/g' -e 's/…/x/g' |
+    grep -vE '^ *https?://[^ ]*$|^  (\(umask|curl|wget|sudo|docker|sh) |^(missing|shown|didn|curl:|\{)|^    ' > "$tmp/lines"
+  [ -s "$tmp/lines" ] || return 1
+  cat "$tmp"/cases/*/typed 2> /dev/null | awk -v lines="$tmp/lines" '
+    length($0) > 9 { typed[$0] }
+    END {
+      while ((getline line < lines) > 0) {
+        if (length(line) <= 80) continue
+        for (text in typed) {
+          before = length(line) - length(text)
+          if (before > 0 && before <= 80 && substr(line, before + 1) == text) line = ""
+        }
+        if (line != "") print line
+      }
+    }' | sort -u > "$tmp/wide"
+  if [ -s "$tmp/wide" ]; then cat "$tmp/wide"; return 1; fi
+}
+done_testing() {
+  ok "width: every line these tests printed, fits 80 columns" all_lines_fit
+  exit "$failed"
 }
 
 # ---------------------------------------------------------- the script and bundle
@@ -63,7 +92,7 @@ new_case() { # new_case <name>: a fresh install directory and fixtures
   looks_in=
   c=$tmp/cases/$1
   rm -rf "$c"
-  mkdir -p "$c/doh" "$c/sysctl" "$c/systemd"
+  mkdir -p "$c/doh" "$c/sysctl" "$c/systemd" "$c/bin"
   : > "$c/screen"
   echo 'MemTotal:        8131012 kB' > "$c/meminfo"
   : > "$c/calls"
@@ -103,6 +132,12 @@ certificates_in() { # certificates_in <dir>
   signed -not_before 20250101000000Z -not_after 20250203000000Z || signed -days -1
 }
 
+# Everything of an installed site runs, and people have been using it.
+running_site() { # running_site <version> [<settings line>…]
+  installed_site "$@"
+  printf '%s\n' 'postgres - x' 'rabbitmq - x' 'api 3001 x' 'web 3000 x' 'judge - x' 'caddy 443 x' > "$c/containers"
+}
+
 # A site that version 0.4 or later left in $c/opt, with its database and an account.
 installed_site() { # installed_site <version> [<settings line>…]
   site_of=$1; shift
@@ -133,7 +168,7 @@ run_with() { # run_with <case dir> <terminal> <command…>: with the fake comman
   d=$1 tty=$2; shift 2
   env CALLS="$d/calls" CASE="$d" LOG="$d/log" \
     YATO_OS_RELEASE="$d/os-release" \
-    YATO_SYSCTL_DIR="$d/sysctl" YATO_SYSTEMD_DIR="$d/systemd" YATO_APT_DIR="$d/apt" \
+    YATO_SYSCTL_DIR="$d/sysctl" YATO_SYSTEMD_DIR="$d/systemd" YATO_APT_DIR="$d/apt" YATO_BIN="$d/bin" \
     YATO_RELEASES="https://releases.test/download" \
     YATO_DOH="https://doh.test/dns-query" YATO_MYIP="https://ip.test" \
     YATO_LOG="$d/yato.log" YATO_MEMINFO="$d/meminfo" \
@@ -151,6 +186,19 @@ run_at() { # run_at <case dir> <installer arguments…>
 
 install() { run_at "$c" --dir "$c/opt" --bundle "$bundle" "$@"; }
 quiet() { install --yes --site-name Test --access lan --tls internal "$@"; }
+fresh() { quiet > "$c/said" 2>&1 || { cat "$c/said"; return 1; }; }
+upgraded() { install --yes > "$c/said" 2>&1 || { cat "$c/said"; return 1; }; }
+said() { says "$c/said" "$@"; } # said <message…>: such a run printed every message
+unsaid() { if says "$c/said" "$@" > /dev/null; then echo "shown: $*"; return 1; fi; }
+settings() { sed -n "s/^$1=//p" "$c/opt/yato/.env.production" | tr -d '"'; } # settings <key>
+did() { # did <command…>: these commands ran, in this order
+  after_line=0
+  for wanted in "$@"; do
+    found_line=$(tail -n "+$((after_line + 1))" "$c/calls" | grep -nF -m 1 -- "$wanted" | cut -d : -f 1)
+    [ -n "$found_line" ] || { echo "didn't run, or too early: $wanted"; grep -v '^sudo\|^ip \|^docker ps' "$c/calls"; return 1; }
+    after_line=$((after_line + found_line))
+  done
+}
 
 # A file stands in for the terminal in most cases. It cannot show what only a
 # terminal does: refuse a background reader, or be missing although /dev/tty
@@ -202,11 +250,11 @@ dialog() {
     # shellcheck disable=SC2059
     case $2 in
       HANG-UP) soon test -e "$c/hanging" && pkill -9 -f -- "^script -qefc .*$c" ;;
-      *) printf "$2" >&9 || true ;;
+      *) printf "$2" >&9 || true; printf "$2" | tr -d '\003' >> "$c/typed" ;;
     esac
     shift 2
   done
-  if wait "$dialog_pid"; then status=0; else status=$?; fi
+  if wait "$dialog_pid" 2> /dev/null; then status=0; else status=$?; fi
   exec 9>&-
   [ -z "$missed" ] || return 1
   return "$status"
@@ -237,6 +285,8 @@ PART
   rm -f "$c/answers"
   dialog "sh $c/look.sh --dir $c/opt --bundle $bundle $flags" "$@"
 }
+# The last screen of an unattended run, from the last step on, with its time as 0 s.
+last_of() { sed -n -e '/^  [^ ]* Site.* judge work/,$p' -e '/^  ! Only the /,$p' "$1" | sed '1s/[0-9]* s$/0 s/'; } # last_of <file>
 answered() { # answered <name=value…>: with exactly these answers
   for line in "$@"; do
     grep -qxF -- "$line" "$c/answers" || { echo "missing: $line"; cat "$c/answers"; return 1; }

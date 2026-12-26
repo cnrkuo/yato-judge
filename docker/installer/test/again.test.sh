@@ -167,4 +167,4 @@ ok "rerun: --yes, keeps the stored EAB HMAC" rerun_eab_unattended
 ok "rerun: Enter at the EAB HMAC question, keeps the stored one" rerun_eab_enter
 refused "rerun: another EAB key ID, does not reuse the old HMAC" "YATO_EAB_HMAC is missing" rerun_eab_other_key
 
-exit "$failed"
+done_testing

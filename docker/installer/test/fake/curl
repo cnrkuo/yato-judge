@@ -1,13 +1,19 @@
 #!/bin/sh
 # The internet. $CASE/curl-fails: nothing answers. $CASE/silent: hosts that don't.
-# $CASE/no-release: the release isn't there any more.
+# $CASE/no-release: the release isn't there any more. $CASE/newest: the newest one.
+# $CASE/site-down: YATO itself doesn't answer. $CASE/visit: what the site's address does:
+#   opens (without the file), opens-later (the third time), unknown-authority,
+#   no-certificate, opens-after-reload (until Caddy is told to reload), other-page,
+#   nobody (listens there), nobody-yet (not the first two times)
 echo "curl $*" >> "$CALLS"
 [ ! -f "$CASE/curl-fails" ] || exit 22
-url=
+url= trusting= out= tells=
 while [ $# -gt 0 ]; do
   case $1 in
-    -o) exec > "$2"; shift 2 ;;
-    -H|-w|--connect-timeout|--max-time) shift 2 ;;
+    -o) out=$2; shift 2 ;;
+    -k) trusting=1; shift ;;
+    -w) tells=$2; shift 2 ;;
+    -H|--connect-timeout|--max-time|--connect-to|--cacert|--noproxy) shift 2 ;;
     -*) shift ;;
     *) url=$1; shift ;;
   esac
@@ -15,7 +21,32 @@ done
 host=${url#*://}
 host=${host%%/*}
 if grep -qx -- "$host" "$CASE/silent" 2> /dev/null; then exit 28; fi
+exec 3>&1
+[ -z "$out" ] || exec > "$out"
+page() { echo '<!DOCTYPE html><link rel="modulepreload" href="/assets/entry.client-Cvctusj7.js"/>'; }
+visit() {
+  case $1 in
+    opens) page ;;
+    opens-later) echo opens-soon > "$CASE/visit"; visit no-certificate ;;
+    opens-soon) echo opens > "$CASE/visit"; visit no-certificate ;;
+    unknown-authority) [ -n "$trusting" ] ||
+      { echo 'curl: (60) SSL certificate problem: unable to get local issuer certificate' >&2; exit 60; }; page ;;
+    no-certificate|opens-after-reload)
+      echo 'curl: (35) TLS connect error: error:0A000438:SSL routines::tlsv1 alert internal error' >&2; exit 35 ;;
+    other-page) echo '<title>Welcome to nginx!</title>' ;;
+    nobody) echo "curl: (7) Failed to connect to $host port 443" >&2; exit 7 ;;
+    nobody-yet) echo nobody-still > "$CASE/visit"; visit nobody ;;
+    nobody-still) echo opens > "$CASE/visit"; visit nobody ;;
+  esac
+}
 case "$url" in
+  http://127.0.0.1:*/)
+    [ ! -f "$CASE/site-down" ] || { echo 'curl: (7) Failed to connect to 127.0.0.1 port 3000' >&2; exit 7; }
+    page ;;
+  https://"$host"/) visit "$(cat "$CASE/visit" 2> /dev/null || echo opens)" ;;
+  */latest)
+    [ "$tells" != '%{redirect_url}' ] ||
+      echo "https://releases.test/tag/v$(cat "$CASE/newest" 2> /dev/null || echo 1.2.3)" >&3 ;;
   "$YATO_MYIP") echo 203.0.113.7 ;;
   "$YATO_DOH"*)
     q=${url#*\?}
