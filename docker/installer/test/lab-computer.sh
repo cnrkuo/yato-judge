@@ -7,9 +7,10 @@
 set -eu
 cd "$(dirname "$0")/../../.."
 [ -n "${CI:-}" ] || { echo 'This makes this very computer trust a new authority. If that is what you want, set CI=1.' >&2; exit 1; }
-# Git Bash turns what looks like a path into a Windows one, Caddy's /data too.
-export MSYS_NO_PATHCONV=1 MSYS2_ENV_CONV_EXCL='*'
+# Git Bash turns what looks like a path into a Windows one, also inside the page's line.
+export MSYS_NO_PATHCONV=1
 tmp=$(mktemp -d)
+data=$(cygpath -lm "$tmp")/data # on a server, /data in Caddy's container
 address=127.0.0.1
 port=9515
 failed=0
@@ -30,7 +31,7 @@ echo WEB_PORT=3000 > "$tmp/env"
   open_settings
   tls_mode=internal domain='' lan_addr=$address
   render_caddyfile
-) > "$tmp/Caddyfile"
+) | sed -e "s|/data/|$data/|" -e '1s/$/\n\tdebug/' > "$tmp/Caddyfile"
 cd "$tmp"
 version=2.11.9 sum=ad93112d335ee687100c4c9f11bced16ca590377976b7fe7883882b9e797e472
 curl -fsSLo caddy.zip "https://github.com/caddyserver/caddy/releases/download/v$version/caddy_${version}_windows_amd64.zip"
@@ -38,7 +39,7 @@ echo "$sum *caddy.zip" | sha256sum -c --quiet
 "$(cygpath "$SYSTEMROOT")/System32/tar.exe" -xf caddy.zip caddy.exe # Git Bash may have no unzip
 net.exe stop W3SVC > /dev/null 2>&1 || true # Windows' own web server, if it has port 80
 ./caddy.exe respond --listen 127.0.0.1:3000 --header 'Content-Type: text/html' --body '<title>The site</title>' > respond.log 2>&1 &
-XDG_DATA_HOME=/data ./caddy.exe run --config Caddyfile --adapter caddyfile > caddy.log 2>&1 &
+XDG_DATA_HOME=$data ./caddy.exe run --config Caddyfile --adapter caddyfile > caddy.log 2>&1 &
 get() { curl -fsSv --retry 30 --retry-delay 1 --retry-all-errors -o "$1" "http://$address/$2" 2>> get.log; }
 get trust.html trust
 get ca.crt yato-ca.crt
