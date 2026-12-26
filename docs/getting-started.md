@@ -96,6 +96,9 @@ Springfield Judge, YATO X.Y.Z
   ✓ The certificate made here is valid until 24 December 2036
   ✓ The judge is ready
   ✓ 42 GB of disk space free
+
+The file yato-ca.crt, which lab computers trust, has this SHA-256:
+  8d7f76d3c1845545c47ad09492dd9d8cbb2957c1de609c4fed726fa268a8dde5
 ```
 
 When something doesn't work, it says what and how to go on. `yato logs` shows what the site has been saying, and `yato help` lists the rest. To change an answer or to upgrade, run the installer again: it shows today's settings on the same screen first.

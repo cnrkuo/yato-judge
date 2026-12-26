@@ -141,7 +141,7 @@ sh docker/prod.sh
 
 ### Removing YATO
 
-**This deletes the site with every account, problem and submission.** Run it as root, after a [backup](#backing-up-and-restoring) if anything on the site is still needed. Docker stays, and so do the firewall's rules for ports 80 and 443.
+**This deletes the site with every account, problem and submission.** Run it as root, after a [backup](#backing-up-and-restoring) if anything on the site is still needed. Docker stays, and so do the firewall's rules for ports 80 and 443. The kernel setting for the judge's sandbox ends when the server restarts.
 
 ```sh
 cd /opt/yato/yato
