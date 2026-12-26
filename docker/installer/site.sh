@@ -35,8 +35,9 @@ command_name() { # how to call this program later
 
 check_judge() {
   case $(container_state judge) in
-    *'(healthy)'*) judge_state=silent ;;
     *'health: starting'*) judge_state=starting; return 0 ;;
+    *unhealthy*) judge_state=stopped; return 0 ;;
+    Up*) judge_state=silent ;;
     *) judge_state=stopped; return 0 ;;
   esac
   # It asks for work all the time, but not while it judges (verdict 10).

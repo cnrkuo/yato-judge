@@ -131,6 +131,15 @@ status_judge_fails() { # its own reason
   trouble "✗ The judge isn't running" 'The judge did not start: the sandbox cannot start: user namespaces are off' \
     '✓ https://judge.school.edu opens'
 }
+status_judge_plain() { # an image without a health check, as before 0.5
+  online status-judge-plain
+  echo 'Up 31 seconds' > "$c/status-judge"
+  works && said '✓ The judge is ready' || return 1
+  echo 'Up 31 seconds (unhealthy)' > "$c/status-judge"
+  trouble "✗ The judge isn't running" || return 1
+  echo 'Exited (1) 2 minutes ago' > "$c/status-judge"
+  trouble "✗ The judge isn't running"
+}
 status_judge_silent() {
   online status-judge-silent
   : > "$c/judge-silent"
@@ -141,6 +150,16 @@ status_down() {
   : > "$c/site-down"
   echo 'Restarting (1) 5 seconds ago' > "$c/status-api"
   trouble "✗ YATO doesn't answer" 'What it says: yato logs api' && unsaid 'opens'
+}
+status_down_at_school() { # and nothing else is worth saying then
+  new_case status-down-at-school
+  running_site 1.2.3
+  : > "$c/site-down"
+  : > "$c/judge-silent"
+  trouble "✗ YATO doesn't answer" && unsaid 'No such file' && unsaid 'hear from the judge' && unsaid SHA-256 || return 1
+  rm "${c:?}/site-down"
+  echo certificate > "$c/ca.crt"
+  trouble "✗ The site doesn't hear from the judge." && unsaid SHA-256
 }
 status_closed() { # Caddy has stopped, which isn't the authority's doing
   new_case status-closed
@@ -217,8 +236,10 @@ ok "status: an authority this server doesn't know, warns and exits 0" status_unk
 ok "status: own certificate that expires soon, warns" status_expires_soon
 ok "status: another web server in front, asks it" status_front
 ok "status: the judge can't start, gives its reason" status_judge_fails
+ok "status: a judge that says nothing about its health, asks the site" status_judge_plain
 ok "status: the judge doesn't report in, says so" status_judge_silent
 ok "status: the site doesn't answer, names the part in trouble" status_down
+ok "status: YATO doesn't answer, says nothing that follows from it" status_down_at_school
 ok "status: nothing answers at the address, says where to look" status_closed
 ok "status: the server has just started, says to wait" status_starting
 ok "status: a site set up by hand, checks YATO's own port" status_by_hand

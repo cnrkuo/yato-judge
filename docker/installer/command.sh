@@ -124,7 +124,7 @@ show_site() {
   show_certificate
   case $judge_state in
     ready) mark ok 'The judge is ready' ;;
-    silent) fails "The site doesn't hear from the judge. What it says: \`$yato logs judge\`" ;;
+    silent) [ "$open_state" = down ] || fails "The site doesn't hear from the judge. What it says: \`$yato logs judge\`" ;;
     starting) fails 'The judge is still starting' ;;
     stopped) fails "The judge isn't running" ;;
   esac
@@ -159,7 +159,7 @@ show_site() {
       say "What the judge says: $yato logs judge"
     fi
   fi
-  if [ "$tls_mode" = internal ] && [ -s "$work/ca.crt" ]; then
+  if [ -z "$broken" ] && [ "$tls_mode" = internal ] && [ -s "$work/ca.crt" ]; then
     say ''
     say 'The file yato-ca.crt, which lab computers trust, has this SHA-256:'
     say "  $(sha256sum "$work/ca.crt" | cut -d ' ' -f 1)"
@@ -174,7 +174,7 @@ show_certificate() { # behind another web server it is that one's business
     auto) served_certificate; _renews=' and renews by itself' ;;
     *) served_certificate ;;
   esac
-  if [ -z "$address" ] || [ "$open_state" = refused ] || ! of_certificate; then return 0; fi
+  if [ -z "$address" ] || [ "$open_state" = refused ] || [ ! -s "$value" ] || ! of_certificate; then return 0; fi
   if of_certificate -checkend 1209600 > /dev/null; then # two weeks
     mark ok "$_what is valid until $(last_day)$_renews"
   elif [ "$tls_mode" = files ]; then
