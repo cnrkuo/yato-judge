@@ -32,6 +32,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+      - name: Ports 80 and 443 are free here, as on a new server
+        run: sh docker/installer/test/free-ports.sh
       - name: Version
         run: |
           version=$(sh docker/release.sh version "$GITHUB_REF")
@@ -85,6 +87,8 @@ jobs:
         how: [typed, upgrade]
     steps:
       - uses: actions/checkout@v7
+      - name: Ports 80 and 443 are free here, as on a new server
+        run: sh docker/installer/test/free-ports.sh
       - uses: actions/download-artifact@v8
         with:
           name: release-images

@@ -29,7 +29,6 @@ trap 'exit 1' INT TERM HUP
 well() { # well <what> <command…>
   what=$1; shift
   if "$@" > "$tmp/out" 2>&1; then echo "ok   $what"; else echo "FAIL $what"; cat "$tmp/out"; exit 1; fi
-  sed -n 's/^note: /     /p' "$tmp/out"
 }
 
 # ------------------------------------------------------------ the site, as a browser
@@ -87,16 +86,9 @@ published() { # as it told people to, without a terminal
     sh "$tmp/published.sh" --yes --site-name Before --access lan --domain "$address" --tls internal
 }
 people_use_it() {
-  # 0.4.1 says that it is up even while its Caddy can't start and tries again.
-  tries=30
   # From Caddy itself: 0.4.1 doesn't give the file to a computer that doesn't trust it yet.
-  until sudo docker exec yato-caddy-1 cat /data/caddy/pki/authorities/local/root.crt > "$tmp/ca.crt"; do
-    tries=$((tries - 1))
-    [ "$tries" -gt 0 ] || { sudo docker logs --tail 20 yato-caddy-1; return 1; }
-    sleep 2
-  done
-  [ "$tries" = 30 ] || echo "note: its Caddy needed more than one try: $(sudo docker logs yato-caddy-1 2>&1 | grep -i error | tail -n 1)"
-  send /register / email=mrchen@school.edu username=mrchen 'password=correct horse' 'repeat=correct horse' &&
+  sudo docker exec yato-caddy-1 cat /data/caddy/pki/authorities/local/root.crt > "$tmp/ca.crt" &&
+    send /register / email=mrchen@school.edu username=mrchen 'password=correct horse' 'repeat=correct horse' &&
     send /problems /problems/1/edit 'title=Sum of two numbers'
 }
 one_enter() { # many people type `sudo sh`
