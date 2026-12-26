@@ -94,6 +94,7 @@ newer_now() { showed "Before is ready, now with YATO $version."; }
 problem_there() { site /problems/1/edit | grep -qF 'Sum of two numbers'; }
 
 folder=${2:?usage: real.sh typed|upgrade <folder>}
+( . /etc/os-release; echo "on $PRETTY_NAME, $(sudo --version | head -n 1)" )
 case $1 in
   typed)
     well 'typed: every answer, installs' typed "$folder"
