@@ -83,6 +83,8 @@ echo "{\"CACertificates\":[\"$(grep -v CERTIFICATE /etc/firefox/policies/yato-ca
 
 The file comes over plain HTTP, so someone who controls the network could hand out another one. To make sure, compare its SHA-256. `yato status` shows it on the server, and `certutil -hashfile C:\Windows\Temp\yato-ca.crt SHA256` shows it on a Windows computer that has run the page's line.
 
+A computer that trusts the file accepts every certificate the server signs, for any site. Keep the server and its backups as safe as that asks for, or give the site a name on the internet, where Let's Encrypt signs for it.
+
 ### Checking that it runs
 
 `yato status` tells whether people can use the site. It opens the address the way a visitor does and asks the site whether it hears from the judge.

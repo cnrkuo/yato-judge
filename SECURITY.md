@@ -96,6 +96,11 @@ Trust boundaries, with the code that enforces them:
   their own sessions, and the list carries no token or token hash. The
   browser and system names in it come from an unverified `User-Agent`: they
   are display text, and nothing may trust them.
+- **The owner account is made before anyone else can reach the site.** The
+  installer registers it while only the database, the queue and the API run,
+  the API on loopback. The password goes there through a pipe. It is in no
+  command line, file, log or other program's environment. The installer's log
+  (`/var/log/yato.log`) can be read only by root and by whoever ran it.
 - **Limits are applied before expensive work.** Login, registration and
   contest-password attempts are counted at admission, before any password is
   hashed; a submission slot is taken by one locked `UPDATE`, so concurrent
@@ -161,6 +166,14 @@ are mitigations, not guarantees.
 - The events exchange is best effort: events only ever repeat or hint at
   what the database holds, so a broker outage degrades watching pages, never
   integrity.
+- A site with a certificate made on the server hands its authority out over
+  plain HTTP (`/trust` and `/yato-ca.crt`), because a browser that doesn't
+  trust the site yet can get it no other way. Whoever controls the network at
+  that moment could hand out another one; `yato status` prints the SHA-256 of
+  the real one to compare. A computer that trusts the authority accepts every
+  certificate it signs, for any site. Its key never leaves Caddy's
+  `caddy_data` volume, which makes that volume and its backups as sensitive as
+  `.env.production`.
 - The judge's cache may be shared between machines; entries are verified by
   SHA-256 before their atomic rename, and the cache is never authoritative.
 - Containment dependencies are pinned: nsjail at a pinned commit, testlib.h

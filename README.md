@@ -24,15 +24,19 @@ A live demo site runs at <https://yato.cnrkuo.cc> on a 4C4G VPS in Los Angeles (
 
 ## Deployment
 
-On Ubuntu 22.04, 24.04 or 26.04, or Debian 12 or 13, on x86_64, one command installs YATO and asks for the site name, who reaches the site, and how HTTPS works:
+On Ubuntu 22.04, 24.04 or 26.04, or Debian 12 or 13, on x86_64, one command installs YATO:
 
 ```sh
 curl -fsSL https://github.com/cnrkuo/yato-judge/releases/latest/download/install.sh | sh
 ```
 
-The installer installs Docker if needed, applies the [Ubuntu 24.04 kernel setting](docs/getting-started.md#ubuntu-2404-needs-one-kernel-setting-first) itself, unpacks the newest release into `/opt/yato`, prints the DNS records to create, and starts the stack with Caddy serving HTTPS. [Starting YATO on a server](docs/getting-started.md#starting-yato-on-a-server) walks through its questions, and [Operating the instance](docs/diving-deeper/operating.md) covers re-running it to upgrade or change answers.
+On a server without `curl`, `wget -qO-` in place of `curl -fsSL` does the same. On one without `sudo`, become root with `su -` first.
 
-Every question has a flag and `--yes` takes the defaults, so unattended installs work too; `sh install.sh --help` lists the flags. YATO should behave correctly in any Docker-compatible x86_64 environment, but we recommend **Debian 13** or **Ubuntu LTS**: we run our tests and our own instances mainly on those platforms.
+The installer checks the server, asks for the site's name, who will use it and your owner account, and shows every answer on one screen. Nothing changes before you press Enter there. Then it installs Docker if needed, applies the [Ubuntu 24.04 kernel setting](docs/getting-started.md#ubuntu-2404-needs-one-kernel-setting-first), unpacks YATO into `/opt/yato`, sets up HTTPS, and opens the site to see that it works. [Starting YATO on a server](docs/getting-started.md#starting-yato-on-a-server) walks through it. A site that only the school network reaches usually makes its own certificate, which the [lab computers](docs/getting-started.md#lab-computers) have to trust once.
+
+Later, `yato status` on the server tells whether everything works. The install command above also upgrades YATO and changes answers: see [Operating the instance](docs/diving-deeper/operating.md).
+
+Every answer can come from a flag or a variable, and `--yes` takes the defaults for the rest, so [unattended installs](docs/getting-started.md#installing-without-questions) work too. YATO should behave correctly in any Docker-compatible x86_64 environment, but we recommend **Debian 13** or **Ubuntu LTS**: we run our tests and our own instances mainly on those platforms.
 
 ### From a release bundle
 
@@ -42,7 +46,7 @@ Before you upgrade, back up the database: migrations run at start-up. [Operating
 
 ## Reverse Proxy
 
-You **must** serve the website through a TLS reverse proxy. [Serving the site through TLS](docs/getting-started.md#serving-the-site-through-tls) has a Caddy example and explains when to set `TRUSTED_PROXIES`, which governs `X-Forwarded-Proto` as well as `X-Forwarded-For`. If it is needed and left unset, forms are refused.
+You **must** serve the website through a TLS reverse proxy. The installer sets up Caddy as one. [Serving the site through TLS](docs/getting-started.md#serving-the-site-through-tls) has examples for nginx and Caddy, and explains when to set `TRUSTED_PROXIES`, which governs `X-Forwarded-Proto` as well as `X-Forwarded-For`. If it is needed and left unset, forms are refused.
 
 If the proxy runs on the Docker host but `WEB_BIND` is wider than loopback, you can set `TRUSTED_PROXIES` to `gateway`:
 
