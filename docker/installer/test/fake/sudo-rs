@@ -1,0 +1,25 @@
+#!/usr/bin/perl
+# The way the sudo of Ubuntu 26.04 (sudo-rs 0.2.13) runs a command behind a pipe:
+# in the background of the terminal. When the terminal stops the command for
+# that, sudo brings it forward and wakes it, but none of the programs it started.
+use strict;
+use warnings;
+use POSIX ();
+
+$SIG{TTOU} = 'IGNORE';
+open my $terminal, '+<', '/dev/tty' or die "no terminal: $!";
+my $command = fork;
+if (!$command) {
+  POSIX::setpgid(0, 0);
+  $SIG{TTOU} = 'DEFAULT';
+  exec @ARGV or die "@ARGV: $!";
+}
+my $status;
+while (waitpid($command, POSIX::WUNTRACED()) > 0) {
+  $status = ${^CHILD_ERROR_NATIVE};
+  last unless POSIX::WIFSTOPPED($status);
+  POSIX::tcsetpgrp(fileno $terminal, $command);
+  kill 'CONT', $command;
+}
+POSIX::tcsetpgrp(fileno $terminal, getpgrp);
+exit(POSIX::WIFEXITED($status) ? POSIX::WEXITSTATUS($status) : 128 + POSIX::WTERMSIG($status));

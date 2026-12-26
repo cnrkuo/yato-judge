@@ -1,4 +1,6 @@
 #!/bin/sh
-# Recorded, so a test can see echo go off and come back.
+# Recorded, so a test can see echo go off and come back. Like the one of Ubuntu
+# 26.04, it sets the terminal's modes even when it only prints the size.
 echo "stty $*" >> "$CALLS"
+[ "$1" != size ] || /usr/bin/stty "$(/usr/bin/stty -g)" 2> /dev/null
 exec /usr/bin/stty "$@"

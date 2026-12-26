@@ -211,6 +211,18 @@ status_docker_stopped() {
   mkdir -p "$c/docker/volumes/yato_postgres"
   trouble "✗ Docker isn't running, so the site is offline" 'Start it with: sudo systemctl start docker'
 }
+typed_yato() { # typed_yato <argument…>: on a terminal, for a site at school
+  running_site 1.2.3
+  echo certificate > "$c/ca.crt"
+  ln -s "$c/opt/yato/docker/yato.sh" "$c/bin/yato"
+  dialog "sh $c/bin/yato $*"
+}
+status_no_input() { # what people type meanwhile is for their shell
+  new_case status-no-input
+  typed_yato status || true
+  grep -q ' exec -T caddy cat ' "$c/calls" || return 1
+  [ ! -e "$c/keyboard" ] || { cat "$c/keyboard"; return 1; }
+}
 status_unfinished() {
   new_case status-unfinished
   installed_site 1.2.3
@@ -247,6 +259,7 @@ ok "status: little disk space, warns" status_disk
 ok "status: a newer version is out, says how to get it" status_newer
 ok "status: the site is stopped, says how to start it" status_stopped
 ok "status: Docker is stopped, says how to start it" status_docker_stopped
+ok "status: the programs it starts, get no input" status_no_input
 ok "status: an install that was stopped, says how to go on" status_unfinished
 ok "status: no site here, says so" status_nothing
 
@@ -262,6 +275,10 @@ logs_follow() {
   yato logs -f judge && grep -q ' logs --tail 200 --follow judge$' "$c/calls" &&
     yato logs web -f && grep -q ' logs --tail 200 --follow web$' "$c/calls"
 }
+logs_keep_terminal() { # else the sudo of Ubuntu 26.04 passes a Ctrl-C to only one of Docker's programs
+  new_case logs-terminal
+  typed_yato logs -f && grep -q ' logs --tail 200 --follow$' "$c/keyboard"
+}
 logs_unknown() {
   new_case logs-unknown
   running_site 1.2.3
@@ -270,6 +287,7 @@ logs_unknown() {
 
 ok "logs: without a service, show all of them" logs_all
 ok "logs: a service and -f, reach Compose" logs_follow
+ok "logs: on a terminal, leave it to Compose" logs_keep_terminal
 refused "logs: a service that doesn't exist, lists the real ones" \
   "The site has no part called database. Choose api, web, judge, caddy, postgres or rabbitmq." logs_unknown
 

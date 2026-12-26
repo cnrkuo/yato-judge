@@ -120,7 +120,8 @@ set_look() {
   green= yellow= red= plain=
   [ -t 1 ] && [ "${TERM:-dumb}" != dumb ] || return 0
   live=1
-  columns=$(stty size < "$YATO_TTY" 2> /dev/null | cut -d ' ' -f 2)
+  # Ubuntu 26.04's stty also sets the terminal, which stops it in the background.
+  columns=$(trap '' TTOU; stty size < "$YATO_TTY" 2> /dev/null | cut -d ' ' -f 2)
   [ "${columns:-0}" -gt 0 ] || columns=80
   [ -z "${NO_COLOR:-}" ] || return 0
   _esc=$(printf '\033')
@@ -195,9 +196,23 @@ has_terminal() { ( : < "$YATO_TTY" ) 2> /dev/null; }
 
 open_terminal() { # answers come from descriptor 3: standard input is the script
   if [ -n "$yes" ] || ! has_terminal; then return 0; fi
+  come_forward
   exec 3< "$YATO_TTY"
   interactive=1
 }
+
+# In `curl … | sudo sh`, sudo starts this shell in the background of the terminal
+# and brings it forward once the terminal has stopped it. The sudo of Ubuntu
+# 26.04 then wakes the shell only, and none of the programs it is waiting for.
+# So it stops here, by itself.
+come_forward() {
+  read -r _ _ _ _ _group _ _ _front _ < "/proc/$$/stat" || return 0
+  if [ "$_front" -gt 0 ] && [ "$_group" != "$_front" ]; then kill -TTIN 0; fi
+}
+
+# The programs we start get no input. One of them would take what people type
+# for the next command, and with that sudo it would wait forever.
+no_input() { exec < /dev/null; }
 
 # What was typed before its question showed was meant for nothing on the screen.
 forget_typing() {
@@ -280,7 +295,11 @@ open_log() {
   $sudo chmod 600 "$YATO_LOG"
   $sudo chown "$(id -u)" "$YATO_LOG"
   exec 4>> "$YATO_LOG"
-  flock -n 4 || die 'The installer is already running on this server. Wait until it is done.'
+  # After a Ctrl-C, a program that sudo started may need a moment more to end.
+  if ! flock -n 4; then
+    mark note 'Waiting for an earlier run of the installer to end'
+    flock -w 60 4 || die 'The installer is already running on this server. Wait until it is done.'
+  fi
   log_open=1
   printf '\n=== %s, YATO %s\n' "$(date)" "$version" >&4
 }

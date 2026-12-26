@@ -21,7 +21,7 @@ for name in site_name access domain lan_addr public_addr tls_mode acme_ca eab_ki
 done > "$CASE/answers"
 PART
   flags=$1; shift
-  dialog "sh $c/talk.sh --dir $c/opt $flags" "$@"
+  dialog "${started_by:-sh $c/talk.sh} --dir $c/opt $flags" "$@"
 }
 # For conversations about something else.
 owner='--owner-username mrchen --owner-email mrchen@school.edu'
@@ -175,6 +175,18 @@ some_flags() {
   talk "$owner --site-name Lab --access internet" 'Domain name' 'judge.school.edu\n' &&
     answered access=internet domain=judge.school.edu
 }
+behind_sudo() ( # as in `curl … | sudo sh`, here with the question first that hides its answer
+  new_case behind-sudo
+  : > "$c/root"
+  started_by="cat $c/talk.sh | sudo-rs sh -s --"
+  no_owner talk "$owner --site-name Lab --access lan" 'Password' 'horse-1\n' 'again' 'horse-1\n' &&
+    answered site_name=Lab owner_password=horse-1 && hid horse-1
+)
+nobody_gets_the_keyboard() {
+  new_case keyboard
+  look "$owner" 'Site name' '\n' 'Choose' '\n' "$install_key" '\n' && grep -q '^sudo docker' "$c/calls" || return 1
+  [ ! -e "$c/keyboard" ] || { cat "$c/keyboard"; return 1; }
+}
 first_question_soon() {
   new_case first-question
   dialog "sh $installer --dir $c/opt --bundle $bundle" 'Site name' '\003' || true
@@ -200,6 +212,8 @@ ok "questions: a clock on local time, uses its zone" own_clock
 ok "questions: every answer from a flag, asks nothing" flags_answer
 ok "questions: some answers from flags, asks for the rest" some_flags
 ok "questions: the first one, comes after at most 10 lines" first_question_soon
+ok "terminal: behind a pipe and Ubuntu 26.04's sudo, asks and goes on" behind_sudo
+ok "terminal: the programs it starts, get no input" nobody_gets_the_keyboard
 
 # ------------------------------------------------------------------ what is there already
 owner_asked() {

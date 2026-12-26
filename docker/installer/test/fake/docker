@@ -17,6 +17,7 @@
 #                     (for docker logs --since, each line with its "ts")
 #   environment       gets the environment of every docker and sudo, when it is there
 echo "docker $*" >> "$CALLS"
+[ ! -t 0 ] || echo "docker $*" >> "$CASE/keyboard" # it was given what people type
 [ -z "${LOG:-}" ] || echo "docker $*" >> "$LOG"
 [ ! -f "$CASE/environment" ] || env >> "$CASE/environment"
 [ ! -f "$CASE/no-docker" ] || [ -f "$CASE/docker-installed" ] || exit 127

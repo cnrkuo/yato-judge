@@ -1,4 +1,5 @@
 #!/bin/sh
-# Somebody who isn't root, even when the tests run as root.
+# Somebody who isn't root, even when the tests run as root. $CASE/root: root.
+[ ! -f "$CASE/root" ] || { echo 0; exit; }
 me=$(/usr/bin/id -u)
 if [ "$me" = 0 ]; then echo 1000; else echo "$me"; fi

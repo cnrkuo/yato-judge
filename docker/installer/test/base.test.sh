@@ -136,7 +136,7 @@ second_run() {
   part first <<'PART'
 start_up
 open_log
-/usr/bin/sleep 3
+/usr/bin/sleep 9
 PART
   part second <<'PART'
 start_up
@@ -150,6 +150,22 @@ PART
   kill "$first" 2> /dev/null; wait "$first" 2> /dev/null || true
   return "$second"
 }
+after_a_stop() { # a program of the run that was stopped is still at its work, until the second run waits for it
+  new_case after-a-stop
+  : > "$c/said"
+  part first <<'PART'
+start_up
+open_log
+timeout 9 sh -c 'until grep -q Waiting "$CASE/said"; do /usr/bin/sleep 0.05; done' >&4 2>&4 &
+PART
+  part second <<'PART'
+start_up
+open_log
+echo 'the second one went on'
+PART
+  part_plain first && part_plain second > "$c/said" 2>&1 || { cat "$c/said"; return 1; }
+  said '- Waiting for an earlier run of the installer to end' 'the second one went on'
+}
 after_a_run() { # nothing the first run started may still hold the log
   new_case after-a-run
   two_steps
@@ -160,6 +176,7 @@ ok "log: what other programs print, goes there and not to the screen" output_in_
 ok "log: only its owner can read it" log_private
 refused "log: a second run at the same time, is told so" "already running on this server" second_run
 ok "log: a run right after another, can start" after_a_run
+ok "log: a run right after one that was stopped, waits for its last program" after_a_stop
 
 # --------------------------------------------------------------------------- stopping
 stop_early() {

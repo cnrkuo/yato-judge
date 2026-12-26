@@ -50,6 +50,8 @@ find_installed() { # the site this command looks after
   esac
 }
 
+# Compose keeps the terminal here: without it, Ubuntu 26.04's sudo wouldn't let a
+# Ctrl-C through to all of its programs.
 yato_logs() { # yato_logs [-f] [<service>]…
   _services= _follow=
   for _word in "$@"; do
@@ -68,6 +70,7 @@ yato_logs() { # yato_logs [-f] [<service>]…
 fails() { mark bad "$1"; broken=1; }
 
 yato_status() { # returns 0 only when everything works
+  no_input
   broken=
   find_installed
   load_answers

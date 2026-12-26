@@ -14,6 +14,10 @@ yes_on_terminal() {
   dialog "sh $installer --dir $c/opt --bundle $bundle --yes --access lan" &&
     ! grep -q 'Choose' "$c/screen" && grep -qx 'YATO_TLS="internal"' "$c/opt/yato/.env.production"
 }
+yes_in_background() { # with & behind it
+  new_case yes-in-background
+  dialog "sh -mc 'sh $installer --dir $c/opt --bundle $bundle --yes --access lan & wait'" && showed 'is ready.'
+}
 port_taken_unattended() {
   new_case port-taken
   echo '80 nginx' > "$c/ports"
@@ -52,6 +56,7 @@ lookup_down_unattended() {
 
 ok "unattended: no terminal, takes the defaults like --yes" no_terminal
 ok "unattended: --yes on a terminal, asks nothing" yes_on_terminal
+ok "unattended: --yes in the background of a terminal, isn't stopped" yes_in_background
 refused_with "unattended: nginx on port 80, stops without --tls proxy" port_taken_unattended \
   "nginx is using port 80, which YATO needs." "✗ Turn nginx off, or put YATO behind it with --tls proxy."
 ok "unattended: nginx on port 80 and --tls proxy, goes behind it" port_taken_no_proxy

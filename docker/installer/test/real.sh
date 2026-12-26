@@ -52,7 +52,13 @@ owners() { # the accounts and their levels
   sudo docker exec yato-postgres-1 psql -U yato -tAc 'select username, level from users order by id'
 }
 only_owner() { [ "$(owners)" = "$1|100" ]; } # only_owner <username>
-all_well() { yato status; }
+all_well() ( # typed too: on a terminal, sudo runs its programs in another way
+  c=$tmp/status limit=60
+  mkdir "$c"
+  if dialog 'yato status'; then returned=0; else returned=$?; fi
+  final_screen
+  return "$returned"
+)
 
 # ---------------------------------------------------------------------- the installs
 typed() {
@@ -81,8 +87,8 @@ people_use_it() {
     [ "$(send /register email=mrchen@school.edu username=mrchen 'password=correct horse' 'repeat=correct horse')" = "https://$address/" ] &&
     [ "$(send /problems 'title=Sum of two numbers')" = "https://$address/problems/1/edit" ]
 }
-one_enter() {
-  dialog "cat '$1/install.sh' | sh -s -- --bundle '$(ls "$1"/yato-v*.tar.gz)'" 'Press Enter to upgrade' '\n'
+one_enter() { # many people type `sudo sh`
+  dialog "cat '$1/install.sh' | sudo sh -s -- --bundle '$(ls "$1"/yato-v*.tar.gz)'" 'Press Enter to upgrade' '\n'
 }
 newer_now() { showed "Before is ready, now with YATO $version."; }
 problem_there() { site /problems/1/edit | grep -qF 'Sum of two numbers'; }

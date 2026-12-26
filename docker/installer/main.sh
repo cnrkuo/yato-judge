@@ -67,6 +67,7 @@ parse_flags() {
 
 # Everything before Enter on the review screen. It only looks and asks.
 prepare() {
+  no_input
   start_up
   parse_flags "$@"
   say "YATO Judge $version"
