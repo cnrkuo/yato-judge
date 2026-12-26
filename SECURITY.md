@@ -100,7 +100,8 @@ Trust boundaries, with the code that enforces them:
   installer registers it while only the database, the queue and the API run,
   the API on loopback. The password goes there through a pipe. It is in no
   command line, file, log or other program's environment. The installer's log
-  (`/var/log/yato.log`) can be read only by root and by whoever ran it.
+  (`/var/log/yato.log`) can be read only by root and, while the installer runs,
+  by whoever runs it.
 - **Limits are applied before expensive work.** Login, registration and
   contest-password attempts are counted at admission, before any password is
   hashed; a submission slot is taken by one locked `UPDATE`, so concurrent

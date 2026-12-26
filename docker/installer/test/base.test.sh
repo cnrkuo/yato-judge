@@ -303,6 +303,19 @@ PART
   # and stops with the installer
   sleep 0.2; before=$(wc -l < "$c/calls"); sleep 0.4; [ "$(wc -l < "$c/calls")" = "$before" ]
 }
+sudo_refuses() { # three wrong passwords, or an account that may not use it: sudo itself says which
+  new_case sudo-refuses
+  : > "$c/sudo-asks"
+  echo 'sudo: 3 incorrect password attempts' > "$c/sudo-refuses"
+  part rights <<'PART'
+start_up
+become_admin
+PART
+  if dialog "sh $c/rights.sh"; then return 1; fi
+  says "$c/screen" 'sudo: 3 incorrect password attempts' "✗ sudo didn't let the installer go on." \
+    'If the password was wrong, run the same command again. If this account may not use sudo, log in with one that may, or become root with `su -`.' \
+    'Nothing has changed on this server.'
+}
 nobody_to_ask() {
   new_case sudo-nobody
   : > "$c/sudo-asks"
@@ -315,6 +328,7 @@ PART
 
 ok "rights: sudo wants a password, asks once and says why" asks_password_once
 ok "rights: sudo wants none, asks nothing" no_password_needed
+ok "rights: sudo refuses, says what to do for either reason" sudo_refuses
 ok "rights: a long install, keeps the password valid until it ends" keeps_password
 refused "rights: sudo wants a password and nobody is there, says how" "Run it as root" nobody_to_ask
 

@@ -330,7 +330,8 @@ check_settings() {
   if [ -z "$_there" ] || ! $sudo test -f "$_there/.env.production"; then
     trouble "YATO's database is here, but its settings file is missing. Put the copy from your backup at $env_file, then run the same command again."
   elif [ "${_there##*/}" = yato ]; then
-    trouble "YATO is installed in ${_there%/yato}, not in $install_dir. Run the same command with \`--dir ${_there%/yato}\`."
+    trouble "YATO is installed in ${_there%/yato}, not in $install_dir. Run this instead:"
+    say "    $(installer_line "${_there%/yato}")"
   else
     trouble "YATO was started from $_there. To let the installer look after it, copy $_there/.env.production to $env_file, then run the same command again."
   fi

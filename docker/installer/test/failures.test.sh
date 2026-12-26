@@ -169,7 +169,7 @@ refused_with "cause: the judge can't work, gives its reason and the guide" judge
   "The judge did not start: sandbox self-test failed: jail could not start: unshare: Operation not permitted" \
   "https://github.com/cnrkuo/yato-judge/blob/v1.2.3/docs/diving-deeper/operating.md#the-judge-does-not-start"
 refused_with "cause: anything else, shows the end of the log and where to report it" something_else \
-  "The last lines of what happened:" "something nobody has thought of" "yato.log" \
+  "The last lines of what happened:" "something nobody has thought of" "\`sudo cat " "/yato.log\` shows all of it. Run the same command again to continue." \
   "https://github.com/cnrkuo/yato-judge/issues"
 
 done_testing

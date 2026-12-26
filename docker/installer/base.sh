@@ -171,6 +171,14 @@ mark() { # mark ok|note|warn|bad <text>: one line of a list
   wrap "  $_sign " '    ' "$2"
 }
 
+# installer_line [<YATO's folder>]: the command that runs the installer, to paste.
+# sh would take a bare --dir for a flag of its own.
+installer_line() {
+  _dir=${1:-$install_dir}
+  printf '%s' "curl -fsSL $github/releases/latest/download/install.sh | sh"
+  if [ "$_dir" != /opt/yato ]; then printf ' -s -- --dir %s' "$_dir"; fi
+}
+
 # die <what is wrong> [<more>]…: ends the installer. Each argument is a paragraph.
 die() {
   stop_ticking
@@ -300,7 +308,8 @@ become_admin() {
   if ! sudo -n true 2> /dev/null; then
     has_terminal || die "$_this needs administrator rights, and nobody is here to type a password. Run it as root."
     say "$_this needs administrator rights. Enter the password you log in with."
-    sudo -v || die "This account can't use sudo. Become root with \`su -\`, then run the same command again."
+    sudo -v || die "sudo didn't let the installer go on." \
+      'If the password was wrong, run the same command again. If this account may not use sudo, log in with one that may, or become root with `su -`.'
     say ''
   fi
   sudo=sudo as_root='sudo '
@@ -412,6 +421,6 @@ explain_failure() {
   say 'The last lines of what happened:'
   printf '%s\n' "$_said" | tail -n 10 | cut -c 1-76 | sed 's/^/    /'
   say ''
-  wrap '' '' "All of it is in $YATO_LOG. Run the same command again to continue. If it stops here again, report these lines:"
+  wrap '' '' "\`${as_root}cat $YATO_LOG\` shows all of it. Run the same command again to continue. If it stops here again, report these lines:"
   say "$github/issues"
 }

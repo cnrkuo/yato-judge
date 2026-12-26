@@ -269,7 +269,8 @@ other_folder() {
   mkdir -p "$c/srv/yato"
   : > "$c/srv/yato/.env.production"
   echo "api 3001 $c/srv/yato" > "$c/containers"
-  look
+  if look > "$c/said" 2>&1; then return 1; fi
+  says "$c/said" "✗ YATO is installed in $c/srv, not in $c/opt. Run this instead: curl -fsSL https://github.com/cnrkuo/yato-judge/releases/latest/download/install.sh | sh -s -- --dir $c/srv Nothing has changed on this server."
 }
 from_checkout() {
   new_case from-checkout
@@ -289,7 +290,7 @@ ok "site: an unfinished install with little space left, warns and goes on" unfin
 refused "site: an upgrade, needs 4 GB" "Only 3 GB of disk space is free. YATO needs 4 GB." upgrade_disk
 refused_with "site: a database without settings, says where they belong" settings_lost \
   "YATO's database is here, but its settings file is missing." "opt/yato/.env.production"
-refused "site: installed in another folder, says how to name it" "--dir" other_folder
+ok "site: installed in another folder, gives the command for that one" other_folder
 refused "site: started from a source folder, says which file to copy" "/src/.env.production" from_checkout
 
 # ------------------------------------------------------------------- all of it together

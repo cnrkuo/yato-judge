@@ -13,7 +13,8 @@ trouble() { # trouble <message…>: status returns 1 and says all this
   said "$@" || { cat "$c/said"; return 1; }
 }
 day() { LC_ALL=C date -d "$1" '+%-d %B %Y'; }
-installer_line='curl -fsSL https://github.com/cnrkuo/yato-judge/releases/latest/download/install.sh | sh'
+one_liner='curl -fsSL https://github.com/cnrkuo/yato-judge/releases/latest/download/install.sh | sh'
+installer_line() { echo "$one_liner -s -- --dir $c/opt"; } # sh takes a bare --dir for a flag of its own
 served_until() { # served_until <days>: a certificate visitors get; its last day in $last_day
   openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -subj /CN=judge.school.edu \
     -addext subjectAltName=DNS:judge.school.edu -days "$1" -keyout "$c/served.key" -out "$c/served.crt" 2> /dev/null
@@ -129,7 +130,7 @@ can't open the site.
 
 Ask whoever runs the network to always give it 192.168.10.5. Or run the
 installer again and type 3 to change the address:
-  $installer_line
+  $(installer_line)
 Then check again with:
   yato status
 WANT
@@ -254,7 +255,7 @@ status_disk() {
 status_newer() {
   online status-newer
   echo 1.3.0 > "$c/newest"
-  works && said "- YATO 1.3.0 is out. To get it, run the installer again: $installer_line" || return 1
+  works && said "- YATO 1.3.0 is out. To get it, run the installer again: $(installer_line)" || return 1
   echo github.com > "$c/silent"
   works && unsaid 'is out'
 }
@@ -285,7 +286,7 @@ status_unfinished() {
   new_case status-unfinished
   installed_site 1.2.3
   rm "${c:?}/volumes" "${c:?}/containers"
-  trouble 'The install was stopped halfway. To finish it, run the installer again:' "$installer_line"
+  trouble 'The install was stopped halfway. To finish it, run the installer again:' "$(installer_line)"
 }
 status_nothing() {
   new_case status-nothing
@@ -358,7 +359,7 @@ refused "logs: a service that doesn't exist, lists the real ones" \
 yato_alone() {
   new_case yato-alone
   installed_site 1.2.3
-  yato > "$c/said" 2>&1 && said 'yato <command>' 'status is everything working?' 'logs [service]' "$installer_line" &&
+  yato > "$c/said" 2>&1 && said 'yato <command>' 'status is everything working?' 'logs [service]' "$(installer_line)" &&
     yato help | diff "$c/said" - && yato --help | diff "$c/said" - &&
     ! grep -q '^sudo\|^docker' "$c/calls"
 }
@@ -366,6 +367,14 @@ yato_unknown() {
   new_case yato-unknown
   installed_site 1.2.3
   yato upgrade
+}
+usual_folder() {
+  new_case usual-folder
+  part line <<'PART'
+install_dir=/opt/yato
+installer_line
+PART
+  [ "$(part_plain line)" = "$one_liner" ]
 }
 only_this_release() { # what the next one brings isn't promised here
   new_case only-this-release
@@ -405,6 +414,7 @@ yato_nobody_there() {
 
 ok "yato: called without a command, prints the help" yato_alone
 refused "yato: a command that doesn't exist, says so" 'There is no command upgrade.' yato_unknown
+ok "yato: the installer's line for the usual folder, has no flags" usual_folder
 ok "yato: the help, names nothing this version can't do" only_this_release
 ok "yato: after an install, is a command that finds its site" yato_linked
 ok "yato: a link from an older place, leads to the new one" yato_moved

@@ -1,8 +1,6 @@
 # The `yato` command, which stays on the server: /usr/local/bin/yato leads to
 # docker/yato.sh in YATO's folder.
 
-installer_line="curl -fsSL $github/releases/latest/download/install.sh | sh"
-
 yato_command() { # yato_command [<command> [<argument>]…]
   stage=command
   start_up
@@ -29,7 +27,7 @@ The services are api, web, judge, caddy, postgres and rabbitmq.
 
 To upgrade YATO, or to change the site's name, address, HTTPS or time zone, run
 the installer again. It shows today's settings before it changes anything:
-  $installer_line
+  $(installer_line)
 
 The guide:
   $github/blob/v$version/docs/getting-started.md
@@ -45,7 +43,7 @@ find_installed() { # the site this command looks after
     new) die "YATO isn't installed in $install_dir." ;;
     unfinished)
       mark bad 'The install was stopped halfway. To finish it, run the installer again:'
-      say "    $installer_line"
+      say "    $(installer_line)"
       exit 1 ;;
   esac
 }
@@ -192,7 +190,7 @@ show_newest() {
     2> /dev/null | sed -n 's|.*/v\([0-9.]*\)$|\1|p')
   if [ -n "$_newest" ] && newer "$_newest" "${site_version:-$version}"; then
     mark note "YATO $_newest is out. To get it, run the installer again:"
-    say "    $installer_line"
+    say "    $(installer_line)"
   fi
 }
 

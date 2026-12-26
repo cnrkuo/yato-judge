@@ -396,7 +396,7 @@ known_cause() { # known_cause <what the programs said>: in plain words in $why, 
       return 0 ;;
     *'[FATAL]'*) judge_reason "$1"; return 0 ;;
     *'Caddy refused the new settings.'*)
-      why="Caddy refused the new settings and keeps serving the old ones. Its reason is in $YATO_LOG."
+      why="Caddy refused the new settings and keeps serving the old ones. \`${as_root}cat $YATO_LOG\` shows its reason."
       return 0 ;;
   esac
   case $(printf '%s\n' "$1" | tail -n 2) in *'Could not get lock'*|*'frontend lock'*)

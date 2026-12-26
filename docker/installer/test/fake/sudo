@@ -1,6 +1,7 @@
 #!/bin/sh
 # Runs the command as whoever runs the tests, and says so in $CALLS.
 # $CASE/sudo-asks: it wants a password first, as on most servers.
+# $CASE/sudo-refuses: what it says when it lets nobody through.
 echo "sudo $*" >> "$CALLS"
 [ ! -t 0 ] || echo "sudo $*" >> "$CASE/keyboard" # it was given what people type
 [ ! -f "$CASE/environment" ] || env >> "$CASE/environment"
@@ -9,6 +10,7 @@ if [ "$1" = -n ]; then
   shift
   [ ! -f "$CASE/sudo-asks" ] || { echo "sudo: a password is required" >&2; exit 1; }
 fi
+if [ "$1" = -v ] && [ -f "$CASE/sudo-refuses" ]; then cat "$CASE/sudo-refuses" >&2; exit 1; fi
 if [ "$1" = -v ]; then rm -f "$CASE/sudo-asks"; exit 0; fi
 if [ "$1" = chown ]; then exit 0; fi
 # Nothing may touch this machine: the installer's hooks lead into the case's folder.

@@ -211,7 +211,7 @@ check_key() { # the key that belongs to $cert
   a_file "$value" || return
   if ! command -v openssl > /dev/null 2>&1; then return 0; fi
   if $sudo grep -q ENCRYPTED "$value"; then
-    refuse "This key is locked with a password, and YATO can't type it. Make a copy without one: \`openssl pkey -in $value -out unlocked.key\`"
+    refuse "This key is locked with a password, and YATO can't type it. Make a copy without one: \`${as_root}openssl pkey -in $value -out unlocked.key\`"
     return
   fi
   _public=$($sudo cat "$value" | openssl pkey -pubout 2> /dev/null || true)

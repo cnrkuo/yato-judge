@@ -243,7 +243,7 @@ explain_address() {
   wrap '' '' "It has $_has. Unless something passes visitors on to it, lab computers can't open the site."
   say ''
   wrap '' '' "Ask whoever runs the network to always give it $lan_addr. Or run the installer again and type 3 to change the address:"
-  say "  $installer_line"
+  say "  $(installer_line)"
   say 'Then check again with:'
 }
 

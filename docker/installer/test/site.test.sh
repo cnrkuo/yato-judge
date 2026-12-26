@@ -116,7 +116,7 @@ not_its_address() { # it was warned about before Enter, and nothing passes visit
   new_case not-its-address
   echo nobody > "$c/at-192.168.10.9"
   run school --lan-address 192.168.10.9 || return 1
-  cat > "$c/want" <<'WANT'
+  cat > "$c/want" <<WANT
   ! Only the address doesn't work yet       0 s
 
 YATO is installed, but this server doesn't have the address 192.168.10.9.
@@ -126,7 +126,7 @@ can't open the site.
 
 Ask whoever runs the network to always give it 192.168.10.9. Or run the
 installer again and type 3 to change the address:
-  curl -fsSL https://github.com/cnrkuo/yato-judge/releases/latest/download/install.sh | sh
+  curl -fsSL https://github.com/cnrkuo/yato-judge/releases/latest/download/install.sh | sh -s -- --dir $c/opt
 Then check again with:
   yato status
 WANT

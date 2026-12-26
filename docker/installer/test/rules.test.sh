@@ -126,7 +126,7 @@ ok "site names: any text on one line" site_names
 certificates_in "$rules"
 part rule-files <<'PART'
 start_up
-domain=$SITE lan_addr=192.168.10.5
+domain=$SITE lan_addr=192.168.10.5 as_root='sudo '
 if [ "$1" = check_key ]; then cert=$CASE/$3; fi
 if "$1" "$2"; then printf 'takes %s\n' "$value"; else printf 'refuses: %s\n' "$why"; fi
 PART
@@ -166,7 +166,7 @@ keys() {
     file refuses check_key other.key "This key doesn't belong to that certificate." judge.crt &&
     file refuses check_key judge.crt "judge.crt isn't a private key." judge.crt || return 1
   openssl pkey -in "$rules/judge.key" -aes256 -passout pass:x -out "$rules/locked.key" 2> /dev/null
-  file refuses check_key locked.key 'This key is locked with a password' judge.crt
+  file refuses check_key locked.key "This key is locked with a password, and YATO can't type it. Make a copy without one: \`sudo openssl pkey -in $rules/locked.key -out unlocked.key\`" judge.crt
 }
 
 ok "certificate: readable, for this site and still valid, is taken" certificates
