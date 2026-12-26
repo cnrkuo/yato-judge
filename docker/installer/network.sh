@@ -7,7 +7,7 @@ fetch() { # fetch <seconds> <url> [<header>]: its content
     curl -fsSL --connect-timeout 8 --max-time "$1" ${3:+-H "$3"} "$2"
   else
     timeout "$1" wget -qO- -T 8 -t 2 ${3:+--header "$3"} "$2"
-  fi
+  fi || { echo "$2 did not answer" >&2; return 1; }
 }
 
 answers() { # answers <url>: somebody is there, whatever they say

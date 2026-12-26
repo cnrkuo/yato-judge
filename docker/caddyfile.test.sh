@@ -95,9 +95,11 @@ run_installer() ( # run_installer <name of the site> [rerun]: its last steps, fr
   set_look
   work=$tmp install_dir=$tmp/site env_file=$site/.env.production
   open_settings
-  tls_mode=internal domain=$1 upgrade=${2:-}
+  YATO_LOG=$tmp/log
+  tls_mode=internal domain=$1
   render_caddyfile > "$site/caddy/Caddyfile"
-  start_stack
+  exec 4>> "$YATO_LOG" 5>&1
+  start_site
 )
 
 caddy() { docker ps -aq --filter "label=com.docker.compose.project=$test_project"; }
@@ -144,7 +146,7 @@ sh docker/release.sh bundle 1.2.3 "$tmp/dist" > /dev/null
 ok "caddy: its own authority, hands out the certificate over plain HTTP" ca_over_http
 ok "caddy: the site gets another name, the running Caddy serves it" rerun_new_name
 refused "caddy: it refuses the new name, the installer says so" "keeps serving the old ones" rerun_refused_name
-refused "caddy: another program has port 80, the start fails" "the site did not start" port_taken
+refused "caddy: another program has port 80, the start fails" "is using port 80, which YATO needs" port_taken
 ok "caddy: port 80 is free again, a second run starts the site" port_free_again
 
 exit "$failed"

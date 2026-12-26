@@ -87,8 +87,7 @@ PathChanged=$_d" ;; esac
       done
     done
     $sudo mkdir -p "$YATO_SYSTEMD_DIR"
-    _tmp=$(mktemp)
-    cat > "$_tmp" <<EOF
+    cat > "$work/unit" <<EOF
 [Unit]
 Description=Reload Caddy when the YATO certificate files change
 
@@ -97,8 +96,8 @@ Description=Reload Caddy when the YATO certificate files change
 [Install]
 WantedBy=multi-user.target
 EOF
-    $sudo cp "$_tmp" "$YATO_SYSTEMD_DIR/yato-tls-reload.path"
-    cat > "$_tmp" <<EOF
+    $sudo cp "$work/unit" "$YATO_SYSTEMD_DIR/yato-tls-reload.path"
+    cat > "$work/unit" <<EOF
 [Unit]
 Description=Reload Caddy with the renewed YATO certificate
 
@@ -108,9 +107,8 @@ ExecStartPre=/usr/bin/install -m 0644 "$cert" $install_dir/yato/caddy/certs/cert
 ExecStartPre=/usr/bin/install -m 0600 "$key" $install_dir/yato/caddy/certs/key.pem
 ExecStart=/usr/bin/docker compose -f $install_dir/yato/compose.prod.yaml --env-file $install_dir/yato/.env.production exec -T caddy caddy reload --config /etc/caddy/Caddyfile --force
 EOF
-    $sudo cp "$_tmp" "$YATO_SYSTEMD_DIR/yato-tls-reload.service"
+    $sudo cp "$work/unit" "$YATO_SYSTEMD_DIR/yato-tls-reload.service"
     $sudo chmod 644 "$YATO_SYSTEMD_DIR/yato-tls-reload.path" "$YATO_SYSTEMD_DIR/yato-tls-reload.service"
-    rm -f "$_tmp"
     $sudo systemctl daemon-reload
     $sudo systemctl enable --now yato-tls-reload.path
   else

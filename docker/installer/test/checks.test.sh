@@ -13,12 +13,11 @@ look_for_site
 check_server
 echo "site=$site_state/$site_version docker=$docker_state compose=${compose_missing:+missing} port=$port_taken/$port_holder"
 PART
-  if run_with "$c" /nonexistent ${looks_in:+env PATH="$looks_in"} sh "$c/look.sh" --dir "$c/opt" "$@" \
+  if run_with "$c" /nonexistent sh "$c/look.sh" --dir "$c/opt" "$@" \
     > "$c/said" 2>&1; then looked=0; else looked=1; fi
   cat "$c/said"
   return "$looked"
 }
-looks_in=
 found() { says "$c/said" "$@"; } # what the last look printed
 
 # ------------------------------------------------------------------------- the server
@@ -73,7 +72,6 @@ refused "server: an ARM processor, says which ones work" "YATO needs a 64-bit In
 refused "server: not Linux at all, says so" "This isn't a Linux server" not_linux
 refused "server: no sudo and not root, says how to become root" \
   'this server has no sudo. Become root with `su -`, then run the same command again.' no_sudo
-looks_in=
 refused "server: 1.5 GB of disk free, says how much it needs" \
   "Only 1.5 GB of disk space is free. YATO needs 6 GB." small_disk
 ok "server: 1 GB of memory, warns and goes on" small_memory
@@ -184,7 +182,6 @@ refused "release: the file isn't there, says so" "There is no file $tmp/cases/no
 refused "release: another kind of file, says so" "isn't a YATO release." not_a_release
 refused "release: a file of another version, says so" "holds YATO 1.1.0, but this installer is for 1.2.3." other_release
 refused "release: it was withdrawn, sends to the newest one" "YATO 1.2.3 can't be downloaded any more." withdrawn_release
-looks_in=
 
 # ----------------------------------------------------------------------------- Docker
 docker_missing() {
@@ -221,7 +218,6 @@ ok "Docker: missing, will be added" docker_missing
 ok "Docker: stopped, will be started" docker_stopped
 refused_with "Docker: from the snap store, says how to replace it" docker_from_snap \
   "This Docker came from the snap store, which can't read YATO's files." 'sudo snap remove docker'
-looks_in=
 ok "Docker: without Compose, will be added" compose_missing
 refused_with "Docker: Debian 12's own, says how to replace it" compose_too_old \
   "too old for YATO" 'sudo apt-get remove docker.io'

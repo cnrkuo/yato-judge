@@ -103,13 +103,19 @@ show_state() { # what is here, and what Enter does
   esac
   _site=${saved_name:-The site}
   if [ "$site_version" = "$version" ]; then
-    doing='apply these settings'
-    wrap '' '' "$_site already runs YATO $version."
+    if [ -n "$site_runs" ]; then
+      doing='apply these settings'
+      wrap '' '' "$_site already runs YATO $version."
+    else
+      doing='start it'
+      wrap '' '' "$_site has YATO $version, but it isn't running."
+    fi
     return 0
   fi
   doing=upgrade
   if [ -n "$site_version" ]; then
-    wrap '' '' "$_site runs YATO $site_version. This brings it to $version."
+    if [ -n "$site_runs" ]; then _site="$_site runs"; else _site="$_site has"; fi
+    wrap '' '' "$_site YATO $site_version. This brings it to $version."
   else
     wrap '' '' "$_site is installed already. This brings it to $version."
   fi
@@ -211,16 +217,13 @@ show_https() {
 
 # ------------------------------------------------------------------ what will happen
 show_plan() { # only what applies to this server
-  _minutes=
+  _minutes= _lacks=$(to_install)
   set --
-  case $docker_state in
-    missing) set -- 'install Docker' ;;
-    stopped) set -- 'start Docker' ;;
-  esac
-  if [ "$docker_state" != missing ] && [ -n "$compose_missing" ]; then set -- "$@" 'install Docker Compose'; fi
+  if [ "$docker_state" = stopped ]; then set -- 'start Docker'; fi
+  if [ -n "$_lacks" ]; then set -- "$@" "install $_lacks"; fi
   if ! images_here; then
     if [ "$site_state" = installed ]; then
-      set -- "$@" "download YATO $version, up to $download_size, while the site keeps running"
+      set -- "$@" "download YATO $version, up to $download_size${site_runs:+, while the site keeps running}"
     else
       set -- "$@" "download YATO, about $download_size"
       if [ "$docker_state" = missing ]; then _minutes=4; else _minutes=3; fi
@@ -228,7 +231,7 @@ show_plan() { # only what applies to this server
   fi
   if sandbox_restricted; then set -- "$@" "lift an Ubuntu restriction that stops the judge's sandbox"; fi
   if firewall_closed; then set -- "$@" 'open ports 80 and 443 in the firewall'; fi
-  if [ "$doing" = upgrade ]; then set -- "$@" 'take the site offline for about a minute'; fi
+  if [ "$doing" = upgrade ] && [ -n "$site_runs" ]; then set -- "$@" 'take the site offline for about a minute'; fi
   [ $# -gt 0 ] || return 0
   say ''
   say 'This will:'

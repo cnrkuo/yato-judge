@@ -128,9 +128,10 @@ STUB
 chmod +x "$tmp/bin/docker" "$tmp/bin/git" "$tmp/bin/gh"
 
 # ------------------------------------------------------------------- prod.sh
-prod() { # prod <env file> <existing volume>
+prod() { # prod <env file> <existing volume> [<argument>…]
   : > "$tmp/calls"
-  env PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" ENV_FILE="$1" VOLUME="$2" sh docker/prod.sh
+  env_file=$1 volume=$2; shift 2
+  env PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" ENV_FILE="$env_file" VOLUME="$volume" sh docker/prod.sh "$@"
 }
 started() { grep -q ' up -d ' "$tmp/calls"; }
 no_side_effects() { ! prod "$tmp/absent" yato_postgres && [ ! -e "$tmp/absent" ] && ! started; }
@@ -142,7 +143,14 @@ unreachable_docker() {
     grep -qF "Cannot ask Docker" "$tmp/said" && [ ! -e "$tmp/unasked" ] && ! started
 }
 
+only_the_file() { # the installer saves the answers before it installs Docker
+  DOCKER_FAILS=yes prod "$tmp/early" "" --env-only && [ -s "$tmp/early" ] && ! started
+}
+
 ok "prod.sh: Docker cannot be asked, writes no env file and starts nothing" unreachable_docker
+ok "prod.sh: --env-only before Docker is there, writes the file" only_the_file
+refused "prod.sh: --env-only, still guards a lost env file" \
+  "is missing, but the volume yato_postgres already exists" prod "$tmp/lost" yato_postgres --env-only
 refused "prod.sh: env file lost but data kept, is refused" \
   "is missing, but the volume yato_postgres already exists" prod "$tmp/lost" yato_postgres
 ok "prod.sh: refusal, writes no env file and starts nothing" no_side_effects

@@ -1,3 +1,18 @@
 #!/bin/sh
+# $CASE/apt-locked: how many more times the system is installing its own updates.
+# $CASE/apt-fails: what an installation fails with. $CASE/apt-update-fails: the same for the lists.
 echo "apt-get $*" >> "$CALLS"
-case "$*" in *docker-ce*) : > "$CASE/docker-installed" ;; esac
+left=$(cat "$CASE/apt-locked" 2> /dev/null || echo 0)
+if [ "$left" -gt 0 ]; then
+  echo $((left - 1)) > "$CASE/apt-locked"
+  echo 'E: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 812 (unattended-upgr)' >&2
+  echo 'E: Unable to acquire the dpkg frontend lock (/var/lib/dpkg/lock-frontend), is another process using it?' >&2
+  exit 100
+fi
+case "$*" in
+  *update*) if [ -f "$CASE/apt-update-fails" ]; then cat "$CASE/apt-update-fails" >&2; exit 100; fi ;;
+  *install*)
+    if [ -f "$CASE/apt-fails" ]; then cat "$CASE/apt-fails" >&2; exit 100; fi
+    case "$*" in *docker-ce*) : > "$CASE/docker-installed" ;; esac
+    case "$*" in *docker-compose*) rm -f "${CASE:?}/no-compose" ;; esac ;;
+esac

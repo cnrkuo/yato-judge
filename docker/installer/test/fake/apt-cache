@@ -1,0 +1,4 @@
+#!/bin/sh
+# $CASE/available: the packages this system can install, a name on each line.
+grep -qx -- "$2" "$CASE/available" 2> /dev/null || { echo 'E: No packages found' >&2; exit 100; }
+echo "Package: $2"

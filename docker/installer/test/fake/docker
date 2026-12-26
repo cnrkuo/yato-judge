@@ -1,23 +1,34 @@
 #!/bin/sh
 # A Docker with a memory. In $CASE:
 #   no-docker, no-compose, docker-stopped   what is missing
+#   old-compose       Compose that can't report how far a download is
 #   volumes, images   what there is, a name on each line
 #   containers        "<service> <published port> <project folder>" for each running one of this site
 #   others            "<port> <name>" for the ones that aren't YATO's
+#   api-version       the version that runs, when it isn't the one of the settings or files
 #   accounts          who has registered, a name on each line
-#   unhealthy         starting the site fails
+#   pull-json         what a download reports
+#   pull-hangs        a download that never ends
+#   pull-fails, base-fails, up-fails   what YATO's images, the others or the start fail with
+#   ports-later       other programs that take a port just before the start
+#   status-<service>, log-<service>    one that isn't well, and what it says
 echo "docker $*" >> "$CALLS"
 [ -z "${LOG:-}" ] || echo "docker $*" >> "$LOG"
 [ ! -f "$CASE/no-docker" ] || [ -f "$CASE/docker-installed" ] || exit 127
 case "$*" in
   --version) echo 'Docker version 29.1.3, build f52814d'; exit ;;
   'compose version') if [ -f "$CASE/no-compose" ]; then exit 1; fi; echo 'Docker Compose version v5.0.1'; exit ;;
+  'compose --help')
+    echo '      --progress string            Set type of progress output (auto,'
+    if [ -f "$CASE/old-compose" ]; then echo '      tty, plain, quiet)'; else echo '      tty, plain, json, quiet)'; fi
+    exit ;;
 esac
 if [ -f "$CASE/docker-stopped" ]; then
   echo 'Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?' >&2
   exit 1
 fi
 have() { cat "$CASE/$1" 2> /dev/null || true; }
+fails() { [ ! -f "$CASE/$1" ] || { cat "$CASE/$1" >&2; exit 1; }; } # fails <file>: with what it says
 all=$*
 after() { value=${all#*"$1"}; echo "${value%% *}"; } # after <text>: the word behind it
 case "$1 $2" in
@@ -29,18 +40,54 @@ case "$1 $2" in
   'ps '*)
     case "$*" in
       *publish=*)
-        have others | sed -n "s/^$(after publish=) //p" ;;
+        have others | sed -n "s/^$(after publish=) //p"
+        have containers | sed -n "s/^\([a-z]*\) $(after publish=) .*/yato-\1-1/p" ;;
       *working_dir*) have containers | cut -d ' ' -f 3 ;;
+      *service=api*'{{.Image}}'*)
+        have containers | grep -q '^api ' || exit 0
+        runs=$(have api-version)
+        [ -n "$runs" ] || runs=$(sed -n 's/^YATO_TAG=//p' "$CASE/opt/yato/.env.production")
+        [ -n "$runs" ] || runs=$(sed -n 's/.*{YATO_TAG:-\([0-9.]*\)}.*/\1/p' "$CASE/opt/yato/compose.prod.yaml" | head -n 1)
+        echo "ghcr.io/cnrkuo/yato-judge/api:$runs" ;;
       *service=*'{{.Names}}'*)
         have containers | sed -n "s/^\($(after compose.service=)\) .*/yato-\1-1/p" ;;
       *service=*)
         have containers | grep "^$(after compose.service=) " | cut -d ' ' -f 1 ;;
+      *'{{.Names}} {{.Status}}'*)
+        for service in postgres rabbitmq api web caddy judge; do
+          if [ -f "$CASE/status-$service" ]; then echo "yato-$service-1 $(cat "$CASE/status-$service")"
+          elif have containers | grep -q "^$service "; then echo "yato-$service-1 Up 2 minutes (healthy)"; fi
+        done ;;
     esac ;;
+  'logs '*) for name in "$@"; do :; done; name=${name#yato-}; have "log-${name%-1}" ;;
   'exec '*)
     case "$*" in *psql*'from users'*) if [ -s "$CASE/accounts" ]; then echo 1; fi ;; esac ;;
 esac
 case " $* " in
+  *' pull '*)
+    cp "$CASE/opt/yato/compose.prod.yaml" "$CASE/files-during-pull" 2> /dev/null || true
+    # As the real one, which reads the whole file whatever it is asked to do.
+    settings=$(after '--env-file ')
+    for name in $(sed -n 's/.*{\([A-Z_]*\):?.*/\1/p' "$(after '-f ')" | sort -u); do
+      if [ -z "$(printenv "$name")" ] && ! grep -q "^$name=." "$settings"; then
+        echo "error while interpolating: required variable $name is missing a value" >&2; exit 1
+      fi
+    done
+    [ ! -f "$CASE/pull-hangs" ] || { : > "$CASE/hanging"; exec /usr/bin/sleep 30; }
+    case " $* " in *' postgres '*) fails base-fails; exit 0 ;; esac
+    fails pull-fails
+    have pull-json
+    for name in api web judge; do echo "ghcr.io/cnrkuo/yato-judge/$name:$YATO_TAG"; done >> "$CASE/images" ;;
   *' up -d '*)
-    [ ! -f "$CASE/unhealthy" ] || { echo 'container yato-judge-1 is unhealthy' >&2; exit 1; }
-    have volumes | grep -qx yato_postgres || echo yato_postgres >> "$CASE/volumes" ;;
+    if [ -f "$CASE/ports-later" ]; then mv "$CASE/ports-later" "$CASE/ports"; fi
+    have volumes | grep -qx yato_postgres || echo yato_postgres >> "$CASE/volumes"
+    fails up-fails
+    started='postgres rabbitmq api'
+    case " $* " in *' api ') ;; *)
+      started="$started web judge"
+      ! grep -q '^COMPOSE_PROFILES="*caddy' "$(after '--env-file ')" || started="$started caddy" ;;
+    esac
+    for service in $started; do
+      have containers | grep -q "^$service " || echo "$service - $PWD" >> "$CASE/containers"
+    done ;;
 esac

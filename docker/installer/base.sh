@@ -16,6 +16,7 @@ version=@VERSION@
 YATO_OS_RELEASE=${YATO_OS_RELEASE:-/etc/os-release}
 YATO_SYSCTL_DIR=${YATO_SYSCTL_DIR:-/etc/sysctl.d}
 YATO_SYSTEMD_DIR=${YATO_SYSTEMD_DIR:-/etc/systemd/system}
+YATO_APT_DIR=${YATO_APT_DIR:-/etc/apt}
 YATO_LOG=${YATO_LOG:-/var/log/yato.log}
 YATO_RELEASES=${YATO_RELEASES:-https://github.com/cnrkuo/yato-judge/releases/download}
 YATO_DOH=${YATO_DOH:-https://cloudflare-dns.com/dns-query}
@@ -29,7 +30,7 @@ YATO_DOCKER_CONFIG=${YATO_DOCKER_CONFIG:-/etc/docker/daemon.json}
 
 project=${COMPOSE_PROJECT_NAME:-yato}
 registry=ghcr.io/cnrkuo/yato-judge
-issues=https://github.com/cnrkuo/yato-judge/issues
+github=https://github.com/cnrkuo/yato-judge
 
 # No other program sees the password in its environment.
 given_password=${YATO_OWNER_PASSWORD:-}
@@ -42,7 +43,6 @@ install_dir=/opt/yato
 env_file=
 bundle=
 bundle_file=
-upgrade=
 yes=
 f_site_name=
 f_access=
@@ -98,6 +98,7 @@ ticker=
 keeper=
 log_open=
 step_name=
+doing=install # or upgrade, "start it", "apply these settings"
 
 # ------------------------------------------------------------------- the screen
 say() { printf '%s\n' "$*"; }
@@ -298,6 +299,7 @@ run() { # run <command…>: like attempt, but a failure ends the installer
 # A step is one line on the screen. While it runs, the line shows how long it
 # has taken already.
 step() { # step <running text> <text if it fails>
+  stop_ticking
   step_name=$1 step_trouble=$2
   step_start=$(date +%s)
   step_from=$(($(wc -l < "$YATO_LOG") + 1))
@@ -330,6 +332,11 @@ stop_ticking() {
 
 detail() { printf '%s' "$1" > "$work/detail"; } # behind the running text
 
+now_doing() { # now_doing <text>: other words on the step's line, also from inside the step
+  printf '%s' "$1" > "$work/running"
+  if [ -z "$live" ]; then mark note "$1" >&5; fi
+}
+
 step_done() { # step_done <finished text>
   stop_ticking
   printf '  %s %-38s  %s\n' "$green$good$plain" "$1" "$(duration $(($(date +%s) - step_start)))"
@@ -346,10 +353,16 @@ step_failed() {
 }
 
 explain_failure() {
+  _said=$(tail -n "+$step_from" "$YATO_LOG")
   say ''
+  if known_cause "$_said"; then
+    wrap '' '' "$why"
+    [ -z "$page" ] || say "$github/blob/v$version/docs/$page"
+    return 0
+  fi
   say 'The last lines of what happened:'
-  tail -n "+$step_from" "$YATO_LOG" | tail -n 10 | cut -c 1-76 | sed 's/^/    /'
+  printf '%s\n' "$_said" | tail -n 10 | cut -c 1-76 | sed 's/^/    /'
   say ''
   wrap '' '' "All of it is in $YATO_LOG. Run the same command again to continue. If it stops here again, report these lines:"
-  say "$issues"
+  say "$github/issues"
 }

@@ -60,6 +60,7 @@ os_release() { # os_release <dir> <id> <version> <codename> [arch]
 }
 
 new_case() { # new_case <name>: a fresh install directory and fixtures
+  looks_in=
   c=$tmp/cases/$1
   rm -rf "$c"
   mkdir -p "$c/doh" "$c/sysctl" "$c/systemd"
@@ -115,10 +116,10 @@ installed_site() { # installed_site <version> [<settings line>…]
   done
   echo yato_postgres >> "$c/volumes"
   echo mrchen > "$c/accounts"
-  echo 'postgres 5432 x' > "$c/containers"
+  printf '%s\n' 'postgres - x' 'api 3001 x' > "$c/containers"
 }
 
-# /usr/bin without some commands, for servers that lack them.
+# /usr/bin without some commands, for servers that lack them: looks_in=$(without curl)
 without() { # without <command…>: prints a PATH
   few=$tmp/few/$(echo "$*" | tr ' ' -)
   mkdir -p "$few/bin" "$few/fake"
@@ -132,13 +133,13 @@ run_with() { # run_with <case dir> <terminal> <command…>: with the fake comman
   d=$1 tty=$2; shift 2
   env CALLS="$d/calls" CASE="$d" LOG="$d/log" \
     YATO_OS_RELEASE="$d/os-release" \
-    YATO_SYSCTL_DIR="$d/sysctl" YATO_SYSTEMD_DIR="$d/systemd" \
+    YATO_SYSCTL_DIR="$d/sysctl" YATO_SYSTEMD_DIR="$d/systemd" YATO_APT_DIR="$d/apt" \
     YATO_RELEASES="https://releases.test/download" \
     YATO_DOH="https://doh.test/dns-query" YATO_MYIP="https://ip.test" \
     YATO_LOG="$d/yato.log" YATO_MEMINFO="$d/meminfo" \
     YATO_DOCKER_DIR="$d/docker" YATO_DOCKER_CONFIG="$d/daemon.json" \
     YATO_LOCALTIME="$d/localtime" YATO_ZONEINFO="$d/zoneinfo" \
-    YATO_TTY="$tty" LC_ALL=C.UTF-8 TERM=xterm SHELL=/bin/sh PATH="$fake:/usr/bin:/bin" BUNDLE="$bundle" \
+    YATO_TTY="$tty" LC_ALL=C.UTF-8 TERM=xterm SHELL=/bin/sh PATH="${looks_in:-$fake:/usr/bin:/bin}" BUNDLE="$bundle" \
     "$@"
 }
 
@@ -176,33 +177,38 @@ soon() {
 
 # dialog <command> [<question> <typed>]…: runs COMMAND on a real terminal and
 # types each answer once its question shows. TYPED is a printf format: \n is
-# Enter, \003 is Ctrl-C, empty only waits for the text. What was on the screen
-# stays in $c/screen.
+# Enter, \003 is Ctrl-C, empty only waits for the text, and HANG-UP takes the
+# terminal away once a download hangs. What was on the screen stays in $c/screen.
+# It fails when a question never shows, whatever the command returns.
 dialog() {
   command=$1; shift
   rm -f "$c/keys"
   mkfifo "$c/keys"
   : > "$c/screen"
   # A command in the background starts with Ctrl-C ignored, and a shell can't undo that.
-  run_with "$c" /dev/tty env --default-signal=INT,PIPE timeout 20 script -qefc "$command" /dev/null < "$c/keys" > "$c/screen" 2>&1 &
+  run_with "$c" /dev/tty env --default-signal=INT,PIPE timeout 30 script -qefc "$command" /dev/null < "$c/keys" > "$c/screen" 2>&1 &
   dialog_pid=$!
   exec 9> "$c/keys"
-  seen=0
+  seen=0 missed=
   while [ $# -gt 0 ]; do
     tries=0
     until found_at=$(tail -c "+$((seen + 1))" "$c/screen" | grep -aobF -m 1 -- "$1" | head -n 1 | cut -d : -f 1); [ -n "$found_at" ]; do
-      kill -0 "$dialog_pid" 2> /dev/null || { echo "ended before: $1"; break 2; }
+      kill -0 "$dialog_pid" 2> /dev/null || { echo "ended before: $1"; missed=1; break 2; }
       tries=$((tries + 1))
-      [ "$tries" -lt 200 ] || { echo "never showed: $1"; kill "$dialog_pid"; break 2; }
+      [ "$tries" -lt 500 ] || { echo "never showed: $1"; missed=1; kill "$dialog_pid"; break 2; }
       sleep 0.02
     done
     seen=$((seen + found_at + $(printf '%s' "$1" | wc -c)))
     # shellcheck disable=SC2059
-    printf "$2" >&9 || true
+    case $2 in
+      HANG-UP) soon test -e "$c/hanging" && pkill -9 -f -- "^script -qefc .*$c" ;;
+      *) printf "$2" >&9 || true ;;
+    esac
     shift 2
   done
   if wait "$dialog_pid"; then status=0; else status=$?; fi
   exec 9>&-
+  [ -z "$missed" ] || return 1
   return "$status"
 }
 
@@ -241,6 +247,7 @@ from() { final_screen | sed 's/ $//' | sed -n "/$1/,\$p"; } # from <text>: the s
 install_key='Press Enter to install, or type a number to change a line:'
 upgrade_key='Press Enter to upgrade, or type a number to change a line:'
 apply_key='Press Enter to apply these settings, or type a number to change a line:'
+start_key='Press Enter to start it, or type a number to change a line:'
 
 public_dns() { # public_dns <name> <type> <address…>: what it says from now on
   number=1

@@ -81,20 +81,7 @@ prepare() {
 
 main() {
   prepare "$@"
-  stage=installing
-  if [ "$site_state" = installed ]; then upgrade=1; fi
-  ensure_docker
-  apply_kernel_setting
-  unpack_bundle
-  prepare_env
-  open_settings
-  save_answers
-  save_settings
-  write_caddyfile
-  if [ "$tls_mode" = proxy ]; then remove_caddy; fi
-  open_firewall
-  write_units
-  start_stack
+  install_site
   finish
 }
 

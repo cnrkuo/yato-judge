@@ -130,7 +130,7 @@ early_enter() { # pressed while the checks still run
   showed 'Stopped. Nothing has changed on this server.' && [ ! -e "$c/answers" ]
 }
 untouched() { # untouched: nothing outside the temporary folder was written
-  [ ! -e "$c/opt" ] && [ ! -e "$c/etc-tee" ] && [ -z "$(find "$c/sysctl" "$c/systemd" -type f)" ] &&
+  [ ! -e "$c/opt" ] && [ ! -e "$c/apt" ] && [ -z "$(find "$c/sysctl" "$c/systemd" -type f)" ] &&
     ! grep -E '^sudo (-n )?(tee|mkdir|cp|install|apt-get|mv|chmod|systemctl|sysctl) |^docker .* (up|pull|rm) |ufw allow' "$c/calls"
 }
 stopped_anywhere() ( # after 0, 1, 2 … answers, with Ctrl-C and with a terminal that goes away

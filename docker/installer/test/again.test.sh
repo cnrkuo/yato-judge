@@ -48,6 +48,25 @@ same_version() {
   look '' "$apply_key" '\n' &&
     showed 'Test already runs YATO 1.2.3.' && hid 'This will:' && hid pg_dump
 }
+halfway() { # the new files are in place, but the old version still runs
+  new_case halfway
+  installed_site 1.2.3
+  echo 1.2.0 > "$c/api-version"
+  look '' "$upgrade_key" '\n' && showed 'Test runs YATO 1.2.0. This brings it to 1.2.3.' 'take the site offline'
+}
+not_running() {
+  new_case not-running
+  installed_site 1.2.3
+  : > "$c/containers"
+  look '' "$start_key" '\n' && showed "Test has YATO 1.2.3, but it isn't running."
+}
+upgrade_while_off() {
+  new_case upgrade-while-off
+  installed_site 1.2.0
+  : > "$c/containers"
+  look '' "$upgrade_key" '\n' && showed 'Test has YATO 1.2.0. This brings it to 1.2.3.' '- download YATO 1.2.3, up to 1.1 GB' &&
+    hid 'while the site keeps running' && hid 'offline'
+}
 older_installer() { new_case older-installer; installed_site 1.3.0; install --yes; }
 older_than_files() { new_case older-than-files; installed_site 1.3.0 YATO_TAG=1.2.0; install --yes; }
 pinned() {
@@ -89,6 +108,9 @@ stopped_at_review() {
 ok "installed: one Enter, upgrades and keeps every setting" one_enter_upgrade
 ok "installed: the backup it suggests, only its owner can read" backup_private
 ok "installed: the same version, says so and applies the settings" same_version
+ok "installed: an upgrade that was stopped halfway, is offered again" halfway
+ok "installed: the same version, but it isn't running, offers to start it" not_running
+ok "installed: an upgrade while the site is off, doesn't promise that it keeps running" upgrade_while_off
 refused_with "installed: an older installer, is refused" older_installer \
   "✗ This installer is for 1.2.3, but this site runs 1.3.0." "Nothing has changed on this server."
 refused "installed: held at an old version, still knows the newer database" \
@@ -128,6 +150,7 @@ rerun_eab_unattended() {
 rerun_eab_enter() {
   new_case rerun-eab-enter
   eab_site || return 1
+  echo mrchen > "$c/accounts"
   dialog "sh $installer --dir $c/opt --bundle $bundle" "$apply_key" '4\n' 'Choose [3]:' '3\n' \
     'Directory address' '\n' 'Key ID' '\n' 'HMAC key (hidden) [keep the saved one]:' '\n' \
     "$apply_key" '\n' && eab_kept
@@ -136,11 +159,6 @@ rerun_eab_other_key() {
   new_case rerun-eab-other
   eab_site && install --yes --eab-kid kid2
 }
-start_fails() {
-  new_case start-fails
-  : > "$c/unhealthy"
-  quiet
-}
 unset YATO_OWNER_PASSWORD
 
 ok "rerun: switching to another web server in front, removes the Caddy container" rerun_proxy_removes_caddy
@@ -148,6 +166,5 @@ ok "rerun: behind another web server, does not reload a Caddy that is not there"
 ok "rerun: --yes, keeps the stored EAB HMAC" rerun_eab_unattended
 ok "rerun: Enter at the EAB HMAC question, keeps the stored one" rerun_eab_enter
 refused "rerun: another EAB key ID, does not reuse the old HMAC" "YATO_EAB_HMAC is missing" rerun_eab_other_key
-refused "start: a container is unhealthy, says how to read its log" "logs --tail" start_fails
 
 exit "$failed"

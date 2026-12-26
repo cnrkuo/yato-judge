@@ -11,6 +11,13 @@ newer() { # newer <a> <b>: version A is higher than B
 docker_installed() { docker --version > /dev/null 2>&1; }
 compose_installed() { docker compose version > /dev/null 2>&1; }
 
+to_install() { # what this server lacks, if anything
+  if [ "$docker_state" = missing ]; then echo Docker
+  elif [ -n "$compose_missing" ]; then echo 'Docker Compose'
+  elif ! command -v curl > /dev/null 2>&1; then echo curl # Debian has only wget
+  fi
+}
+
 own_container() { # own_container <service>: this site's, if it runs
   $sudo docker ps -q --filter "label=com.docker.compose.project=$project" \
     --filter "label=com.docker.compose.service=$1" 2> /dev/null
@@ -33,7 +40,7 @@ images_here() {
 # YATO is installed when its database is there. A settings file alone is an
 # install that was stopped halfway.
 look_for_site() {
-  docker_state=missing compose_missing= site_state=new site_version= files_version= pinned=
+  docker_state=missing compose_missing= site_state=new site_version= files_version= pinned= site_runs=
   if [ -n "$no_sudo" ]; then return 0; fi
   open_settings
   if docker_installed; then
@@ -43,6 +50,7 @@ look_for_site() {
   fi
   if database_exists; then
     site_state=installed
+    site_runs=$(own_container api) || site_runs=
     find_version
   elif $sudo test -f "$env_file"; then
     site_state=unfinished
@@ -82,10 +90,18 @@ docker_folder() {
   printf '%s' "${_folder:-$YATO_DOCKER_DIR}"
 }
 
-find_version() { # the one held by hand in the settings, or the one the files are for
+# The version whose API has a container. An upgrade that was stopped halfway has
+# replaced the files already. Without a container, the one held by hand in the
+# settings, or the one the files are for.
+find_version() {
   pinned=$(get_env YATO_TAG)
   files_version=$($sudo cat "$install_dir/yato/compose.prod.yaml" 2> /dev/null | version_in_compose)
-  site_version=${pinned:-$files_version}
+  site_version=
+  if [ "$docker_state" = running ]; then
+    site_version=$($sudo docker ps -a --filter "label=com.docker.compose.project=$project" \
+      --filter label=com.docker.compose.service=api --format '{{.Image}}' | sed -n "s|^$registry/api:||p" | head -n 1)
+  fi
+  site_version=${site_version:-${pinned:-$files_version}}
   case $site_version in *[!0-9.]*) site_version= ;; esac
 }
 
@@ -157,14 +173,15 @@ check_system() {
   fi
 
   _free=$(free_space)
-  case $site_state in installed) _needs=4 ;; *) _needs=6 ;; esac
-  if images_here || [ "$_free" -ge $((_needs * 976563)) ]; then
+  case $site_state in installed) disk_needs=4 ;; *) disk_needs=6 ;; esac
+  disk_free=$((_free / 976563)) # in GB
+  if images_here || [ "$_free" -ge $((disk_needs * 976563)) ]; then
     _facts="$_facts, $(gigabytes "$_free") free"
   elif [ "$site_state" = unfinished ]; then
     # Most of it may be here already.
     _warning="${_warning:+$_warning }Only $(gigabytes "$_free") of disk space is free. That may not be enough to finish."
   else
-    _problem="Only $(gigabytes "$_free") of disk space is free. YATO needs $_needs GB."
+    _problem="Only $(gigabytes "$_free") of disk space is free. YATO needs $disk_needs GB."
   fi
 
   case "$os_id $version_id" in
@@ -277,7 +294,7 @@ check_bundle() { # it is a release, and the one this installer is for
   _holds=$(tar -xzOf "$bundle_file" yato/compose.prod.yaml 2> /dev/null | version_in_compose)
   if [ "$_holds" = "$version" ]; then return 0; fi
   if [ -z "$bundle" ]; then
-    trouble "YATO $version can't be downloaded any more. Get the newest installer from https://github.com/cnrkuo/yato-judge and run that one."
+    trouble "YATO $version can't be downloaded any more. Get the newest installer from $github and run that one."
   elif [ -z "$_holds" ]; then
     trouble "$bundle isn't a YATO release. Its name looks like yato-v$version.tar.gz."
   else
