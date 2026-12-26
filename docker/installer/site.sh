@@ -146,8 +146,10 @@ wait_for_certificate() { # wait_for_certificate <seconds>
 # $refusal and its own words in $sentence.
 find_refusal() {
   refusal= sentence=
+  # A reload cancels the try that is running, which nobody refused.
   _said=$($sudo docker logs --since "$asked_at" "$(container_name caddy)" 2>&1 |
-    grep -F '"msg":"could not get certificate from issuer"' | grep -F "\"identifier\":\"$address\"" | tail -n 1 |
+    grep -F '"msg":"could not get certificate from issuer"' | grep -F "\"identifier\":\"$address\"" |
+    grep -vF 'context canceled' | tail -n 1 |
     sed -n -e 's/.*"error":"\(.*\)"}$/\1/' -e 's/\\"/"/g' -e 's|/\.well-known/acme-challenge/[^ :]*||g' \
       -e 's/: see https:[^ ]*//' -e p)
   case $_said in

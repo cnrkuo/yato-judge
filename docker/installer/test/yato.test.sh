@@ -89,6 +89,16 @@ status_retries() {
   dialog "sh $c/bin/yato status" 'so the site asks' '' &&
     showed "asks Let's Encrypt for its certificate again" '✓ https://judge.school.edu opens' && grep -q 'caddy reload' "$c/calls"
 }
+status_retries_running_try() { # Caddy was asking already: the reload cancels that try, which nobody refused
+  online status-retries-running-try
+  rm "${c:?}/served.crt"
+  echo opens-after-reload > "$c/visit"
+  touch "$c/asking"
+  refusal 7200 > "$c/log-caddy"
+  ln -s "$c/opt/yato/docker/yato.sh" "$c/bin/yato"
+  dialog "sh $c/bin/yato status" 'so the site asks' '' || return 1
+  grep -q 'context canceled' "$c/log-caddy" && showed '✓ https://judge.school.edu opens'
+}
 status_elsewhere() {
   online status-elsewhere
   public_dns judge.school.edu A 104.21.5.5
@@ -241,6 +251,7 @@ ok "status: a site on the internet, says until when the certificate is valid" st
 ok "status: a healthy site, changes nothing" status_changes_nothing
 exits "status: the certificate is missing, says why, leaves Caddy alone and exits 1" 1 status_no_certificate
 ok "status: the name leads here now, Caddy tries again at once" status_retries
+ok "status: a try that the reload cancels, is no refusal" status_retries_running_try
 ok "status: the name leads elsewhere, gives the record" status_elsewhere
 ok "status: the server's public address has changed with the name, works" status_new_address
 ok "status: this server's DNS doesn't know the name, gives the check and exits 0" status_unknown_name

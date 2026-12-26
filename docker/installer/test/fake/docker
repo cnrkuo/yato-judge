@@ -8,6 +8,7 @@
 #   api-version       the version that runs, when it isn't the one of the settings or files
 #   accounts          who has registered, a name on each line
 #   judge-silent      no judge reports in
+#   asking            Caddy is asking for a certificate, and a reload cancels that try
 #   refuses           what the site refuses at each registration: username, email, password
 #   pull-json         what a download reports
 #   pull-hangs        a download that never ends
@@ -99,6 +100,10 @@ case " $* " in
     for name in api web judge; do echo "ghcr.io/cnrkuo/yato-judge/$name:$YATO_TAG"; done >> "$CASE/images" ;;
   *' exec -T caddy cat '*) have ca.crt ;;
   *' caddy reload '*)
+    # As Caddy 2.11 logs it.
+    [ ! -f "$CASE/asking" ] ||
+      printf '{"level":"error","ts":%s.9,"logger":"tls.obtain","msg":"could not get certificate from issuer","identifier":"judge.school.edu","issuer":"acme-v02.api.letsencrypt.org-directory","error":"[judge.school.edu] solving challenges: [judge.school.edu] context canceled (order=https://acme-v02.api.letsencrypt.org/acme/order/1/2) (ca=https://acme-v02.api.letsencrypt.org/directory)"}\n' \
+        "$(date +%s)" >> "$CASE/log-caddy"
     [ "$(have visit)" != opens-after-reload ] || echo opens-later > "$CASE/visit" ;;
   *' exec -T api '*) # what the installer's script in the API's container answers
     cat > "$CASE/account"
