@@ -6,19 +6,21 @@ The life of a running installation: deploying, upgrading, backing up, and the fi
 
 ## Design decisions
 
-**One script runs the whole deployment.** `docker/prod.sh` generates the secrets on a first run, builds or pulls the images, starts the stack with `--wait`, prints the port, and reminds you that the first account registered becomes the site owner. `--no-build` skips the build step for machines that only run released images, and `--env-only` writes the secrets and exits, which the installer uses before it asks anything.
+**One script runs the whole deployment.** `docker/prod.sh` generates the secrets on a first run, builds or pulls the images, starts the stack with `--wait`, prints the port, and reminds you that the first account registered becomes the site owner. `--no-build` skips the build step for machines that only run released images, and `--env-only` writes the secrets and exits, which the installer uses before it adds its own settings to the file.
 
-**The installer is the front door.** `docker/install.sh` checks the system, installs Docker when it is missing, applies the kernel setting Ubuntu 24.04 needs, downloads and checks the newest bundle, unpacks it into `/opt/yato`, asks for the site name, who reaches the site and how HTTPS works, writes those answers into `.env.production` and `caddy/Caddyfile`, starts the stack and prints the last screen: the address, the first-owner reminder, the lab-machine check and, for `internal`, how to trust Caddy's authority. It edits only its own keys, so a re-run upgrades in place and keeps the generated secrets. With `--yes` and the question flags it runs unattended.
+**The installer is the front door.** It looks at the server, asks what it cannot find out, and shows every answer on one screen. Only Enter there changes anything. The steps after it can each be repeated, and the answers are written down first, so an install that stops goes on where it was. It edits only its own keys in `.env.production`, so a re-run upgrades in place and keeps the generated secrets. At the end it opens the site at its address and asks the database whether the judge has reported in; only then does it call the site ready. With `--yes` and [its flags](../reference/configuration.md#installer-flags) it runs unattended. What its steps print goes to `/var/log/yato.log`, which only root can read.
 
-**Certificate files reload Caddy on their own.** In `files` mode the installer mounts the directory holding both files and their resolved targets. Certbot's `live/` files are links into `archive/`, so the mounted directory is `/etc/letsencrypt` and the renewal tools' new files appear inside the container. It writes `yato-tls-reload.path` and `yato-tls-reload.service`; a change to either file runs `caddy reload --force` in the container, so any renewal tool works without hooks.
+**The installer and the `yato` command are one program.** Its source is in `docker/installer/`, in parts that `docker/release.sh` joins into one plain `sh` file. That file is published as `install.sh` and comes with the bundle as `docker/yato.sh`, where `/usr/local/bin/yato` leads. The command therefore knows the same rules, settings and words as the installer that made the site. The last line starts the program, so a download that breaks off runs nothing.
+
+**Certificate files reload Caddy on their own.** In `files` mode Caddy gets copies of the two files, in `caddy/certs`, and never sees the folders they come from. The installer writes `yato-tls-reload.path`, which watches the folders of both files and of the files they link to: certbot's `live/` files are links into `archive/`. When something changes there, `yato-tls-reload.service` copies the files again and runs `caddy reload --force`, so any renewal tool works without hooks.
 
 **Secrets are generated once and kept.** The script writes `.env.production` with owner-only permissions from random bytes, and it refuses to write new secrets over an existing database volume, because a volume initialized with old passwords cannot be opened by new ones. Every later run reuses the file, and older files missing `PROXY_SECRET` get it backfilled.
 
 **Migrations run when the API starts.** The database module waits for PostgreSQL for up to `DATABASE_WAIT_SEC`, applies the bundled migrations, logs that they are up to date, and only then serves. An upgrade that changes the schema migrates at startup, which is why the upgrade instructions say to back up the database first.
 
-**Upgrades reuse the same directory.** Back up the database and run the installer again in the same directory: it keeps `.env.production`, and the bundle's compose file carries the new image tag. A directory you set up by hand still upgrades with `sh yato/docker/prod.sh`.
+**Upgrades reuse the same directory.** Back up the database and run the installer again in the same directory: it keeps `.env.production`, and the bundle's compose file carries the new image tag. The site keeps running with its old files until the new images are on the server. A directory you set up by hand still upgrades with `sh yato/docker/prod.sh`.
 
-**Releases ship tested images.** The release workflow builds the stack, runs it through a full-stack test, packages exactly the images that test passed, smoke-runs the packaged bundle through its installer as a fresh server would, and only then publishes. A version that was never run is never shipped.
+**Releases ship tested images.** The release workflow builds the stack, runs it through a full-stack test, packages exactly the images that test passed, installs and upgrades the bundle on fresh machines the way people do, and only then publishes. A version that was never run is never shipped.
 
 **The web server is the only public surface.** The web container binds to `WEB_BIND`, loopback by default, and the reverse proxy talks to it alone. The API binds to loopback or an internal network, the judge sits on an internal network with no egress, and PostgreSQL and RabbitMQ are never published.
 
@@ -30,7 +32,7 @@ The life of a running installation: deploying, upgrading, backing up, and the fi
 
 **A backup covers three things.** The PostgreSQL volume, the `DATA_DIR` blobs, and `.env.production`. With the `caddy` service enabled, also its `caddy_data` and `caddy_config` volumes, which hold what Caddy obtained and remembers. Everything else rebuilds: the judge's cache re-downloads by content hash, and the queues' lost work returns through the sweeper.
 
-**Health checks gate the startup.** PostgreSQL answers `pg_isready`, the API answers an authenticated probe, the web server answers `/`, the judge has passed its sandbox and toolchain self-tests, and Caddy runs with the site's settings. `prod.sh` waits for all of them, so a failed start is visible immediately instead of at the first student. A container that kept failing since an earlier start is replaced first, so the old failure does not count against the new start. The start does not wait for a certificate: in `auto` mode Caddy can get one only when the domain points at the server, and it keeps trying until then. When HTTPS does not answer, `docker compose -p yato logs caddy` says why.
+**Health checks gate the startup.** PostgreSQL answers `pg_isready`, the API answers an authenticated probe, the web server answers `/`, the judge has passed its sandbox and toolchain self-tests, and Caddy runs with the site's settings. `prod.sh` waits for all of them, so a failed start is visible immediately instead of at the first student. A container that kept failing since an earlier start is replaced first, so the old failure does not count against the new start. The start does not wait for a certificate: in `auto` mode Caddy can get one only when the domain points at the server, and it keeps trying until then. When HTTPS does not answer, `yato status` says why.
 
 ## API walkthrough
 
@@ -42,9 +44,13 @@ The life of a running installation: deploying, upgrading, backing up, and the fi
 
 **`DatabaseModule`** waits for PostgreSQL, applies the migrations in `apps/api/migrations`, and hands the ready database to the rest of the API. The wait covers containers that start in order without being ready, up to `DATABASE_WAIT_SEC`, 60 seconds by default.
 
-**The installer upgrades in place.** Re-run the `curl … | sh` command on the server with the same `--dir`. It downloads the newest bundle, unpacks it over the old one, keeps `.env.production` and offers the earlier answers as the defaults at every prompt. Before anything changes it shows the command that backs up the database and waits for Enter; with `--yes`, or without a terminal, it shows the command and goes on. A new domain or HTTPS mode reaches the Caddy that is already running.
+**The installer upgrades in place.** Run the `curl … | sh` command again on the server, with the same `--dir` if you gave one. Its screen shows today's settings, what the upgrade will do, and the command that backs up the database. Enter upgrades; a line's number changes that answer. The site keeps running during the download and is away for about a minute after it. With `--yes`, or without a terminal, the installer goes on by itself, so back up first. The same run applies a new domain or HTTPS mode to the Caddy that is already running.
 
-**An upgrade reruns the installer in place.** The bundle's compose file carries the new image tag, so the same directory moves from the old version to the new one with one run, secrets untouched.
+### Checking the site
+
+**`yato status` comes in the way a visitor does.** It opens the site's address, looks its name up in the DNS, reads the last day of the certificate, and asks the site whether it hears from the judge. It also shows the free disk space and tells when a newer version is out. For everything that doesn't work it names the next step, such as the DNS record to change or the reason the certificate authority gave. It returns 0 only when everything works, so a monitoring job can run it.
+
+**`yato logs [service]` shows what the site has been saying:** the last 200 lines of one service, or of all of them, and `-f` keeps following. The services are `api`, `web`, `judge`, `caddy`, `postgres` and `rabbitmq`.
 
 ### Languages
 
@@ -95,7 +101,7 @@ compose cp caddy:/data - > backup/caddy.tar
 cp .env.production backup/env.production
 ```
 
-**A new server gets the old secrets before the installer runs.** With the `backup` folder in the current directory, put the settings back as root and run the installer. It offers the old answers; nothing is there to back up yet, so press Enter at its reminder.
+**A new server gets the old secrets before the installer runs.** With the `backup` folder in the current directory, put the settings back as root and run the installer. It has the old answers already and asks only for an owner account. Any will do, because the restore brings the old accounts back.
 
 ```sh
 install -D -m 600 backup/env.production /opt/yato/yato/.env.production
@@ -115,7 +121,7 @@ sh docker/prod.sh
 
 ### Troubleshooting a stuck site
 
-**`docker compose ps`** shows the state of every service — five, or six with `caddy` enabled — and `docker compose logs api`, `logs judge` or `logs caddy` explains a failure. The judge also writes its log to a file when its config names a log directory, rotated and kept.
+**`yato status`** names what doesn't work, and `yato logs api`, `yato logs judge` or `yato logs caddy` explains a failure. A site set up by hand has the same in `sh yato/docker/yato.sh status`, `docker compose ps` and `docker compose logs`. The judge also writes its log to a file when its config names a log directory, rotated and kept.
 
 **`JUDGE_TIMEOUT_SEC`** bounds a claim's life, 600 seconds by default. A submission still JUDGING past it goes back to waiting automatically, so a dead judge delays work instead of swallowing it.
 
@@ -123,10 +129,38 @@ sh docker/prod.sh
 
 **Rate-limit counts are cleared from the admin pages.** An administrator chooses "Clear rate limits" in its own row on an account's admin page, and may clear only their own account or one ranked below. The site owner chooses "Clear all rate limits" under **Rate limits** in the Site settings card of the admin page to clear every count. Restarting the api no longer clears them: they live in the `rate_limits` table. A site owner locked out of the site entirely clears every count from the database with `docker compose -f compose.prod.yaml --env-file .env.production exec postgres psql -U yato -d yato -c 'TRUNCATE rate_limits'`.
 
+### The judge does not start
+
+**The judge tests its sandbox before it takes work,** and stops when the test fails, so that no submission ever runs without one. The installer and `yato status` show its last words, and `yato logs judge` shows all of them. Docker keeps starting it again, so once the cause is gone, the judge comes up by itself within about a minute.
+
+**`sandbox self-test failed`** means that the system doesn't let the judge build a sandbox. On Ubuntu 24.04 and later, `sysctl kernel.apparmor_restrict_unprivileged_userns` must answer 0. The installer writes that setting into `/etc/sysctl.d/99-yato.conf`, and `sudo sysctl --system` applies it again after another program has changed it.
+
+**A server that is itself a container** can't change such settings, because they belong to the machine it runs on. `systemd-detect-virt --container` names its kind, or answers `none` on a real or virtual machine. YATO needs one of those.
+
+**`no language has a working toolchain`** means that no compiler passed its test. The released image has them all, so look at the judge's own config file first, if you gave it one.
+
+### Removing YATO
+
+**This deletes the site with every account, problem and submission.** Run it as root, after a [backup](#backing-up-and-restoring) if anything on the site is still needed. Docker stays, and so do the firewall's rules for ports 80 and 443.
+
+```sh
+cd /opt/yato/yato
+docker compose -f compose.prod.yaml --env-file .env.production down --volumes --rmi all
+cd /
+systemctl disable --now yato-tls-reload.path 2> /dev/null
+rm -rf /opt/yato /usr/local/bin/yato /var/log/yato.log /etc/sysctl.d/99-yato.conf /etc/systemd/system/yato-tls-reload.*
+```
+
 ### Releasing a version
 
 **Pushing a version tag starts the release workflow.** CI runs the linters, the message checks, typechecks, unit tests, compose validation, the installer and Caddyfile tests, judge coverage and a full-stack test on a fresh runner, and exports the images that passed.
 
-**The release job runs the bundle like a server.** It strips the build sections from the compose file, packs the bundle with `prod.sh`, the seccomp profile and the empty certificate directory the `caddy` service mounts, stamps `install.sh` with the version, and runs the installer unattended on a fresh runner with `--tls internal`. A second run gives the site another name. Before anything is published, all six services must be up, and the site must answer to the new name over HTTPS with the certificate authority it hands out. The release uploads `install.sh` next to the bundle, and its notes carry the one-line install command.
+**The release job runs the bundle like a server.** It strips the build sections from the compose file, joins `docker/installer/` into `install.sh` with the version in it, packs the bundle with `prod.sh`, the `yato` command, the seccomp profile and the empty certificate directory the `caddy` service mounts, and runs the installer unattended on a fresh runner with `--tls internal`. A second run gives the site another name. Before anything is published, all six services must be up, and the site must answer to the new name over HTTPS with the certificate authority it hands out. The release uploads `install.sh` next to the bundle, and its notes carry the one-line install command.
+
+**Two more machines install the way people do.** On one, a script types every answer into a terminal, signs in as the owner and runs `yato status`. The other installs the newest published release, makes an account and a problem, upgrades with one Enter, and looks for both. The script is `docker/installer/test/real.sh`.
+
+**A Windows machine tries the page for lab computers.** Edge, Chrome and Firefox must refuse a site with a certificate made on the server, and open it after the page's line has run. The script is `docker/installer/test/lab-computer.sh`.
+
+**The size of the download is a number in the installer.** After publishing, the workflow adds up the images and leaves a warning when they are more than 15 % away from `download_size` in `docker/installer/review.sh`. Change the number there for the next release.
 
 **Only tested images get published.** The workflow pushes exactly the images CI stack-tested, tags them with the version, and moves `latest` only to the highest version. The GitHub release carries the bundle and the upgrade instructions.

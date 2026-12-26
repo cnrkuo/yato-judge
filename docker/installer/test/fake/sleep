@@ -1,0 +1,6 @@
+#!/bin/sh
+# Short, but not nothing: loops that wait would spin. The one that keeps sudo
+# valid runs next to everything else, so it gets a longer one.
+echo "sleep $*" >> "$CALLS"
+if [ "$1" = 50 ]; then exec /usr/bin/sleep 0.2; fi
+exec /usr/bin/sleep 0.05

@@ -1,0 +1,14 @@
+#!/bin/sh
+echo "ip $*" >> "$CALLS"
+case "$*" in
+  "-6 "*)
+    [ -f "$CASE/ip6" ] && cat "$CASE/ip6" ;;
+  "route get "*)
+    echo "1.1.1.1 via 192.168.1.1 dev eth0 src 192.168.10.5 uid 0" ;;
+  "-o addr"*) cat "$CASE/ip6" 2> /dev/null; "$0" -o -4 addr show ;;
+  "-o "*addr*)
+    if [ -f "$CASE/ipaddr" ]; then cat "$CASE/ipaddr"; else
+      echo "1: lo    inet 127.0.0.1/8 scope host lo"
+      echo "2: eth0    inet 192.168.10.5/24 brd 192.168.10.255 scope global eth0"
+    fi ;;
+esac

@@ -4,29 +4,111 @@ This tutorial follows one contest from an empty server to a finished scoreboard.
 
 ## Starting YATO on a server
 
-- You learn one command that installs YATO and asks how the site should run.
-- You learn what each question means and how to answer it without a terminal.
-- You learn how to run a downloaded bundle by hand instead.
-- You learn where the secrets and the installer's answers live.
+- You learn one command that installs YATO, and what it asks.
+- You learn how lab computers come to trust the site.
+- You learn one command that tells whether everything works.
+- You learn where the secrets live, and how to run a downloaded bundle by hand.
 
 ### Running the installer
 
-The installer takes a fresh Ubuntu 22.04, 24.04 or 26.04, or Debian 12 or 13, x86_64 server to a running site. Run it over SSH:
+One command turns a fresh server into a running site. The server needs Ubuntu 22.04, 24.04 or 26.04, or Debian 12 or 13, on a 64-bit Intel or AMD processor, with 2 GB of memory and 6 GB of free disk space. Run the command there, over SSH:
 
 ```sh
 curl -fsSL https://github.com/cnrkuo/yato-judge/releases/latest/download/install.sh | sh
 ```
 
-It checks the system, installs Docker when it is missing (from Docker's apt repository), applies the kernel setting Ubuntu 24.04 needs, downloads the newest release bundle and unpacks it into `/opt/yato`. Then it asks four questions:
+A server without `curl` usually has `wget`, and `wget -qO-` in place of `curl -fsSL` does the same. A server without `sudo` needs you to become root with `su -` first.
 
-1. **Site name** — the name shown across the site. The default is `YATO Judge`; any UTF-8 text works.
-2. **Who reaches the site** — `internet` for a public domain, `lan` for the school network only, or `both` for one name everywhere.
-3. **Domain** — the name in DNS. For `lan`, the detected LAN address is offered as the default, and taking it means the site has no name.
-4. **HTTPS** — `auto` for a certificate from Let's Encrypt or another ACME authority, `files` for a certificate pair something else keeps current, `proxy` when another proxy terminates TLS, or `internal` for Caddy's own authority (a `lan` install).
+The installer looks at the server before it asks anything, and names whatever stands in the way. Then it asks a few questions and shows the answers on one screen. Nothing on the server changes until you press Enter there.
 
-For a domain behind a public address it prints the `A` (and `AAAA`) records and waits until a public resolver answers with the server's address; press Enter to skip, or re-run with `--yes`. When the public address is not on the machine, it explains the router's port forwarding to the LAN address. It also prints the record for the school's DNS and a `nslookup` check to run on one lab machine.
+```text
+Ready to install. Nothing has changed on this server yet.
 
-The installer starts the stack, with Caddy in front for HTTPS unless you chose `proxy`, and opens ports 80 and 443 when `ufw` is active. Every question has a flag (`--site-name`, `--access`, `--domain`, `--tls`, …; `sh install.sh --help` lists them), `--bundle` points the installer at a bundle you already downloaded, `--dir` chooses the directory to install into, and `--yes` takes the defaults, so unattended installs never need a terminal.
+  1  Site name   Springfield Judge
+  2  Used from   the school network
+  3  Address     https://192.168.10.5
+  4  HTTPS       certificate made on this server
+  5  Time zone   Asia/Taipei
+  6  Owner       teacher (teacher@school.edu)
+
+This will:
+  - install Docker
+  - download YATO, about 1.1 GB
+  - lift an Ubuntu restriction that stops the judge's sandbox
+It takes about 4 minutes on a fast connection.
+
+Press Enter to install, or type a number to change a line:
+```
+
+After Enter it installs Docker when the server lacks it, downloads YATO into `/opt/yato`, starts the site and opens it once, the way a visitor would. It says that the site is ready only when people can open it. Otherwise it says what is missing and what to do about it. When an install stops halfway, the same command continues it, and only the owner's password has to be typed again.
+
+### Answering its questions
+
+1. **Site name** is shown on every page, in any language.
+2. **Who will use the site** decides the address and the certificate. A site for the school network opens at the server's own address, or at a name in the school's DNS. A site on the internet needs a domain name. With "both", lab computers reach the server directly under the same name, so accounts can be [tied to them](#tying-accounts-to-lab-machines).
+3. **Time zone** is for contest times. The installer takes the server's own and asks only when the server runs on UTC, as rented ones do.
+4. **The owner account** manages the whole site. The installer makes it before anyone else can open the site.
+
+HTTPS needs no question. A site on the internet gets a free certificate from Let's Encrypt, and one for the school network makes its own, which [lab computers](#lab-computers) have to trust once. Line 4 of the screen changes that: certificate files of your own, another authority, or [another web server](#behind-another-web-server) that already runs there.
+
+A name needs a DNS record that leads to the server. When the record is missing, the screen shows it, ready to copy. You can install first and add it later. Run `yato status` once the name leads to the server, and the site asks for its certificate right away.
+
+### Lab computers
+
+A certificate made on the server is unknown to every browser, so each lab computer shows a warning until it trusts the site. A site with a certificate from Let's Encrypt doesn't need this.
+
+**On a Windows computer,** open `http://<address>/trust`, where `<address>` is the site's IP address or name. The page has two steps. Start a terminal as administrator, then paste one line into it. Edge, Chrome and Firefox open the site without a warning once every browser window has been closed.
+
+**A lab that restores its computers at every start** forgets this too. Do it once in the image they are restored from.
+
+**All computers of a Windows domain** can get it from the server that manages them. Download `http://<address>/yato-ca.crt`. In the Group Policy editor, open *Computer Configuration → Policies → Windows Settings → Security Settings → Public Key Policies*, right-click *Trusted Root Certification Authorities*, choose *Import* and pick the file. The computers take it over at their next start.
+
+**On a Mac,** two commands do it:
+
+```sh
+curl -fsSo /tmp/yato-ca.crt http://<address>/yato-ca.crt
+sudo security add-trusted-cert -d -k /Library/Keychains/System.keychain /tmp/yato-ca.crt
+```
+
+**On Linux,** Firefox and Chrome go by lists of their own instead of the system's, and take additions from a policy file. Run this as root, with the site's address in the first line. It replaces a `policies.json` that Firefox already has.
+
+```sh
+site=192.168.10.5
+mkdir -p /etc/firefox/policies /etc/opt/chrome/policies/managed /etc/chromium/policies/managed
+curl -fsSo /etc/firefox/policies/yato-ca.crt "http://$site/yato-ca.crt"
+echo '{"policies":{"Certificates":{"Install":["/etc/firefox/policies/yato-ca.crt"]}}}' > /etc/firefox/policies/policies.json
+echo "{\"CACertificates\":[\"$(grep -v CERTIFICATE /etc/firefox/policies/yato-ca.crt | tr -d '\n')\"]}" |
+  tee /etc/opt/chrome/policies/managed/yato.json > /etc/chromium/policies/managed/yato.json
+```
+
+The file comes over plain HTTP, so someone who controls the network could hand out another one. To make sure, compare its SHA-256. `yato status` shows it on the server, and `certutil -hashfile C:\Windows\Temp\yato-ca.crt SHA256` shows it on a Windows computer that has run the page's line.
+
+### Checking that it runs
+
+`yato status` tells whether people can use the site. It opens the address the way a visitor does and asks the site whether it hears from the judge.
+
+```text
+$ yato status
+Springfield Judge, YATO X.Y.Z
+  ✓ https://192.168.10.5 opens
+  ✓ The certificate made here is valid until 24 December 2036
+  ✓ The judge is ready
+  ✓ 42 GB of disk space free
+```
+
+When something doesn't work, it says what and how to go on. `yato logs` shows what the site has been saying, and `yato help` lists the rest. To change an answer or to upgrade, run the installer again: it shows today's settings on the same screen first.
+
+### Installing without questions
+
+A script can install YATO too. Every answer has a flag, and `--yes` takes the default for the rest. An answer that is missing and has no default is named before anything changes. The owner's password comes from the variable `YATO_OWNER_PASSWORD`, because every user of a server can see the flags of its programs.
+
+```sh
+curl -fsSL https://github.com/cnrkuo/yato-judge/releases/latest/download/install.sh |
+  YATO_OWNER_PASSWORD='<password>' sh -s -- --yes --access lan --site-name 'Springfield Judge' \
+    --owner-username teacher --owner-email teacher@school.edu
+```
+
+[Installer flags](reference/configuration.md#installer-flags) lists them all.
 
 ### Ubuntu 24.04 needs one kernel setting first
 
@@ -41,9 +123,9 @@ sudo sysctl --system
 
 ### Running a downloaded bundle by hand
 
-The script brings up the whole site on one machine. Five services come up together: `web` shows the pages, `api` handles every request, PostgreSQL stores problems and submissions, RabbitMQ carries work between them, and `judge` runs student code. Caddy is a sixth when it serves HTTPS, and the check below lists it with the rest. The first run takes a few minutes while Docker downloads the images.
+The bundle's script brings up the whole site on one machine, without the installer. Five services come up together: `web` shows the pages, `api` handles every request, PostgreSQL stores problems and submissions, RabbitMQ carries work between them, and `judge` runs student code. Caddy is a sixth when the installer has set it up. The first run takes a few minutes while Docker downloads the images.
 
-From a published release, download `yato-vX.Y.Z.tar.gz` from the [Releases page](https://github.com/cnrkuo/yato-judge/releases) and run its script. The installer normally does this for you.
+Download `yato-vX.Y.Z.tar.gz` from the [Releases page](https://github.com/cnrkuo/yato-judge/releases) and run its script.
 
 ```sh
 # From a published release:
@@ -58,9 +140,18 @@ cd yato-judge
 sh docker/prod.sh
 ```
 
+A site started this way has no HTTPS and no owner yet. [Serving the site through TLS](#serving-the-site-through-tls) and [Creating the owner account](#creating-the-owner-account) come next. `sh yato/docker/yato.sh status` checks it like any other site, and Docker lists the services with their state. Each should show `healthy`.
+
+```sh
+# Inside the folder with compose.prod.yaml:
+docker compose -f compose.prod.yaml --env-file .env.production ps
+```
+
 ### Keeping the secrets file
 
-The script writes every secret into one file on the first run; the installer runs it before it asks anything, so the file is in place from the start. `docker/prod.sh --env-only` does the same and stops without starting the stack. `.env.production` holds the database and queue passwords, the session secret, the proxy secret and the judge's token, generated from random bytes and written with owner-only permissions. In an installer install it is `/opt/yato/yato/.env.production` and also holds the installer's answers, such as `SITE_NAME`, the `YATO_*` keys and Caddy's settings. An upgrade reuses the file, so keep a copy beside your database backups. `docker/prod.sh` refuses to write new secrets over a database that already exists, so a lost file forces a fresh start with an empty database.
+One file holds every secret of the site: the database and queue passwords, the session secret, the proxy secret and the judge's token. `docker/prod.sh` generates them from random bytes on its first run and writes them into `.env.production`, which only its owner can read. The installer keeps that file at `/opt/yato/yato/.env.production` and adds its answers, such as `SITE_NAME`, the `YATO_*` keys and Caddy's settings.
+
+An upgrade reuses the file, so keep a copy beside your database backups. `docker/prod.sh` refuses to write new secrets over a database that already exists, so a lost file forces a fresh start with an empty database.
 
 ```dotenv
 # .env.production, generated on the first run. Keep it: it holds every
@@ -77,32 +168,22 @@ SITE_NAME=YATO Judge
 SITE_TIMEZONE=Asia/Taipei
 ```
 
-### Checking that it runs
-
-One command lists the services and their state. Wait until each shows `healthy`. The judge tests its own sandbox at startup and exits when the test fails, so check `docker compose -f compose.prod.yaml --env-file .env.production logs judge` when the judge keeps restarting. A healthy judge prints its languages and its sandbox type in the first log lines.
-
-```sh
-# The stack: web, api, judge, postgres, rabbitmq, and caddy with HTTPS.
-# In an installer install, run this inside /opt/yato/yato.
-docker compose -f compose.prod.yaml --env-file .env.production ps
-```
-
 ## Serving the site through TLS
 
 - You learn why the site must run behind a TLS reverse proxy.
-- You learn how the installer serves HTTPS, and when to run another proxy instead.
-- You learn what the proxy has to forward for IP restriction and login limits.
+- You learn how the installer serves HTTPS, and what a manual install needs instead.
+- You learn how to put YATO behind a web server that already runs.
 - You learn when to set `TRUSTED_PROXIES`.
 
 ### Why the site needs a proxy
 
 Visitors must reach the site over HTTPS. Students log in with passwords and keep a session cookie, and neither should ever travel in the clear. YATO serves plain HTTP to the web server on `127.0.0.1:3000` and leaves encryption to the proxy in front. The generated `.env.production` already sets `COOKIE_SECURE=true`, which marks the session cookie HTTPS-only.
 
-The installer's Caddy service does this for you in `auto`, `files` and `internal` mode: it runs on the host's network, binds ports 80 and 443, and forwards to `127.0.0.1:3000`. It belongs to the `caddy` compose profile, which the installer switches on in `.env.production` with `COMPOSE_PROFILES=caddy`; without that the service stays stopped. Choose `proxy` when an existing proxy terminates TLS; the installer then publishes the web port and names that proxy in `TRUSTED_PROXIES`.
+The installer's Caddy service does this for you in `auto`, `files` and `internal` mode: it runs on the host's network, binds ports 80 and 443, and forwards to `127.0.0.1:3000`. It belongs to the `caddy` compose profile, which the installer switches on in `.env.production` with `COMPOSE_PROFILES=caddy`; without that the service stays stopped. A server whose ports 80 and 443 belong to another web server uses `proxy` mode instead, described in [Behind another web server](#behind-another-web-server).
 
 ### Pointing a domain at the site
 
-Caddy forwards your domain to the web server. It fetches a certificate for the domain and renews it by itself, so the block below is the whole configuration for a manual install. The installer writes an equivalent Caddyfile into `/opt/yato/yato/caddy/Caddyfile`, with that mode's options; `files` adds the certificate paths and `internal` adds Caddy's own authority. `max_size 256MB` lets large testdata archives through.
+Caddy forwards your domain to the web server. It fetches a certificate for the domain and renews it by itself, so the block below is the whole configuration for a manual install. The installer writes an equivalent Caddyfile into `/opt/yato/yato/caddy/Caddyfile`, with that mode's options; `files` adds the certificate paths and `internal` adds Caddy's own authority. `max_size` lets large testdata archives through and has to be as large as `MAX_UPLOAD_MB`, 256 by default.
 
 ```caddyfile
 # /etc/caddy/Caddyfile
@@ -110,14 +191,41 @@ yato.example.net {
     encode zstd gzip
 
     request_body {
-        max_size 256MB
+        max_size 256MiB
     }
 
     reverse_proxy 127.0.0.1:3000
 }
 ```
 
-The proxy must forward each visitor's address. YATO counts logins and checks IP restrictions per visitor, reading the address from the `X-Forwarded-For` header your proxy adds. It believes that header only from proxies it trusts. Caddy on the Docker host with the default loopback bind is trusted out of the box. If your proxy runs elsewhere, or you widened `WEB_BIND`, set `TRUSTED_PROXIES` to its address or network. Left unset in that case, every visitor looks like the proxy, and login limits and IP restrictions misbehave for everyone.
+### Behind another web server
+
+A server that already shows the school's other pages can host YATO too. The web server there keeps ports 80 and 443, takes care of HTTPS and passes the visitors of YATO's name on. The installer offers this when it finds the ports taken, and as the last choice behind line 4 of its screen; as a flag it is `--tls proxy`. The web server then needs settings such as these for nginx:
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name judge.school.edu;
+    ssl_certificate     /etc/ssl/judge.school.edu.pem;
+    ssl_certificate_key /etc/ssl/judge.school.edu.key;
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_buffering off;          # verdicts appear as they come in
+        client_max_body_size 256m;    # as large as MAX_UPLOAD_MB
+    }
+}
+```
+
+Caddy sends the same headers without being told, so the block [above](#pointing-a-domain-at-the-site) is enough.
+
+`127.0.0.1:3000` is right for a web server on the same machine. One in a container or on another machine sends visitors to the server's own address instead, such as `http://192.168.10.5:3000`. The installer takes another port when 3000 is in use, and `WEB_PORT` in `.env.production` tells which.
+
+The web server must also report each visitor's address. YATO counts logins and checks IP restrictions per visitor, reading the address from the `X-Forwarded-For` header. It believes that header only from a web server it trusts. One on the same machine with the default loopback bind is trusted out of the box. For any other, the installer sets `TRUSTED_PROXIES` to the address you gave it, and a manual install sets it by hand. Left unset in that case, every visitor looks like the web server, and login limits and IP restrictions misbehave for everyone.
 
 ```dotenv
 # .env.production — set TRUSTED_PROXIES when the proxy is not believed
@@ -128,14 +236,14 @@ TRUSTED_PROXIES=10.0.0.5
 
 ## Creating the owner account
 
-- You learn that the first registered account becomes the site owner.
+- You learn which account owns the site.
 - You learn that each account picks the interface language and the palette.
 - You learn what the admin page offers: users, judge machines, site settings.
 - You learn where the IP-restriction switch lives.
 
 ### Registering the first account
 
-The first account registered becomes the site owner. Open `https://yato.example.net/register` and create it. The owner is an administrator who can manage users, contests, judge machines and the site itself. Later registrations follow the rules you set afterward.
+The first account of a site becomes its owner. The installer makes that account from your answers, so sign in with it. Without the installer, or when you gave it no owner, open `https://yato.example.net/register` right after the start and create the account before anyone else does. The owner is an administrator who can manage users, contests, judge machines and the site itself. Later registrations follow the rules you set afterward.
 
 ### Choosing the language and the palette
 

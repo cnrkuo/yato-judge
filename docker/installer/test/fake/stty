@@ -1,0 +1,4 @@
+#!/bin/sh
+# Recorded, so a test can see echo go off and come back.
+echo "stty $*" >> "$CALLS"
+exec /usr/bin/stty "$@"

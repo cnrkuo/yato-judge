@@ -1,0 +1,2 @@
+#!/bin/sh
+if [ -f "$CASE/arch" ]; then cat "$CASE/arch"; else echo x86_64; fi

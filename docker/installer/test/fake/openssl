@@ -1,0 +1,4 @@
+#!/bin/sh
+# The real one, except for connecting: $CASE/served.crt is the certificate visitors get.
+case "$*" in *s_client*) cat "$CASE/served.crt" 2> /dev/null; exit ;; esac
+exec /usr/bin/openssl "$@"

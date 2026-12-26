@@ -56,12 +56,30 @@ config() { # config <compose file> <jq filter>: fails if Compose cannot read it
     jq -S "$2" "$tmp/config"
 }
 files() { [ "$(cd "$tmp/x" && find . -type f | LC_ALL=C sort | tr '\n' ' ')" = \
-  "./yato/LICENSE ./yato/caddy/certs/.keep ./yato/compose.prod.yaml ./yato/docker/prod.sh ./yato/judge/seccomp.json " ]; }
+  "./yato/LICENSE ./yato/caddy/certs/.keep ./yato/compose.prod.yaml ./yato/docker/prod.sh ./yato/docker/yato.sh ./yato/judge/seccomp.json " ]; }
 empty_cert_mount() { [ -f "$tmp/x/yato/caddy/certs/.keep" ] && [ ! -s "$tmp/x/yato/caddy/certs/.keep" ]; }
+installer_joined() { sh docker/release.sh installer 1.2.3 | cmp - "$tmp/dist/install.sh"; }
+ends_with_main() { [ "$(tail -n 1 "$tmp/dist/install.sh")" = 'main "$@"' ]; }
+command_in_bundle() {
+  [ -x "$tmp/x/yato/docker/yato.sh" ] && cmp "$tmp/x/yato/docker/yato.sh" "$tmp/dist/install.sh"
+}
 installer_stamped() {
   [ -x "$tmp/dist/install.sh" ] &&
     grep -qx 'version=1.2.3' "$tmp/dist/install.sh" &&
     ! grep -q '@VERSION@' "$tmp/dist/install.sh"
+}
+# In this version's guide, where its messages and the page for lab computers send people.
+links_exist() {
+  links=$(sed 's/\$guide/getting-started.md/g' "$tmp/dist/install.sh" |
+    grep -oE '((diving-deeper|reference)/)?[a-z-]+\.md(#[a-z0-9-]+)?' | sort -u)
+  [ "$(printf '%s\n' "$links" | grep -c '#')" -ge 3 ] || { echo "found only: $links"; return 1; }
+  for link in $links; do
+    page=docs/${link%%#*}
+    [ -f "$page" ] || { echo "no page: $link"; return 1; }
+    case $link in *#*) ;; *) continue ;; esac
+    sed -n 's/^##* //p' "$page" | tr 'A-Z' 'a-z' | sed -e 's/[^a-z0-9 -]//g' -e 's/ /-/g' |
+      grep -qxF -- "${link#*#}" || { echo "no heading: $link"; return 1; }
+  done
 }
 caddy_only_in_profile() {
   { cat "$tmp/env"; echo COMPOSE_PROFILES=caddy; } > "$tmp/env-caddy"
@@ -89,10 +107,14 @@ otherwise_unchanged() {
     diff "$tmp/want" "$tmp/got"
 }
 
-ok "bundle: contents, are the five files a server needs" files
+ok "bundle: contents, are the six files a server needs" files
 ok "bundle: has an empty certificate mount" empty_cert_mount
 ok "bundle: Caddy mounts only its own certificate directory" caddy_cert_mount
 ok "bundle: writes install.sh for the version" installer_stamped
+ok "bundle: install.sh, is the parts of docker/installer in one file" installer_joined
+ok "bundle: install.sh, runs only once its last line has arrived" ends_with_main
+ok "bundle: install.sh, every page and heading it links to exists" links_exist
+ok "bundle: holds the same file as the server's yato command" command_in_bundle
 ok "bundle: compose runs Caddy only in its profile" caddy_only_in_profile
 ok "bundle: its compose file, names the published images of that version" published
 ok "bundle: its compose file, differs from the checkout's only in images and builds" otherwise_unchanged
@@ -105,6 +127,7 @@ echo "docker $*" >> "$CALLS"
 case "$1 $2" in
   "volume ls") [ -z "${DOCKER_FAILS:-}" ] && echo "${VOLUME:-}" ;;
   "image inspect") echo "YATO_VERSION=${STAMP:-}" ;;
+  "manifest inspect") cat "$MANIFESTS/$(basename "$4")" ;;
 esac
 STUB
 cat > "$tmp/bin/git" <<'STUB'
@@ -120,9 +143,10 @@ STUB
 chmod +x "$tmp/bin/docker" "$tmp/bin/git" "$tmp/bin/gh"
 
 # ------------------------------------------------------------------- prod.sh
-prod() { # prod <env file> <existing volume>
+prod() { # prod <env file> <existing volume> [<argument>…]
   : > "$tmp/calls"
-  env PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" ENV_FILE="$1" VOLUME="$2" sh docker/prod.sh
+  env_file=$1 volume=$2; shift 2
+  env PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" ENV_FILE="$env_file" VOLUME="$volume" sh docker/prod.sh "$@"
 }
 started() { grep -q ' up -d ' "$tmp/calls"; }
 no_side_effects() { ! prod "$tmp/absent" yato_postgres && [ ! -e "$tmp/absent" ] && ! started; }
@@ -134,13 +158,61 @@ unreachable_docker() {
     grep -qF "Cannot ask Docker" "$tmp/said" && [ ! -e "$tmp/unasked" ] && ! started
 }
 
+only_the_file() { # the installer saves the answers before it installs Docker
+  DOCKER_FAILS=yes prod "$tmp/early" "" --env-only && [ -s "$tmp/early" ] && ! started
+}
+
 ok "prod.sh: Docker cannot be asked, writes no env file and starts nothing" unreachable_docker
+ok "prod.sh: --env-only before Docker is there, writes the file" only_the_file
+refused "prod.sh: --env-only, still guards a lost env file" \
+  "is missing, but the volume yato_postgres already exists" prod "$tmp/lost" yato_postgres --env-only
 refused "prod.sh: env file lost but data kept, is refused" \
   "is missing, but the volume yato_postgres already exists" prod "$tmp/lost" yato_postgres
 ok "prod.sh: refusal, writes no env file and starts nothing" no_side_effects
 ok "prod.sh: first install, writes the env file and starts" first_install
 ok "prod.sh: upgrade with its env file, starts" upgrade
 refused "prod.sh: another project name, guards that project's volume" "volume lab_postgres" other_project
+
+# ---------------------------------------------------------- how much there is to download
+# What `docker manifest inspect -v` prints: a list with every platform, or one
+# entry when there is only one. manifest <image> <digest>:<MB>…
+manifest() {
+  file=$tmp/manifests/$1; shift
+  layers=
+  for layer in "$@"; do
+    layers="$layers${layers:+,}{\"digest\":\"sha256:${layer%:*}\",\"size\":${layer#*:}000000}"
+  done
+  entry="{\"Descriptor\":{\"platform\":{\"os\":\"linux\",\"architecture\":\"amd64\"}},\"OCIManifest\":{\"layers\":[$layers]}}"
+  other='{"Descriptor":{"platform":{"os":"linux","architecture":"arm64"}},"OCIManifest":{"layers":[{"digest":"sha256:arm","size":900000000}]}}'
+  case $file in *web*) echo "$entry" ;; *) echo "[$entry,$other]" ;; esac > "$file"
+}
+said=$(sed -n "s/^download_size='\(.*\) GB'$/\1/p" docker/installer/review.sh)
+size() { # size <GB, all in all>
+  rm -rf "${tmp:?}/manifests"
+  mkdir "$tmp/manifests"
+  manifest postgres:18-alpine pg:120
+  manifest rabbitmq:4-alpine mq:90
+  manifest caddy:2-alpine caddy:30
+  manifest api:1.2.3 node:300 api:10
+  manifest web:1.2.3 node:300 web:20
+  manifest judge:1.2.3 "judge:$(awk -v all="$1" 'BEGIN { print all * 1000 - 570 }')"
+  env PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" MANIFESTS="$tmp/manifests" sh docker/release.sh size 1.2.3
+}
+size_fits() { [ "$(size "$said")" = "An install downloads $said GB, and the installer says so." ]; }
+size_off() { # off <factor>: one line that GitHub shows on the run
+  real=$(awk -v said="$said" -v by="$1" 'BEGIN { printf "%.1f", said * by }')
+  [ "$(size "$real")" = "::warning file=docker/installer/review.sh::An install downloads $real GB, but the installer says $said GB. Change download_size." ]
+}
+size_unknown() {
+  size "$said" > /dev/null
+  rm "${tmp:?}/manifests/caddy:2-alpine"
+  env PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" MANIFESTS="$tmp/manifests" sh docker/release.sh size 1.2.3
+}
+
+ok "size: as the installer says, counts shared layers once and one platform" size_fits
+ok "size: much more than the installer says, warns on the run" size_off 1.4
+ok "size: much less than the installer says, warns on the run" size_off 0.6
+refused "size: the registry doesn't answer, says for which image" "docker.io/library/caddy:2-alpine" size_unknown
 
 # ------------------------------------------------------------------- publish
 publish() { # publish <version> <version stamped in the web image> <tags on origin>

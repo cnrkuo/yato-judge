@@ -1,0 +1,4 @@
+#!/bin/sh
+# Somebody who isn't root, even when the tests run as root.
+me=$(/usr/bin/id -u)
+if [ "$me" = 0 ]; then echo 1000; else echo "$me"; fi

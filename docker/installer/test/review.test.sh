@@ -1,0 +1,165 @@
+#!/bin/sh
+# The screen before anything changes.
+set -eu
+. "$(dirname "$0")/harness.sh"
+
+owner='--owner-username mrchen --owner-email mrchen@school.edu'
+export YATO_OWNER_PASSWORD=s3cret-1
+school="--site-name Lab --access lan $owner"
+internet="--site-name Lab --access internet --domain judge.school.edu $owner"
+
+# -------------------------------------------------------------------------- the screen
+screen_text() {
+  new_case screen
+  : > "$c/no-docker"
+  : > "$c/ufw-active"
+  look "$school" "$install_key" '\n' || return 1
+  cat > "$c/want" <<'WANT'
+Ready to install. Nothing has changed on this server yet.
+
+  1  Site name   Lab
+  2  Used from   the school network
+  3  Address     https://192.168.10.5
+  4  HTTPS       certificate made on this server
+  5  Time zone   Asia/Taipei
+  6  Owner       mrchen (mrchen@school.edu)
+
+This will:
+  - install Docker
+  - download YATO, about 1.1 GB
+  - lift an Ubuntu restriction that stops the judge's sandbox
+  - open ports 80 and 443 in the firewall
+It takes about 4 minutes on a fast connection.
+
+Press Enter to install, or type a number to change a line:
+WANT
+  from 'Ready to install' | diff "$c/want" -
+}
+only_what_applies() {
+  new_case only-what-applies
+  os_release "$c" debian 13 trixie
+  : > "$c/docker-stopped"
+  look "$school" "$install_key" '\n' || return 1
+  cat > "$c/want" <<'WANT'
+This will:
+  - start Docker
+  - download YATO, about 1.1 GB
+WANT
+  from 'This will:' | head -n 3 | diff "$c/want" -
+}
+https_lines() { # line 4 for every other kind
+  new_case https-lines
+  certificates_in "$c"
+  look "$internet" "$install_key" '\n' && showed "4 HTTPS free certificate from Let's Encrypt, renewed by itself" &&
+    look "$internet --acme-ca https://acme.test/directory" "$install_key" '\n' &&
+    showed '4 HTTPS certificate from acme.test, renewed by itself' &&
+    look "$internet --tls files --cert $c/judge.crt --key $c/judge.key" "$install_key" '\n' &&
+    showed "4 HTTPS the certificate in $c/judge.crt" &&
+    look "$internet --tls proxy" "$install_key" '\n' && showed '4 HTTPS another web server here takes care of it' &&
+    look "$internet --tls proxy --proxy-address 10.0.0.2" "$install_key" '\n' &&
+    showed '4 HTTPS the web server at 10.0.0.2 takes care of it' || return 1
+  echo '80 nginx' > "$c/ports"
+  look "$internet" 'Choose [1]:' '2\n' "$install_key" '\n' && showed '4 HTTPS nginx takes care of it'
+}
+used_from() {
+  new_case used-from
+  look "$internet" "$install_key" '\n' && showed '2 Used from the internet 3 Address https://judge.school.edu' &&
+    look "$internet --access both" "$install_key" '\n' && showed '2 Used from the internet, and lab computers directly'
+}
+unattended_screen() {
+  new_case unattended-screen
+  install --yes $school > "$c/said" 2>&1 &&
+    says "$c/said" 'Ready to install.' '3 Address https://192.168.10.5' '6 Owner mrchen (mrchen@school.edu)' &&
+    ! grep -q 'Press Enter' "$c/said"
+}
+nobody_yet() ( # unattended, without the three owner answers
+  unset YATO_OWNER_PASSWORD
+  new_case nobody-yet
+  quiet > "$c/said" 2>&1 && says "$c/said" '6 Owner whoever registers first' \
+    '! Register right after the install, before anyone else does.'
+)
+
+ok "review: the screen, has the approved words" screen_text
+ok "review: what will happen, lists only what applies here" only_what_applies
+ok "review: each kind of HTTPS, in plain words" https_lines
+ok "review: who will use the site, in plain words" used_from
+ok "review: unattended, is printed and doesn't wait" unattended_screen
+ok "review: unattended without an owner, says to register at once" nobody_yet
+
+# --------------------------------------------------------------------- changing a line
+change_a_line() {
+  new_case change-a-line
+  look "$school" "$install_key" '7\n' 'Type a number from 1 to 6.' '' "$install_key" '1\n' \
+    'Site name [Lab]:' 'Other\n' '1  Site name   Other' '' "$install_key" '５\n' \
+    'Time zone for contest times [Asia/Taipei]:' 'Asia/Tokyo\n' '5  Time zone   Asia/Tokyo' '' "$install_key" '6\n' \
+    'Username [mrchen]:' 'mslin\n' 'E-mail [mrchen@school.edu]:' '\n' 'Password' 's3cret-2\n' 'again' 's3cret-2\n' \
+    '6  Owner       mslin (mrchen@school.edu)' '' "$install_key" '\n' &&
+    answered site_name=Other time_zone=Asia/Tokyo owner_username=mslin
+}
+change_access() {
+  new_case change-access
+  public_dns judge.school.edu A 203.0.113.7
+  look "$school" "$install_key" '2\n' 'Choose [1]:' '2\n' 'Domain name' 'judge.school.edu\n' \
+    '3  Address     https://judge.school.edu' '' "4  HTTPS       free certificate from Let's Encrypt" '' \
+    "$install_key" '2\n' 'Choose [2]:' '1\n' '3  Address     https://192.168.10.5' '' \
+    '4  HTTPS       certificate made on this server' '' "$install_key" '\n' &&
+    answered access=lan domain= lan_addr=192.168.10.5 tls_mode=internal
+}
+change_address() {
+  new_case change-address
+  look "$school" "$install_key" '3\n' '1) 192.168.10.5' '' "2) A name in the school's DNS" '' 'Choose [1]:' '2\n' \
+    'Name, such as' 'judge.school.edu\n' '3  Address     https://judge.school.edu' '' "$install_key" '\n' &&
+    answered access=lan domain=judge.school.edu
+}
+change_domain() {
+  new_case change-domain
+  public_dns new.school.edu A 203.0.113.7
+  look "$internet" "$install_key" '3\n' 'Domain name, such as judge.school.edu [judge.school.edu]:' 'new.school.edu\n' \
+    '3  Address     https://new.school.edu' '' "$install_key" '\n' && answered domain=new.school.edu
+}
+
+ok "review: a number, asks that line again and comes back" change_a_line
+ok "review: from the school network to the internet and back, changes address and HTTPS" change_access
+ok "review: line 3 on the school network, offers a name" change_address
+ok "review: line 3 on the internet, asks for the name" change_domain
+
+# ------------------------------------------------------------- nothing before Enter
+early_enter() { # pressed while the checks still run
+  new_case early-enter
+  if look "$school" 'Checking this server' '\n\n\n' "$install_key" '\003'; then return 1; fi
+  showed 'Stopped. Nothing has changed on this server.' && [ ! -e "$c/answers" ]
+}
+untouched() { # untouched: nothing outside the temporary folder was written
+  [ ! -e "$c/opt" ] && [ ! -e "$c/apt" ] && [ -z "$(find "$c/sysctl" "$c/systemd" -type f)" ] &&
+    ! grep -E '^sudo (-n )?(tee|mkdir|cp|install|apt-get|mv|chmod|systemctl|sysctl) |^docker .* (up|pull|rm) |ufw allow' "$c/calls"
+}
+stopped_anywhere() ( # after 0, 1, 2 … answers, with Ctrl-C and with a terminal that goes away
+  unset YATO_OWNER_PASSWORD
+  stop_after=0
+  while [ "$stop_after" -le 7 ]; do
+    new_case "stopped-after-$stop_after"
+    set -- 'Site name' '\n' 'Choose' '2\n' 'Domain name' 'judge.school.edu\n' 'Username' 'mrchen\n' \
+      'E-mail' 'mrchen@school.edu\n' 'Password' 's3cret-1\n' 'again' 's3cret-1\n' "$install_key" '\n'
+    keep=$((stop_after * 2 + 1)) number=0
+    for word in "$@"; do
+      number=$((number + 1))
+      if [ "$number" -le "$keep" ]; then set -- "$@" "$word"; fi
+      shift
+    done
+    dialog "sh $installer --dir $c/opt --bundle $bundle" "$@" '\003' || true
+    showed 'Stopped. Nothing has changed on this server.' && untouched || { echo "after $stop_after answers"; return 1; }
+    stop_after=$((stop_after + 1))
+  done
+)
+answers_end() { # the connection drops: no more input
+  new_case answers-end
+  printf 'Lab\n' > "$c/tty"
+  if run_at "$c" --dir "$c/opt" --bundle "$bundle" > "$c/said" 2>&1; then return 1; fi
+  says "$c/said" 'Stopped. Nothing has changed on this server.' && untouched
+}
+
+ok "review: Enter pressed during the checks, does not answer it" early_enter
+ok "review: stopped at any question, has written nothing" stopped_anywhere
+ok "review: the terminal goes away, has written nothing" answers_end
+
+done_testing
