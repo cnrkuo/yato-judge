@@ -12,8 +12,12 @@ intro() { # before the first question
 }
 
 prompt() { # prompt <question> [<answer for Enter>]: what is typed, in $line
-  printf '%s%s: ' "$1" "${2:+ [$2]}"
-  read_line
+  while :; do
+    printf '%s%s: ' "$1" "${2:+ [$2]}"
+    read_line
+    if no_odd_keys "$line"; then break; fi
+    mark bad "$why"
+  done
   [ -n "$line" ] || line=${2:-}
 }
 
@@ -38,8 +42,9 @@ pick() { # pick <number for Enter> <choice>…: the chosen number, in $value
   done
 }
 
-# ask_hidden <question>: what is typed, in $line, spaces kept. Typing stays
-# hidden until show_typing, so nothing typed ahead shows up either.
+# ask_hidden <question>: what is typed, in $line, spaces kept. Nothing shows from
+# this question on until show_typing. What was typed before it, the terminal has
+# shown already, as it does with every program.
 ask_hidden() {
   if [ -z "$hidden" ]; then
     hidden=1
@@ -215,16 +220,17 @@ ask_authority() { # Enter without an answer goes back
     mark bad "$why"
   done
   acme_ca=$value
-  prompt 'Key ID, or just Enter if the authority needs none' "$eab_kid"
-  [ "$line" = "$eab_kid" ] || eab_hmac= # it belongs to the old ID
-  eab_kid=$line
+  ask 'Key ID, or just Enter if the authority needs none' "$eab_kid" check_copied
+  [ "$value" = "$eab_kid" ] || eab_hmac= # it belongs to the old ID
+  eab_kid=$value
   [ -z "$eab_kid" ] || ask_eab_hmac
 }
 
 ask_eab_hmac() {
   while :; do
     ask_hidden "HMAC key (hidden)${eab_hmac:+ [keep the saved one]}"
-    [ -z "$line" ] || eab_hmac=$line
+    if ! check_copied "$line"; then mark bad "$why"; continue; fi
+    eab_hmac=${value:-$eab_hmac}
     if [ -n "$eab_hmac" ]; then show_typing; return 0; fi
     mark bad 'The authority gives it together with the key ID.'
   done
@@ -373,10 +379,10 @@ take_https_flags() {
   case $tls_mode in
     auto)
       flag acme-ca check_authority acme_ca
-      if [ -n "$f_eab_kid" ] && [ "$f_eab_kid" != "$eab_kid" ]; then
-        eab_kid=$f_eab_kid eab_hmac=
-      fi
-      [ -z "${YATO_EAB_HMAC:-}" ] || eab_hmac=$YATO_EAB_HMAC
+      _old_kid=$eab_kid
+      flag eab-kid check_copied eab_kid
+      [ "$eab_kid" = "$_old_kid" ] || eab_hmac= # it belongs to the old ID
+      if check_copied "$given_hmac"; then eab_hmac=${value:-$eab_hmac}; else trouble "YATO_EAB_HMAC: $why"; fi
       if [ -z "$acme_ca" ]; then eab_kid=; fi
       if [ -z "$eab_kid" ]; then eab_hmac=; return 0; fi
       if [ -n "$eab_hmac" ]; then return 0; fi

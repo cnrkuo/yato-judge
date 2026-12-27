@@ -55,8 +55,39 @@ plain_addresses() { # from a flag, or the public one: this server may not know i
   takes check_address 203.0.113.7 203.0.113.7 &&
     refuses check_address 203.0.113.300 "203.0.113.300 isn't an address. One looks like 203.0.113.7." &&
     refuses check_address 203.0.113 "isn't an address." &&
+    refuses check_address 203.0.113.007 "isn't an address." &&
     refuses check_address judge.school.edu "isn't an address." &&
     refuses check_address fd00::5 'YATO needs an IPv4 address here'
+}
+# Everything that the site can read in TRUSTED_PROXIES. It skips the rest without
+# a word, and then nobody can sign in through the web server in front.
+proxies() {
+  takes check_proxy ' 10.0.0.2 ' 10.0.0.2 &&
+    takes check_proxy 10.0.0.0/8 10.0.0.0/8 &&
+    takes check_proxy 0.0.0.0/0 0.0.0.0/0 &&
+    takes check_proxy 255.255.255.255/32 255.255.255.255/32 &&
+    takes check_proxy '10.0.0.2, 10.0.0.3 gateway' '10.0.0.2 10.0.0.3 gateway' &&
+    takes check_proxy Localhost localhost &&
+    takes check_proxy '::1 ,' localhost &&
+    takes check_proxy '127.0.0.1,' 127.0.0.1 &&
+    takes check_proxy FD00::A1 fd00::a1 &&
+    takes check_proxy fd00::/64 fd00::/64 &&
+    takes check_proxy ::1/128 ::1/128 &&
+    takes check_proxy 2001:db8:0:0:0:0:0:5 2001:db8:0:0:0:0:0:5 &&
+    takes check_proxy ::ffff:10.0.0.2 ::ffff:10.0.0.2
+}
+no_proxies() {
+  for wrong in 999.999.999.999 10.0.0.256 010.0.0.2 10.0.0 10.0.0.2.4 10.0.0.2/33 10.0.0.2/99 10.0.0.2/ 10.0.0.2/8/8 \
+    10.0.0.2:3000 : ::: 1::2::3 12345::1 1:2:3:4:5:6:7 1:2:3:4:5:6:7:8:9 1:2:3:4:5:6:7::8 ::10.0.0.256 fd00::1/129 \
+    proxy.school.edu http://10.0.0.2 '*'; do
+    refuses check_proxy "$wrong" "$wrong isn't an address. One looks like 10.0.0.2." || return 1
+  done
+  [ "$(rule check_proxy '10.0.0.2, 10.0.0.300')" = "refuses: 10.0.0.300 isn't an address. One looks like 10.0.0.2." ] &&
+    refuses check_proxy '127.0.0.1, 10.0.0.2' 'For the web server here, write gateway instead of 127.0.0.1.' &&
+    refuses check_proxy '10.0.0.2 localhost' 'For the web server here, write gateway instead of localhost.' &&
+    refuses check_proxy '::1,10.0.0.2' 'For the web server here, write gateway instead of ::1.' &&
+    refuses check_proxy ' , ' 'Type its address, such as 10.0.0.2.' &&
+    refuses check_proxy '' 'Type its address, such as 10.0.0.2.'
 }
 usernames() {
   takes check_username ' MrChen ' mrchen &&
@@ -85,7 +116,28 @@ passwords() {
     refuses check_password 12345 'needs at least 6 characters' &&
     refuses check_password 密碼一二三 'needs at least 6 characters' &&
     refuses check_password "$(printf '%0129d' 0)" 'up to 128 characters' &&
-    refuses check_password "secret$(printf '\033')[D" "a key in it that isn't a character"
+    refuses check_password "secret$(printf '\033')[D" "a key in it that isn't a character" &&
+    refuses check_password "$(printf 'mrchen\nsecret')" "a key in it that isn't a character"
+}
+# Caddy refuses all of its settings for a space there, and the authority asks for
+# something else when there is an arrow key in it.
+odd_copy='There is a space or another odd character in it. Copy it once more.'
+authorities() {
+  takes check_authority ' https://acme.example.org/directory ' https://acme.example.org/directory &&
+    takes check_authority 'https://[fd00::5]:14000/v2/DV90?a=b' 'https://[fd00::5]:14000/v2/DV90?a=b' &&
+    refuses check_authority acme.example.org 'That address starts with https://. The authority calls it its ACME directory.' &&
+    refuses check_authority 'https://acme.example.org/direct ory' "$odd_copy" &&
+    refuses check_authority "https://acme.example.org/dir$(printf '\033')[D" "$odd_copy" &&
+    refuses check_authority "https://acme.example.org/$(printf 'a\nb')" "$odd_copy" &&
+    refuses check_authority 'https://acme.example.org/{path}' "$odd_copy"
+}
+copied_keys() { # the key ID and its key
+  takes check_copied ' AbC_-9.= ' AbC_-9.= &&
+    takes check_copied '' '' &&
+    refuses check_copied 'kid 1' "$odd_copy" &&
+    refuses check_copied 'kid"1' "$odd_copy" &&
+    refuses check_copied 'kid１裁' "$odd_copy" &&
+    refuses check_copied "kid$(printf '\033')[D" "$odd_copy"
 }
 time_zones() {
   takes check_time_zone Asia/Taipei Asia/Taipei &&
@@ -108,6 +160,7 @@ site_names() {
   takes check_site_name '  北一女 "Judge" $1 ' '北一女 "Judge" $1' &&
     takes check_site_name 'Ａ Judge　' 'Ａ Judge' &&
     refuses check_site_name "Lab$(printf '\033')[D" "a key in it that isn't a character" &&
+    refuses check_site_name "$(printf 'Lab\nSESSION_SECRET=x')" "a key in it that isn't a character" &&
     refuses check_site_name '' 'Type a name for the site.'
 }
 
@@ -115,9 +168,13 @@ ok "names: copied from a browser, are cleaned" names
 ok "names: that can't work, say what is wrong with them" no_names
 ok "school addresses: this server's own or a name, nothing else" school_addresses
 ok "addresses: any that is one, nothing else" plain_addresses
+ok "proxies: every address and network the site can read, is taken" proxies
+ok "proxies: anything else, is named" no_proxies
 ok "usernames: the site's own rules" usernames
 ok "e-mail addresses: the site's own rules" emails
 ok "passwords: any characters, and enough of them" passwords
+ok "authorities: a web address without odd characters" authorities
+ok "keys from an authority: one word without odd characters" copied_keys
 ok "time zones: the ones this server knows" time_zones
 ok "time zones: a server without the list, takes what looks like one" no_zone_files
 ok "site names: any text on one line" site_names

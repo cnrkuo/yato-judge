@@ -14,7 +14,7 @@ plain() {
 }
 
 no_odd_keys() {
-  if printf '%s' "$1" | LC_ALL=C grep -q '[[:cntrl:]]'; then
+  if printf '%s' "$1" | tr '\n' '\t' | LC_ALL=C grep -q '[[:cntrl:]]'; then
     refuse "There is a key in it that isn't a character, such as an arrow key. Type it again."
   fi
 }
@@ -70,10 +70,38 @@ check_address() { # any address: behind a router, this server doesn't know its o
     '') refuse 'Type an address, such as 203.0.113.7.' ;;
     *:*) refuse 'YATO needs an IPv4 address here, such as 203.0.113.7.' ;;
   esac || return
-  printf '%s\n' "$value" | awk -F. '
-    NF != 4 { exit 1 }
-    { for (i = 1; i <= 4; i++) if ($i !~ /^[0-9]+$/ || length($i) > 3 || $i + 0 > 255) exit 1 }
-  ' || refuse "$value isn't an address. One looks like 203.0.113.7."
+  [ -z "$(printf '%s\n' "$value" | no_address)" ] || refuse "$value isn't an address. One looks like 203.0.113.7."
+}
+
+# Prints the first line that is neither an address nor a network such as
+# 10.0.0.0/8. Reads them as the site does (packages/contract/src/networks.ts).
+no_address() {
+  awk '
+    function ipv4(text,   part, i) {
+      if (split(text, part, ".") != 4) return 0
+      for (i = 1; i <= 4; i++) if (part[i] !~ /^(0|[1-9][0-9]?[0-9]?)$/ || part[i] + 0 > 255) return 0
+      return 1
+    }
+    # The groups in the text before or after ::, or in all of it. An address has eight.
+    function groups(text,   part, n, i, found) {
+      n = split(text, part, ":")
+      found = 0
+      for (i = 1; i <= n; i++)
+        if (i == n && ipv4(part[i])) found += 2
+        else if (part[i] ~ /^[0-9a-f][0-9a-f]?[0-9a-f]?[0-9a-f]?$/) found++
+        else return 9
+      return found
+    }
+    function ipv6(text,   gap) {
+      gap = index(text, "::")
+      if (!gap) return groups(text) == 8
+      return groups(substr(text, 1, gap - 1)) + groups(substr(text, gap + 2)) < 8
+    }
+    {
+      n = split($0, part, "/")
+      bits = ipv4(part[1]) ? 32 : ipv6(part[1]) ? 128 : 0
+      if (!bits || n > 2 || (n == 2 && (part[2] !~ /^[0-9][0-9]?[0-9]?$/ || part[2] + 0 > bits))) { print; exit }
+    }'
 }
 
 in_words() { # "a", "a and b" or "a, b and c", from lines
@@ -150,16 +178,33 @@ check_authority() {
   case $value in
     https://?*|http://?*) ;;
     *) refuse 'That address starts with https://. The authority calls it its ACME directory.' ;;
-  esac
+  esac || return
+  check_copied "$1"
 }
 
-check_proxy() { # what TRUSTED_PROXIES takes
+# One word, as an authority gives out: its address, a key ID or a key. Caddy has a
+# use of its own for braces, quotes and backslashes.
+check_copied() {
   value=$(plain "$1")
-  if [ "$value" = localhost ]; then return 0; fi
-  if [ -z "$value" ] || printf '%s\n' "$value" | tr ', ' '\n\n' | grep . |
-    grep -qvE '^(gateway|([0-9]{1,3}\.){3}[0-9]{1,3}(/[0-9]{1,2})?|[0-9a-f]*:[0-9a-f:.]*(/[0-9]{1,3})?)$'; then
-    refuse 'Type its address, such as 10.0.0.2.'
+  if printf '%s' "$value" | tr '\n' ' ' | LC_ALL=C grep -qE '[^!-~]|["`{}\]'; then
+    refuse 'There is a space or another odd character in it. Copy it once more.'
   fi
+}
+
+check_proxy() { # what TRUSTED_PROXIES takes: one or several, or localhost
+  _each=$(plain "$1" | tr 'A-Z, ' 'a-z\n\n' | grep .) || true
+  value=$(printf '%s' "$_each" | tr '\n' ' ')
+  case $value in
+    localhost|::1) value=localhost; return 0 ;;
+    '') refuse 'Type its address, such as 10.0.0.2.' || return ;;
+  esac
+  # The site trusts one here by itself, but only while nothing else is named.
+  _local=$(printf '%s\n' "$_each" | grep -m 1 -xE 'localhost|127\..*|::1') || true
+  if [ -n "$_local" ] && [ "$_each" != "$_local" ]; then
+    refuse "For the web server here, write gateway instead of $_local." || return
+  fi
+  _wrong=$(printf '%s\n' "$_each" | grep -vx gateway | no_address)
+  [ -z "$_wrong" ] || refuse "$_wrong isn't an address. One looks like 10.0.0.2."
 }
 
 typed_path() { # typed_path <path>: from the root, also when it was typed from here

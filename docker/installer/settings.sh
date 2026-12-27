@@ -129,12 +129,15 @@ save_answers() {
     unset_env YATO_KEY
   fi
   if [ "$tls_mode" = proxy ]; then unset_env COMPOSE_PROFILES; else set_env COMPOSE_PROFILES caddy; fi
-  case $tls_mode/$proxy_address in
-    proxy/127.*|proxy/localhost|[!p]*)
-      set_env WEB_BIND 127.0.0.1
-      unset_env TRUSTED_PROXIES ;;
-    *)
-      set_env WEB_BIND 0.0.0.0
-      set_env TRUSTED_PROXIES "$proxy_address" ;;
-  esac
+  if [ "$tls_mode" != proxy ] || front_here; then
+    set_env WEB_BIND 127.0.0.1
+    unset_env TRUSTED_PROXIES
+  else
+    set_env WEB_BIND 0.0.0.0
+    set_env TRUSTED_PROXIES "$proxy_address"
+  fi
+}
+
+front_here() { # the web server in front runs on this server, and is the only one
+  case $proxy_address in *[\ ,]*) return 1 ;; 127.*|localhost) ;; *) return 1 ;; esac
 }

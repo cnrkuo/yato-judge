@@ -123,6 +123,15 @@ by_hand() {
   look '' 'Who will use the site?' '' 'Choose' '\n' "$upgrade_key" '\n' &&
     showed '4 HTTPS the web server at 10.0.0.2 takes care of it'
 }
+by_hand_several() { # the first of them is here, and the site still lets the other one in
+  new_case by-hand-several
+  installed_site 1.2.0
+  sed -i '/^YATO_\|^COMPOSE_PROFILES/d' "$c/opt/yato/.env.production"
+  echo 'TRUSTED_PROXIES="127.0.0.1 10.0.0.2"' >> "$c/opt/yato/.env.production"
+  install --yes --access lan > "$c/said" 2>&1 &&
+    [ "$(settings WEB_BIND) $(settings TRUSTED_PROXIES)" = '0.0.0.0 127.0.0.1 10.0.0.2' ] ||
+    { grep '^WEB_BIND\|^TRUSTED' "$c/opt/yato/.env.production"; return 1; }
+}
 stopped_at_review() {
   new_case stopped-at-review
   installed_site 1.2.0
@@ -147,6 +156,7 @@ refused "installed: held at an old version, still knows the newer database" \
 ok "installed: a version pinned by hand, is shown and removed" pinned
 ok "installed: a version nobody can name, is upgraded" unknown_version
 ok "installed: set up by hand, keeps the web server in front" by_hand
+ok "installed: set up by hand with several of them, keeps them all" by_hand_several
 ok "installed: stopped at the screen, changes nothing" stopped_at_review
 ok "unfinished: the answers are remembered, only the password is asked" unfinished
 

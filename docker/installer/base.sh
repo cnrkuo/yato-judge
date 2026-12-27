@@ -33,9 +33,12 @@ project=${COMPOSE_PROJECT_NAME:-yato}
 registry=ghcr.io/cnrkuo/yato-judge
 github=https://github.com/cnrkuo/yato-judge
 
-# No other program sees the password in its environment.
-given_password=${YATO_OWNER_PASSWORD:-}
-unset YATO_OWNER_PASSWORD
+# No other program gets these two in its environment, and Compose would take them
+# from there before the settings file. One that comes from a file can end in line
+# breaks, which this leaves out.
+given_password=$(printf '%s' "${YATO_OWNER_PASSWORD:-}")
+given_hmac=$(printf '%s' "${YATO_EAB_HMAC:-}")
+unset YATO_OWNER_PASSWORD YATO_EAB_HMAC
 
 # Defaults; parse_flags and become_admin overwrite them.
 sudo=

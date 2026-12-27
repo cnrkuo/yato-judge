@@ -109,7 +109,7 @@ The installer writes these into the same `.env.production`, and re-running it ch
 | `--tls internal\|auto\|files\|proxy` | `YATO_TLS` |
 | `--acme-ca URL`, `--eab-kid ID` | With `--tls auto`: `YATO_ACME_CA`, `YATO_EAB_KID`; the key comes from the variable `YATO_EAB_HMAC` |
 | `--cert FILE`, `--key FILE` | With `--tls files`: `YATO_CERT`, `YATO_KEY` |
-| `--proxy-address ADDRESS` | With `--tls proxy`: `TRUSTED_PROXIES`; `gateway` for a web server in a container on this machine |
+| `--proxy-address ADDRESS` | With `--tls proxy`: `TRUSTED_PROXIES`; `gateway` for a web server in a container on this machine. Several are separated by commas, and then a web server on this machine is `gateway` too |
 
 | Flag | Meaning |
 |---|---|

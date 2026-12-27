@@ -288,7 +288,7 @@ explain_refusal() {
 
 explain_front() { # where the other web server must send visitors
   _port=$(get_env WEB_PORT)
-  case $proxy_address in 127.*|localhost) _at=127.0.0.1 ;; *) _at=$(own_addresses | head -n 1) ;; esac
+  if front_here; then _at=127.0.0.1; else _at=$(own_addresses | head -n 1); fi
   say "  Visitors open   https://$address"
   say "  Send them to    http://$_at:${_port:-3000}"
   say ''

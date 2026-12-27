@@ -65,6 +65,11 @@ odd_password_typed() {
     'E-mail' 'mrchen@school.edu\n' 'Password' "$typed\n" 'again' "$typed\n" "$install_key" '\n' &&
     account mrchen mrchen@school.edu "$odd"
 }
+password_line_end() { # as from a file, or a YAML block
+  new_case password-line-end
+  ( export password="s3cret-1
+"; given ) && account mrchen mrchen@school.edu s3cret-1
+}
 password_nowhere() { # given in the variable, and typed
   new_case nowhere
   : > "$c/environment"
@@ -80,6 +85,7 @@ nowhere() {
 
 ok "owner: a password with quotes, \\, \$ and Chinese, arrives unchanged" odd_password
 ok "owner: the same password typed, arrives unchanged" odd_password_typed
+ok "owner: a password with a line end behind it, arrives without that" password_line_end
 ok "owner: the password, is in no command, log, settings file or environment" password_nowhere
 
 # ----------------------------------------------------------------------- the site refuses

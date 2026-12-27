@@ -154,7 +154,7 @@ address_remarks() {
 }
 
 in_front_here() { # what visitors reach first runs on this server
-  case $tls_mode/$proxy_address in proxy/127.*|proxy/localhost|proxy/gateway|[!p]*) ;; *) return 1 ;; esac
+  [ "$tls_mode" != proxy ] || [ "$proxy_address" = gateway ] || front_here
 }
 
 public_remarks() {

@@ -140,7 +140,17 @@ eab_key() {
     ! grep -qF 's3cret' "$c/opt/yato/caddy/Caddyfile" &&
     grep -qx 'YATO_EAB_HMAC="s3cret"' "$c/opt/yato/.env.production"
 }
+eab_environment() { # Compose would take it from there instead of the settings
+  new_case eab-environment
+  : > "$c/environment"
+  (export YATO_EAB_HMAC=' s3cret '; eab_flags) && grep -qx 'YATO_EAB_HMAC="s3cret"' "$c/opt/yato/.env.production" &&
+    [ -s "$c/environment" ] && ! grep '^YATO_EAB_HMAC' "$c/environment"
+}
 eab_key_missing() { new_case eab-missing; eab_flags; }
+eab_odd() {
+  new_case eab-odd
+  YATO_EAB_HMAC='s3c ret' install --yes --access internet --domain judge.school.edu --acme-ca 'https://acme.test/a b' --eab-kid 'kid 1'
+}
 certificates_in "$tmp"
 flags_alone() { # each of these would change nothing
   new_case flags-alone
@@ -167,7 +177,11 @@ ok "tls: lan without a domain, uses the server's address" lan_uses_address
 ok "tls: proxy on another machine, publishes the site to it" proxy_remote
 ok "tls: proxy on this machine, keeps loopback" proxy_local
 ok "tls: an EAB key, never reaches the Caddyfile" eab_key
+ok "tls: an EAB key, is saved clean and in no program's environment" eab_environment
 refused "tls: an EAB key ID without its key, names the variable" "YATO_EAB_HMAC is missing" eab_key_missing
+refused_with "tls: another authority with odd characters in its answers, names them all" eab_odd \
+  "✗ --acme-ca: There is a space or another odd character in it." "✗ --eab-kid: There is a space or another odd character" \
+  "✗ YATO_EAB_HMAC: There is a space or another odd character"
 refused_with "tls: flags for another kind of certificate, says what each goes with" flags_alone \
   "✗ --cert goes with --tls files." "✗ --key goes with --tls files." "✗ --proxy-address goes with --tls proxy." \
   "✗ --acme-ca goes with --tls auto."

@@ -352,6 +352,20 @@ https_authority() {
     'The authority gives it together with the key ID.' '' 'HMAC key' 's3cret\n' &&
     answered tls_mode=auto acme_ca=https://acme.test/directory eab_kid=kid1 eab_hmac=s3cret && ! grep -q s3cret "$c/screen"
 }
+https_odd_copies() { # the key is hidden, so nobody sees what is wrong with it
+  new_case https-odd-copies
+  https "$internet" 'Choose' '3\n' 'Directory address' 'https://acme.test/direct ory\n' 'a space or another odd character' '' \
+    'Directory address' 'https://acme.test/directory\n' 'Key ID' 'kid 1\n' 'a space or another odd character' '' \
+    'Key ID' 'kid1\n' 'HMAC key (hidden)' 's3c ret\n' 'a space or another odd character' '' 'HMAC key (hidden):' ' s3cret \n' &&
+    answered acme_ca=https://acme.test/directory eab_kid=kid1 eab_hmac=s3cret
+}
+arrow_key() { # the screen shows the path as if nothing was wrong with it
+  new_case arrow-key
+  https "$school --domain judge.school.edu" 'Choose [1]:' '\033[A1\n' "There is a key in it that isn't a character" '' \
+    'Choose [1]:' '2\n' 'Certificate file' "$certs/jugde\033[D\033[D.crt\n" "There is a key in it that isn't a character" '' \
+    'Certificate file' "$certs/judge.crt\n" 'Key file' "$certs/judge.key\n" && hid 'There is no file' &&
+    answered "cert=$certs/judge.crt"
+}
 https_no_key() {
   new_case https-no-key
   https "$internet" 'Choose' '3\n' 'Directory address' 'https://acme.test/directory\n' 'Key ID' '\n' &&
@@ -364,15 +378,17 @@ https_back_to_lets_encrypt() {
 https_behind() {
   new_case https-behind
   https "$school" 'Choose' '3\n' 'Address of that web server, if it runs elsewhere [127.0.0.1]:' 'proxy.school.edu\n' \
-    'Type its address, such as 10.0.0.2.' '' 'Address of that web server' '10.0.0.2\n' &&
+    "proxy.school.edu isn't an address. One looks like 10.0.0.2." '' 'Address of that web server' '10.0.0.2\n' &&
     answered tls_mode=proxy proxy_address=10.0.0.2
 }
 
 ok "HTTPS: own files, checks both and asks again" https_files
 ok "HTTPS: Enter without an answer, goes back" https_back
 ok "HTTPS: another authority, asks for its address and key" https_authority
+ok "HTTPS: another authority, copied with odd characters, asks again" https_odd_copies
 ok "HTTPS: another authority without a key, leaves it out" https_no_key
 ok "HTTPS: back to Let's Encrypt, forgets the other authority" https_back_to_lets_encrypt
 ok "HTTPS: another web server in front, asks where it is" https_behind
+ok "typing: an arrow key in an answer, is named" arrow_key
 
 done_testing
