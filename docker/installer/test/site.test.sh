@@ -352,7 +352,21 @@ front_by_hand() { # somebody has closed the port to all but one network
   running_site 1.2.3 YATO_TLS=proxy WEB_BIND=127.0.0.1 TRUSTED_PROXIES=10.0.0.2
   echo other-page > "$c/visit"
   run install --yes && said 'Send them to http://127.0.0.1:3000' \
-    "Only this server itself can open that address. For a web server elsewhere, set WEB_BIND=0.0.0.0 in $c/opt/yato/.env.production and run the installer again."
+    "Only this server itself can open that address. For a web server elsewhere or in a container, set WEB_BIND=0.0.0.0 in $c/opt/yato/.env.production and run the installer again."
+}
+front_in_docker() { # where 127.0.0.1 is the container itself
+  new_case front-in-docker
+  public_dns judge.school.edu A 203.0.113.7
+  echo '443 npm' > "$c/others"
+  echo other-page > "$c/visit"
+  run internet --tls proxy && said 'Send them to http://127.0.0.1:3000' \
+    "\"npm\" has port 443 and runs in Docker, where that address leads nowhere. Run the installer again, type 4 and write gateway: $(installer_line)" &&
+    unsaid WEB_BIND || return 1
+  new_case front-in-docker-shut-out # by hand
+  running_site 1.2.3 YATO_TLS=proxy WEB_BIND=127.0.0.1 TRUSTED_PROXIES=gateway
+  echo '443 npm' > "$c/others"
+  echo other-page > "$c/visit"
+  run install --yes && said 'Only this server itself can open that address.' && unsaid 'write gateway'
 }
 # The pages open, but every form is refused.
 front_not_believed() { # a header is missing, or it comes from another address
@@ -417,6 +431,7 @@ ok "end: another web server in front, says where it must send visitors" behind_n
 ok "end: the web server in front has no such site yet, says the same" front_answers_nothing
 ok "end: it is on another computer, warns about the open port" front_elsewhere
 ok "end: the port was closed by hand, says where it is open" front_by_hand
+ok "end: it runs in a container and was not named, says how" front_in_docker
 ok "end: YATO refuses forms from the web server in front, says what can be the reason" front_not_believed
 ok "end: YATO refuses forms from one on this server, names the headers" front_without_headers
 ok "end: its certificate comes from an unknown authority, tries a form too" front_unknown_authority

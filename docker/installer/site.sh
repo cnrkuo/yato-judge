@@ -317,14 +317,25 @@ explain_front() { # where the other web server must send visitors
   say "  Visitors open   https://$address"
   say "  Send them to    http://$_at:${_port:-3000}"
   say ''
-  if [ "$_at" = 127.0.0.1 ] && ! in_front_here; then
-    wrap '' '' "Only this server itself can open that address. For a web server elsewhere, set WEB_BIND=0.0.0.0 in $env_file and run the installer again."
-    say ''
-  fi
+  if [ "$_at" = 127.0.0.1 ]; then who_cannot_come; fi
   say 'There are settings to copy for nginx and Caddy:'
   say "$guide#behind-another-web-server"
   say ''
   say 'Then check again with:'
+}
+
+who_cannot_come() { # while YATO's own port is open to programs on this server only
+  _front=$(port_user 443)
+  case $_front in \"*) ;; *) _front= ;; esac # its name is in quotes when it runs in Docker
+  if front_here; then
+    [ -n "$_front" ] || return 0
+    wrap '' '' "$_front has port 443 and runs in Docker, where that address leads nowhere. Run the installer again, type 4 and write gateway:"
+    say "  $(installer_line)"
+  elif [ -n "$_front" ] || ! in_front_here; then
+    wrap '' '' "Only this server itself can open that address. For a web server elsewhere or in a container, set WEB_BIND=0.0.0.0 in $env_file and run the installer again."
+  else return 0
+  fi
+  say ''
 }
 
 explain_forms() { # what the other web server must send, and from where
