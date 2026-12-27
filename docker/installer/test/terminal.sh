@@ -23,8 +23,9 @@ soon() {
 
 # dialog <command> [<question> <typed>]…: runs COMMAND on a real terminal and
 # types each answer once its question shows. TYPED is a printf format: \n is
-# Enter, \003 is Ctrl-C, empty only waits for the text, and HANG-UP takes the
-# terminal away once a download hangs. What was on the screen stays in $c/screen.
+# Enter, \003 is Ctrl-C, empty only waits for the text, HANG-UP takes the
+# terminal away once a download hangs, and "do <command>" is what happens
+# elsewhere meanwhile. What was on the screen stays in $c/screen.
 # It fails when a question never shows, whatever the command returns. The one who
 # sources this file says with around() what the command runs with.
 dialog() {
@@ -53,6 +54,7 @@ dialog() {
     # shellcheck disable=SC2059
     case $2 in
       HANG-UP) soon test -e "$c/hanging" && pkill -9 -f -- "^script -qefc .*$c" ;;
+      'do '*) ${2#do } ;;
       *) printf "$2" >&9 || true; printf "$2" | tr -d '\003' >> "$c/typed" ;;
     esac
     shift 2

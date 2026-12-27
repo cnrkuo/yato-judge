@@ -289,7 +289,7 @@ free_the_port() {
   new_case free-the-port
   echo '80 nginx' > "$c/ports"
   if talk "$owner" 'Only one program can use port 80.' '' 'Choose [1]:' '\n'; then return 1; fi
-  showed 'If nothing here needs nginx, turn it off with `sudo systemctl disable --now nginx`, then run the same command again.' \
+  showed 'If nothing here needs nginx, turn it off with `sudo systemctl disable --now nginx`. Then run the same command again.' \
     'Nothing has changed on this server.' && ! grep -q '^systemctl' "$c/calls"
 }
 behind_container() {
@@ -302,9 +302,34 @@ behind_container() {
   showed 'stop it with `sudo docker stop npm`'
 }
 
+between_two_servers() { # YATO goes behind the one that HTTPS visitors reach
+  new_case between-two
+  printf '80 nginx\n443 docker-proxy\n' > "$c/ports"
+  echo '443 npm' > "$c/others"
+  talk "$owner" 'Only one program can use each port.' '' '1) Stop here, to turn nginx and "npm" off first' '' \
+    '2) Keep both, and put YATO behind "npm"' '' 'Choose [1]:' '2\n' 'Site name' '\n' 'Choose' '\n' &&
+    answered tls_mode=proxy proxy_address=gateway || return 1
+  if talk "$owner" 'Choose [1]:' '1\n'; then return 1; fi
+  showed 'If nothing here needs nginx, turn it off with `sudo systemctl disable --now nginx`.' \
+    'If nothing here needs "npm", stop it with `sudo docker stop npm`. Then run the same command again.' \
+    'Nothing has changed on this server.' || return 1
+  printf '80 docker-proxy\n443 apache2\n' > "$c/ports"
+  echo '80 npm' > "$c/others"
+  talk "$owner" '2) Keep both, and put YATO behind apache2' '' 'Choose [1]:' '2\n' 'Site name' '\n' 'Choose' '\n' &&
+    answered tls_mode=proxy proxy_address=127.0.0.1
+}
+other_programs() { # what the installer can't turn off with a command it knows
+  new_case other-programs
+  printf '80\n443 openvpn\n' > "$c/ports"
+  if talk "$owner" 'Choose [1]:' '1\n'; then return 1; fi
+  showed 'Turn the program on port 80 off. Turn openvpn off. Then run the same command again.'
+}
+
 ok "port 80: nginx has it, offers to go behind it" behind_other_server
 ok "port 80: nginx has it, says how to turn it off" free_the_port
 ok "port 80: an app in Docker has it, offers the same" behind_container
+ok "ports 80 and 443: two programs have them, offers the one on 443" between_two_servers
+ok "ports 80 and 443: programs it doesn't know, still says to turn them off" other_programs
 
 # ------------------------------------------------------------------------------- HTTPS
 certs=$tmp/certs

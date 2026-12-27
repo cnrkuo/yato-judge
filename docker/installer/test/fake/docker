@@ -4,7 +4,7 @@
 #   old-compose       Compose that can't report how far a download is
 #   volumes, images   what there is, a name on each line
 #   containers        "<service> <published port> <project folder>" for each running one of this site
-#   others            "<port> <name>" for the ones that aren't YATO's
+#   others            "<port> <name>" for the ones that aren't YATO's, or "<port>/udp <name>"
 #   api-version       the version that runs, when it isn't the one of the settings or files
 #   accounts          who has registered, a name on each line, the owner first
 #   no-tables         the database is new, and the site hasn't started with it yet
@@ -54,8 +54,11 @@ case "$1 $2" in
   'ps '*)
     case "$*" in
       *publish=*)
-        have others | sed -n "s/^$(after publish=) //p"
-        have containers | sed -n "s/^\([a-z]*\) $(after publish=) .*/yato-\1-1/p" ;;
+        for word in "$@"; do
+          case $word in publish=*) ;; *) continue ;; esac
+          have others | sed -n "s|^${word#publish=} ||p"
+          have containers | sed -n "s|^\([a-z]*\) ${word#publish=} .*|yato-\1-1|p"
+        done ;;
       *working_dir*) have containers | cut -d ' ' -f 3 ;;
       *service=api*'{{.Image}}'*)
         have containers | grep -q '^api ' || exit 0

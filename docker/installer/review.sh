@@ -42,7 +42,9 @@ change_line() {
     1) ask_site_name ;;
     2) ask_access ;;
     3) ask_address ;;
-    4) ask_https ;;
+    4)
+      ask_https
+      [ "$tls_mode" = proxy ] || look_at_ports > /dev/null ;;
     5) ask_time_zone ;;
     6) ask_owner ;;
   esac
@@ -201,11 +203,18 @@ show_https() {
     files/*) row 4 HTTPS "the certificate in $cert" ;;
     proxy/*)
       _front="the web server at $proxy_address"
-      if in_front_here; then
-        case $port_holder in ''|Another*) _front='another web server here' ;; *) _front=$port_holder ;; esac
-      fi
+      if in_front_here; then _front=${port_holder:-another web server here}; fi
       row 4 HTTPS "$_front takes care of it" ;;
   esac
+  if [ "$tls_mode" != proxy ] && [ -n "$port_holder" ]; then
+    blocked=4 _users="$port_holder is" _them=it
+    if [ -n "$other_holder" ]; then
+      _users="$other_holder and $port_holder are" _them=them port_names='ports 80 and 443'
+    fi
+    remark bad "This needs $port_names, which $_users using."
+    more "Turn $_them off in another terminal, then type 4 again. Or type 4 and choose another web server in front."
+    return 0
+  fi
   if check_https; then return 0; fi
   if [ -z "$fatal" ]; then remark warn "$why"; return 0; fi
   blocked=4

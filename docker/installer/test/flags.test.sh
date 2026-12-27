@@ -23,6 +23,17 @@ port_taken_unattended() {
   echo '80 nginx' > "$c/ports"
   quiet
 }
+ports_taken_unattended() {
+  new_case ports-taken
+  printf '80 nginx\n443 apache2\n' > "$c/ports"
+  quiet
+}
+port_taken_by_app() { # one in a container can't reach this server's 127.0.0.1
+  new_case port-taken-by-app
+  echo '80 docker-proxy' > "$c/ports"
+  echo '80 npm' > "$c/others"
+  quiet
+}
 port_taken_no_proxy() { new_case port-taken-proxy; echo '80 nginx' > "$c/ports"; install --yes --access lan --tls proxy; }
 bad_flags() {
   new_case bad-flags
@@ -65,6 +76,11 @@ ok "unattended: --yes on a terminal, asks nothing" yes_on_terminal
 ok "unattended: --yes in the background of a terminal, isn't stopped" yes_in_background
 refused_with "unattended: nginx on port 80, stops without --tls proxy" port_taken_unattended \
   "nginx is using port 80, which YATO needs." "✗ Turn nginx off, or put YATO behind it with --tls proxy."
+refused_with "unattended: nginx on port 80 and Apache on 443, names both" ports_taken_unattended \
+  "nginx is using port 80, which YATO needs." "apache2 is using port 443, which YATO needs." \
+  "✗ Turn nginx and apache2 off, or put YATO behind apache2 with --tls proxy."
+refused_with "unattended: an app in Docker on port 80, names both flags for it" port_taken_by_app \
+  '✗ Turn "npm" off, or put YATO behind it with --tls proxy --proxy-address gateway.'
 ok "unattended: nginx on port 80 and --tls proxy, goes behind it" port_taken_no_proxy
 refused_with "unattended: several answers missing or wrong, names them all" bad_flags \
   "Checking the answers ✗ --domain" \

@@ -263,29 +263,43 @@ ask_password() { # twice, because nobody sees what they type
   done
 }
 
-# Another web server has the ports. It can stay, with YATO behind it.
+# Other programs have the ports. A web server can stay, with YATO behind it.
 share_ports() {
-  _it=$port_holder
-  case $port_holder in Another*) _it=it ;; esac
-  say ''
-  say "Only one program can use $port_names."
-  pick 1 "Stop here, to turn $_it off first" "Keep $_it, and put YATO behind it"
-  if [ "$value" = 2 ]; then
-    f_tls=proxy
-    case $port_holder in \"*) proxy_address=gateway ;; *) proxy_address=127.0.0.1 ;; esac
+  _users=${other_holder:+$other_holder and }$port_holder
+  if [ -z "$other_holder" ]; then
+    _why="Only one program can use $port_names." _keep="Keep $port_holder" _front=it
+  else
+    _why='Only one program can use each port.' _keep='Keep both' _front=$port_holder
+  fi
+  # A web server in a container has another way to this server than 127.0.0.1.
+  case $port_holder in \"*) _from=gateway ;; *) _from=127.0.0.1 ;; esac
+  if [ -z "$interactive" ]; then
+    _flags='--tls proxy'
+    [ "$_from" = 127.0.0.1 ] || _flags="$_flags --proxy-address $_from"
+    trouble "Turn $_users off, or put YATO behind $_front with $_flags."
     return 0
   fi
-  _how="Turn $_it off"
-  case $port_holder in
-    \"*)
-      _app=${port_holder#\"}
-      _how="If nothing here needs $_it, stop it with \`${as_root}docker stop ${_app%\"}\`" ;;
-    nginx|apache2|caddy|lighttpd|haproxy|traefik)
-      _how="If nothing here needs $_it, turn it off with \`${as_root}systemctl disable --now $_it\`" ;;
-  esac
-  wrap '' '' "$_how, then run the same command again."
+  say ''
+  say "$_why"
+  pick 1 "Stop here, to turn $_users off first" "$_keep, and put YATO behind $_front"
+  if [ "$value" = 2 ]; then f_tls=proxy proxy_address=$_from; return 0; fi
+  how_to_stop "$other_holder"
+  how_to_stop "$port_holder"
+  say 'Then run the same command again.'
   say 'Nothing has changed on this server.'
   give_up
+}
+
+how_to_stop() { # how_to_stop <what has a port>
+  case $1 in
+    '') ;;
+    \"*)
+      _app=${1#\"}
+      wrap '' '' "If nothing here needs $1, stop it with \`${as_root}docker stop ${_app%\"}\`." ;;
+    nginx|apache2|caddy|lighttpd|haproxy|traefik)
+      wrap '' '' "If nothing here needs $1, turn it off with \`${as_root}systemctl disable --now $1\`." ;;
+    *) say "Turn $1 off." ;;
+  esac
 }
 
 # ----------------------------------------------------------------------- the flags
@@ -412,14 +426,7 @@ collect_answers() {
   take_flags
   if [ -n "$interactive" ]; then stop_if_trouble; fi
 
-  if [ -n "$port_taken" ]; then
-    if [ -n "$interactive" ]; then
-      share_ports
-    else
-      case $port_holder in Another*) _it=it ;; *) _it=$port_holder ;; esac
-      trouble "Turn $_it off, or put YATO behind it with --tls proxy."
-    fi
-  fi
+  [ -z "$port_holder" ] || share_ports
 
   if [ -n "$interactive" ]; then
     [ -n "$site_name" ] || ask_site_name

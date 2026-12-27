@@ -226,29 +226,41 @@ free_space() { # in kB, where Docker keeps the images
 # Ports 80 and 443, unless they are YATO's already or another web server is
 # meant to stand in front.
 check_ports() {
-  port_taken= port_holder= port_names=
-  [ "${f_tls:-$(get_env YATO_TLS)}" != proxy ] || return 0
+  port_holder= other_holder= port_names=
+  [ "${f_tls:-$(get_env YATO_TLS)}" = proxy ] || look_at_ports
+}
+
+look_at_ports() {
+  port_holder= other_holder= port_names=
   [ -z "$(own_container caddy)" ] || return 0
   _http=$(port_user 80)
   _https=$(port_user 443)
-  if [ -z "$_http$_https" ]; then mark ok 'Ports 80 and 443 are free'; return 0; fi
-  port_taken=80
-  if [ -n "$_http" ] && [ "$_http" = "$_https" ]; then
-    port_names='ports 80 and 443'
+  if [ -z "$_http$_https" ]; then
+    mark ok 'Ports 80 and 443 are free'
+  elif [ "$_http" = "$_https" ]; then
+    port_in_use "$_http" 'ports 80 and 443'
   else
-    [ -n "$_http" ] || port_taken=443
-    port_names="port $port_taken"
+    [ -z "$_http" ] || port_in_use "$_http" 'port 80'
+    [ -z "$_https" ] || port_in_use "$_https" 'port 443'
   fi
-  port_holder=${_http:-$_https}
+}
+
+# Leaves the last one in $port_holder: visitors reach that one, so YATO could go
+# behind it. A different one on port 80 is in $other_holder then.
+port_in_use() { # port_in_use <by whom> <ports>
   _in_docker=
-  case $port_holder in \"*) _in_docker=', which runs in Docker,' ;; esac
-  mark warn "$port_holder$_in_docker is using $port_names, which YATO needs."
+  case $1 in \"*) _in_docker=', which runs in Docker,' ;; esac
+  mark warn "$1$_in_docker is using $2, which YATO needs."
+  other_holder=$port_holder port_holder=$1 port_names=$2
+  case $1 in Another*) port_holder="the program on $2" ;; esac
 }
 
 port_user() { # port_user <port>: who has it, with quotes when it runs in Docker
-  _app=$($sudo docker ps --filter "publish=$1" --format '{{.Names}}' 2> /dev/null | head -n 1)
+  # Browsers use 443 over UDP too, for HTTP/3, and Caddy ends when it can't have both.
+  if [ "$1" = 443 ]; then _udp=u; else _udp=; fi
+  _app=$($sudo docker ps --filter "publish=$1" ${_udp:+--filter publish=443/udp} --format '{{.Names}}' 2> /dev/null | head -n 1)
   if [ -n "$_app" ]; then printf '"%s"' "$_app"; return 0; fi
-  _row=$($sudo ss -H -ltnp "sport = :$1" 2> /dev/null | head -n 1)
+  _row=$($sudo ss -H "-ltnp$_udp" "sport = :$1" 2> /dev/null | head -n 1)
   [ -n "$_row" ] || return 0
   _program=$(printf '%s' "$_row" | sed -n 's/.*users:(("\([^"]*\)".*/\1/p')
   printf '%s' "${_program:-Another program}"

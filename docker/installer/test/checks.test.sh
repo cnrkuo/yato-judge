@@ -11,7 +11,7 @@ parse_flags "$@"
 become_admin
 look_for_site
 check_server
-echo "site=$site_state/$site_version docker=$docker_state compose=${compose_missing:+missing} port=$port_taken/$port_holder"
+echo "site=$site_state/$site_version docker=$docker_state compose=${compose_missing:+missing} port=$port_holder/$other_holder"
 PART
   if run_with "$c" /nonexistent sh "$c/look.sh" --dir "$c/opt" "$@" \
     > "$c/said" 2>&1; then looked=0; else looked=1; fi
@@ -82,7 +82,7 @@ ok "server: itself a container, warns and goes on" lxc
 nginx_on_80() {
   new_case nginx
   echo '80 nginx' > "$c/ports"
-  look && found '! nginx is using port 80, which YATO needs.' 'port=80/nginx'
+  look && found '! nginx is using port 80, which YATO needs.' 'port=nginx/'
 }
 nginx_on_both() {
   new_case nginx-both
@@ -93,7 +93,36 @@ other_docker_app() {
   new_case docker-app
   printf '80 docker-proxy\n' > "$c/ports"
   echo '80 wiki' > "$c/others"
-  look && found '! "wiki", which runs in Docker, is using port 80, which YATO needs.' 'port=80/'
+  look && found '! "wiki", which runs in Docker, is using port 80, which YATO needs.' 'port="wiki"/'
+}
+two_servers() { # HTTPS visitors reach the one on 443
+  new_case two-servers
+  printf '80 nginx\n443 apache2\n' > "$c/ports"
+  look && found '! nginx is using port 80, which YATO needs. ! apache2 is using port 443, which YATO needs.' \
+    'port=apache2/nginx'
+}
+unnamed_server() { # one in another namespace, for example
+  new_case unnamed-server
+  printf '80\n443 apache2\n' > "$c/ports"
+  look && found '! Another program is using port 80, which YATO needs.' 'port=apache2/the program on port 80'
+}
+vpn_on_udp() { # Caddy ends when it can't have that port too, for HTTP/3
+  new_case vpn-on-udp
+  echo '443/udp openvpn' > "$c/ports"
+  look && found '! openvpn is using port 443, which YATO needs.' || return 1
+  echo '443/udp wg-easy' > "$c/others"
+  echo '443/udp docker-proxy' > "$c/ports"
+  look && found '! "wg-easy", which runs in Docker, is using port 443, which YATO needs.'
+}
+other_udp() { # browsers only use it on 443
+  new_case other-udp
+  printf '80/udp game\n3000/udp game\n' > "$c/ports"
+  printf '80/udp app\n3000/udp app\n' > "$c/others"
+  look && found '✓ Ports 80 and 443 are free' && is_free 3000
+}
+is_free() { # is_free <port>: for the installer, in the same case
+  { echo ". $tmp/lib.sh"; echo 'port_free "$1"'; } > "$c/port.sh"
+  run_with "$c" /nonexistent sh "$c/port.sh" "$1"
 }
 own_ports() {
   new_case own-ports
@@ -117,6 +146,10 @@ behind_by_flag() {
 ok "ports: nginx on 80, names it" nginx_on_80
 ok "ports: nginx on both, says so once" nginx_on_both
 ok "ports: another app in Docker, names it" other_docker_app
+ok "ports: a different program on each, names both" two_servers
+ok "ports: a program without a name on one of them, names what it can" unnamed_server
+ok "ports: a VPN on 443 over UDP, names it" vpn_on_udp
+ok "ports: UDP on any other port, doesn't matter" other_udp
 ok "ports: held by YATO itself, are free for it" own_ports
 ok "ports: a site behind another web server, has nothing to complain about" behind_already
 ok "ports: --tls proxy, has nothing to complain about" behind_by_flag

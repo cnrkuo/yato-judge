@@ -118,7 +118,31 @@ change_domain() {
     '3  Address     https://new.school.edu' '' "$install_key" '\n' && answered domain=new.school.edu
 }
 
+nginx_stops() { rm "${c:?}/ports"; }
+ports_still_taken() { # after going behind nginx, line 4 back to a certificate of YATO's own
+  new_case ports-still-taken
+  printf '80 nginx\n443 nginx\n' > "$c/ports"
+  look "$school" 'Choose [1]:' '2\n' "$install_key" '4\n' 'Choose [3]:' '1\n' \
+    'Type a number to change a line:' '\n' 'Line 4 needs another answer first.' 'do nginx_stops' \
+    'Type a number to change a line:' '4\n' 'Choose [1]:' '\n' "$install_key" '\n' &&
+    showed '4 HTTPS certificate made on this server ✗ This needs ports 80 and 443, which nginx is using.' \
+      'Turn it off in another terminal, then type 4 again. Or type 4 and choose another web server in front.' &&
+    answered tls_mode=internal
+}
+away_from_the_front() { # a site behind another web server, whose ports nobody has looked at yet
+  new_case away-from-the-front
+  installed_site 1.2.3 YATO_TLS=proxy YATO_ACCESS=both YATO_DOMAIN=judge.school.edu
+  public_dns judge.school.edu A 203.0.113.7
+  printf '80 nginx\n443 apache2\n' > "$c/ports"
+  look '' "$apply_key" '4\n' 'Choose [4]:' '1\n' 'Type a number to change a line:' '4\n' 'Choose [1]:' '4\n' \
+    'if it runs elsewhere [127.0.0.1]:' '\n' "$apply_key" '\n' &&
+    showed '✗ This needs ports 80 and 443, which nginx and apache2 are using. Turn them off in another terminal,' &&
+    answered tls_mode=proxy proxy_address=127.0.0.1
+}
+
 ok "review: a number, asks that line again and comes back" change_a_line
+ok "review: line 4 needs ports that nginx still has, wants it off first" ports_still_taken
+ok "review: line 4 on a site behind another web server, looks at its ports" away_from_the_front
 ok "review: from the school network to the internet and back, changes address and HTTPS" change_access
 ok "review: line 3 on the school network, offers a name" change_address
 ok "review: line 3 on the internet, asks for the name" change_domain
