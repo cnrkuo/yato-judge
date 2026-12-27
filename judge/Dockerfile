@@ -1,4 +1,4 @@
-FROM docker.io/library/debian:sid-20261123@sha256:06889db0e48042b40d026b4505858812e4cb29f5cf7822189bb5be6522b4bee0 AS base
+FROM docker.io/library/debian:sid-20261218@sha256:b0f6e1fc2c96ae35458c7cb139100f2453c68977d8962bf7d25b0ab06dea6225 AS base
 # sid changes daily: installing from a dated snapshot keeps the compilers and
 # interpreters the same in every build. Change the date to upgrade them.
 ARG DEBIAN_SNAPSHOT=20261215T000000Z
