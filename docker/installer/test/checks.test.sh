@@ -189,7 +189,8 @@ STUB
 }
 
 refused_with "downloads: ghcr.io doesn't answer, names it" ghcr_silent \
-  "✗ ghcr.io doesn't answer, and the installer downloads from there." "Check this server's internet connection"
+  "✗ ghcr.io doesn't answer, and the installer downloads from there. Run the same command again in a minute." \
+  "If that doesn't help, check this server's internet connection, or ask whoever runs the network to allow it."
 refused "downloads: two don't answer, names both" "ghcr.io and Docker Hub don't answer" \
   silent ghcr.io registry-1.docker.io
 refused "downloads: Docker's own server doesn't answer, matters when Docker is missing" \

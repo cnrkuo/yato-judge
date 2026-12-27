@@ -300,7 +300,7 @@ check_downloads() {
     1) _doesnt="doesn't" _it=it ;;
     *) _doesnt="don't" _it=them ;;
   esac
-  trouble "$(printf '%s\n' "$@" | in_words) $_doesnt answer, and the installer downloads from there. Check this server's internet connection, or ask whoever runs the network to allow $_it."
+  trouble "$(printf '%s\n' "$@" | in_words) $_doesnt answer, and the installer downloads from there. Run the same command again in a minute. If that doesn't help, check this server's internet connection, or ask whoever runs the network to allow $_it."
 }
 
 check_bundle() { # it is a release, and the one this installer is for
