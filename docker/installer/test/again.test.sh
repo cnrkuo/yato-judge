@@ -127,6 +127,10 @@ unfinished() {
   look '' "The owner's password isn't saved, so type it once more." '' 'Password' 's3cret-1\n' 'again' 's3cret-1\n' \
     "$install_key" '\n' && showed 'Ready to finish the install that was stopped.' '6 Owner mrchen (mrchen@school.edu)'
 }
+front_is() { # front_is <WEB_BIND> <TRUSTED_PROXIES>: in the settings now
+  [ "$(settings WEB_BIND)/$(settings TRUSTED_PROXIES)" = "$1/$2" ] ||
+    { grep '^WEB_BIND\|^TRUSTED' "$c/opt/yato/.env.production"; return 1; }
+}
 by_hand() {
   new_case by-hand
   installed_site 1.2.0
@@ -137,12 +141,10 @@ by_hand() {
 }
 by_hand_several() { # the first of them is here, and the site still lets the other one in
   new_case by-hand-several
-  installed_site 1.2.0
+  installed_site 1.2.0 WEB_BIND=0.0.0.0
   sed -i '/^YATO_\|^COMPOSE_PROFILES/d' "$c/opt/yato/.env.production"
   echo 'TRUSTED_PROXIES="127.0.0.1 10.0.0.2"' >> "$c/opt/yato/.env.production"
-  install --yes --access lan > "$c/said" 2>&1 &&
-    [ "$(settings WEB_BIND) $(settings TRUSTED_PROXIES)" = '0.0.0.0 127.0.0.1 10.0.0.2' ] ||
-    { grep '^WEB_BIND\|^TRUSTED' "$c/opt/yato/.env.production"; return 1; }
+  install --yes --access lan > "$c/said" 2>&1 && front_is 0.0.0.0 '127.0.0.1 10.0.0.2'
 }
 stopped_at_review() {
   new_case stopped-at-review
@@ -172,6 +174,44 @@ ok "installed: set up by hand, keeps the web server in front" by_hand
 ok "installed: set up by hand with several of them, keeps them all" by_hand_several
 ok "installed: stopped at the screen, changes nothing" stopped_at_review
 ok "unfinished: the answers are remembered, only the password is asked" unfinished
+
+# ------------------------------------------------------------ another web server in front
+port_by_hand() { # somebody has closed it to all but one network, and nothing says to open it
+  while read -r bind proxies; do
+    new_case port-by-hand
+    running_site 1.2.0 YATO_TLS=proxy "WEB_BIND=$bind" "TRUSTED_PROXIES=\"$proxies\""
+    upgraded < /dev/null && front_is "$bind" "$proxies" || return 1
+  done <<'SITES'
+172.17.0.1 gateway
+127.0.0.1 gateway 173.245.48.0/20
+192.168.10.5 10.0.0.2
+SITES
+}
+front_by_own_address() { # its web server may send visitors to that address, not to 127.0.0.1
+  new_case front-own-address
+  running_site 1.2.0 YATO_TLS=proxy WEB_BIND=0.0.0.0 TRUSTED_PROXIES=192.168.10.5
+  install --yes --proxy-address 192.168.10.5 > "$c/said" 2>&1 && front_is 0.0.0.0 192.168.10.5
+}
+front_repaired() { # an older installer opened the port for these, and then nobody could sign in
+  for here in ::1 '127.0.0.1 ::1'; do
+    new_case front-repaired
+    running_site 1.2.0 YATO_TLS=proxy WEB_BIND=0.0.0.0 "TRUSTED_PROXIES=\"$here\""
+    upgraded && front_is 127.0.0.1 '' || return 1
+  done
+}
+front_moves() { # and with it the port opens to everyone
+  new_case front-moves
+  running_site 1.2.3 YATO_TLS=proxy
+  install --yes --proxy-address localhost > "$c/said" 2>&1 && front_is 127.0.0.1 '' && unsaid 'Port 3000' || return 1
+  install --yes --proxy-address 10.0.0.2 > "$c/said" 2>&1 && front_is 0.0.0.0 10.0.0.2 &&
+    said 'Port 3000 on this server is open to everyone who can reach it' || return 1
+  upgraded && front_is 0.0.0.0 10.0.0.2 && unsaid 'Port 3000' # it is known by now
+}
+
+ok "web server in front: a port closed by hand, stays closed" port_by_hand
+ok "web server in front: known by this server's own address, stays so" front_by_own_address
+ok "web server in front: on this server but the port is open, closes it" front_repaired
+ok "web server in front: moves to another computer, opens the port and says so" front_moves
 
 # --------------------------------------------------------------------- changing the kind
 first_internet() { install --yes --site-name Test --access internet --domain a.example --tls auto; }

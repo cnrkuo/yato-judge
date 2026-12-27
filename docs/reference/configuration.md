@@ -89,7 +89,7 @@ The installer writes these into the same `.env.production`, and re-running it ch
 | `YATO_CERT`, `YATO_KEY` | required for `files` | Certificate chain and key that something else keeps current |
 | `YATO_OWNER_USERNAME`, `YATO_OWNER_EMAIL` | asked | The owner account, only until it is made; its password is never written down |
 | `TRUSTED_PROXIES` | unset | In `proxy` mode, the web server whose forwarded addresses are believed |
-| `WEB_BIND` | `127.0.0.1` | In `proxy` mode, `0.0.0.0` when that web server is on another machine or in a container, so the port is reachable from every network |
+| `WEB_BIND` | `127.0.0.1` | In `proxy` mode, `0.0.0.0` when that web server is on another machine or in a container, so the port is reachable from every network. Another address that you set by hand stays until you name another web server |
 | `WEB_PORT`, `API_PORT` | `3000`, `3001` | On a new site, the next free port when another program has one of these |
 | `COMPOSE_PROFILES` | `caddy` | Enables the Caddy service; unset in `proxy` mode |
 
@@ -109,7 +109,7 @@ The installer writes these into the same `.env.production`, and re-running it ch
 | `--tls internal\|auto\|files\|proxy` | `YATO_TLS` |
 | `--acme-ca URL`, `--eab-kid ID` | With `--tls auto`: `YATO_ACME_CA`, `YATO_EAB_KID`; the key comes from the variable `YATO_EAB_HMAC` |
 | `--cert FILE`, `--key FILE` | With `--tls files`: `YATO_CERT`, `YATO_KEY` |
-| `--proxy-address ADDRESS` | With `--tls proxy`: `TRUSTED_PROXIES`; `gateway` for a web server in a container on this machine. Several are separated by commas, and then a web server on this machine is `gateway` too |
+| `--proxy-address ADDRESS` | With `--tls proxy`: `TRUSTED_PROXIES`, an IPv4 address or network; `gateway` for a web server in a container on this machine. Several are separated by commas, and then a web server on this machine is `gateway` too. Alone, that one is `127.0.0.1`, as without the flag, and the port stays closed to other machines |
 
 | Flag | Meaning |
 |---|---|

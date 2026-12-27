@@ -80,7 +80,6 @@ yato_status() { # returns 0 only when everything works
     fails "The site isn't running. Start it with:"
     say "    ${as_root}sh $(shell_word "$install_dir/yato/docker/prod.sh")"
   else
-    [ "$tls_mode" != proxy ] || proxy_address=${proxy_address:-127.0.0.1}
     asked_at=24h
     check_site 0
     ask_again

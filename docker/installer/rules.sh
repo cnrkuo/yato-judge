@@ -75,36 +75,15 @@ check_address() { # any address: behind a router, this server doesn't know its o
   [ -z "$(printf '%s\n' "$value" | no_address)" ] || refuse "$value isn't an address. One looks like 203.0.113.7."
 }
 
-# Prints the first line that is neither an address nor a network such as
+# Prints the first line that is neither an IPv4 address nor a network such as
 # 10.0.0.0/8. Reads them as the site does (packages/contract/src/networks.ts).
 no_address() {
-  awk '
-    function ipv4(text,   part, i) {
-      if (split(text, part, ".") != 4) return 0
-      for (i = 1; i <= 4; i++) if (part[i] !~ /^(0|[1-9][0-9]?[0-9]?)$/ || part[i] + 0 > 255) return 0
-      return 1
-    }
-    # The groups in the text before or after ::, or in all of it. An address has eight.
-    function groups(text,   part, n, i, found) {
-      n = split(text, part, ":")
-      found = 0
-      for (i = 1; i <= n; i++)
-        if (i == n && ipv4(part[i])) found += 2
-        else if (part[i] ~ /^[0-9a-f][0-9a-f]?[0-9a-f]?[0-9a-f]?$/) found++
-        else return 9
-      return found
-    }
-    function ipv6(text,   gap) {
-      gap = index(text, "::")
-      if (!gap) return groups(text) == 8
-      return groups(substr(text, 1, gap - 1)) + groups(substr(text, gap + 2)) < 8
-    }
-    {
-      n = split($0, part, "/")
-      bits = ipv4(part[1]) ? 32 : ipv6(part[1]) ? 128 : 0
-      if (!bits || n > 2 || (n == 2 && (part[2] !~ /^[0-9][0-9]?[0-9]?$/ || part[2] + 0 > bits))) { print; exit }
-    }'
+  _byte='(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])'
+  grep -m 1 -vxE "$_byte(\.$_byte){3}(/(3[0-2]|[12]?[0-9]))?" || true
 }
+
+# What this server calls itself.
+loopback='localhost|127(\.[0-9]+){3}(/[0-9]+)?|[0:]*:0*1(/128)?'
 
 in_words() { # "a", "a and b" or "a, b and c", from lines
   awk '{ w[NR] = $0 } END { for (i = 1; i <= NR; i++) printf "%s%s", (i == 1 ? "" : i == NR ? " and " : ", "), w[i] }'
@@ -194,20 +173,20 @@ check_copied() {
   fi
 }
 
-check_proxy() { # what TRUSTED_PROXIES takes: one or several, or localhost
+check_proxy() { # what TRUSTED_PROXIES takes: one or several, or 127.0.0.1 for one on this server
   _each=$(plain "$1" | tr 'A-Z, ' 'a-z\n\n' | grep .) || true
   value=$(printf '%s' "$_each" | tr '\n' ' ')
-  case $value in
-    localhost|::1) value=localhost; return 0 ;;
-    '') refuse 'Type its address, such as 10.0.0.2.' || return ;;
-  esac
+  case $value in ''|0.0.0.0) refuse 'Type its address, such as 10.0.0.2.' || return ;; esac
+  _others=$(printf '%s\n' "$_each" | grep -vxE "$loopback") || true
+  if [ -z "$_others" ]; then value=127.0.0.1; return 0; fi
   # The site trusts one here by itself, but only while nothing else is named.
-  _local=$(printf '%s\n' "$_each" | grep -m 1 -xE 'localhost|127\..*|::1') || true
-  if [ -n "$_local" ] && [ "$_each" != "$_local" ]; then
-    refuse "For the web server here, write gateway instead of $_local." || return
-  fi
-  _wrong=$(printf '%s\n' "$_each" | grep -vx gateway | no_address)
-  [ -z "$_wrong" ] || refuse "$_wrong isn't an address. One looks like 10.0.0.2."
+  [ "$_others" = "$_each" ] ||
+    refuse "For the web server here, write gateway instead of $(printf '%s\n' "$_each" | grep -m 1 -xE "$loopback")." || return
+  _wrong=$(printf '%s\n' "$_others" | grep -vx gateway | no_address) # YATO's port is open to IPv4 only
+  [ -z "$_wrong" ] || refuse "$_wrong isn't an IPv4 address. One looks like 10.0.0.2." || return
+  # This server's own address means one here too. A site that has been running with it
+  # keeps it, because its web server may send visitors to that address.
+  if [ "$value" != "$proxy_address" ] && own_addresses | grep -qxF -- "$value"; then value=127.0.0.1; fi
 }
 
 typed_path() { # typed_path <path>: from the root, also when it was typed from here

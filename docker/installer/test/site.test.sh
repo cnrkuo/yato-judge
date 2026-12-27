@@ -342,6 +342,17 @@ front_elsewhere() { # on another computer: this server's port is open to all
       '! Port 3000 on this server is open to everyone who can reach it, even with ufw on.' \
       'Block it in the network for all but that web server.'
 }
+front_by_hand() { # somebody has closed the port to all but one network
+  new_case front-by-hand
+  running_site 1.2.3 YATO_TLS=proxy WEB_BIND=172.17.0.1 TRUSTED_PROXIES=gateway
+  echo other-page > "$c/visit"
+  run install --yes && said 'Send them to http://172.17.0.1:3000' && unsaid 'WEB_BIND' || return 1
+  new_case front-shut-out
+  running_site 1.2.3 YATO_TLS=proxy WEB_BIND=127.0.0.1 TRUSTED_PROXIES=10.0.0.2
+  echo other-page > "$c/visit"
+  run install --yes && said 'Send them to http://127.0.0.1:3000' \
+    "Only this server itself can open that address. For a web server elsewhere, set WEB_BIND=0.0.0.0 in $c/opt/yato/.env.production and run the installer again."
+}
 front_ready() {
   new_case front-ready
   echo 'judge.school.edu 10.0.0.2' > "$c/hosts"
@@ -353,6 +364,7 @@ front_ready() {
 ok "end: another web server in front, says where it must send visitors" behind_nginx
 ok "end: the web server in front has no such site yet, says the same" front_answers_nothing
 ok "end: it is on another computer, warns about the open port" front_elsewhere
+ok "end: the port was closed by hand, says where it is open" front_by_hand
 ok "end: the web server in front sends visitors here, says ready" front_ready
 
 # --------------------------------------------------------------------- YATO itself fails

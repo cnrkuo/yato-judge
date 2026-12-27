@@ -171,11 +171,13 @@ proxy_remote() {
     grep -qx 'WEB_BIND="0.0.0.0"' "$c/opt/yato/.env.production" &&
     ! grep -q '^COMPOSE_PROFILES=' "$c/opt/yato/.env.production"
 }
-proxy_local() {
-  new_case proxy-local
-  install --yes --site-name Test --access lan --tls proxy --proxy-address 127.0.0.1 &&
-    grep -qx 'WEB_BIND="127.0.0.1"' "$c/opt/yato/.env.production" &&
-    ! grep -q '^TRUSTED_PROXIES=' "$c/opt/yato/.env.production"
+proxy_local() { # whatever people call it: anything but 127.0.0.1 opens the port to every network
+  for here in 127.0.0.1 ::1/128 192.168.10.5; do
+    new_case proxy-local
+    install --yes --site-name Test --access lan --tls proxy --proxy-address "$here" &&
+      grep -qx 'WEB_BIND="127.0.0.1"' "$c/opt/yato/.env.production" &&
+      ! grep -q '^TRUSTED_PROXIES=' "$c/opt/yato/.env.production" || return 1
+  done
 }
 eab_flags() { install --yes --site-name Test --access internet --domain judge.example.edu.tw --tls auto \
   --acme-ca https://acme.test/directory --eab-kid kid1; }

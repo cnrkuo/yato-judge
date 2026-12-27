@@ -423,7 +423,7 @@ https_back_to_lets_encrypt() {
 https_behind() {
   new_case https-behind
   https "$school" 'Choose' '3\n' 'Address of that web server, if it runs elsewhere [127.0.0.1]:' 'proxy.school.edu\n' \
-    "proxy.school.edu isn't an address. One looks like 10.0.0.2." '' 'Address of that web server' '10.0.0.2\n' &&
+    "proxy.school.edu isn't an IPv4 address. One looks like 10.0.0.2." '' 'Address of that web server' '10.0.0.2\n' &&
     answered tls_mode=proxy proxy_address=10.0.0.2
 }
 

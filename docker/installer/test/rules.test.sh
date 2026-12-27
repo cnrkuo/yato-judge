@@ -67,33 +67,34 @@ kinds() { # one of the words, and nothing around it
     refuses check_tls 'my files' 'Choose auto, files or proxy.' &&
     refuses check_tls 'no proxy' 'Choose auto, files or proxy.'
 }
-# Everything that the site can read in TRUSTED_PROXIES. It skips the rest without
-# a word, and then nobody can sign in through the web server in front.
+# One on this server is 127.0.0.1, whatever people call it: then YATO's port stays
+# closed to everyone else, and the site believes that web server.
+proxies_here() {
+  for here in 127.0.0.1 '127.0.0.1,' 127.0.0.0/8 Localhost ::1 '::1 ,' ::1/128 0:0:0:0:0:0:0:1 0::0:0001/128 \
+    '127.0.0.1, ::1' 192.168.10.5; do
+    takes check_proxy "$here" 127.0.0.1 || return 1
+  done
+}
+# For another one, what the site can read in TRUSTED_PROXIES and will meet. It skips the
+# rest without a word, and then nobody can sign in through that web server.
 proxies() {
   takes check_proxy ' 10.0.0.2 ' 10.0.0.2 &&
     takes check_proxy 10.0.0.0/8 10.0.0.0/8 &&
     takes check_proxy 0.0.0.0/0 0.0.0.0/0 &&
     takes check_proxy 255.255.255.255/32 255.255.255.255/32 &&
-    takes check_proxy '10.0.0.2, 10.0.0.3 gateway' '10.0.0.2 10.0.0.3 gateway' &&
-    takes check_proxy Localhost localhost &&
-    takes check_proxy '::1 ,' localhost &&
-    takes check_proxy '127.0.0.1,' 127.0.0.1 &&
-    takes check_proxy FD00::A1 fd00::a1 &&
-    takes check_proxy fd00::/64 fd00::/64 &&
-    takes check_proxy ::1/128 ::1/128 &&
-    takes check_proxy 2001:db8:0:0:0:0:0:5 2001:db8:0:0:0:0:0:5 &&
-    takes check_proxy ::ffff:10.0.0.2 ::ffff:10.0.0.2
+    takes check_proxy '10.0.0.2, 10.0.0.3 gateway' '10.0.0.2 10.0.0.3 gateway'
 }
 no_proxies() {
   for wrong in 999.999.999.999 10.0.0.256 010.0.0.2 10.0.0 10.0.0.2.4 10.0.0.2/33 10.0.0.2/99 10.0.0.2/ 10.0.0.2/8/8 \
-    10.0.0.2:3000 : ::: 1::2::3 12345::1 1:2:3:4:5:6:7 1:2:3:4:5:6:7:8:9 1:2:3:4:5:6:7::8 ::10.0.0.256 fd00::1/129 \
-    proxy.school.edu http://10.0.0.2 '*'; do
-    refuses check_proxy "$wrong" "$wrong isn't an address. One looks like 10.0.0.2." || return 1
+    10.0.0.2:3000 : proxy.school.edu http://10.0.0.2 '*' 127.school.edu \
+    fd00::a1 fd00::/64 2001:db8:0:0:0:0:0:5 ::ffff:10.0.0.2 ::ffff:127.0.0.1 :: ::/0 ::1:1; do # IPv6 never arrives
+    refuses check_proxy "$wrong" "$wrong isn't an IPv4 address. One looks like 10.0.0.2." || return 1
   done
-  [ "$(rule check_proxy '10.0.0.2, 10.0.0.300')" = "refuses: 10.0.0.300 isn't an address. One looks like 10.0.0.2." ] &&
+  [ "$(rule check_proxy '10.0.0.2, 10.0.0.300')" = "refuses: 10.0.0.300 isn't an IPv4 address. One looks like 10.0.0.2." ] &&
     refuses check_proxy '127.0.0.1, 10.0.0.2' 'For the web server here, write gateway instead of 127.0.0.1.' &&
     refuses check_proxy '10.0.0.2 localhost' 'For the web server here, write gateway instead of localhost.' &&
-    refuses check_proxy '::1,10.0.0.2' 'For the web server here, write gateway instead of ::1.' &&
+    refuses check_proxy '::1/128,10.0.0.2' 'For the web server here, write gateway instead of ::1/128.' &&
+    refuses check_proxy 0.0.0.0 'Type its address, such as 10.0.0.2.' &&
     refuses check_proxy ' , ' 'Type its address, such as 10.0.0.2.' &&
     refuses check_proxy '' 'Type its address, such as 10.0.0.2.'
 }
@@ -194,6 +195,7 @@ ok "names: that can't work, say what is wrong with them" no_names
 ok "school addresses: this server's own or a name, nothing else" school_addresses
 ok "addresses: any that is one, nothing else" plain_addresses
 ok "who uses the site, and its certificate: one of the choices, nothing else" kinds
+ok "proxies: one on this server, is 127.0.0.1 in any spelling" proxies_here
 ok "proxies: every address and network the site can read, is taken" proxies
 ok "proxies: anything else, is named" no_proxies
 ok "usernames: the site's own rules" usernames

@@ -78,6 +78,7 @@ load_answers() {
   if [ "$site_state" = installed ]; then
     # Set up by hand. What it says about the web server in front still counts.
     if [ -z "$access" ] && [ -n "$proxy_address" ]; then tls_mode=proxy; fi
+    if [ "$tls_mode" = proxy ] && front_here; then proxy_address=127.0.0.1; fi
     saved_name=$site_name saved_address=$(address_now) saved_https=$(https_now)
   elif [ -z "$access" ]; then
     # Only prod.sh wrote this file: its values are nobody's answers.
@@ -87,7 +88,7 @@ load_answers() {
 
 # For comparing with what an installed site has been running with.
 address_now() { printf '%s|%s|%s' "$access" "$domain" "$lan_addr"; }
-https_now() { printf '%s|%s|%s|%s' "$(address_now)" "$tls_mode" "$cert" "$key"; }
+https_now() { printf '%s|%s|%s|%s|%s' "$(address_now)" "$tls_mode" "$cert" "$key" "$proxy_address"; }
 
 save_answers() {
   unset_env YATO_TAG # a version held by hand
@@ -132,12 +133,12 @@ save_answers() {
   if [ "$tls_mode" != proxy ] || front_here; then
     set_env WEB_BIND 127.0.0.1
     unset_env TRUSTED_PROXIES
-  else
+  elif [ "$(get_env TRUSTED_PROXIES)" != "$proxy_address" ]; then # else it may be open to fewer, by hand
     set_env WEB_BIND 0.0.0.0
     set_env TRUSTED_PROXIES "$proxy_address"
   fi
 }
 
 front_here() { # the web server in front runs on this server, and is the only one
-  case $proxy_address in *[\ ,]*) return 1 ;; 127.*|localhost) ;; *) return 1 ;; esac
+  ! printf '%s\n' "$proxy_address" | tr ', ' '\n\n' | grep . | grep -qvxE "$loopback"
 }

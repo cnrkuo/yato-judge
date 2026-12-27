@@ -289,10 +289,15 @@ explain_refusal() {
 
 explain_front() { # where the other web server must send visitors
   _port=$(get_env WEB_PORT)
-  if front_here; then _at=127.0.0.1; else _at=$(own_addresses | head -n 1); fi
+  _at=$(get_env WEB_BIND)
+  case $_at in '') _at=127.0.0.1 ;; 0.0.0.0) _at=$(own_addresses | head -n 1) ;; esac
   say "  Visitors open   https://$address"
   say "  Send them to    http://$_at:${_port:-3000}"
   say ''
+  if [ "$_at" = 127.0.0.1 ] && ! in_front_here; then
+    wrap '' '' "Only this server itself can open that address. For a web server elsewhere, set WEB_BIND=0.0.0.0 in $env_file and run the installer again."
+    say ''
+  fi
   say 'There are settings to copy for nginx and Caddy:'
   say "$guide#behind-another-web-server"
   say ''

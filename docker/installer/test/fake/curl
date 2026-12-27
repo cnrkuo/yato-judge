@@ -42,9 +42,13 @@ visit() {
     nobody-still) echo opens > "$CASE/visit"; visit nobody ;;
   esac
 }
+published_at() { # YATO's own port is open at this address
+  bind=$(sed -n 's/^WEB_BIND=//p' "$CASE/opt/yato/.env.production" 2> /dev/null | tr -d '"')
+  [ ! -f "$CASE/site-down" ] && case ${bind:-127.0.0.1} in "$1"|0.0.0.0) ;; *) return 1 ;; esac
+}
 case "$url" in
-  http://127.0.0.1:*/)
-    [ ! -f "$CASE/site-down" ] || { echo 'curl: (7) Failed to connect to 127.0.0.1 port 3000' >&2; exit 7; }
+  http://[0-9]*:*/)
+    published_at "${host%:*}" || { echo "curl: (7) Failed to connect to ${host%:*} port ${host##*:}" >&2; exit 7; }
     visit "$(cat "$CASE/own-port" 2> /dev/null || echo opens)" ;;
   https://"$host"/) visit "$(cat "$CASE/at-$to" 2> /dev/null || cat "$CASE/visit" 2> /dev/null || echo opens)" ;;
   */latest)
