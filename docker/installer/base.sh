@@ -177,12 +177,19 @@ mark() { # mark ok|note|warn|bad <text>: one line of a list
   wrap "  $_sign " '    ' "$2"
 }
 
+shell_word() { # shell_word <path>: the way it goes into a command to paste
+  case $1 in
+    *[!A-Za-z0-9_./-]*) printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")" ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
+
 # installer_line [<YATO's folder>]: the command that runs the installer, to paste.
 # sh would take a bare --dir for a flag of its own.
 installer_line() {
   _dir=${1:-$install_dir}
   printf '%s' "curl -fsSL $github/releases/latest/download/install.sh | sh"
-  if [ "$_dir" != /opt/yato ]; then printf ' -s -- --dir %s' "$_dir"; fi
+  if [ "$_dir" != /opt/yato ]; then printf ' -s -- --dir %s' "$(shell_word "$_dir")"; fi
 }
 
 # die <what is wrong> [<more>]…: ends the installer. Each argument is a paragraph.

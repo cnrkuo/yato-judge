@@ -35,10 +35,35 @@ certbot_units() {
     grep -qx "PathChanged=$c/letsencrypt/live/x" "$c/systemd/yato-tls-reload.path" &&
     grep -qx "PathChanged=$c/letsencrypt/archive/x" "$c/systemd/yato-tls-reload.path" &&
     ! grep -q "PathChanged=.*\.pem" "$c/systemd/yato-tls-reload.path" &&
-    grep -qxF "ExecStartPre=/usr/bin/install -m 0644 \"$c/letsencrypt/live/x/fullchain.pem\" $c/opt/yato/caddy/certs/cert.pem" \
+    grep -qxF "ExecStartPre=/usr/bin/install -m 0644 \"$c/letsencrypt/live/x/fullchain.pem\" \"$c/opt/yato/caddy/certs/cert.pem\"" \
       "$c/systemd/yato-tls-reload.service" &&
-    grep -qxF "ExecStartPre=/usr/bin/install -m 0600 \"$c/letsencrypt/live/x/privkey.pem\" $c/opt/yato/caddy/certs/key.pem" \
+    grep -qxF "ExecStartPre=/usr/bin/install -m 0600 \"$c/letsencrypt/live/x/privkey.pem\" \"$c/opt/yato/caddy/certs/key.pem\"" \
       "$c/systemd/yato-tls-reload.service"
+}
+
+odd_paths() { # as systemd reads them: words in quotes with \, ", $ and % escaped, but a folder to watch as it is, except for %
+  new_case units-odd-paths
+  odd='my certs 100%new $x "q" \z'
+  tls_pair "$c/$odd"
+  run_at "$c" --dir "$c/my site 100%new" --bundle "$bundle" --yes --site-name Test --access lan --tls files \
+    --cert "$c/$odd/a.crt" --key "$c/$odd/a.key" || return 1
+  cat > "$c/want" <<WANT
+PathChanged=$c/my certs 100%%new \$x "q" \\z
+ExecStartPre=/usr/bin/sleep 10
+ExecStartPre=/usr/bin/install -m 0644 "$c/my certs 100%%new \$\$x \\"q\\" \\\\z/a.crt" "$c/my site 100%%new/yato/caddy/certs/cert.pem"
+ExecStartPre=/usr/bin/install -m 0600 "$c/my certs 100%%new \$\$x \\"q\\" \\\\z/a.key" "$c/my site 100%%new/yato/caddy/certs/key.pem"
+ExecStart=/usr/bin/docker compose -f "$c/my site 100%%new/yato/compose.prod.yaml" --env-file "$c/my site 100%%new/yato/.env.production" exec -T caddy caddy reload --config /etc/caddy/Caddyfile --force
+WANT
+  grep -hE '^(PathChanged|Exec)' "$c/systemd/yato-tls-reload.path" "$c/systemd/yato-tls-reload.service" | diff "$c/want" -
+}
+hidden_target() { # the user who runs the installer can't look into that folder, but root can
+  new_case units-hidden-target
+  tls_pair "$c/acme"
+  mkdir "$c/tls"
+  ln -s ../acme/a.crt "$c/tls/a.crt"
+  ln -s ../acme/a.key "$c/tls/a.key"
+  install --yes --site-name Test --access lan --tls files --cert "$c/tls/a.crt" --key "$c/tls/a.key" &&
+    grep -qx "PathChanged=$c/acme" "$c/systemd/yato-tls-reload.path" && did "sudo readlink -f $c/tls/a.crt"
 }
 
 plain_units() {
@@ -143,6 +168,8 @@ upgrading_clears_cert_dir() {
 }
 
 ok "units: certbot paths, copy the files and watch their directories" certbot_units
+ok "units: paths with spaces and signs, are written the way systemd reads them" odd_paths
+ok "units: a link into a folder only root can read, that folder is watched too" hidden_target
 ok "units: plain files, copy them out of their directory" plain_units
 ok "units: relative certificate paths, are made absolute" relative_units
 ok "units: unrelated directories, never get a host mount" split_dirs

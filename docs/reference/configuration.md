@@ -114,7 +114,7 @@ The installer writes these into the same `.env.production`, and re-running it ch
 | Flag | Meaning |
 |---|---|
 | `--yes` | Ask nothing. What is missing gets its default or, without one, is named before anything changes. Without a terminal the installer does the same |
-| `--dir DIR` | Where YATO is installed, `/opt/yato` unless given; the site and its `.env.production` are in `yato/` under it |
+| `--dir DIR` | Where YATO is installed, `/opt/yato` unless given; the site and its `.env.production` are in `yato/` under it. Not `/` itself, and no folder with a colon in its name, which Docker can't use |
 | `--bundle FILE` | Install from this `yato-vX.Y.Z.tar.gz` instead of downloading one. Its images still come from the registry, unless Docker has them |
 | `--help` | List the flags |
 

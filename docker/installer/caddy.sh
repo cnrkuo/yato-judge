@@ -106,11 +106,15 @@ write_caddyfile() {
   $sudo chmod 644 "$install_dir/yato/caddy/Caddyfile"
 }
 
-resolved_path() {
-  _resolved=$(readlink -f "$1" 2> /dev/null || true)
+resolved_path() { # resolved_path <path>: where it leads, also through folders that only root can read
+  _resolved=$($sudo readlink -f "$1" 2> /dev/null || true)
   [ -n "$_resolved" ] || _resolved=$1
   printf '%s\n' "$_resolved"
 }
+
+# systemd replaces %n and the like, and in commands $x and backslashes too.
+unit_path() { printf '%s' "$1" | sed 's/%/%%/g'; } # as the whole value, where quotes would count
+unit_word() { printf '"%s"' "$(unit_path "$1" | sed -e 's/[\\"]/\\&/g' -e 's/\$/$$/g')"; } # in a command
 
 write_units() {
   if [ "$tls_mode" = files ]; then
@@ -132,12 +136,13 @@ write_units() {
     _watch=
     for _f in "$cert" "$key"; do
       for _d in "$(dirname "$_f")" "$(dirname "$(resolved_path "$_f")")"; do
+        _line=PathChanged=$(unit_path "$_d")
         case "
 $_watch
 " in *"
-PathChanged=$_d
+$_line
 "*) ;; *) _watch="$_watch
-PathChanged=$_d" ;; esac
+$_line" ;; esac
       done
     done
     $sudo mkdir -p "$YATO_SYSTEMD_DIR"
@@ -158,9 +163,9 @@ Description=Reload Caddy with the renewed YATO certificate
 [Service]
 Type=oneshot
 ExecStartPre=/usr/bin/sleep 10
-ExecStartPre=/usr/bin/install -m 0644 "$cert" $install_dir/yato/caddy/certs/cert.pem
-ExecStartPre=/usr/bin/install -m 0600 "$key" $install_dir/yato/caddy/certs/key.pem
-ExecStart=/usr/bin/docker compose -f $install_dir/yato/compose.prod.yaml --env-file $install_dir/yato/.env.production exec -T caddy caddy reload --config /etc/caddy/Caddyfile --force
+ExecStartPre=/usr/bin/install -m 0644 $(unit_word "$cert") $(unit_word "$install_dir/yato/caddy/certs/cert.pem")
+ExecStartPre=/usr/bin/install -m 0600 $(unit_word "$key") $(unit_word "$install_dir/yato/caddy/certs/key.pem")
+ExecStart=/usr/bin/docker compose -f $(unit_word "$install_dir/yato/compose.prod.yaml") --env-file $(unit_word "$env_file") exec -T caddy caddy reload --config /etc/caddy/Caddyfile --force
 EOF
     $sudo cp "$work/unit" "$YATO_SYSTEMD_DIR/yato-tls-reload.service"
     $sudo chmod 644 "$YATO_SYSTEMD_DIR/yato-tls-reload.path" "$YATO_SYSTEMD_DIR/yato-tls-reload.service"

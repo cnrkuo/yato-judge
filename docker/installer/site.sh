@@ -28,10 +28,11 @@ check_site() {
 }
 
 command_name() { # how to call this program later
-  if [ "$(readlink "$YATO_BIN/yato" 2> /dev/null)" = "$install_dir/yato/docker/yato.sh" ]; then
+  _program=$(resolved_path "$install_dir/yato/docker/yato.sh")
+  if [ "$(resolved_path "$YATO_BIN/yato")" = "$_program" ]; then
     printf yato
   else
-    printf '%ssh %s' "$as_root" "$install_dir/yato/docker/yato.sh"
+    printf '%ssh %s' "$as_root" "$(shell_word "$_program")"
   fi
 }
 

@@ -111,19 +111,29 @@ title_first() { # also when sudo wants a password
 dir_from_root() { # systemd and the shown commands use the folder from elsewhere
   new_case dir-from-root
   part dir <<'PART'
-for given in opt ./opt/ /srv/yato/; do
+parse_flags --dir ''
+echo "nothing $install_dir $env_file"
+for given in opt ./opt/ /srv/yato/ ' /srv/my site '; do
   parse_flags --dir "$given"
   echo "$given $install_dir $env_file"
 done
 PART
   cat > "$c/want" <<WANT
+nothing /opt/yato /opt/yato/yato/.env.production
 opt $c/opt $c/opt/yato/.env.production
 ./opt/ $c/opt $c/opt/yato/.env.production
 /srv/yato/ /srv/yato /srv/yato/yato/.env.production
+ /srv/my site  /srv/my site /srv/my site/yato/.env.production
 WANT
   ( cd "$c" && part_plain dir ) | diff "$c/want" -
 }
+root_as_dir() { new_case root-as-dir; ( cd "$c" && run_at "$c" --dir / --bundle "$bundle" --yes --access lan ); }
+colon_in_dir() { new_case colon-in-dir; run_at "$c" --dir "$c/a:b" --bundle "$bundle" --yes --access lan; }
+broken_dir() { new_case broken-dir; run_at "$c" --dir "$(printf '%s/a\nb' "$c")" --bundle "$bundle" --yes --access lan; }
 ok "flags: a relative --dir, is kept from the root" dir_from_root
+refused_and "flags: --dir /, asks for a folder" "✗ --dir: YATO can't be installed in / itself." nothing_written root_as_dir
+refused "flags: a colon in --dir, which Docker can't use" "✗ --dir: Docker can't use a folder with a colon in its name." colon_in_dir
+refused "flags: a line break in --dir, is refused" "✗ --dir: There is a line break in it." broken_dir
 ok "start: the title, comes before the password question" title_first
 ok "flags: an address as the domain, is a school-network site" address_as_domain
 ok "flags: a short name on the school network, is taken" short_name_flag

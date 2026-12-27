@@ -337,6 +337,31 @@ ok "status: the server has just started, says to wait" status_starting
 ok "status: a site set up by hand, checks YATO's own port" status_by_hand
 ok "status: little disk space, warns" status_disk
 ok "status: a newer version is out, says how to get it" status_newer
+odd_folder() { # people paste the commands that it shows
+  new_case odd-folder
+  running_site 1.2.3
+  mv "$c/opt" "$c/it's my site"
+  ln -s "$c/it's my site/yato/docker/yato.sh" "$c/bin/yato"
+  yato help > "$c/said" && said "| sh -s -- --dir '$c/it'\\''s my site'" || return 1
+  : > "$c/containers"
+  trouble "The site isn't running. Start it with:" || return 1
+  shown=$(sed -n 's/^ *sudo sh //p' "$c/said")
+  eval "set -- $shown"
+  [ $# = 1 ] && [ "$1" = "$c/it's my site/yato/docker/prod.sh" ]
+}
+moved_opt() { # /opt itself leads to another disk
+  new_case moved-opt
+  running_site 1.2.3
+  mv "$c/opt" "$c/disk"
+  ln -s "$c/disk" "$c/opt"
+  ln -s "$c/opt/yato/docker/yato.sh" "$c/bin/yato"
+  echo 'Up 31 seconds (unhealthy)' > "$c/status-web"
+  echo nobody > "$c/own-port"
+  trouble 'What it says: yato logs web'
+}
+
+ok "status: YATO's folder has odd characters, the commands to paste still work" odd_folder
+ok "status: YATO's folder is behind a link, the command is still called yato" moved_opt
 ok "status: the site is stopped, says how to start it" status_stopped
 ok "status: Docker is stopped, says how to start it" status_docker_stopped
 ok "status: the programs it starts, get no input" status_no_input

@@ -78,7 +78,7 @@ yato_status() { # returns 0 only when everything works
     say "    ${as_root}systemctl start docker"
   elif [ -z "$site_runs" ]; then
     fails "The site isn't running. Start it with:"
-    say "    ${as_root}sh $install_dir/yato/docker/prod.sh"
+    say "    ${as_root}sh $(shell_word "$install_dir/yato/docker/prod.sh")"
   else
     [ "$tls_mode" != proxy ] || proxy_address=${proxy_address:-127.0.0.1}
     asked_at=24h
@@ -195,7 +195,7 @@ explain_silence() { # YATO itself doesn't answer
   _port=${_port:-3000}
   if ! port_free "$_port"; then
     wrap '' '' "$(port_user "$_port") is using port $_port, which YATO needs. Turn it off, then start the site with:"
-    say "  ${as_root}sh $install_dir/yato/docker/prod.sh"
+    say "  ${as_root}sh $(shell_word "$install_dir/yato/docker/prod.sh")"
     return 0
   fi
   _part=$(part_in_trouble)

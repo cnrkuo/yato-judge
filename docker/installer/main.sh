@@ -35,7 +35,7 @@ USAGE
 parse_flags() {
   while [ $# -gt 0 ]; do
     case $1 in
-      --dir) [ $# -ge 2 ] || die '--dir needs a value'; install_dir=$2; shift 2 ;;
+      --dir) [ $# -ge 2 ] || die '--dir needs a value'; install_dir=${2:-$install_dir}; shift 2 ;;
       --bundle) [ $# -ge 2 ] || die '--bundle needs a value'; bundle=$2; shift 2 ;;
       --yes) yes=1; shift ;;
       --site-name) [ $# -ge 2 ] || die '--site-name needs a value'; f_site_name=$2; shift 2 ;;
@@ -60,8 +60,13 @@ parse_flags() {
   done
   [ $# -eq 0 ] || die "unexpected argument $1; try --help"
   # From the root: systemd and the shown commands use it from other folders.
+  no_odd_keys "$install_dir" || die "--dir: $why"
+  install_dir=$(typed_path "$install_dir")
   install_dir=${install_dir%/}
-  case $install_dir in /*) ;; *) install_dir=$PWD/${install_dir#./} ;; esac
+  case $install_dir in
+    '') die "--dir: YATO can't be installed in / itself. Choose a folder, such as /srv." ;;
+    *:*) die "--dir: Docker can't use a folder with a colon in its name." ;;
+  esac
   env_file=$install_dir/yato/.env.production
 }
 
