@@ -89,6 +89,7 @@ own_page() { # YATO's own port answers; $our_page tells its pages from other one
   _port=$(get_env WEB_PORT)
   curl -fsS --noproxy '*' --max-time 15 -o "$work/page" "http://$_bind:${_port:-3000}/" 2> /dev/null || return 1
   our_page=$(grep -o '/assets/[A-Za-z0-9._-]*\.js' "$work/page" | head -n 1)
+  [ -n "$our_page" ] # or another program has the port
 }
 
 visit() { # visit <where it arrives> [<curl option>…]: the page that people get at the address

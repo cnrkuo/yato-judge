@@ -139,11 +139,7 @@ show_site() {
 
   if [ "$open_state" = down ]; then
     say ''
-    _part=$(part_in_trouble)
-    case $(container_state "$_part") in
-      *'health: starting'*) say 'It is still starting. In a minute, check again with:'; say "  $yato status" ;;
-      *) say "What it says: $yato logs $_part" ;;
-    esac
+    explain_silence
   elif [ "$judge_state" = starting ] && [ -z "$problem" ]; then
     say ''
     say 'In a minute, check again with:'
@@ -192,6 +188,21 @@ show_newest() {
     mark note "YATO $_newest is out. To get it, run the installer again:"
     say "    $(installer_line)"
   fi
+}
+
+explain_silence() { # YATO itself doesn't answer
+  _port=$(get_env WEB_PORT)
+  _port=${_port:-3000}
+  if ! port_free "$_port"; then
+    wrap '' '' "$(port_user "$_port") is using port $_port, which YATO needs. Turn it off, then start the site with:"
+    say "  ${as_root}sh $install_dir/yato/docker/prod.sh"
+    return 0
+  fi
+  _part=$(part_in_trouble)
+  case $(container_state "$_part") in
+    *'health: starting'*) say 'It is still starting. In a minute, check again with:'; say "  $yato status" ;;
+    *) say "What it says: $yato logs $_part" ;;
+  esac
 }
 
 part_in_trouble() { # the first one that isn't well: the others wait for it

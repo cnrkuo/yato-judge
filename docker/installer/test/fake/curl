@@ -1,7 +1,8 @@
 #!/bin/sh
 # The internet. $CASE/curl-fails: nothing answers. $CASE/silent: hosts that don't.
 # $CASE/no-release: the release isn't there any more. $CASE/newest: the newest one.
-# $CASE/site-down: YATO itself doesn't answer. $CASE/visit: what the site's address does:
+# $CASE/site-down: YATO itself doesn't answer. $CASE/visit: what the site's address does,
+# and $CASE/own-port what YATO's own port does:
 #   opens (without the file), opens-later (the third time), unknown-authority,
 #   no-certificate, opens-after-reload (until Caddy is told to reload), other-page,
 #   nobody (listens there), nobody-yet (not the first two times)
@@ -44,7 +45,7 @@ visit() {
 case "$url" in
   http://127.0.0.1:*/)
     [ ! -f "$CASE/site-down" ] || { echo 'curl: (7) Failed to connect to 127.0.0.1 port 3000' >&2; exit 7; }
-    page ;;
+    visit "$(cat "$CASE/own-port" 2> /dev/null || echo opens)" ;;
   https://"$host"/) visit "$(cat "$CASE/at-$to" 2> /dev/null || cat "$CASE/visit" 2> /dev/null || echo opens)" ;;
   */latest)
     [ "$tells" != '%{redirect_url}' ] ||

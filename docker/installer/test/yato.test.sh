@@ -210,6 +210,14 @@ status_down() {
   echo 'Restarting (1) 5 seconds ago' > "$c/status-api"
   trouble "✗ YATO doesn't answer" 'What it says: yato logs api' && unsaid 'opens'
 }
+status_port_taken() { # after a restart, another program was there first, and the web server in front shows its page
+  online status-port-taken YATO_TLS=proxy
+  sed -i '/^web /d' "$c/containers"
+  echo '3000 node' > "$c/ports"
+  echo other-page | tee "$c/own-port" > "$c/visit"
+  trouble "✗ YATO doesn't answer" 'node is using port 3000, which YATO needs. Turn it off, then start the site with:' \
+    "sh $c/opt/yato/docker/prod.sh" && unsaid 'opens' && unsaid 'yato logs'
+}
 status_down_at_school() { # and nothing else is worth saying then
   new_case status-down-at-school
   running_site 1.2.3
@@ -315,6 +323,7 @@ ok "status: the judge can't start, gives its reason" status_judge_fails
 ok "status: a judge that says nothing about its health, asks the site" status_judge_plain
 ok "status: the judge doesn't report in, says so" status_judge_silent
 ok "status: the site doesn't answer, names the part in trouble" status_down
+ok "status: another program has the site's port, names it" status_port_taken
 ok "status: YATO doesn't answer, says nothing that follows from it" status_down_at_school
 ok "status: nothing answers at the address, says where to look" status_closed
 ok "status: the server has just started, says to wait" status_starting
