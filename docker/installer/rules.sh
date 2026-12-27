@@ -71,6 +71,7 @@ check_address() { # any address: behind a router, this server doesn't know its o
   case $value in
     '') refuse 'Type an address, such as 203.0.113.7.' ;;
     *:*) refuse 'YATO needs an IPv4 address here, such as 203.0.113.7.' ;;
+    0.0.0.0) refuse '0.0.0.0 means every address of this server. Type the one that people use.' ;;
   esac || return
   [ -z "$(printf '%s\n' "$value" | no_address)" ] || refuse "$value isn't an address. One looks like 203.0.113.7."
 }
@@ -122,7 +123,8 @@ check_password() { # kept exactly as it was typed
 check_time_zone() {
   value=$(plain "$1")
   case $value in
-    [!A-Z]*|*..*|'') ;;
+    [!A-Z]*|'') ;;
+    *//*|*/.*) ;; # the same file, but the site knows only its name
     *)
       if [ ! -d "$YATO_ZONEINFO" ]; then
         # No list to look in, but the site has its own.
@@ -193,13 +195,22 @@ check_proxy() { # what TRUSTED_PROXIES takes: one or several, or 127.0.0.1 for o
   fi
 }
 
-typed_path() { # typed_path <path>: from the root, also when it was typed from here
+# From the root, also when it was typed from here, and without "..": systemd refuses
+# that, and the folder in front of it may go away.
+typed_path() { # typed_path <path>
   _path=$(printf '%s' "$1" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
   case $_path in
-    /*|'') printf '%s' "$_path" ;;
-    '~/'*) printf '%s/%s' "$HOME" "${_path#??}" ;;
-    *) printf '%s/%s' "$PWD" "${_path#./}" ;;
+    '') return 0 ;;
+    /*) _path=$_path/ ;;
+    '~/'*) _path=$HOME/${_path#??}/ ;;
+    *) _path=$PWD/$_path/ ;;
   esac
+  case $_path in */../*)
+    # A link after the last one stays, because a renewal may lead it elsewhere.
+    _end=${_path##*/../}
+    _path=$(readlink -m -- "${_path%"$_end"}" 2> /dev/null || true)/$_end ;;
+  esac
+  printf '%s' "$_path" | sed -e ':again' -e 's|/\.\{0,1\}/|/|' -e 't again' -e 's|\(.\)/$|\1|'
 }
 
 a_file() {

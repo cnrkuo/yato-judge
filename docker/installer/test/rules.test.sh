@@ -57,7 +57,8 @@ plain_addresses() { # from a flag, or the public one: this server may not know i
     refuses check_address 203.0.113 "isn't an address." &&
     refuses check_address 203.0.113.007 "isn't an address." &&
     refuses check_address judge.school.edu "isn't an address." &&
-    refuses check_address fd00::5 'YATO needs an IPv4 address here'
+    refuses check_address fd00::5 'YATO needs an IPv4 address here' &&
+    refuses check_address 0.0.0.0 '0.0.0.0 means every address of this server. Type the one that people use.'
 }
 kinds() { # one of the words, and nothing around it
   takes check_access both both &&
@@ -162,6 +163,8 @@ time_zones() {
     refuses check_time_zone asia/tokyo 'Use a name such as Asia/Tokyo.' &&
     refuses check_time_zone posix/Asia/Taipei 'Use a name such as Asia/Taipei.' &&
     refuses check_time_zone ../zoneinfo/Asia/Taipei 'Use a name such as Asia/Taipei.' &&
+    refuses check_time_zone Asia//Taipei 'Use a name such as Asia/Taipei.' && # the same file, but no name
+    refuses check_time_zone Asia/./Taipei 'Use a name such as Asia/Taipei.' &&
     refuses check_time_zone Asia 'Use a name such as Asia/Taipei.' &&
     refuses check_time_zone tzdata.zi 'Use a name such as Asia/Taipei.'
 }
@@ -241,6 +244,13 @@ certificates() {
   file takes check_certificate "$rules/judge.crt" "$rules/judge.crt" &&
     file takes check_certificate ./judge.crt "$rules/judge.crt" &&
     file takes check_certificate wild.crt "$rules/wild.crt" || return 1
+  # systemd refuses .. in a path. A link is kept, because a renewal may lead it elsewhere.
+  mkdir -p "$rules/live" "$rules/deep/down"
+  ln -sf ../judge.crt "$rules/live/judge.crt"
+  ln -sfn deep/down "$rules/below"
+  file takes check_certificate "../${rules##*/}/live/judge.crt" "$rules/live/judge.crt" &&
+    file takes check_certificate gone/../live/judge.crt "$rules/live/judge.crt" &&
+    file takes check_certificate below/../../judge.crt "$rules/judge.crt" || return 1
   site_is=
   file takes check_certificate address.crt "$rules/address.crt"; st=$?
   site_is=judge.school.edu

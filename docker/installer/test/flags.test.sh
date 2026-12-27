@@ -123,7 +123,7 @@ dir_from_root() { # systemd and the shown commands use the folder from elsewhere
   part dir <<'PART'
 parse_flags --dir ''
 echo "nothing $install_dir $env_file"
-for given in opt ./opt/ /srv/yato/ ' /srv/my site '; do
+for given in opt ./opt/ /srv/yato/ ' /srv/my site ' ../site /srv/x/../yato /srv//yato/./; do
   parse_flags --dir "$given"
   echo "$given $install_dir $env_file"
 done
@@ -134,14 +134,30 @@ opt $c/opt $c/opt/yato/.env.production
 ./opt/ $c/opt $c/opt/yato/.env.production
 /srv/yato/ /srv/yato /srv/yato/yato/.env.production
  /srv/my site  /srv/my site /srv/my site/yato/.env.production
+../site ${c%/*}/site ${c%/*}/site/yato/.env.production
+/srv/x/../yato /srv/yato /srv/yato/yato/.env.production
+/srv//yato/./ /srv/yato /srv/yato/yato/.env.production
 WANT
   ( cd "$c" && part_plain dir ) | diff "$c/want" -
 }
 root_as_dir() { new_case root-as-dir; ( cd "$c" && run_at "$c" --dir / --bundle "$bundle" --yes --access lan ); }
+root_in_disguise() { # other ways to write it, some of them only from there
+  new_case root-in-disguise
+  ln -s / "$c/top"
+  part dir <<'PART'
+start_up
+cd /
+for given in // /// /. /./ /usr/.. /usr/../ . ./ .. "$CASE/top"; do
+  ( parse_flags --dir "$given" ) 2>&1 | grep -qF "✗ --dir: YATO can't be installed in / itself." || echo "$given is taken"
+done
+PART
+  part_plain dir > "$c/said" 2>&1 && [ ! -s "$c/said" ] || { cat "$c/said"; return 1; }
+}
 colon_in_dir() { new_case colon-in-dir; run_at "$c" --dir "$c/a:b" --bundle "$bundle" --yes --access lan; }
 broken_dir() { new_case broken-dir; run_at "$c" --dir "$(printf '%s/a\nb' "$c")" --bundle "$bundle" --yes --access lan; }
 ok "flags: a relative --dir, is kept from the root" dir_from_root
 refused_and "flags: --dir /, asks for a folder" "✗ --dir: YATO can't be installed in / itself." nothing_written root_as_dir
+ok "flags: --dir with another spelling of /, asks for a folder too" root_in_disguise
 refused "flags: a colon in --dir, which Docker can't use" "✗ --dir: Docker can't use a folder with a colon in its name." colon_in_dir
 refused "flags: a line break in --dir, is refused" "✗ --dir: There is a line break in it." broken_dir
 ok "start: the title, comes before the password question" title_first

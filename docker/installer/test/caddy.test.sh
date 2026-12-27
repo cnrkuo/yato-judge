@@ -93,6 +93,15 @@ relative_units() {
     grep -qx "YATO_KEY=\"$c/tls/a.key\"" "$c/opt/yato/.env.production"
 }
 
+dotted_units() { # an older version left the path as it was typed, and that folder may be gone
+  new_case units-dotted
+  tls_pair "$c/tls"
+  running_site 1.2.0 YATO_TLS=files "YATO_CERT=$c/gone/../tls/a.crt" "YATO_KEY=$c/gone/../tls/a.key"
+  upgraded && copied && [ "$(settings YATO_CERT) $(settings YATO_KEY)" = "$c/tls/a.crt $c/tls/a.key" ] &&
+    [ "$(grep '^PathChanged=' "$c/systemd/yato-tls-reload.path")" = "PathChanged=$c/tls" ] &&
+    ! grep -n '\.\./' "$c/systemd/yato-tls-reload.service"
+}
+
 split_dirs() {
   new_case units-split
   mkdir -p "$c/home/u" "$c/etc/k"
@@ -172,6 +181,7 @@ ok "units: paths with spaces and signs, are written the way systemd reads them" 
 ok "units: a link into a folder only root can read, that folder is watched too" hidden_target
 ok "units: plain files, copy them out of their directory" plain_units
 ok "units: relative certificate paths, are made absolute" relative_units
+ok "units: a path with .. from an older version, is written without" dotted_units
 ok "units: unrelated directories, never get a host mount" split_dirs
 ok "units: the reload is forced" forced_reload
 ok "units: files that arrive one after another, are taken together" one_after_another

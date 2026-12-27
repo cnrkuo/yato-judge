@@ -59,14 +59,12 @@ parse_flags() {
     esac
   done
   [ $# -eq 0 ] || die "unexpected argument $1; try --help"
-  # From the root: systemd and the shown commands use it from other folders.
   no_odd_keys "$install_dir" || die "--dir: $why"
   install_dir=$(typed_path "$install_dir")
-  install_dir=${install_dir%/}
-  case $install_dir in
-    '') die "--dir: YATO can't be installed in / itself. Choose a folder, such as /srv." ;;
-    *:*) die "--dir: Docker can't use a folder with a colon in its name." ;;
+  case $(resolved_path "$install_dir") in ''|/)
+    die "--dir: YATO can't be installed in / itself. Choose a folder, such as /srv." ;;
   esac
+  case $install_dir in *:*) die "--dir: Docker can't use a folder with a colon in its name." ;; esac
   env_file=$install_dir/yato/.env.production
 }
 

@@ -44,7 +44,14 @@ systems() {
 fedora() { new_case fedora; os_release "$c" fedora 41 ''; echo 'NAME="Fedora Linux"' >> "$c/os-release"; look; }
 old_ubuntu() { new_case old-ubuntu; os_release "$c" ubuntu 20.04 focal; look; }
 arm() { new_case arm; echo aarch64 > "$c/arch"; look; }
-not_linux() { new_case not-linux; rm "${c:?}/os-release"; look; }
+not_linux() { # whose readlink knows less, as on a Mac
+  new_case not-linux
+  rm "${c:?}/os-release"
+  looks_in=$(without readlink)
+  printf '#!/bin/sh\necho "readlink: illegal option -- m" >&2; exit 1\n' > "$tmp/few/readlink/fake/readlink"
+  chmod +x "$tmp/few/readlink/fake/readlink"
+  look --dir ../opt
+}
 no_sudo() { new_case no-sudo; looks_in=$(without sudo); look; }
 small_disk() { new_case small-disk; echo 1464844 > "$c/free"; look; }
 small_memory() {
