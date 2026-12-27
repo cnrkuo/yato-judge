@@ -508,13 +508,18 @@ find_owner() {
     else
       say 'The owner account manages the whole site. Make yours now.'
     fi
-    if [ -z "$owner_username" ]; then ask Username '' check_username; owner_username=$value; fi
-    if [ -z "$owner_email" ]; then ask E-mail '' check_email; owner_email=$value; fi
-    [ -n "$owner_password" ] || ask_password
+    ask_missing
     return 0
   fi
   if owner_incomplete; then trouble "$why"; fi
 }
+
+ask_missing() { # of the owner's three answers. After Enter, each is written down at once
+  if [ -z "$owner_username" ]; then ask Username '' check_username; owner_username=$value; keep_owner; fi
+  if [ -z "$owner_email" ]; then ask E-mail '' check_email; owner_email=$value; keep_owner; fi
+  [ -n "$owner_password" ] || ask_password
+}
+keep_owner() { [ "$stage" = asking ] || run save_owner; }
 
 # Nobody can be asked, and only some of the three are there. Without any of them,
 # whoever registers first becomes the owner.
@@ -527,7 +532,7 @@ owner_incomplete() {
   [ $# -gt 0 ] || return 1
   why=$(missing "$@")
   if [ -z "$f_owner_username$f_owner_email$given_password" ]; then
-    why="$why The last run stopped before it made the owner account $owner_username, and the password isn't saved."
+    why="$why The last run stopped before it made the owner account${owner_username:+ $owner_username}, and the password isn't saved."
   else
     why="$why The owner account needs all three: --owner-username, --owner-email and the password in YATO_OWNER_PASSWORD."
   fi

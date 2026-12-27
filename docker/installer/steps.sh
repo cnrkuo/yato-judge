@@ -7,7 +7,12 @@ install_site() {
   mkdir "$work/new"
   tar -xzf "$bundle_file" -C "$work/new"
   if [ "$site_state" = installed ]; then
-    # The site keeps running with its old files until the new version is here.
+    # The site keeps running with its old files until the new version is here. Only
+    # what was typed about its first account is written down before that.
+    if [ -n "$interactive" ] && [ "$accounts" = no ]; then
+      step 'Preparing this server' 'This server could not be prepared'
+      run save_owner
+    fi
     get_docker
     download
     prepare_server
@@ -263,7 +268,7 @@ start_site() {
     if [ "$_known/$accounts" = no/yes ] && owner_known; then overtaken=1; fi
     make_owner
     step_trouble='The site did not start'
-    if [ "$accounts" = yes ]; then run forget_owner; fi
+    if [ "$accounts" = yes ]; then run save_owner; fi # which forgets them now
   fi
   run start_everything
   step_done "Site started${owner_made:+, owner account made}"
@@ -290,28 +295,24 @@ make_owner() {
     case $accounts/$(cat "$work/owner") in
       */owner) owner_made=1; break ;;
       */member | yes/*) overtaken=1; break ;; # somebody has registered since, maybe with the same name
-      */'refused username')
-        refused_field username "username $owner_username" --owner-username
-        ask Username '' check_username
-        owner_username=$value ;;
-      */'refused email')
-        refused_field 'e-mail address' "e-mail address $owner_email" --owner-email
-        ask E-mail '' check_email
-        owner_email=$value ;;
-      */'refused password')
-        refused_field password 'password in YATO_OWNER_PASSWORD' password
-        ask_password ;;
+      */'refused username') refused_answer owner_username username "username $owner_username" --owner-username ;;
+      */'refused email') refused_answer owner_email 'e-mail address' "e-mail address $owner_email" --owner-email ;;
+      */'refused password') refused_answer owner_password password 'password in YATO_OWNER_PASSWORD' password ;;
     esac
+    ask_missing
     step 'Starting the site' "$step_trouble"
   done
   accounts=yes
 }
 
-refused_field() { # refused_field <what> <what, with its value> <what to change>: goes on if someone can answer
-  [ -n "$interactive" ] || step_failed "The site doesn't accept the $2. Run the same command again with another $3."
+# Goes on if someone can type another one. No later run tries the refused one again.
+refused_answer() { # refused_answer <variable> <what> <what, with its value> <what to change>
+  eval "$1="
+  run save_owner
+  [ -n "$interactive" ] || step_failed "The site doesn't accept the $3. Run the same command again with another $4."
   stop_ticking
   say ''
-  mark bad "The site doesn't accept this $1. Type another one."
+  mark bad "The site doesn't accept this $2. Type another one."
 }
 
 register_owner() { # what the site answers goes to a file; the password only through the pipe
@@ -346,13 +347,6 @@ const call = (path, body, token) =>
   console.log(field ? `refused ${field}` : `failed ${response.status} ${answer.message}`);
 })();
 JS
-}
-
-forget_owner() { # their name and address were only kept for a run that is stopped before this
-  open_settings
-  unset_env YATO_OWNER_USERNAME
-  unset_env YATO_OWNER_EMAIL
-  save_settings
 }
 
 start_containers() { # start_containers [<service>]: with everything that one needs, or all of them

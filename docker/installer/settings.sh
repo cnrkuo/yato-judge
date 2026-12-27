@@ -104,15 +104,7 @@ save_answers() {
     set_env YATO_PUBLIC_ADDRESS "$public_addr"
   fi
 
-  # Until the account exists, so that an install that stops goes on with it.
-  if [ "$accounts" != yes ] && [ -n "$owner_username" ] && [ -n "$owner_email" ]; then
-    set_env YATO_OWNER_USERNAME "$owner_username"
-    set_env YATO_OWNER_EMAIL "$owner_email"
-  else
-    unset_env YATO_OWNER_USERNAME
-    unset_env YATO_OWNER_EMAIL
-  fi
-
+  set_owner
   set_env YATO_TLS "$tls_mode"
   if [ "$tls_mode" = auto ]; then set_env YATO_ACME_CA "$acme_ca"; else unset_env YATO_ACME_CA; fi
   if [ "$tls_mode" = auto ] && [ -n "$eab_kid" ]; then
@@ -137,6 +129,22 @@ save_answers() {
     set_env WEB_BIND 0.0.0.0
     set_env TRUSTED_PROXIES "$proxy_address"
   fi
+}
+
+# What is known about the owner until the account exists, so that an install that
+# stops goes on with it. The password is never written down.
+set_owner() {
+  unset_env YATO_OWNER_USERNAME
+  unset_env YATO_OWNER_EMAIL
+  if [ "$accounts" = yes ]; then return 0; fi
+  [ -z "$owner_username" ] || set_env YATO_OWNER_USERNAME "$owner_username"
+  [ -z "$owner_email" ] || set_env YATO_OWNER_EMAIL "$owner_email"
+}
+
+save_owner() { # as soon as it changes after Enter
+  open_settings
+  set_owner
+  save_settings
 }
 
 front_here() { # the web server in front runs on this server, and is the only one

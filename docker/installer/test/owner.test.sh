@@ -6,6 +6,10 @@ set -eu
 account() { printf '%s\n' "$@" | diff - "$c/account"; } # account <username> <e-mail> <password>: what the site got
 nothing_started() { ! grep -q ' up -d ' "$c/calls"; }
 settings_has() { grep -q "$1" "$c/opt/yato/.env.production"; }
+owner_is() { # owner_is <username> <e-mail>: what the settings hold, and never the password
+  [ "$(settings YATO_OWNER_USERNAME)/$(settings YATO_OWNER_EMAIL)" = "$1/$2" ] && ! settings_has s3cret ||
+    { grep YATO_OWNER "$c/opt/yato/.env.production"; return 1; }
+}
 order() { grep -n -m 1 -- "$1" "$c/calls" | cut -d : -f 1; } # order <command>: the line it is on
 new_site() { # new_site <case> [<fields the site refuses> [<question> <typed>]…]: a typed install
   new_case "$1"; shift
@@ -29,7 +33,7 @@ forgotten() { # they were kept for a run that is stopped before this
 not_forgotten() { # the account is there, but the settings can't be written
   new_case not-forgotten
   part not-forgotten <<'PART'
-forget_owner() { echo 'tee: No space left on device'; return 1; }
+save_owner() { echo 'tee: No space left on device'; return 1; }
 main "$@"
 PART
   YATO_OWNER_PASSWORD=s3cret-1 run_with "$c" /nonexistent sh "$c/not-forgotten.sh" --dir "$c/opt" --bundle "$bundle" \
@@ -103,6 +107,7 @@ refused_unattended() {
   echo email > "$c/refuses"
   given
 }
+refused_dropped() { owner_is mrchen ''; }
 refused_both() {
   new_site refused-both 'username password' "doesn't accept this username" '' 'Username' 'chen\n' "doesn't accept this password" '' \
     'Password' 's3cret-2\n' 'again' 's3cret-2\n' && account chen mrchen@school.edu s3cret-2
@@ -114,6 +119,8 @@ refused_with "owner: the site refuses something the installer doesn't know, stop
   "✗ The owner account was not made" "refused captcha"
 refused_with "owner: refused with nobody to ask, says why" refused_unattended "✗ The owner account was not made" \
   "The site doesn't accept the e-mail address mrchen@school.edu. Run the same command again with another --owner-email."
+refused_and "owner: refused with nobody to ask, the next run doesn't start from it" "✗ The owner account was not made" \
+  refused_dropped refused_unattended
 
 # ------------------------------------------------------------------------ sites in use
 has_accounts() {
@@ -190,6 +197,58 @@ warned_database_off() {
   nobody_yet warned-off
   quiet > "$c/said" 2>&1 && [ ! -e "$c/account" ] && said "$nobody_yet_warning"
 }
+
+# Typed after Enter, and then the installer stops: the next run asks for the rest only.
+again() { dialog "sh $installer --dir $c/opt --bundle $bundle" "$@"; }
+late_stopped() { # at the last question
+  nobody_yet late-stopped
+  again "$start_key" '\n' 'Username' 'mrchen\n' 'E-mail' 'mrchen@school.edu\n' 'Password' '\003' || true
+  owner_is mrchen mrchen@school.edu || return 1
+  again "isn't saved" '' 'Password' 's3cret-1\n' 'again' 's3cret-1\n' "$apply_key" '\n' && hid Username && hid E-mail &&
+    account mrchen mrchen@school.edu s3cret-1
+}
+late_stopped_between() {
+  nobody_yet late-between
+  again "$start_key" '\n' 'Username' 'mrchen\n' 'E-mail' '\003' || true
+  owner_is mrchen '' || return 1
+  again 'E-mail' 'mrchen@school.edu\n' 'Password' 's3cret-1\n' 'again' 's3cret-1\n' "$apply_key" '\n' && hid Username &&
+    account mrchen mrchen@school.edu s3cret-1
+}
+refused_stopped() { # the refused name isn't tried again
+  new_site refused-stopped username "doesn't accept this username" '' 'Username' '\003' || true
+  owner_is '' mrchen@school.edu || return 1
+  again 'Username' 'chen\n' 'Password' 's3cret-1\n' 'again' 's3cret-1\n' "$apply_key" '\n' && hid 'E-mail:' &&
+    account chen mrchen@school.edu s3cret-1
+}
+corrected_stopped() { # and what was typed in its place isn't lost
+  new_site corrected-stopped 'email password' "doesn't accept this e-mail" '' 'E-mail' 'mr.chen@school.edu\n' \
+    "doesn't accept this password" '' 'Password' '\003' || true
+  owner_is mrchen mr.chen@school.edu
+}
+typed_no_download() { # an installed site keeps its old settings until the new version is here, but these are nobody's yet
+  new_case typed-no-download
+  installed_site 1.2.0
+  rm "${c:?}/accounts"
+  echo 'no space left on device' > "$c/pull-fails"
+  again 'Username' 'mrchen\n' 'E-mail' 'mrchen@school.edu\n' 'Password' 's3cret-1\n' 'again' 's3cret-1\n' \
+    "$upgrade_key" '1\n' 'Site name' 'New\n' "$upgrade_key" '\n' || true
+  showed '✗ YATO was not downloaded' && owner_is mrchen mrchen@school.edu && settings_has '^SITE_NAME="Test"'
+}
+email_saved_only() { # nobody can be asked for the name that was refused
+  new_case email-saved-only
+  installed_site 1.2.3 'YATO_OWNER_EMAIL="mrchen@school.edu"'
+  rm "${c:?}/accounts"
+  quiet
+}
+
+ok "owner: typed after Enter and stopped at the password, the next run asks for that only" late_stopped
+ok "owner: typed after Enter and stopped in between, the next run asks for the rest" late_stopped_between
+ok "owner: the site refuses the name and the installer is stopped, the next run asks for another" refused_stopped
+ok "owner: the site refuses two answers and the installer is stopped, keeps the new one" corrected_stopped
+ok "owner: typed before a download that fails, is kept and nothing else" typed_no_download
+refused "owner: only the e-mail is saved, unattended, says what is missing" \
+  "✗ --owner-username and YATO_OWNER_PASSWORD are missing. The last run stopped before it made the owner account, and the password isn't saved." \
+  email_saved_only
 
 # Only some of the three, and nobody to ask for the rest.
 password_only() { ( export YATO_OWNER_PASSWORD=s3cret-1; quiet ); }
