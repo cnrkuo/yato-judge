@@ -259,25 +259,29 @@ start_site() {
     # A site that runs without accounts is open to everybody until now.
     if [ "$_known/$accounts" = no/yes ] && owner_known; then overtaken=1; fi
     make_owner
-    if [ "$accounts" = yes ]; then run forget_owner; fi
     step_trouble='The site did not start'
+    if [ "$accounts" = yes ]; then run forget_owner; fi
   fi
   run start_everything
   step_done "Site started${owner_made:+, owner account made}"
 }
 
 # With the answers from before Enter. While the database was off, the installer
-# couldn't tell whether the site has accounts, so it asks here.
+# couldn't tell whether the site has accounts, so it asks here. With nobody to
+# ask, it says what is missing before the site opens.
 make_owner() {
   [ "$accounts" = no ] || return 0
+  step_trouble='The owner account was not made'
   if ! owner_known; then
-    [ -n "$interactive" ] || return 0
+    if [ -z "$interactive" ]; then
+      if owner_incomplete; then step_failed "$why Run the same command again with what is missing."; fi
+      return 0
+    fi
     stop_ticking
     find_owner
-    step 'Starting the site' ''
+    step 'Starting the site' "$step_trouble"
   fi
   while :; do
-    step_trouble='The owner account was not made'
     run register_owner
     look_for_accounts
     case $accounts/$(cat "$work/owner") in
@@ -295,7 +299,7 @@ make_owner() {
         refused_field password 'password in YATO_OWNER_PASSWORD' password
         ask_password ;;
     esac
-    step 'Starting the site' ''
+    step 'Starting the site' "$step_trouble"
   done
   accounts=yes
 }

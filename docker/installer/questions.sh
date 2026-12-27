@@ -447,8 +447,8 @@ collect_answers() {
   if [ -z "$time_zone" ]; then
     if [ -n "$interactive" ]; then ask_time_zone; else time_zone=Asia/Taipei; fi
   fi
-  # While the database is off, only a terminal can be asked later.
-  case $accounts/$interactive in no/*|unknown/) find_owner ;; esac
+  # While the database is off, only make_owner can tell whether one is needed.
+  if [ "$accounts" = no ]; then find_owner; fi
   stop_if_trouble
 }
 
@@ -498,11 +498,22 @@ find_owner() {
     [ -n "$owner_password" ] || ask_password
     return 0
   fi
-  # Without any of the three, whoever registers first becomes the owner.
-  if [ -z "$f_owner_username$f_owner_email$given_password" ]; then owner_username= owner_email=; return 0; fi
+  if owner_incomplete; then trouble "$why"; fi
+}
+
+# Nobody can be asked, and only some of the three are there. Without any of them,
+# whoever registers first becomes the owner.
+owner_incomplete() {
+  [ -n "$f_owner_username$owner_username$f_owner_email$owner_email$given_password" ] || return 1
   set --
   [ -n "$f_owner_username$owner_username" ] || set -- "$@" --owner-username
   [ -n "$f_owner_email$owner_email" ] || set -- "$@" --owner-email
   [ -n "$given_password" ] || set -- "$@" YATO_OWNER_PASSWORD
-  [ $# = 0 ] || trouble "$(missing "$@") The owner account needs all three: --owner-username, --owner-email and the password in YATO_OWNER_PASSWORD."
+  [ $# -gt 0 ] || return 1
+  why=$(missing "$@")
+  if [ -z "$f_owner_username$f_owner_email$given_password" ]; then
+    why="$why The last run stopped before it made the owner account $owner_username, and the password isn't saved."
+  else
+    why="$why The owner account needs all three: --owner-username, --owner-email and the password in YATO_OWNER_PASSWORD."
+  fi
 }

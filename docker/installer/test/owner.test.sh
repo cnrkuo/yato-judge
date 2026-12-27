@@ -26,6 +26,16 @@ owner_before_web() {
 forgotten() { # they were kept for a run that is stopped before this
   new_site forgotten && ! settings_has '^YATO_OWNER' && settings_has '^SITE_NAME="Lab"'
 }
+not_forgotten() { # the account is there, but the settings can't be written
+  new_case not-forgotten
+  part not-forgotten <<'PART'
+forget_owner() { echo 'tee: No space left on device'; return 1; }
+main "$@"
+PART
+  YATO_OWNER_PASSWORD=s3cret-1 run_with "$c" /nonexistent sh "$c/not-forgotten.sh" --dir "$c/opt" --bundle "$bundle" \
+    --yes --site-name Test --access lan --owner-username mrchen --owner-email mrchen@school.edu
+}
+says_it_was_made() { [ -s "$c/account" ] && ! grep -q 'The owner account was not made' "$tmp/out"; }
 stopped_before() { # the site doesn't start: the next run asks for the password only
   new_case stopped-before
   echo 'it broke' > "$c/up-fails"
@@ -38,6 +48,8 @@ stopped_before() { # the site doesn't start: the next run asks for the password 
 
 ok "owner: is made before the web app and Caddy start" owner_before_web
 ok "owner: the account exists, the settings no longer hold its name and e-mail" forgotten
+refused_and "owner: the account exists, but the settings can't be written, doesn't say it wasn't made" \
+  "✗ The site did not start The disk is full." says_it_was_made not_forgotten
 ok "owner: the site didn't start, the next run asks for the password only" stopped_before
 
 # ------------------------------------------------------------------------- the password
@@ -163,11 +175,42 @@ password_given_database_off() {
     dialog "sh $installer --dir $c/opt --bundle $bundle" "$start_key" '\n' 'Username' 'mrchen\n' \
       'E-mail' 'mrchen@school.edu\n' ) && hid 'Password' && hid "doesn't accept" && account mrchen mrchen@school.edu s3cret-1
 }
+nobody_yet_warning='! Nobody has an account yet, and whoever registers first owns the site. Register now:'
 warned() {
   new_case warned
-  quiet > "$c/said" 2>&1 && [ ! -e "$c/account" ] &&
-    says "$c/said" '! Nobody has an account yet, and whoever registers first owns the site. Register now:'
+  quiet > "$c/said" 2>&1 && [ ! -e "$c/account" ] && said "$nobody_yet_warning"
 }
+warned_database_off() {
+  nobody_yet warned-off
+  quiet > "$c/said" 2>&1 && [ ! -e "$c/account" ] && said "$nobody_yet_warning"
+}
+
+# Only some of the three, and nobody to ask for the rest.
+password_only() { ( export YATO_OWNER_PASSWORD=s3cret-1; quiet ); }
+only_the_api() { grep -q -- '--wait api$' "$c/calls" && ! grep -q -- '--wait$' "$c/calls"; }
+part_given_accounts() { # with the database on, such an answer isn't even looked at
+  new_case part-given-accounts
+  installed_site 1.2.3
+  rm "${c:?}/containers"
+  password_only > "$c/said" 2>&1 && [ ! -e "$c/account" ] && said '✓ Site started' && unsaid missing
+}
+part_given_nobody() { nobody_yet part-given-nobody; password_only; }
+# A typed install that stopped too early: the settings have the name and the
+# e-mail address, but never the password.
+stopped_with_owner() { # stopped_with_owner <case>
+  new_case "$1"
+  installed_site 1.2.3 'YATO_OWNER_USERNAME="mrchen"' 'YATO_OWNER_EMAIL="mrchen@school.edu"'
+  rm "${c:?}/accounts"
+}
+saved_no_password() { stopped_with_owner saved-no-password; quiet; }
+saved_password() {
+  stopped_with_owner saved-password
+  password_only > "$c/said" 2>&1 && account mrchen mrchen@school.edu s3cret-1 && said '✓ Site started, owner account made'
+}
+saved_database_off() { stopped_with_owner saved-off; rm "${c:?}/containers"; quiet; }
+owner_kept() { settings_has '^YATO_OWNER_USERNAME="mrchen"' && settings_has '^YATO_OWNER_EMAIL="mrchen@school.edu"'; }
+nothing_forgotten() { nothing_started && owner_kept; }
+closed_and_kept() { only_the_api && owner_kept; }
 
 ok "owner: a site that has accounts, is not asked for one" has_accounts
 ok "owner: an installed site without accounts, gets one" none_yet
@@ -181,6 +224,17 @@ refused_and "owner: the database is off and an answer is wrong, changes nothing"
 ok "owner: the database was off, the name is given, asks for the rest" name_given_database_off
 ok "owner: the database was off, the password is given, asks for the rest" password_given_database_off
 ok "owner: unattended without owner answers, ends with a warning" warned
+ok "owner: the same while the database is off, ends with that warning too" warned_database_off
+ok "owner: the database was off on a site that has accounts, one owner answer alone doesn't stop it" part_given_accounts
+refused_and "owner: the database was off, one answer alone and no account, stops before the site opens" \
+  "✗ The owner account was not made --owner-username and --owner-email are missing. The owner account needs all three" \
+  only_the_api part_given_nobody
+not_saved="YATO_OWNER_PASSWORD is missing. The last run stopped before it made the owner account mrchen, and the password isn't saved."
+refused_and "owner: the last run had one, unattended without the password, changes nothing" "✗ $not_saved" \
+  nothing_forgotten saved_no_password
+ok "owner: the last run had one, unattended with the password, makes the account" saved_password
+refused_and "owner: the last run had one and the database is off, stops before the site opens" \
+  "✗ The owner account was not made $not_saved" closed_and_kept saved_database_off
 
 # ------------------------------------------------------------ somebody else is faster
 open_site() { # open_site <case>: it runs, and whoever registers first owns it

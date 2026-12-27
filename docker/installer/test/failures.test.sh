@@ -33,7 +33,7 @@ hang_up() { # the connection to the server drops during the download
   showed 'Downloading YATO' || return 1
   soon nobody_left && [ -z "$(ls "$c/tmp")" ] || return 1
   rm "${c:?}/pull-hangs"
-  upgraded && [ "$(settings SITE_NAME)" = Lab ]
+  owner_password upgraded && [ "$(settings SITE_NAME)" = Lab ] && said '✓ Site started, owner account made'
 }
 cut_off_apt() { # whoever asks why it took so long finds an answer
   new_case cut-off-apt

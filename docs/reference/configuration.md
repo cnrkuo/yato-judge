@@ -118,6 +118,8 @@ The installer writes these into the same `.env.production`, and re-running it ch
 | `--bundle FILE` | Install from this `yato-vX.Y.Z.tar.gz` instead of downloading one. Its images still come from the registry, unless Docker has them |
 | `--help` | List the flags |
 
+The owner's name, e-mail address and password belong together: without questions, give all three or none. A site that has accounts ignores them. After an install that stopped before it made the account, the settings still hold the name and the e-mail address, and only the password has to be given again. While the site's database is off, the installer can't tell whether there are accounts. It then names a missing owner answer once the database runs, before the site opens.
+
 The installer returns 0 when YATO runs, also when only the DNS record or the certificate is still missing. It returns 1 when something else stopped it, or when somebody else registered before it could make the owner account, and 130 after Ctrl-C.
 
 ### The yato command
