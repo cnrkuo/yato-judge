@@ -99,6 +99,7 @@ hidden=
 troubles=
 heading=
 looked_up=
+own_dns_only=
 work=
 ticker=
 keeper=

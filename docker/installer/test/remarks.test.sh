@@ -39,6 +39,29 @@ no_public_dns() { # a school that blocks it: this server's own DNS is asked inst
   printf 'judge.school.edu 127.0.1.1\njudge.school.edu 104.21.5.5\n' > "$c/hosts"
   look "$internet" "$install_key" '\n' && showed '! This name leads to 104.21.5.5, not to this server.'
 }
+blocked_dns() { # blocked_dns <case> [<address in this server's own DNS>]
+  new_case "$1"
+  echo doh.test > "$c/silent"
+  [ -z "${2:-}" ] || echo "judge.school.edu $2" > "$c/hosts"
+}
+inside_record() { # the school's DNS has the record that lab computers need
+  blocked_dns inside-record 192.168.10.5
+  look "$internet --access both" "$install_key" '\n' && hid 'It needs this DNS record' && hid 'change the record' &&
+    showed "- From inside, this name leads here. This server can't look into the public DNS, which needs this record: judge.school.edu A 203.0.113.7" ||
+    return 1
+  installed_site 1.2.0 YATO_ACCESS=both YATO_DOMAIN=judge.school.edu YATO_LAN_ADDRESS=192.168.10.5 YATO_TLS=auto
+  look '' "$upgrade_key" '\n' && hid 'judge.school.edu A'
+}
+not_found_inside() { # the public DNS may well have it
+  blocked_dns not-found-inside
+  look "$internet" "$install_key" '\n' && hid "doesn't lead anywhere" &&
+    showed "! This server can't find this name in the DNS. It needs this DNS record: judge.school.edu A 203.0.113.7"
+}
+other_ipv6_inside() {
+  blocked_dns other-ipv6-inside 203.0.113.7
+  echo 'judge.school.edu AAAA 2001:db8::99' > "$c/records"
+  look "$internet" "$install_key" '\n' && showed "! This name also leads to 2001:db8::99, which isn't this server."
+}
 other_ipv6() {
   new_case other-ipv6
   public_dns judge.school.edu A 203.0.113.7
@@ -119,6 +142,9 @@ ok "address: the name leads elsewhere, says which record it needs and goes on" l
 ok "address: the name leads to the address inside, says that visitors can't use it" leads_inside
 ok "address: the name leads nowhere yet, says which record it needs" leads_nowhere
 ok "address: no public DNS from here, asks this server's own" no_public_dns
+ok "address: no public DNS from here, and the school's leads here, names the record for outside" inside_record
+ok "address: no public DNS from here, and the school's doesn't know the name, claims nothing" not_found_inside
+ok "address: no public DNS from here, an AAAA record of another server is found too" other_ipv6_inside
 ok "address: an AAAA record of another server, says to remove it" other_ipv6
 ok "address: a second A record, for another server, says to remove it" second_address
 ok "address: an AAAA record of this server, no note" own_ipv6
@@ -140,6 +166,11 @@ caa_blocks() {
     'Type a number to change a line:' '\n' 'Line 4 needs another answer first.' '' 'Type a number' '4\n' \
     'Choose [1]:' '2\n' 'Certificate file' "$c/judge.crt\\n" 'Key file' "$c/judge.key\\n" "$install_key" '\n' &&
     answered tls_mode=files "cert=$c/judge.crt" && hid 'awk:'
+}
+caa_blocked_dns() { # what the school's firewall blocks doesn't hide the rule
+  blocked_dns caa-blocked-dns
+  echo 'school.edu CAA 0 issue "twca.com.tw"' > "$c/records"
+  install --yes $internet
 }
 caa_unattended() {
   new_case caa-unattended
@@ -166,6 +197,8 @@ certificate_other_address() { # after line 3 changed
 }
 
 ok "HTTPS: a rule against Let's Encrypt, stops until line 4 changes" caa_blocks
+refused_with "HTTPS: a rule against Let's Encrypt, is found without the public DNS too" caa_blocked_dns \
+  "school.edu only allows certificates from twca.com.tw." "Nothing has changed on this server."
 refused_with "HTTPS: a rule against Let's Encrypt, unattended, names the ways out" caa_unattended \
   "school.edu only allows certificates from twca.com.tw." "--tls files" "--acme-ca" "Nothing has changed on this server."
 refused_with "HTTPS: the certificate file is gone, stops" certificate_gone "✗ There is no file" "--cert and --key" \

@@ -164,6 +164,12 @@ status_unknown_name() { # it may well work for lab computers, which ask another 
   works && said "! This server can't find judge.school.edu in the DNS." \
     'On a lab computer, `nslookup judge.school.edu` must answer 192.168.10.5.' && unsaid 'judge.school.edu opens'
 }
+status_inside_only() { # the public DNS is blocked, and the school's own has the record for lab computers
+  online status-inside-only YATO_ACCESS=both
+  echo doh.test > "$c/silent"
+  echo 'judge.school.edu 192.168.10.5' > "$c/hosts"
+  works && said '✓ https://judge.school.edu opens' "✓ The certificate is valid until $last_day"
+}
 status_unknown_authority() {
   online status-unknown-authority YATO_ACCESS=lan YATO_TLS=files YATO_CERT=/etc/ssl/judge.crt YATO_KEY=/etc/ssl/judge.key
   echo 'judge.school.edu 192.168.10.5' > "$c/hosts"
@@ -316,6 +322,7 @@ ok "status: another address, but something passes visitors on, works" status_pas
 ok "status: no address at all, says to check the cable" status_no_address
 ok "status: another address, and the school's DNS leads to it, works" status_name_moved
 ok "status: this server's DNS doesn't know the name, gives the check and exits 0" status_unknown_name
+ok "status: only the school's DNS answers, and leads here, works" status_inside_only
 ok "status: an authority this server doesn't know, warns and exits 0" status_unknown_authority
 ok "status: own certificate that expires soon, warns" status_expires_soon
 ok "status: another web server in front, asks it" status_front

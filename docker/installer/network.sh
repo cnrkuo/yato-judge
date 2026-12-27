@@ -58,11 +58,11 @@ look_up_name() {
   [ -n "$domain" ] || return 0
   # The public DNS, because the school's own may answer differently. Where it
   # is blocked, this server's own has to do.
-  if [ "$access" = lan ] || ! leads_to=$(doh_addresses A); then
+  if [ "$access" = lan ] || ! leads_to=$(addresses A); then
     leads_to=$(own_dns) own_dns_only=1
-    return 0
   fi
-  leads_to_v6=$(doh_addresses AAAA || true)
+  if [ "$access" = lan ]; then return 0; fi
+  leads_to_v6=$(addresses AAAA || true)
   only_from=$(caa_allows "$domain" letsencrypt.org || true)
 }
 
@@ -70,8 +70,8 @@ own_dns() { # the name's addresses in this server's own DNS, on a line each
   timeout 8 getent ahostsv4 "$domain" 2> /dev/null | awk '$1 !~ /^127\./ && !seen[$1]++ { print $1 }'
 }
 
-doh_addresses() { # doh_addresses A|AAAA: in the public DNS; fails when it doesn't answer
-  _found=$(doh_records "$domain" "$1") || return 1
+addresses() { # addresses A|AAAA: the name's; fails when the DNS doesn't answer
+  _found=$(records "$domain" "$1") || return 1
   # Not the names on the way there.
   printf '%s\n' "$_found" | awk '$1 == 1 || $1 == 28 { print $2 }'
 }
@@ -80,7 +80,8 @@ this_server() { # this_server <address the name leads to>: visitors arrive here
   if [ "$access" = lan ]; then
     [ "$1" = "$lan_addr" ] || on_interface "$1"
   elif [ "$1" != "$public_addr" ]; then
-    ! private_address "$1" && on_interface "$1"
+    # The school's own DNS leads its lab computers to the address inside.
+    { [ -n "$own_dns_only" ] || ! private_address "$1"; } && on_interface "$1"
   fi
 }
 
@@ -91,7 +92,18 @@ leads_here() { # the name does
   return 1
 }
 
-# A DoH JSON answer as "<type><TAB><data>" lines, parsed without jq.
+# records <name> <type>: as "<number of the type><TAB><data>" lines, from the DNS
+# that look_up_name has found. Fails when it doesn't answer.
+records() { if [ -n "$own_dns_only" ]; then own_records "$@"; else doh_records "$@"; fi; }
+
+# `host` comes with Ubuntu and Debian. A server without it gets no answer.
+own_records() {
+  _answer=$(timeout 8 host -W 2 -R 1 -t "$2" "$1." 2>&1) ||
+    case $_answer in *'(NXDOMAIN)'*) return 0 ;; *) return 1 ;; esac
+  printf '%s\n' "$_answer" | sed -n -e 's/^[^ ]* has CAA record /257\t/p' -e 's/^[^ ]* has IPv6 address /28\t/p'
+}
+
+# From the public DNS, whose JSON is parsed without jq.
 doh_records() {
   _json=$(fetch 8 "$YATO_DOH?name=$1&type=$2" 'accept: application/dns-json' 2> /dev/null) || return 1
   printf '%s' "$_json" | awk '
@@ -162,8 +174,9 @@ caa_normalize() {
     }'
 }
 
-caa_set() { # caa_set <name>: normalized records, if the name has a CAA set
-  doh_records "$1" CAA | while IFS="$(printf '\t')" read -r _type _data; do
+caa_set() { # caa_set <name>: normalized records, if the name has a CAA set; fails when the DNS doesn't answer
+  _records=$(records "$1" CAA) || return 1
+  printf '%s\n' "$_records" | while IFS="$(printf '\t')" read -r _type _data; do
     [ "$_type" = 257 ] || continue
     caa_normalize "$_data"
   done
@@ -174,7 +187,7 @@ caa_set() { # caa_set <name>: normalized records, if the name has a CAA set
 caa_allows() {
   _name=$1 _issuer=$2
   while :; do
-    _set=$(caa_set "$_name")
+    _set=$(caa_set "$_name") || return 0 # nobody can say
     if [ -n "$_set" ]; then
       _allowed=
       _issuers=

@@ -196,6 +196,13 @@ both_record() { # ready, and lab computers need one record more
   echo 'judge.school.edu 192.168.10.5' > "$c/hosts"
   run install --yes && unsaid 'one more record'
 }
+inside_record() { # the same, where the school blocks the public DNS
+  new_case inside-record
+  echo doh.test > "$c/silent"
+  echo 'judge.school.edu 192.168.10.5' > "$c/hosts"
+  run owned install --yes --site-name 'Lab Judge' --access both --domain judge.school.edu &&
+    said 'Lab Judge is ready.' && unsaid "doesn't lead here"
+}
 
 ok "end: the name leads elsewhere, does not say ready and exits 0" not_yet
 ok "end: the name has no record, says to add it" no_record_yet
@@ -207,6 +214,7 @@ ok "end: the school's DNS leads elsewhere, says where" school_elsewhere
 ok "end: the school's DNS leads here, says ready" school_name_ready
 ok "end: the school's DNS leads to the router in front, says ready" router_in_front
 ok "end: used from both sides, lab computers get their own record" both_record
+ok "end: only the school's DNS answers, and leads here, says ready" inside_record
 
 # ---------------------------------------------------------------- Let's Encrypt refuses
 refuses() { # refuses <seconds from now> <what it says>: a line of Caddy 2.11's log

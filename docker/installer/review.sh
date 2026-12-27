@@ -167,7 +167,9 @@ public_remarks() {
     _now=$(printf '%s\n' "$leads_to" | in_words)
     if [ -z "$leads_to" ]; then
       _then=add
-      remark warn "This name doesn't lead anywhere yet. It needs this DNS record:"
+      _why="This name doesn't lead anywhere yet."
+      [ -z "$own_dns_only" ] || _why="This server can't find this name in the DNS."
+      remark warn "$_why It needs this DNS record:"
     elif private_address "$_now"; then
       remark warn "This name leads to $_now, which only works inside a school network. It needs this DNS record:"
     else
@@ -186,6 +188,10 @@ public_remarks() {
       remark warn "This name also leads to $_address, which isn't this server. Remove that record, or some visitors end up there."
   done
   if [ -n "$_settled" ]; then return 0; fi
+  if [ -n "$own_dns_only" ] && private_address "$leads_to" && leads_here; then
+    remark note "From inside, this name leads here. This server can't look into the public DNS, which needs this record:"
+    record "$domain" A "$public_addr"
+  fi
   on_interface "$public_addr" ||
     remark warn "This server is behind a router. Forward ports 80 and 443 on it to $lan_addr. At a cloud provider, open both ports in its firewall instead."
   if [ "$access" = both ] && ! own_dns | grep -qxF -- "$lan_addr"; then

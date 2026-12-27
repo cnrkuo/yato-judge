@@ -4,14 +4,16 @@ set -eu
 . "$(dirname "$0")/harness.sh"
 
 # --------------------------------------------------------------------------- CAA
-caa_call() { # caa_call <domain> <issuer>: caa_allows with this case's DoH fixtures
+caa_call() { # caa_call <domain> <issuer> [own]: caa_allows with this case's records, in the public DNS or this server's own
   (
-    PATH=$fake:/usr/bin:/bin
+    PATH=${looks_in:-$fake:/usr/bin:/bin}
     CASE=$c
+    CALLS=$c/calls
     YATO_DOH=https://doh.test/dns-query
-    export PATH CASE YATO_DOH
+    export PATH CASE CALLS YATO_DOH
     . "$tmp/lib.sh"
-    caa_allows "$@"
+    own_dns_only=${3:-}
+    caa_allows "$1" "$2"
   )
 }
 
@@ -59,7 +61,33 @@ caa_issuewild_only() {
   caa_call judge.example.edu.tw letsencrypt.org
 }
 
+# Where the public DNS is blocked, this server's own knows the records too.
+caa_own_dns() {
+  new_case caa-own-dns
+  echo 'school.edu.tw CAA 0 issue "digicert.com; cansignhttpexchanges=yes"' > "$c/records"
+  if out=$(caa_call judge.cs.school.edu.tw letsencrypt.org own); then return 1; fi
+  [ "$out" = "school.edu.tw digicert.com" ] || return 1
+  echo 'school.edu.tw CAA 0 issue "letsencrypt.org"' >> "$c/records"
+  caa_call judge.cs.school.edu.tw letsencrypt.org own
+}
+caa_nobody_knows() { # a server without `host`, or a DNS that stays silent: asked once, not for every part of the name
+  new_case caa-nobody-knows
+  looks_in=$(without host)
+  caa_call judge.cs.school.edu.tw letsencrypt.org own || return 1
+  looks_in=
+  : > "$c/dns-silent"
+  caa_call judge.cs.school.edu.tw letsencrypt.org own && [ "$(grep -c '^host ' "$c/calls")" = 1 ]
+}
+caa_silent_later() { # the public DNS answered for the address, and then stopped
+  new_case caa-silent-later
+  echo doh.test > "$c/silent"
+  caa_call judge.cs.school.edu.tw letsencrypt.org && [ "$(grep -c '^curl ' "$c/calls")" = 1 ]
+}
+
 ok "caa: no record anywhere, allows any authority" caa_none
+ok "caa: a parent's record in this server's own DNS, names it" caa_own_dns
+ok "caa: nobody can say, allows it without asking again and again" caa_nobody_knows
+ok "caa: the public DNS stops answering, isn't asked again and again" caa_silent_later
 ok "caa: issuewild does not allow a non-wildcard certificate" caa_issuewild_ignored
 ok "caa: only issuewild records, still allow a non-wildcard certificate" caa_issuewild_only
 ok "caa: allowed on the name itself, allows it" caa_self_allows
