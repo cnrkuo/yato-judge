@@ -189,6 +189,12 @@ status_front() {
   echo other-page > "$c/visit"
   trouble "✗ The web server in front doesn't send visitors here" 'Send them to http://127.0.0.1:3002'
 }
+status_front_forms() { # the page opens, and every form is refused
+  online status-front-forms YATO_TLS=proxy
+  : > "$c/forms-refused"
+  trouble '✗ Nobody can sign in' 'must send YATO the headers Host, X-Forwarded-For and X-Forwarded-Proto.' &&
+    unsaid 'opens' && unsaid 'YATO believes them'
+}
 status_judge_fails() { # its own reason
   online status-judge
   echo 'Restarting (1) 5 seconds ago' > "$c/status-judge"
@@ -326,6 +332,7 @@ ok "status: only the school's DNS answers, and leads here, works" status_inside_
 ok "status: an authority this server doesn't know, warns and exits 0" status_unknown_authority
 ok "status: own certificate that expires soon, warns" status_expires_soon
 ok "status: another web server in front, asks it" status_front
+ok "status: YATO refuses forms from the web server in front, returns 1 and names the headers" status_front_forms
 ok "status: the judge can't start, gives its reason" status_judge_fails
 ok "status: a judge that says nothing about its health, asks the site" status_judge_plain
 ok "status: the judge doesn't report in, says so" status_judge_silent

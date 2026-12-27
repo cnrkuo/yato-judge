@@ -240,7 +240,7 @@ PART
   dialog "sh $c/look.sh --dir $c/opt --bundle $bundle $flags" "$@"
 }
 # The last screen of an unattended run, from the last step on, with its time as 0 s.
-last_of() { sed -n -e '/^  [^ ]* Site.* judge work/,$p' -e '/^  ! Only the /,$p' "$1" | sed '1s/[0-9]* s$/0 s/'; } # last_of <file>
+last_of() { sed -nE -e '/^  [^ ]* Site.* judge work/,$p' -e '/^  ! Only (the|signing) /,$p' "$1" | sed '1s/[0-9]* s$/0 s/'; } # last_of <file>
 answered() { # answered <name=value…>: with exactly these answers
   for line in "$@"; do
     grep -qxF -- "$line" "$c/answers" || { echo "missing: $line"; cat "$c/answers"; return 1; }

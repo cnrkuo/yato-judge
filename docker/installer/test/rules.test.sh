@@ -75,6 +75,14 @@ proxies_here() {
     takes check_proxy "$here" 127.0.0.1 || return 1
   done
 }
+proxies_in_docker() { # containers know this server by such an address, and 127.0.0.1 is their own
+  printf '%s\n' '2: eth0    inet 192.168.10.5/24 brd 192.168.10.255 scope global eth0' \
+    '4: docker0    inet 172.17.0.1/16 brd 172.17.255.255 scope global docker0' > "$rules/ipaddr"
+  takes check_proxy 172.17.0.1 gateway && takes check_proxy 192.168.10.5 127.0.0.1 &&
+    takes check_proxy 172.17.0.9 172.17.0.9 && _told=0 || _told=1
+  rm "${rules:?}/ipaddr"
+  return "$_told"
+}
 # For another one, what the site can read in TRUSTED_PROXIES and will meet. It skips the
 # rest without a word, and then nobody can sign in through that web server.
 proxies() {
@@ -196,6 +204,7 @@ ok "school addresses: this server's own or a name, nothing else" school_addresse
 ok "addresses: any that is one, nothing else" plain_addresses
 ok "who uses the site, and its certificate: one of the choices, nothing else" kinds
 ok "proxies: one on this server, is 127.0.0.1 in any spelling" proxies_here
+ok "proxies: this server's address on a Docker network, is gateway" proxies_in_docker
 ok "proxies: every address and network the site can read, is taken" proxies
 ok "proxies: anything else, is named" no_proxies
 ok "usernames: the site's own rules" usernames

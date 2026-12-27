@@ -184,9 +184,13 @@ check_proxy() { # what TRUSTED_PROXIES takes: one or several, or 127.0.0.1 for o
     refuse "For the web server here, write gateway instead of $(printf '%s\n' "$_each" | grep -m 1 -xE "$loopback")." || return
   _wrong=$(printf '%s\n' "$_others" | grep -vx gateway | no_address) # YATO's port is open to IPv4 only
   [ -z "$_wrong" ] || refuse "$_wrong isn't an IPv4 address. One looks like 10.0.0.2." || return
-  # This server's own address means one here too. A site that has been running with it
-  # keeps it, because its web server may send visitors to that address.
-  if [ "$value" != "$proxy_address" ] && own_addresses | grep -qxF -- "$value"; then value=127.0.0.1; fi
+  # This server's own address means one here too, and the one that containers know it by
+  # means one in a container. A site that has been running with either keeps it, because
+  # its web server may send visitors to that address.
+  if [ "$value" = "$proxy_address" ]; then return 0; fi
+  if own_addresses | grep -qxF -- "$value"; then value=127.0.0.1
+  elif on_interface "$value"; then value=gateway
+  fi
 }
 
 typed_path() { # typed_path <path>: from the root, also when it was typed from here

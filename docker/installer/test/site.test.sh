@@ -10,6 +10,7 @@ school() { owned install --yes --site-name 'Lab Judge' --access lan "$@"; }
 internet() { owned install --yes --site-name 'Lab Judge' --access internet --domain judge.school.edu "$@"; }
 tries() { grep -c '^curl.* https://judge.school.edu/$' "$c/calls" || true; } # each asks twice
 guide=https://github.com/cnrkuo/yato-judge/blob/v1.2.3/docs/getting-started.md
+installer_line() { echo "curl -fsSL https://github.com/cnrkuo/yato-judge/releases/latest/download/install.sh | sh -s -- --dir $c/opt"; }
 
 # ------------------------------------------------------------------------------ ready
 says_ready() {
@@ -353,6 +354,57 @@ front_by_hand() { # somebody has closed the port to all but one network
   run install --yes && said 'Send them to http://127.0.0.1:3000' \
     "Only this server itself can open that address. For a web server elsewhere, set WEB_BIND=0.0.0.0 in $c/opt/yato/.env.production and run the installer again."
 }
+# The pages open, but every form is refused.
+front_not_believed() { # a header is missing, or it comes from another address
+  new_case front-not-believed
+  echo 'judge.school.edu 10.0.0.2' > "$c/hosts"
+  : > "$c/forms-refused"
+  running_site 1.2.3 YATO_DOMAIN=judge.school.edu YATO_TLS=proxy WEB_BIND=0.0.0.0 TRUSTED_PROXIES=10.0.0.2
+  run install --yes || return 1
+  cat > "$c/want" <<WANT
+  ! Only signing in doesn't work yet        0 s
+
+YATO is installed, but nobody can sign in yet.
+
+The web server in front must send YATO the headers Host, X-Forwarded-For and
+X-Forwarded-Proto. There are settings to copy for nginx and Caddy:
+$guide#behind-another-web-server
+
+YATO believes them only from 10.0.0.2. If that web server comes from another
+address, run the installer again and type 4 to change it:
+  $(installer_line)
+On that web server, \`ip route get 192.168.10.5\` shows the address after src. For
+one on this server, type 127.0.0.1, or gateway if it runs in a container.
+
+Then check again with:
+  yato status
+WANT
+  ends_with
+}
+front_without_headers() { # YATO knows where one on this server comes from
+  for here in 127.0.0.1 gateway; do
+    new_case front-without-headers
+    public_dns judge.school.edu A 203.0.113.7
+    : > "$c/forms-refused"
+    run internet --tls proxy --proxy-address "$here" && said 'YATO is installed, but nobody can sign in yet.' \
+      "The web server in front must send YATO the headers Host, X-Forwarded-For and X-Forwarded-Proto." &&
+      unsaid 'YATO believes them' && unsaid 'is ready' || return 1
+  done
+}
+front_unknown_authority() { # its certificate comes from the school's own
+  new_case front-unknown-authority
+  certificates_in "$c"
+  cp "$c/judge.crt" "$c/served.crt"
+  echo unknown-authority > "$c/visit"
+  echo 'judge.school.edu 10.0.0.2' > "$c/hosts"
+  run school --domain judge.school.edu --tls proxy --proxy-address 10.0.0.2 && said 'Lab Judge is ready.' || return 1
+  : > "$c/forms-refused"
+  run school --domain judge.school.edu --tls proxy --proxy-address 10.0.0.2 && said 'nobody can sign in yet'
+}
+own_front_tries_nothing() { # what the installer sets up itself, needs no such test
+  new_case own-front
+  run school && said 'Lab Judge is ready.' && ! grep -q '^curl.*/login' "$c/calls"
+}
 front_ready() {
   new_case front-ready
   echo 'judge.school.edu 10.0.0.2' > "$c/hosts"
@@ -365,7 +417,11 @@ ok "end: another web server in front, says where it must send visitors" behind_n
 ok "end: the web server in front has no such site yet, says the same" front_answers_nothing
 ok "end: it is on another computer, warns about the open port" front_elsewhere
 ok "end: the port was closed by hand, says where it is open" front_by_hand
+ok "end: YATO refuses forms from the web server in front, says what can be the reason" front_not_believed
+ok "end: YATO refuses forms from one on this server, names the headers" front_without_headers
+ok "end: its certificate comes from an unknown authority, tries a form too" front_unknown_authority
 ok "end: the web server in front sends visitors here, says ready" front_ready
+ok "end: no other web server in front, sends no form" own_front_tries_nothing
 
 # --------------------------------------------------------------------- YATO itself fails
 judge_silent() {

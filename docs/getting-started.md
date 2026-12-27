@@ -232,7 +232,9 @@ Caddy sends the same headers without being told, so the block [above](#pointing-
 
 `127.0.0.1:3000` is right for a web server on the same machine. One in a container or on another machine sends visitors to the server's own address instead, such as `http://192.168.10.5:3000`, and the installer opens that port to every network. To open it on one address only, set `WEB_BIND` in `.env.production` to that address and run the installer again. The installer takes another port when 3000 is in use, and `WEB_PORT` in the same file tells which.
 
-The web server must also report each visitor's address. YATO counts logins and checks IP restrictions per visitor, reading the address from the `X-Forwarded-For` header. It believes that header only from a web server it trusts. One on the same machine with the default loopback bind is trusted out of the box. For any other, the installer sets `TRUSTED_PROXIES` to the address you gave it, and a manual install sets it by hand. Left unset in that case, every visitor looks like the web server, and login limits and IP restrictions misbehave for everyone.
+The web server must also report each visitor's address. YATO counts logins and checks IP restrictions per visitor, reading the address from the `X-Forwarded-For` header. It believes that header only from a web server it trusts. One on the same machine with the default loopback bind is trusted out of the box. For any other, the installer sets `TRUSTED_PROXIES` to the address you gave it, and a manual install sets it by hand. Left unset in that case, every visitor looks like the web server, and login limits and IP restrictions misbehave for everyone. Nobody can sign in either, because YATO doesn't believe that visitors use HTTPS.
+
+The installer and `yato status` try the sign-in form through that web server. When YATO refuses it, a header is missing or the web server comes from another address than the one you gave, and both say what to do.
 
 ```dotenv
 # .env.production — set TRUSTED_PROXIES when the proxy is not believed

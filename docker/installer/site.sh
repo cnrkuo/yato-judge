@@ -6,7 +6,8 @@
 #   dns_state    here, elsewhere, nowhere, also (to other servers too), unknown,
 #                gone (the address that people use isn't this server's any more)
 #   open_state   yes, untrusted (by this server), refused (by browsers), missing
-#                (a certificate), elsewhere, closed, down (YATO itself)
+#                (a certificate), formless (the web server in front shows pages, but
+#                YATO refuses every form from it), elsewhere, closed, down (YATO itself)
 check_site() {
   address=${domain:-$lan_addr}
   yato=$(command_name)
@@ -93,11 +94,23 @@ own_page() { # YATO's own port answers; $our_page tells its pages from other one
   [ -n "$our_page" ] # or another program has the port
 }
 
-visit() { # visit <where it arrives> [<curl option>…]: the page that people get at the address
-  _at=$1; shift
+browse() { # browse <where it arrives> <path> [<curl option>…]: opens it the way people do
+  _at=$1 _path=$2; shift 2
   if in_front_here; then set -- --connect-to "$address:443:$_at:443" "$@"; fi
-  curl -fsS --noproxy '*' --connect-timeout 8 --max-time 15 -o "$work/page" "$@" "https://$address/" 2> /dev/null &&
-    grep -qF -- "$our_page" "$work/page"
+  curl -sS --noproxy '*' --connect-timeout 8 --max-time 15 "$@" "https://$address$_path" 2> /dev/null
+}
+
+visit() { # visit <where it arrives> [<curl option>…]: the page that people get at the address
+  _where=$1; shift
+  browse "$_where" / -f -o "$work/page" "$@" && grep -qF -- "$our_page" "$work/page"
+}
+
+# YATO refuses a form when the web server in front leaves out the site's name or HTTPS,
+# or comes from another address than YATO knows. This one is empty, so nothing counts it.
+takes_forms() { # takes_forms [<curl option>…]
+  [ "$tls_mode" = proxy ] || return 0
+  _answer=$(browse 127.0.0.1 /login -o /dev/null -w '%{http_code}' -H "Origin: https://$address" -d '' "$@") || return 0
+  [ "$_answer" != 400 ]
 }
 
 served_certificate() { # what visitors get, for of_certificate
@@ -114,14 +127,18 @@ open_address() {
     compose exec -T caddy cat /data/caddy/pki/authorities/local/root.crt > "$work/ca.crt" 2> /dev/null || true
     set -- --cacert "$work/ca.crt"
   fi
-  if visit 127.0.0.1 "$@"; then return 0; fi
+  if visit 127.0.0.1 "$@"; then
+    takes_forms "$@" || open_state=formless
+    return 0
+  fi
   if visit 127.0.0.1 -k; then _curl=0; else _curl=$?; fi
   case $tls_mode/$_curl in
     */0)
       # curl stops at an unknown authority, even when the date is wrong too.
       open_state=untrusted
       served_certificate
-      if of_certificate && ! certificate_fits; then open_state=refused fault=$why; fi ;;
+      if of_certificate && ! certificate_fits; then open_state=refused fault=$why
+      elif ! takes_forms -k; then open_state=formless; fi ;;
     proxy/*) open_state=elsewhere ;;
     auto/35) open_state=missing ;; # somebody is there, and has none to show
     *) open_state=closed ;;
@@ -195,6 +212,7 @@ find_problem() {
     elsewhere/*|nowhere/*) problem="$domain doesn't lead here$_yet" ;;
     also/*) problem="$domain also leads to another server" ;;
     */elsewhere) problem="the web server in front doesn't send visitors here$_yet" ;;
+    */formless) problem="nobody can sign in$_yet" ;;
     */missing)
       if [ -n "$refusal" ]; then
         problem="$(authority) gave the site no certificate$_yet"
@@ -222,6 +240,7 @@ explain_problem() { # what to do about it
       say ''
       say 'Then check again with:' ;;
     */elsewhere) explain_front ;;
+    */formless) explain_forms ;;
     */missing) explain_refusal ;;
     */refused)
       if [ "$tls_mode" = files ]; then
@@ -287,10 +306,14 @@ explain_refusal() {
   wrap '' '' "$_fix Then check again with:"
 }
 
-explain_front() { # where the other web server must send visitors
-  _port=$(get_env WEB_PORT)
+own_port_at() { # where the web server in front finds YATO, in $_at
   _at=$(get_env WEB_BIND)
   case $_at in '') _at=127.0.0.1 ;; 0.0.0.0) _at=$(own_addresses | head -n 1) ;; esac
+}
+
+explain_front() { # where the other web server must send visitors
+  _port=$(get_env WEB_PORT)
+  own_port_at
   say "  Visitors open   https://$address"
   say "  Send them to    http://$_at:${_port:-3000}"
   say ''
@@ -301,6 +324,20 @@ explain_front() { # where the other web server must send visitors
   say 'There are settings to copy for nginx and Caddy:'
   say "$guide#behind-another-web-server"
   say ''
+  say 'Then check again with:'
+}
+
+explain_forms() { # what the other web server must send, and from where
+  wrap '' '' 'The web server in front must send YATO the headers Host, X-Forwarded-For and X-Forwarded-Proto. There are settings to copy for nginx and Caddy:'
+  say "$guide#behind-another-web-server"
+  say ''
+  if ! in_front_here; then
+    wrap '' '' "YATO believes them only from $proxy_address. If that web server comes from another address, run the installer again and type 4 to change it:"
+    say "  $(installer_line)"
+    own_port_at
+    wrap '' '' "On that web server, \`ip route get $_at\` shows the address after src. For one on this server, type 127.0.0.1, or gateway if it runs in a container."
+    say ''
+  fi
   say 'Then check again with:'
 }
 
@@ -319,6 +356,7 @@ finish() {
     case $dns_state/$open_state in
       here/missing) step_done 'Only the certificate is missing' warn ;;
       here/refused) step_done "Only the certificate doesn't work" warn ;;
+      here/formless|unknown/formless) step_done "Only signing in doesn't work yet" warn ;;
       unknown/yes|unknown/untrusted) step_done 'Site and judge work, address unsure' warn ;;
       *) step_done "Only the address doesn't work yet" warn ;;
     esac
