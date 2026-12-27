@@ -3,7 +3,8 @@
 # this; so can a virtual machine. It changes the machine it runs on.
 #
 #   CI=1 sh docker/installer/test/real.sh typed <folder>
-#       a new server, everything typed on a terminal
+#       a new server where other programs have ports 3000 and 3001, everything
+#       typed on a terminal
 #   CI=1 sh docker/installer/test/real.sh upgrade <folder>
 #       the newest published release, with an account and a problem, then this one
 #
@@ -18,8 +19,11 @@ tmp=$(mktemp -d)
 c=$tmp
 around() { TERM=xterm SHELL=/bin/sh "$@"; }
 limit=900 patience=4500 pause=0.2 # a download can take minutes
+held= # the programs on ports 3000 and 3001
 finished() { # with the screen, whatever happened
   status=$?
+  # shellcheck disable=SC2086
+  kill $held 2> /dev/null || true
   [ ! -s "$c/screen" ] || { echo; echo '--- the screen'; final_screen; }
   rm -rf "$tmp"
   exit "$status"
@@ -65,6 +69,21 @@ all_well() ( # typed too: on a terminal, sudo runs its programs in another way
 )
 
 # ---------------------------------------------------------------------- the installs
+hold_ports() { # the ones YATO likes
+  mkdir "$tmp/nothing"
+  for port in 3000 3001; do
+    python3 -m http.server --bind 127.0.0.1 --directory "$tmp/nothing" "$port" > /dev/null 2>&1 &
+    held="$held $!"
+  done
+  for port in 3000 3001; do
+    curl -fsS --retry 20 --retry-delay 1 --retry-connrefused -o /dev/null "http://127.0.0.1:$port/" || return 1
+  done
+}
+takes_others() { # and in its containers, the site and the API are where they always are
+  for part in web api; do sudo docker port "yato-$part-1"; done > "$tmp/ports"
+  cat "$tmp/ports"
+  printf '%s\n' '3000/tcp -> 127.0.0.1:3002' '3001/tcp -> 127.0.0.1:3003' | diff - "$tmp/ports"
+}
 typed() {
   dialog "cat '$1/install.sh' | sh -s -- --bundle '$(ls "$1"/yato-v*.tar.gz)'" \
     'Site name [YATO Judge]: ' '電腦教室\n' \
@@ -105,7 +124,9 @@ folder=${2:?usage: real.sh typed|upgrade <folder>}
 ( . /etc/os-release; echo "on $PRETTY_NAME, $(sudo --version | head -n 1)" )
 case $1 in
   typed)
+    well 'typed: ports 3000 and 3001, are taken by other programs' hold_ports
     well 'typed: every answer, installs' typed "$folder"
+    well 'typed: the site and the API, take the next free ports' takes_others
     well 'typed: the last screen, says ready with the address' says_ready
     well 'typed: the password, never shows' hides_password
     well 'typed: the address, opens with the file for lab computers' opens

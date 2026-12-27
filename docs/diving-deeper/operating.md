@@ -157,7 +157,7 @@ rm -rf /opt/yato /usr/local/bin/yato /var/log/yato.log /etc/sysctl.d/99-yato.con
 
 **The release job runs the bundle like a server.** It strips the build sections from the compose file, joins `docker/installer/` into `install.sh` with the version in it, packs the bundle with `prod.sh`, the `yato` command, the seccomp profile and the empty certificate directory the `caddy` service mounts, and runs the installer unattended on a fresh runner with `--tls internal`. A second run gives the site another name. Before anything is published, all six services must be up, and the site must answer to the new name over HTTPS with the certificate authority it hands out. The release uploads `install.sh` next to the bundle, and its notes carry the one-line install command.
 
-**Two more machines install the way people do.** On one, a script types every answer into a terminal, signs in as the owner and runs `yato status`. The other installs the newest published release, makes an account and a problem, upgrades with one Enter, and looks for both. The script is `docker/installer/test/real.sh`.
+**Two more machines install the way people do.** On one, other programs hold ports 3000 and 3001, and a script types every answer into a terminal, signs in as the owner and runs `yato status`. The other installs the newest published release, makes an account and a problem, upgrades with one Enter, and looks for both. The script is `docker/installer/test/real.sh`.
 
 **A Windows machine tries the page for lab computers.** Edge, Chrome and Firefox must refuse a site with a certificate made on the server, and open it after the page's line has run. The script is `docker/installer/test/lab-computer.sh`.
 

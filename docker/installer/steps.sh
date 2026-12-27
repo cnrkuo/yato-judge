@@ -311,7 +311,8 @@ register_owner() { # what the site answers goes to a file; the password only thr
 }
 
 # Runs in the API's container, as its own health check does: makes the account,
-# then ends the session that comes with it.
+# then ends the session that comes with it. In there the port is always 3001;
+# API_PORT is where this server publishes it.
 owner_script() {
   cat <<'JS'
 const [username, email, password] = require('fs').readFileSync(0, 'utf8').split('\n');
