@@ -322,6 +322,7 @@ finish() {
     step_done 'Site, certificate and judge work'
   fi
   last_screen
+  [ -z "$overtaken" ] || give_up
 }
 
 last_screen() {
@@ -337,11 +338,14 @@ last_screen() {
       say ''
       mark warn "Nobody has an account yet, and whoever registers first owns the site. Register as soon as the site opens: https://$address/register"
     fi
+    [ -z "$overtaken" ] || say_overtaken
     [ -z "$_new" ] || say_open_port
     return 0
   fi
 
-  if [ "$doing" = upgrade ]; then
+  if [ -n "$overtaken" ]; then
+    wrap '' '' "YATO is installed, but $(faster)."
+  elif [ "$doing" = upgrade ]; then
     wrap '' '' "$site_name is ready, now with YATO $version."
   else
     wrap '' '' "$site_name is ready."
@@ -353,6 +357,7 @@ last_screen() {
     say ''
     mark warn "Nobody has an account yet, and whoever registers first owns the site. Register now: https://$address/register"
   fi
+  [ -z "$overtaken" ] || say_overtaken
   [ -z "$_new" ] || say_first_time
   if [ "$access" = both ] && ! own_dns | grep -qxF -- "$lan_addr"; then
     say ''
@@ -369,6 +374,15 @@ last_screen() {
     say 'What to do next: writing the first problem and adding students'
     say "$guide"
   fi
+}
+
+# Somebody registered while the installer ran, before it made the owner account.
+faster() { printf '%s' "${first_account:-somebody else} registered first and owns the site"; }
+say_overtaken() {
+  _way='If you know them, they can make you an administrator. If not, remove YATO and install it again:'
+  say ''
+  if [ -n "$problem" ]; then mark bad "$(faster). $_way"; else wrap '' '' "$_way"; fi
+  say "$github/blob/v$version/docs/diving-deeper/operating.md#removing-yato"
 }
 
 say_first_time() { # what goes with this kind of certificate

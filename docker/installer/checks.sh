@@ -68,14 +68,16 @@ database_exists() {
 }
 
 # Whether anybody has registered: yes, no, or unknown while the database is off.
+# The first account owns the site.
 look_for_accounts() {
-  accounts=no
+  accounts=no first_account=
   [ "$site_state" = installed ] || return 0
   accounts=unknown
   _database=$(own_container postgres)
   [ -n "$_database" ] || return 0
-  _first=$($sudo docker exec "$_database" psql -U yato -tAc 'select 1 from users limit 1' 2> /dev/null) || return 0
-  if [ "$_first" = 1 ]; then accounts=yes; else accounts=no; fi
+  first_account=$($sudo docker exec "$_database" psql -U yato -tAc \
+    'select username from users order by id limit 1' 2> /dev/null) || return 0
+  if [ -n "$first_account" ]; then accounts=yes; else accounts=no; fi
 }
 
 own_time_zone() { # the server's; empty on UTC, where the clock of a rented server is

@@ -326,7 +326,8 @@ take_flags() {
     fi
   fi
   flag timezone check_time_zone time_zone
-  if [ "$accounts" = no ]; then
+  # Also while the database is off: they count if it turns out to have no accounts.
+  if [ "$accounts" != yes ]; then
     flag owner-username check_username owner_username
     flag owner-email check_email owner_email
     if [ -n "$given_password" ]; then
@@ -481,8 +482,10 @@ find_public_address() {
   fi
 }
 
+owner_known() { [ -n "$owner_username" ] && [ -n "$owner_email" ] && [ -n "$owner_password" ]; }
+
 find_owner() {
-  if [ -n "$owner_username" ] && [ -n "$owner_email" ] && [ -n "$owner_password" ]; then return 0; fi
+  if owner_known; then return 0; fi
   if [ -n "$interactive" ]; then
     say ''
     if [ -n "$owner_username" ] && [ -n "$owner_email" ] && [ -z "$f_owner_username" ]; then

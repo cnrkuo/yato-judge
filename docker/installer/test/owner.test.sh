@@ -4,6 +4,7 @@ set -eu
 . "$(dirname "$0")/harness.sh"
 
 account() { printf '%s\n' "$@" | diff - "$c/account"; } # account <username> <e-mail> <password>: what the site got
+nothing_started() { ! grep -q ' up -d ' "$c/calls"; }
 settings_has() { grep -q "$1" "$c/opt/yato/.env.production"; }
 order() { grep -n -m 1 -- "$1" "$c/calls" | cut -d : -f 1; } # order <command>: the line it is on
 new_site() { # new_site <case> [<fields the site refuses> [<question> <typed>]…]: a typed install
@@ -74,6 +75,11 @@ refused_email() {
   new_site refused-email email "The site doesn't accept this e-mail address. Type another one." '' 'E-mail' 'mr.chen@school.edu\n' &&
     account mrchen mr.chen@school.edu s3cret-1 && showed '✓ Site started, owner account made'
 }
+refused_unknown() { # by a field that only a later API has: trying again wouldn't end
+  new_case refused-unknown
+  echo captcha > "$c/refuses"
+  given
+}
 refused_unattended() {
   new_case refused-unattended
   echo email > "$c/refuses"
@@ -86,6 +92,8 @@ refused_both() {
 
 ok "owner: the site refuses the e-mail, asks that one question again" refused_email
 ok "owner: it refuses the name and then the password, asks each again" refused_both
+refused_with "owner: the site refuses something the installer doesn't know, stops and shows it" refused_unknown \
+  "✗ The owner account was not made" "refused captcha"
 refused_with "owner: refused with nobody to ask, says why" refused_unattended "✗ The owner account was not made" \
   "The site doesn't accept the e-mail address mrchen@school.edu. Run the same command again with another --owner-email."
 
@@ -117,6 +125,44 @@ database_off_accounts() {
   rm "${c:?}/containers"
   dialog "sh $installer --dir $c/opt --bundle $bundle" "$start_key" '\n' && hid Username && [ ! -e "$c/account" ]
 }
+# The same with the answers in flags, as when an unattended install is run again
+# after it was stopped halfway.
+nobody_yet() { # nobody_yet <case>: installed, nothing runs, and nobody has registered
+  new_case "$1"
+  installed_site 1.2.3
+  rm "${c:?}/accounts" "${c:?}/containers"
+}
+given_database_off() {
+  nobody_yet given-database-off
+  given > "$c/said" 2>&1 && account mrchen mrchen@school.edu s3cret-1 && said '✓ Site started, owner account made'
+}
+given_no_tables() { # it was stopped between the database and the site
+  new_case given-no-tables
+  installed_site 1.2.3
+  rm "${c:?}/accounts"
+  echo 'postgres - x' > "$c/containers"
+  : > "$c/no-tables"
+  given > "$c/said" 2>&1 && account mrchen mrchen@school.edu s3cret-1 && said '✓ Site started, owner account made'
+}
+given_database_off_accounts() {
+  new_case given-off-accounts
+  installed_site 1.2.3
+  rm "${c:?}/containers"
+  given > "$c/said" 2>&1 && [ ! -e "$c/account" ] && unsaid mrchen && ! settings_has '^YATO_OWNER'
+}
+given_wrong_database_off() { nobody_yet given-wrong; given --owner-email mrchen; }
+name_given_database_off() { # on a terminal, only the rest is asked
+  nobody_yet name-given
+  dialog "sh $installer --dir $c/opt --bundle $bundle --owner-username mrchen" "$start_key" '\n' \
+    'E-mail' 'mrchen@school.edu\n' 'Password' 's3cret-1\n' 'again' 's3cret-1\n' && hid Username &&
+    account mrchen mrchen@school.edu s3cret-1
+}
+password_given_database_off() {
+  nobody_yet password-given
+  ( export YATO_OWNER_PASSWORD=s3cret-1
+    dialog "sh $installer --dir $c/opt --bundle $bundle" "$start_key" '\n' 'Username' 'mrchen\n' \
+      'E-mail' 'mrchen@school.edu\n' ) && hid 'Password' && hid "doesn't accept" && account mrchen mrchen@school.edu s3cret-1
+}
 warned() {
   new_case warned
   quiet > "$c/said" 2>&1 && [ ! -e "$c/account" ] &&
@@ -127,7 +173,61 @@ ok "owner: a site that has accounts, is not asked for one" has_accounts
 ok "owner: an installed site without accounts, gets one" none_yet
 ok "owner: the database was off during the checks, asks once it runs" database_off
 ok "owner: the database was off, but the site has accounts, asks nothing" database_off_accounts
+ok "owner: the database was off, unattended with all three answers, makes the account" given_database_off
+ok "owner: the install was stopped before the site had tables, unattended, makes the account" given_no_tables
+ok "owner: the database was off on a site that has accounts, makes none and keeps no answers" given_database_off_accounts
+refused_and "owner: the database is off and an answer is wrong, changes nothing" "✗ --owner-email: That isn't an e-mail address." \
+  nothing_started given_wrong_database_off
+ok "owner: the database was off, the name is given, asks for the rest" name_given_database_off
+ok "owner: the database was off, the password is given, asks for the rest" password_given_database_off
 ok "owner: unattended without owner answers, ends with a warning" warned
+
+# ------------------------------------------------------------ somebody else is faster
+open_site() { # open_site <case>: it runs, and whoever registers first owns it
+  new_case "$1"
+  running_site 1.2.3
+  rm "${c:?}/accounts"
+}
+overtaken='YATO is installed, but wang registered first and owns the site.'
+way_out='If you know them, they can make you an administrator. If not, remove YATO and install it again:'
+overtaken_typed() { # while the questions were answered
+  open_site overtaken-typed
+  echo wang > "$c/accounts-later"
+  if dialog "sh $installer --dir $c/opt --bundle $bundle" 'Username' 'mrchen\n' 'E-mail' 'mrchen@school.edu\n' \
+    'Password' 's3cret-1\n' 'again' 's3cret-1\n' "$apply_key" '\n'; then echo 'returned 0'; return 1; fi
+  showed '✓ Site, certificate and judge work' "$overtaken" "$way_out" '/docs/diving-deeper/operating.md#removing-yato' &&
+    hid 'is ready' && hid 'Sign in' && hid 'owner account made' && [ ! -e "$c/account" ] && ! settings_has '^YATO_OWNER'
+}
+overtaken_last() { # after the last look
+  open_site overtaken-last
+  echo wang > "$c/accounts-last"
+  given
+}
+overtaken_same_name() { # so the site refuses ours, and another one wouldn't help
+  open_site overtaken-same-name
+  echo wang > "$c/accounts-last"
+  echo username > "$c/refuses"
+  given
+}
+overtaken_no_address() { # the site can't be opened yet, and this counts all the same
+  open_site overtaken-no-address
+  echo wang > "$c/accounts-last"
+  YATO_OWNER_PASSWORD=s3cret-1 install --yes --site-name Test --access internet --domain judge.school.edu \
+    --owner-username mrchen --owner-email mrchen@school.edu
+}
+not_overtaken() { # nobody was to be made here
+  open_site not-overtaken
+  echo wang > "$c/accounts-later"
+  quiet > "$c/said" 2>&1 && unsaid wang && unsaid 'Nobody has an account yet'
+}
+
+ok "owner: somebody registers during the questions, says who owns the site" overtaken_typed
+exits "owner: somebody registers just before, exits 1" 1 overtaken_last
+refused "owner: somebody registers just before, says who owns the site" "$overtaken" overtaken_last
+refused "owner: somebody registers just before with the same name, says who owns the site" "$overtaken" overtaken_same_name
+refused_with "owner: the same while the DNS record is missing, says both" overtaken_no_address \
+  "YATO is installed, but judge.school.edu doesn't lead here yet." "✗ wang registered first and owns the site. $way_out"
+ok "owner: somebody registers and none was asked for, says nothing" not_overtaken
 
 # --------------------------------------------------------------- the script in the API
 # Against what the API of 0.4.1 answered.

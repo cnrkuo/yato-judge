@@ -253,9 +253,13 @@ start_site() {
   asked_at=$step_start # Caddy asks for a certificate as soon as it runs
   if [ "$accounts" != yes ]; then
     # What an account needs, and nothing yet that others can reach.
+    _known=$accounts
     run start_containers api
     look_for_accounts
+    # A site that runs without accounts is open to everybody until now.
+    if [ "$_known/$accounts" = no/yes ] && owner_known; then overtaken=1; fi
     make_owner
+    if [ "$accounts" = yes ]; then run forget_owner; fi
     step_trouble='The site did not start'
   fi
   run start_everything
@@ -266,34 +270,34 @@ start_site() {
 # couldn't tell whether the site has accounts, so it asks here.
 make_owner() {
   [ "$accounts" = no ] || return 0
-  if [ -n "$interactive" ] && [ -z "$owner_password" ]; then
+  if ! owner_known; then
+    [ -n "$interactive" ] || return 0
     stop_ticking
     find_owner
     step 'Starting the site' ''
   fi
-  [ -n "$owner_password" ] || return 0
   while :; do
     step_trouble='The owner account was not made'
     run register_owner
-    case $(cat "$work/owner") in
-      'refused username')
+    look_for_accounts
+    case $accounts/$(cat "$work/owner") in
+      */owner) owner_made=1; break ;;
+      */member | yes/*) overtaken=1; break ;; # somebody has registered since, maybe with the same name
+      */'refused username')
         refused_field username "username $owner_username" --owner-username
         ask Username '' check_username
         owner_username=$value ;;
-      'refused email')
+      */'refused email')
         refused_field 'e-mail address' "e-mail address $owner_email" --owner-email
         ask E-mail '' check_email
         owner_email=$value ;;
-      'refused password')
+      */'refused password')
         refused_field password 'password in YATO_OWNER_PASSWORD' password
         ask_password ;;
-      owner) owner_made=1; break ;;
-      *) break ;; # an account, but somebody else has registered since
     esac
     step 'Starting the site' ''
   done
   accounts=yes
-  run forget_owner
 }
 
 refused_field() { # refused_field <what> <what, with its value> <what to change>: goes on if someone can answer
@@ -307,7 +311,7 @@ register_owner() { # what the site answers goes to a file; the password only thr
   printf '%s\n' "$owner_username" "$owner_email" "$owner_password" |
     compose exec -T api /nodejs/bin/node -e "$(owner_script)" > "$work/owner"
   cat "$work/owner"
-  case $(cat "$work/owner") in owner|refused*) ;; *) return 1 ;; esac
+  case $(cat "$work/owner") in owner|member|'refused username'|'refused email'|'refused password') ;; *) return 1 ;; esac
 }
 
 # Runs in the API's container, as its own health check does: makes the account,

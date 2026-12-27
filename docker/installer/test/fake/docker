@@ -6,7 +6,10 @@
 #   containers        "<service> <published port> <project folder>" for each running one of this site
 #   others            "<port> <name>" for the ones that aren't YATO's
 #   api-version       the version that runs, when it isn't the one of the settings or files
-#   accounts          who has registered, a name on each line
+#   accounts          who has registered, a name on each line, the owner first
+#   no-tables         the database is new, and the site hasn't started with it yet
+#   accounts-later    who registers while the site starts
+#   accounts-last     who registers just before the owner does
 #   judge-silent      no judge reports in
 #   asking            Caddy is asking for a certificate, and a reload cancels that try
 #   refuses           what the site refuses at each registration: username, email, password
@@ -79,7 +82,9 @@ case "$1 $2" in
       match($0, /"ts":[0-9]+/) && substr($0, RSTART + 5, RLENGTH - 5) + 0 < since { next } { print }' ;;
   'exec '*)
     case "$*" in
-      *psql*'from users'*) if [ -s "$CASE/accounts" ]; then echo 1; fi ;;
+      *psql*'from users'*)
+        if [ -f "$CASE/no-tables" ]; then echo 'ERROR:  relation "users" does not exist' >&2; exit 1; fi
+        have accounts | head -n 1 ;;
       *psql*'from judges'*) if [ ! -f "$CASE/judge-silent" ]; then echo 1; fi ;;
     esac ;;
 esac
@@ -107,14 +112,17 @@ case " $* " in
     [ "$(have visit)" != opens-after-reload ] || echo opens-later > "$CASE/visit" ;;
   *' exec -T api '*) # what the installer's script in the API's container answers
     cat > "$CASE/account"
+    if [ -f "$CASE/accounts-last" ]; then mv "$CASE/accounts-last" "$CASE/accounts"; fi
     field=$(have refuses | head -n 1)
     if [ -n "$field" ]; then sed -i 1d "$CASE/refuses"; echo "refused $field"; exit 0; fi
     if [ -s "$CASE/accounts" ]; then echo member; else echo owner; fi
     head -n 1 "$CASE/account" >> "$CASE/accounts" ;;
   *' up -d '*)
     if [ -f "$CASE/ports-later" ]; then mv "$CASE/ports-later" "$CASE/ports"; fi
+    if [ -f "$CASE/accounts-later" ]; then mv "$CASE/accounts-later" "$CASE/accounts"; fi
     have volumes | grep -qx yato_postgres || echo yato_postgres >> "$CASE/volumes"
     fails up-fails
+    rm -f "$CASE/no-tables"
     started='postgres rabbitmq api'
     case " $* " in *' api ') ;; *)
       started="$started web judge"

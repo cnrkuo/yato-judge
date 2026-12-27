@@ -118,7 +118,7 @@ The installer writes these into the same `.env.production`, and re-running it ch
 | `--bundle FILE` | Install from this `yato-vX.Y.Z.tar.gz` instead of downloading one. Its images still come from the registry, unless Docker has them |
 | `--help` | List the flags |
 
-The installer returns 0 when YATO runs, also when only the DNS record or the certificate is still missing. It returns 1 when something else stopped it, and 130 after Ctrl-C.
+The installer returns 0 when YATO runs, also when only the DNS record or the certificate is still missing. It returns 1 when something else stopped it, or when somebody else registered before it could make the owner account, and 130 after Ctrl-C.
 
 ### The yato command
 

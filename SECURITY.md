@@ -101,7 +101,9 @@ Trust boundaries, with the code that enforces them:
   the API on loopback. The password goes there through a pipe. It is in no
   command line, file, log or other program's environment. The installer's log
   (`/var/log/yato.log`) can be read only by root and, while the installer runs,
-  by whoever runs it.
+  by whoever runs it. A site that already runs without an account is open to
+  everyone until then. If somebody registers there first, the installer names
+  that account and returns 1.
 - **Limits are applied before expensive work.** Login, registration and
   contest-password attempts are counted at admission, before any password is
   hashed; a submission slot is taken by one locked `UPDATE`, so concurrent
