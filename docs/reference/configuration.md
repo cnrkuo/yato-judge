@@ -103,7 +103,7 @@ The installer writes these into the same `.env.production`, and re-running it ch
 | `--access lan\|internet\|both` | `YATO_ACCESS` |
 | `--domain NAME` | `YATO_DOMAIN`; a `lan` site can have one of the server's addresses here, and without `--access` an address means `lan` |
 | `--lan-address ADDRESS` | `YATO_LAN_ADDRESS` |
-| `--public-address ADDRESS` | `YATO_PUBLIC_ADDRESS` |
+| `--public-address ADDRESS` | With `--access internet` or `both`: `YATO_PUBLIC_ADDRESS` |
 | `--timezone ZONE` | `SITE_TIMEZONE` |
 | `--owner-username NAME`, `--owner-email ADDRESS` | The owner account; its password comes from the variable `YATO_OWNER_PASSWORD` |
 | `--tls internal\|auto\|files\|proxy` | `YATO_TLS` |
@@ -120,11 +120,11 @@ The installer writes these into the same `.env.production`, and re-running it ch
 
 The owner's name, e-mail address and password belong together: without questions, give all three or none. A site that has accounts ignores them. After an install that stopped before it made the account, the settings still hold the name and the e-mail address, and only the password has to be given again. While the site's database is off, the installer can't tell whether there are accounts. It then names a missing owner answer once the database runs, before the site opens.
 
-The installer returns 0 when YATO runs, also when only the DNS record or the certificate is still missing. It returns 1 when something else stopped it, or when somebody else registered before it could make the owner account, and 130 after Ctrl-C.
+The installer returns 0 when YATO runs, also when the DNS record, the certificate or the web server in front still needs work. It returns 1 when something else stopped it, or when somebody else registered before it could make the owner account, and 130 after Ctrl-C.
 
 ### The yato command
 
-The installer links `/usr/local/bin/yato` to `docker/yato.sh` in the site's folder.
+The installer links `/usr/local/bin/yato` to `docker/yato.sh` in the site's folder. When another program has that name, it leaves it alone and shows the longer command, such as `sudo sh /opt/yato/yato/docker/yato.sh status`.
 
 | Command | What it does | Returns |
 |---|---|---|

@@ -347,6 +347,7 @@ take_flags() {
       trouble "--domain: $why"
     fi
   fi
+  [ "$access" != lan ] || goes_with '--access internet or both' public-address
   flag timezone check_time_zone time_zone
   # Also while the database is off: they count if it turns out to have no accounts.
   if [ "$accounts" != yes ]; then

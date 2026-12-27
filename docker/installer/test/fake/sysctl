@@ -1,2 +1,5 @@
 #!/bin/sh
+# Ubuntu's restriction is on until somebody turns it off.
+if [ "$1" = -n ]; then cat "$CASE/restriction" 2> /dev/null || echo 1; exit; fi
 echo "sysctl $*" >> "$CALLS"
+echo 0 > "$CASE/restriction"

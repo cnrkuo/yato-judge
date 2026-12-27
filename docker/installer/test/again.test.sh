@@ -74,6 +74,7 @@ same_version() {
   installed_site 1.2.3
   for name in api web judge; do echo "ghcr.io/cnrkuo/yato-judge/$name:1.2.3"; done > "$c/images"
   : > "$c/sysctl/99-yato.conf"
+  echo 0 > "$c/restriction"
   look '' "$apply_key" '\n' &&
     showed 'Test already runs YATO 1.2.3.' && hid 'This will:' && hid pg_dump
 }
@@ -205,7 +206,10 @@ front_moves() { # and with it the port opens to everyone
   install --yes --proxy-address localhost > "$c/said" 2>&1 && front_is 127.0.0.1 '' && unsaid 'Port 3000' || return 1
   install --yes --proxy-address 10.0.0.2 > "$c/said" 2>&1 && front_is 0.0.0.0 10.0.0.2 &&
     said 'Port 3000 on this server is open to everyone who can reach it' || return 1
-  upgraded && front_is 0.0.0.0 10.0.0.2 && unsaid 'Port 3000' # it is known by now
+  upgraded && front_is 0.0.0.0 10.0.0.2 && unsaid 'Port 3000' || return 1 # it is known by now
+  new_case front-moves-usual-port # without a line for it in the settings
+  running_site 1.2.3 YATO_TLS=proxy WEB_PORT=
+  install --yes --proxy-address 10.0.0.2 > "$c/said" 2>&1 && said 'Port 3000 on this server is open'
 }
 
 ok "web server in front: a port closed by hand, stays closed" port_by_hand

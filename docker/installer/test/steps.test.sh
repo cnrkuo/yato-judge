@@ -72,8 +72,17 @@ kernel_untouched() {
     ! grep -q '^sysctl' "$c/calls" || return 1
   done
 }
+kernel_not_active() { # somebody wrote the file by hand, and the server hasn't started again since
+  new_case kernel-not-active
+  running_site 1.2.3
+  echo 'kernel.apparmor_restrict_unprivileged_userns = 0' > "$c/sysctl/99-yato.conf"
+  upgraded && did "sysctl -p $c/sysctl/99-yato.conf" || return 1
+  : > "$c/calls"
+  upgraded && ! grep '^sysctl' "$c/calls"
+}
 
 ok "kernel: Ubuntu 24.04, writes the setting" kernel_written
+ok "kernel: the setting is there but not active, activates it once" kernel_not_active
 ok "kernel: Ubuntu 22.04 and Debian 12, write nothing" kernel_untouched
 
 # ------------------------------------------------------------------------------ docker

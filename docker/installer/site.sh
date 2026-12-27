@@ -463,6 +463,7 @@ say_first_time() { # what goes with this kind of certificate
 
 say_open_port() { # YATO's own, for a web server that isn't on this one
   [ "$tls_mode" = proxy ] && [ "$(get_env WEB_BIND)" = 0.0.0.0 ] || return 0
+  _port=$(get_env WEB_PORT)
   say ''
-  mark warn "Port $(get_env WEB_PORT) on this server is open to everyone who can reach it, even with ufw on. Block it in the network for all but that web server."
+  mark warn "Port ${_port:-3000} on this server is open to everyone who can reach it, even with ufw on. Block it in the network for all but that web server."
 }

@@ -203,7 +203,7 @@ certificates_in "$tmp"
 flags_alone() { # each of these would change nothing
   new_case flags-alone
   install --yes --access lan --cert "$tmp/judge.crt" --key "$tmp/judge.key" --proxy-address 10.0.0.2 \
-    --acme-ca https://acme.test/directory
+    --acme-ca https://acme.test/directory --public-address 203.0.113.7
 }
 key_id_alone() { new_case key-id-alone; install --yes --access internet --domain judge.school.edu --eab-kid kid1; }
 only_the_typo() {
@@ -232,7 +232,7 @@ refused_with "tls: another authority with odd characters in its answers, names t
   "✗ YATO_EAB_HMAC: There is a space or another odd character"
 refused_with "tls: flags for another kind of certificate, says what each goes with" flags_alone \
   "✗ --cert goes with --tls files." "✗ --key goes with --tls files." "✗ --proxy-address goes with --tls proxy." \
-  "✗ --acme-ca goes with --tls auto."
+  "✗ --acme-ca goes with --tls auto." "✗ --public-address goes with --access internet or both."
 refused "tls: an EAB key ID without its authority, says what it goes with" "--eab-kid goes with --acme-ca." key_id_alone
 ok "tls: a wrong kind with a certificate, names only the kind" only_the_typo
 refused "tls: files without their paths, names both flags" "--cert and --key are missing" files_missing

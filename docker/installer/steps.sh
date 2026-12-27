@@ -51,7 +51,10 @@ change_server() {
 }
 
 link_command() { # `yato`, unless another program has that name
-  if [ -e "$YATO_BIN/yato" ] && [ ! -L "$YATO_BIN/yato" ]; then return 0; fi
+  case $(readlink "$YATO_BIN/yato" 2> /dev/null) in
+    */yato/docker/yato.sh) ;; # YATO's own, also from another folder
+    *) if [ -e "$YATO_BIN/yato" ] || [ -L "$YATO_BIN/yato" ]; then return 0; fi ;;
+  esac
   $sudo mkdir -p "$YATO_BIN"
   $sudo ln -sfn "$install_dir/yato/docker/yato.sh" "$YATO_BIN/yato"
 }
@@ -82,7 +85,9 @@ port_free() { # port_free <port>: nobody has it, or YATO itself
 # judge does with every submission.
 sandbox_restricted() {
   case "$os_id $version_id" in 'ubuntu 24.04'|'ubuntu 26.04') ;; *) return 1 ;; esac
-  [ ! -e "$YATO_SYSCTL_DIR/99-yato.conf" ]
+  # The file alone does nothing until the server starts again.
+  [ ! -e "$YATO_SYSCTL_DIR/99-yato.conf" ] ||
+    [ "$(sysctl -n kernel.apparmor_restrict_unprivileged_userns 2> /dev/null)" = 1 ]
 }
 
 lift_restriction() {

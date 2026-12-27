@@ -445,6 +445,10 @@ yato_of_others() { # another program with that name stays
   new_case of-others
   echo 'not ours' > "$c/bin/yato"
   quiet > "$c/said" 2>&1 && [ "$(cat "$c/bin/yato")" = 'not ours' ] &&
+    said "sudo sh $c/opt/yato/docker/yato.sh status" && unsaid ' yato status' || return 1
+  new_case link-of-others # many are links, and this one leads nowhere at the moment
+  ln -s /opt/other/yato "$c/bin/yato"
+  quiet > "$c/said" 2>&1 && [ "$(readlink "$c/bin/yato")" = /opt/other/yato ] &&
     said "sudo sh $c/opt/yato/docker/yato.sh status" && unsaid ' yato status'
 }
 yato_without_sudo() {
