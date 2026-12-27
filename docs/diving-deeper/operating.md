@@ -14,7 +14,7 @@ The life of a running installation: deploying, upgrading, backing up, and the fi
 
 **Certificate files reload Caddy on their own.** In `files` mode Caddy gets copies of the two files, in `caddy/certs`, and never sees the folders they come from. The installer writes `yato-tls-reload.path`, which watches the folders of both files and of the files they link to: certbot's `live/` files are links into `archive/`. When something changes there, `yato-tls-reload.service` gives the tool ten seconds to write all its files, copies them again and runs `caddy reload --force`, so any renewal tool works without hooks.
 
-**Secrets are generated once and kept.** The script writes `.env.production` with owner-only permissions from random bytes, and it refuses to write new secrets over an existing database volume, because a volume initialized with old passwords cannot be opened by new ones. Every later run reuses the file, and older files missing `PROXY_SECRET` get it backfilled.
+**Secrets are generated once and kept.** The script writes `.env.production` with owner-only permissions from random bytes, and it refuses to write new secrets over an existing database volume, because a volume initialized with old passwords cannot be opened by new ones. It refuses as well when Docker cannot tell whether there is such a volume. Every later run reuses the file, and older files missing `PROXY_SECRET` get it backfilled.
 
 **Migrations run when the API starts.** The database module waits for PostgreSQL for up to `DATABASE_WAIT_SEC`, applies the bundled migrations, logs that they are up to date, and only then serves. An upgrade that changes the schema migrates at startup, which is why the upgrade instructions say to back up the database first.
 

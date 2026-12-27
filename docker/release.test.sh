@@ -155,20 +155,23 @@ no_side_effects() { ! prod "$tmp/absent" yato_postgres && [ ! -e "$tmp/absent" ]
 first_install() { prod "$tmp/first" "" && [ -s "$tmp/first" ] && started; }
 upgrade() { printf 'PROXY_SECRET=t\n' > "$tmp/kept" && prod "$tmp/kept" yato_postgres && started; }
 other_project() { COMPOSE_PROJECT_NAME=lab prod "$tmp/lab" lab_postgres; }
-unreachable_docker() {
-  ! DOCKER_FAILS=yes prod "$tmp/unasked" "" > "$tmp/said" 2>&1 &&
+unreachable_docker() { # unreachable_docker [<argument>]
+  ! DOCKER_FAILS=yes prod "$tmp/unasked" "" "$@" > "$tmp/said" 2>&1 &&
     grep -qF "Cannot ask Docker" "$tmp/said" && [ ! -e "$tmp/unasked" ] && ! started
 }
 
-only_the_file() { # the installer saves the answers before it installs Docker
-  DOCKER_FAILS=yes prod "$tmp/early" "" --env-only > "$tmp/said" 2>&1 && [ -s "$tmp/early" ] && ! started &&
+only_the_file() { # the installer saves the answers before it installs Docker, and has looked for a database itself
+  DOCKER_FAILS=yes prod "$tmp/early" "" --env-only --no-database > "$tmp/said" 2>&1 && [ -s "$tmp/early" ] && ! started &&
     [ "$(cat "$tmp/said")" = "Created $tmp/early with new secrets." ] || { cat "$tmp/said"; return 1; }
 }
 
 ok "prod.sh: Docker cannot be asked, writes no env file and starts nothing" unreachable_docker
-ok "prod.sh: --env-only before Docker is there, writes the file and doesn't complain" only_the_file
+ok "prod.sh: --env-only when Docker cannot be asked, writes no env file either" unreachable_docker --env-only
+ok "prod.sh: --no-database before Docker is there, writes the file and doesn't complain" only_the_file
 refused "prod.sh: --env-only, still guards a lost env file" \
   "is missing, but the volume yato_postgres already exists" prod "$tmp/lost" yato_postgres --env-only
+refused "prod.sh: --no-database although Docker shows one, still guards a lost env file" \
+  "is missing, but the volume yato_postgres already exists" prod "$tmp/lost" yato_postgres --env-only --no-database
 refused "prod.sh: env file lost but data kept, is refused" \
   "is missing, but the volume yato_postgres already exists" prod "$tmp/lost" yato_postgres
 ok "prod.sh: refusal, writes no env file and starts nothing" no_side_effects

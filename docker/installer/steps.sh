@@ -34,7 +34,7 @@ change_server() {
   $sudo mkdir -p "$install_dir"
   $sudo tar -xzf "$bundle_file" -C "$install_dir"
   link_command
-  ( cd "$install_dir/yato" && $sudo sh docker/prod.sh --env-only )
+  ( cd "$install_dir/yato" && $sudo sh docker/prod.sh --env-only --no-database )
   open_settings
   pick_ports
   save_answers

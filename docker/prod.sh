@@ -17,9 +17,9 @@ if [ ! -f "$env_file" ]; then
   volume="${COMPOSE_PROJECT_NAME:-yato}_postgres"
   # Not `volume inspect`: it fails the same way when Docker cannot be asked.
   case " $* " in
-    # The installer writes its answers down before Docker is there, and has
+    # The installer's: it writes its answers down before Docker is there, and has
     # looked for a database itself.
-    *" --env-only "*) volumes=$(docker volume ls --format '{{.Name}}' 2> /dev/null || true) ;;
+    *" --no-database "*) volumes=$(docker volume ls --format '{{.Name}}' 2> /dev/null || true) ;;
     *) volumes=$(docker volume ls --format '{{.Name}}') || {
       echo "Cannot ask Docker which volumes exist. Run this as a user who can use Docker." >&2
       exit 1
