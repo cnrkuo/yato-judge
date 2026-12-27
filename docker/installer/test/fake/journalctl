@@ -1,0 +1,4 @@
+#!/bin/sh
+# What a program that runs in the background has written: $CASE/journal.
+echo "journalctl $*" >> "$CALLS"
+cat "$CASE/journal" 2> /dev/null

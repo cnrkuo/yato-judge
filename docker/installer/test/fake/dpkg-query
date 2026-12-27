@@ -1,0 +1,5 @@
+#!/bin/sh
+# $CASE/packages: the installed ones, a name on each line.
+for name in "$@"; do :; done
+grep -qx -- "$name" "$CASE/packages" 2> /dev/null || { echo "no packages found matching $name" >&2; exit 1; }
+printf 'install ok installed'

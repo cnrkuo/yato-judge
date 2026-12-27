@@ -1,0 +1,10 @@
+#!/bin/sh
+# $CASE/docker-broken: Docker can't start.
+echo "systemctl $*" >> "$CALLS"
+case "$*" in *docker*)
+  if [ -f "$CASE/docker-broken" ]; then
+    echo 'Job for docker.service failed because the control process exited with error code.' >&2
+    exit 1
+  fi
+  rm -f "${CASE:?}/docker-stopped" ;;
+esac

@@ -1,0 +1,22 @@
+#!/bin/sh
+# Asks this server's own DNS for one kind of record. $CASE/records: "<name>
+# <type> <data>" on each line, for what isn't an IPv4 address. Those are in
+# $CASE/hosts (see getent). $CASE/dns-silent: nobody answers.
+echo "host $*" >> "$CALLS"
+type=
+while [ $# -gt 1 ]; do if [ "$1" = -t ]; then type=$2; shift; fi; shift; done
+name=${1%.}
+if [ -f "$CASE/dns-silent" ]; then
+  printf ';; communications error to 192.0.2.1#53: timed out\n;; no servers could be reached\n'
+  exit 1
+fi
+if ! cat "$CASE/records" "$CASE/hosts" 2> /dev/null | grep -q "^$name "; then
+  echo "Host $name. not found: 3(NXDOMAIN)"
+  exit 1
+fi
+case $type in CAA) kind='CAA record' ;; AAAA) kind='IPv6 address' ;; esac
+grep -s "^$name $type " "$CASE/records" | {
+  read -r _ _ data || { echo "$name has no $type record"; exit 0; }
+  echo "$name has $kind $data"
+  while read -r _ _ data; do echo "$name has $kind $data"; done
+}

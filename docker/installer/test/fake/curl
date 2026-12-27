@@ -1,0 +1,72 @@
+#!/bin/sh
+# The internet. $CASE/silent: hosts that don't answer.
+# $CASE/no-release: the release isn't there any more. $CASE/newest: the newest one.
+# $CASE/site-down: YATO itself doesn't answer. $CASE/visit: what the site's address does,
+# and $CASE/own-port what YATO's own port does:
+#   opens (without the file), opens-later (the third time), unknown-authority,
+#   no-certificate, opens-after-reload (until Caddy is told to reload), other-page,
+#   nobody (listens there), nobody-yet (not the first two times)
+# $CASE/forms-refused: YATO doesn't believe the web server in front.
+# $CASE/at-<address>: what a visit does that goes to this address of the server's.
+echo "curl $*" >> "$CALLS"
+url= trusting= out= tells= to=
+while [ $# -gt 0 ]; do
+  case $1 in
+    -o) out=$2; shift 2 ;;
+    -k) trusting=1; shift ;;
+    -w) tells=$2; shift 2 ;;
+    --connect-to) to=${2%:*}; to=${to##*:}; shift 2 ;;
+    -H|-d|--connect-timeout|--speed-limit|--speed-time|--max-time|--cacert|--noproxy) shift 2 ;;
+    -*) shift ;;
+    *) url=$1; shift ;;
+  esac
+done
+host=${url#*://}
+host=${host%%/*}
+if grep -qx -- "$host" "$CASE/silent" 2> /dev/null; then exit 28; fi
+exec 3>&1
+[ -z "$out" ] || exec > "$out"
+page() { echo '<!DOCTYPE html><link rel="modulepreload" href="/assets/entry.client-Cvctusj7.js"/>'; }
+visit() {
+  case $1 in
+    opens) page ;;
+    opens-later) echo opens-soon > "$CASE/visit"; visit no-certificate ;;
+    opens-soon) echo opens > "$CASE/visit"; visit no-certificate ;;
+    unknown-authority) [ -n "$trusting" ] ||
+      { echo 'curl: (60) SSL certificate problem: unable to get local issuer certificate' >&2; exit 60; }; page ;;
+    no-certificate|opens-after-reload)
+      echo 'curl: (35) TLS connect error: error:0A000438:SSL routines::tlsv1 alert internal error' >&2; exit 35 ;;
+    other-page) echo '<title>Welcome to nginx!</title>' ;;
+    nobody) echo "curl: (7) Failed to connect to $host port 443" >&2; exit 7 ;;
+    nobody-yet) echo nobody-still > "$CASE/visit"; visit nobody ;;
+    nobody-still) echo opens > "$CASE/visit"; visit nobody ;;
+  esac
+}
+published_at() { # YATO's own port is open at this address
+  bind=$(sed -n 's/^WEB_BIND=//p' "$CASE/opt/yato/.env.production" 2> /dev/null | tr -d '"')
+  [ ! -f "$CASE/site-down" ] && case ${bind:-127.0.0.1} in "$1"|0.0.0.0) ;; *) return 1 ;; esac
+}
+case "$url" in
+  http://[0-9]*:*/)
+    published_at "${host%:*}" || { echo "curl: (7) Failed to connect to ${host%:*} port ${host##*:}" >&2; exit 7; }
+    visit "$(cat "$CASE/own-port" 2> /dev/null || echo opens)" ;;
+  https://"$host"/) visit "$(cat "$CASE/at-$to" 2> /dev/null || cat "$CASE/visit" 2> /dev/null || echo opens)" ;;
+  https://"$host"/login)
+    visit "$(cat "$CASE/visit" 2> /dev/null || echo opens)"
+    if [ -f "$CASE/forms-refused" ]; then echo 400 >&3; else echo 200 >&3; fi ;;
+  */latest)
+    [ "$tells" != '%{redirect_url}' ] ||
+      echo "https://releases.test/tag/v$(cat "$CASE/newest" 2> /dev/null || echo 1.2.3)" >&3 ;;
+  "$YATO_MYIP") echo 203.0.113.7 ;;
+  "$YATO_DOH"*)
+    q=${url#*\?}
+    name=$(printf '%s' "$q" | sed -n 's/^name=\([^&]*\).*/\1/p')
+    type=$(printf '%s' "$q" | sed -n 's/.*&type=\([^&]*\).*/\1/p')
+    f="$CASE/doh/$name.$type.json"
+    qf="$CASE/doh/$name.$type.queue"
+    if [ -f "$f" ]; then cat "$f"
+    elif [ -f "$qf" ]; then head -n 1 "$qf"; sed -i '1d' "$qf"
+    else printf '{"Status":0}'; fi ;;
+  "$YATO_RELEASES"/v*) if [ -f "$CASE/no-release" ]; then exit 22; fi; cat "$BUNDLE" ;;
+  *) printf 'fake-answer' ;;
+esac

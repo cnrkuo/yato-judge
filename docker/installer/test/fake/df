@@ -1,0 +1,7 @@
+#!/bin/sh
+# $CASE/free: free space in kB; 42 GB without it.
+echo "df $*" >> "$CALLS"
+free=41015625
+[ ! -f "$CASE/free" ] || free=$(cat "$CASE/free")
+echo 'Filesystem     1024-blocks     Used Available Capacity Mounted on'
+echo "/dev/sda1        101590008 12345678 $free      13% /"

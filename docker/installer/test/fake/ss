@@ -1,0 +1,13 @@
+#!/bin/sh
+# $CASE/ports: "<port> <program>" for every port somebody listens on, and
+# "<port>/udp <program>". As with the real one, only root sees the programs.
+echo "ss $*" >> "$CALLS"
+[ -f "$CASE/ports" ] || exit 0
+while read -r port program; do
+  case "$*" in *":${port%/udp}"*) ;; *) continue ;; esac
+  kind='tcp   LISTEN'
+  case $port in */udp) case $2 in *u*) kind='udp   UNCONN' ;; *) continue ;; esac ;; esac
+  printf '%s 0      511          0.0.0.0:%s       0.0.0.0:*   ' "$kind" "${port%/udp}"
+  [ -z "${AS_ROOT:-}" ] || printf ' users:(("%s",pid=1234,fd=6),("%s",pid=1233,fd=6))' "$program" "$program"
+  echo
+done < "$CASE/ports"

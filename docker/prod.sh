@@ -16,10 +16,15 @@ if [ ! -f "$env_file" ]; then
   # New passwords cannot open a database initialised with the old ones.
   volume="${COMPOSE_PROJECT_NAME:-yato}_postgres"
   # Not `volume inspect`: it fails the same way when Docker cannot be asked.
-  volumes=$(docker volume ls --format '{{.Name}}') || {
-    echo "Cannot ask Docker which volumes exist. Run this as a user who can use Docker." >&2
-    exit 1
-  }
+  case " $* " in
+    # The installer's: it writes its answers down before Docker is there, and has
+    # looked for a database itself.
+    *" --no-database "*) volumes=$(docker volume ls --format '{{.Name}}' 2> /dev/null || true) ;;
+    *) volumes=$(docker volume ls --format '{{.Name}}') || {
+      echo "Cannot ask Docker which volumes exist. Run this as a user who can use Docker." >&2
+      exit 1
+    } ;;
+  esac
   if printf '%s\n' "$volumes" | grep -qxF "$volume"; then
     echo "$env_file is missing, but the volume $volume already exists and only accepts that file's passwords." >&2
     echo "Copy the old file here or point ENV_FILE at it. To start over instead, remove the old volumes." >&2
@@ -75,8 +80,7 @@ elif ! grep -q '^PROXY_SECRET=' "$env_file"; then
   echo "Added PROXY_SECRET to $env_file."
 fi
 
-# The installer needs the secrets before it asks anything, and it starts the
-# stack itself only after writing its answers.
+# The installer adds its answers to the file before it starts the stack.
 case " $* " in *" --env-only "*) exit 0 ;; esac
 
 # The footer shows the version and commit: a commit tagged vX.Y.Z is that
@@ -101,5 +105,5 @@ stuck=$(compose ps -q --status restarting)
 build=--build
 for arg in "$@"; do [ "$arg" = --no-build ] && build=; done
 compose up -d $build --wait "$@"
-port=$(sed -n 's/^WEB_PORT=//p' "$env_file")
+port=$(sed -n 's/^WEB_PORT=//p' "$env_file" | tr -d '"')
 echo "YATO Judge is up on port ${port:-3000}. The first account registered becomes the site owner."

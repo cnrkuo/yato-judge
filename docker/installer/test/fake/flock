@@ -1,0 +1,4 @@
+#!/bin/sh
+# Waits for a lock, but not as long as it is asked to.
+if [ "$1" = -w ]; then shift 2; set -- -w 2 "$@"; fi
+exec /usr/bin/flock "$@"

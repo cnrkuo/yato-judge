@@ -1,0 +1,8 @@
+#!/bin/sh
+# This server's own DNS. $CASE/hosts: "<name> <address>" on each line.
+echo "getent $*" >> "$CALLS"
+[ -f "$CASE/hosts" ] || exit 2
+grep "^$2 " "$CASE/hosts" | while read -r name address; do
+  echo "$address      STREAM $name"
+  echo "$address      DGRAM  "
+done
