@@ -223,7 +223,7 @@ next_port() {
   new_case next-port
   echo '3000 grafana' > "$c/ports"
   fresh && [ "$(settings WEB_PORT) $(settings API_PORT)" = '3002 3001' ] &&
-    grep -q 'reverse_proxy 127.0.0.1:3002' "$c/opt/yato/caddy/Caddyfile" || return 1
+    grep -q 'reverse_proxy 127.0.0.1:3002' "$c/opt/yato/caddy/Caddyfile" && grep -q 'is up on port 3002\.' "$c/yato.log" || return 1
   new_case next-ports
   printf '3000 grafana\n3001 gitea\n3003 x\n' > "$c/ports"
   fresh && [ "$(settings WEB_PORT) $(settings API_PORT)" = '3002 3004' ]

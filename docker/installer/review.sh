@@ -244,6 +244,7 @@ show_plan() { # only what applies to this server
   fi
   if sandbox_restricted; then set -- "$@" "lift an Ubuntu restriction that stops the judge's sandbox"; fi
   if firewall_closed; then set -- "$@" 'open ports 80 and 443 in the firewall'; fi
+  if opens_port; then set -- "$@" "open YATO's own port to every network, for the web server in front"; fi
   if [ "$doing" = upgrade ] && [ -n "$site_runs" ]; then set -- "$@" 'take the site offline for about a minute'; fi
   [ $# -gt 0 ] || return 0
   say ''

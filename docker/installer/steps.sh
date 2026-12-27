@@ -36,8 +36,9 @@ prepare_server() { # takes no time, so it gets no line of its own when it is don
 }
 
 change_server() {
-  $sudo mkdir -p "$install_dir"
-  $sudo tar -xzf "$bundle_file" -C "$install_dir"
+  $sudo mkdir -p "$install_dir/yato"
+  # Into the folder itself: it may be a link to another disk, which tar would replace.
+  $sudo tar -xzf "$bundle_file" -C "$install_dir/yato" --strip-components 1
   link_command
   ( cd "$install_dir/yato" && $sudo sh docker/prod.sh --env-only --no-database )
   open_settings

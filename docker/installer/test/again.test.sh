@@ -33,6 +33,14 @@ Press Enter to upgrade, or type a number to change a line:
 WANT
   from 'Lab Judge runs' | sed '/^Press Enter/q' | diff "$c/want" -
 }
+linked_folder() { # somebody has moved YATO's folder and left a link
+  new_case linked-folder
+  installed_site 1.2.0 POSTGRES_PASSWORD=theirs
+  mv "$c/opt/yato" "$c/disk"
+  ln -s "$c/disk" "$c/opt/yato"
+  upgraded && [ -L "$c/opt/yato" ] && [ "$(settings POSTGRES_PASSWORD)" = theirs ] &&
+    grep -q 'YATO_TAG:-1.2.3' "$c/disk/compose.prod.yaml"
+}
 backup_private() {
   new_case backup-private
   installed_site 1.2.0
@@ -156,6 +164,7 @@ stopped_at_review() {
 }
 
 ok "installed: one Enter, upgrades and keeps every setting" one_enter_upgrade
+ok "installed: its folder is a link, keeps the link and what is there" linked_folder
 ok "installed: the backup it suggests, only its owner can read" backup_private
 ok "installed: an upgrade through sudo sh, gives a backup command for other terminals" backup_below_sudo
 ok "installed: an upgrade as root, gives a backup command without sudo" backup_as_root

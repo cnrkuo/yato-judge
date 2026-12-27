@@ -105,5 +105,5 @@ stuck=$(compose ps -q --status restarting)
 build=--build
 for arg in "$@"; do [ "$arg" = --no-build ] && build=; done
 compose up -d $build --wait "$@"
-port=$(sed -n 's/^WEB_PORT=//p' "$env_file")
+port=$(sed -n 's/^WEB_PORT=//p' "$env_file" | tr -d '"')
 echo "YATO Judge is up on port ${port:-3000}. The first account registered becomes the site owner."

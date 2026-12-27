@@ -147,6 +147,11 @@ save_owner() { # as soon as it changes after Enter
   save_settings
 }
 
+opens_port() { # with these answers, others than this server reach YATO's own port from now on
+  [ "$tls_mode" = proxy ] && ! front_here && [ "$(get_env TRUSTED_PROXIES)" != "$proxy_address" ] &&
+    [ "$(get_env WEB_BIND)" != 0.0.0.0 ]
+}
+
 front_here() { # the web server in front runs on this server, and is the only one
   ! printf '%s\n' "$proxy_address" | tr ', ' '\n\n' | grep . | grep -qvxE "$loopback"
 }

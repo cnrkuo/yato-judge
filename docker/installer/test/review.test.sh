@@ -61,6 +61,17 @@ https_lines() { # line 4 for every other kind
   echo '80 nginx' > "$c/ports"
   look "$internet" 'Choose [1]:' '2\n' "$install_key" '\n' && showed '4 HTTPS nginx takes care of it'
 }
+port_opens() { # only for a web server that can't come to 127.0.0.1, and only the first time
+  opens="- open YATO's own port to every network, for the web server in front"
+  new_case port-opens
+  look "$internet --tls proxy --proxy-address 10.0.0.2" "$install_key" '\n' && showed "$opens" &&
+    look "$internet --tls proxy --proxy-address gateway" "$install_key" '\n' && showed "$opens" &&
+    look "$internet --tls proxy" "$install_key" '\n' && hid "$opens" || return 1
+  running_site 1.2.3 YATO_TLS=proxy TRUSTED_PROXIES=10.0.0.2 WEB_BIND=192.168.10.5 # by hand, and kept
+  look '' "$apply_key" '\n' && hid "$opens" && look '--proxy-address 10.0.0.3' "$apply_key" '\n' && showed "$opens" || return 1
+  running_site 1.2.3 YATO_TLS=proxy TRUSTED_PROXIES=10.0.0.2 WEB_BIND=0.0.0.0
+  look '--proxy-address 10.0.0.3' "$apply_key" '\n' && hid "$opens"
+}
 used_from() {
   new_case used-from
   look "$internet" "$install_key" '\n' && showed '2 Used from the internet 3 Address https://judge.school.edu' &&
@@ -82,6 +93,7 @@ nobody_yet() ( # unattended, without the three owner answers
 ok "review: the screen, has the approved words" screen_text
 ok "review: what will happen, lists only what applies here" only_what_applies
 ok "review: each kind of HTTPS, in plain words" https_lines
+ok "review: a web server elsewhere, says that a port opens for it" port_opens
 ok "review: who will use the site, in plain words" used_from
 ok "review: unattended, is printed and doesn't wait" unattended_screen
 ok "review: unattended without an owner, says to register at once" nobody_yet
