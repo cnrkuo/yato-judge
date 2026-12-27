@@ -57,13 +57,16 @@ pick_ports() {
   [ "$accounts" = no ] || return 0
   _web=$(get_env WEB_PORT)
   _api=$(get_env API_PORT)
+  _web=${_web:-3000} _api=${_api:-3001}
+  _was=$_web/$_api
   while ! port_free "$_web"; do
     _web=$((_web + 1))
     [ "$_web" != "$_api" ] || _web=$((_web + 1))
   done
   while [ "$_api" = "$_web" ] || ! port_free "$_api"; do _api=$((_api + 1)); done
-  [ "$_web" = "$(get_env WEB_PORT)" ] || set_env WEB_PORT "$_web"
-  [ "$_api" = "$(get_env API_PORT)" ] || set_env API_PORT "$_api"
+  if [ "$_web/$_api" = "$_was" ]; then return 0; fi
+  set_env WEB_PORT "$_web"
+  set_env API_PORT "$_api"
 }
 
 port_free() { # port_free <port>: nobody has it, or YATO itself

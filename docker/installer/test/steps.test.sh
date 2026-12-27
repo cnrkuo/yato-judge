@@ -209,6 +209,13 @@ next_port() {
   printf '3000 grafana\n3001 gitea\n3003 x\n' > "$c/ports"
   fresh && [ "$(settings WEB_PORT) $(settings API_PORT)" = '3002 3004' ]
 }
+no_port_lines() { # somebody took them out of the settings, and Compose has the usual ones by itself
+  new_case no-port-lines
+  installed_site 1.2.3
+  rm "${c:?}/accounts"
+  sed -i '/^\(WEB\|API\)_PORT=/d' "$c/opt/yato/.env.production"
+  fresh && [ "$(settings WEB_PORT) $(settings API_PORT)" = ' ' ] || { settings WEB_PORT; settings API_PORT; return 1; }
+}
 same_port() { # another web server may lead there
   new_case same-port
   installed_site 1.2.0
@@ -225,6 +232,7 @@ firewall_open_already() {
 }
 
 ok "ports: 3000 taken on a new install, uses the next free one" next_port
+ok "ports: the settings don't name them, stay the usual ones" no_port_lines
 ok "ports: an installed site, keeps its own" same_port
 ok "firewall: active ufw, opens 80 and 443" firewall_open
 ok "firewall: both ports open already, leaves it alone" firewall_open_already
