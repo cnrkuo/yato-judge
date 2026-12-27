@@ -63,7 +63,7 @@ check_school_address() { # one of this server's addresses, or a name
   value=$(bare_address "$1")
   case $value in ''|*[!0-9.]*) check_name "$1"; return ;; esac
   own_addresses | grep -qxF -- "$value" ||
-    refuse "This server doesn't have the address $value. It has $(own_addresses | in_words)."
+    refuse "This server doesn't have the address $value. It has $(what_it_has)."
 }
 
 check_address() { # any address: behind a router, this server doesn't know its own

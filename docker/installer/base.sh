@@ -250,16 +250,17 @@ read_line() { # what is typed next, in $line, without the spaces around it
 
 # ------------------------------------------------------------------ start and end
 start_up() {
+  umask 022 # with a stricter one, only root could run `yato`; secrets get their own mode
   set_look
   # From here on other programs speak English: some of what they say is read.
   LC_ALL=C.UTF-8
   export LC_ALL
   unset LANGUAGE
   exec 5>&1 # the screen, for a step whose output goes to the log
-  work=$(mktemp -d)
-  : > "$work/settings"
   trap clean_up EXIT
   trap interrupted INT TERM HUP
+  { work=$(mktemp -d) && echo > "$work/settings" && : > "$work/settings"; } 2> /dev/null ||
+    die "Nothing can be written to ${TMPDIR:-/tmp}. The disk may be full, which \`df -h\` tells."
 }
 
 show_typing() {
@@ -326,6 +327,8 @@ become_admin() {
     say ''
   fi
   sudo=sudo as_root='sudo '
+  project=yato # sudo keeps COMPOSE_PROJECT_NAME from Compose
+  unset COMPOSE_PROJECT_NAME
   # Nothing of the installer's stays open in it: whoever waits for the end of
   # the installer's output would wait for its last sleep too.
   while kill -0 "$$" 2> /dev/null && sudo -n -v; do sleep 50; done < /dev/null > /dev/null 2>&1 3<&- 5>&- &

@@ -57,6 +57,18 @@ backup_as_root() { # there may be no sudo at all
   look '' "$upgrade_key" '\003' || true
   showed '(umask 077; docker exec yato-postgres-1 pg_dump -U yato -Fc yato > yato.dump)'
 }
+project_in_shell() { # for another program of theirs; sudo keeps it from Compose
+  new_case project-in-shell
+  running_site 1.2.3
+  ( export COMPOSE_PROJECT_NAME=homework; upgraded ) && says "$c/said" 'Test already runs YATO 1.2.3.' &&
+    ! grep -q homework "$c/calls" || return 1
+  # As root it reaches Compose, so the installer must take it too.
+  new_case project-as-root
+  : > "$c/root"
+  running_site 1.2.3
+  echo homework_postgres > "$c/volumes"
+  ( export COMPOSE_PROJECT_NAME=homework; look '' "$apply_key" '\n' ) && ! grep -q 'project=yato' "$c/calls"
+}
 same_version() {
   new_case same-version
   installed_site 1.2.3
@@ -144,6 +156,7 @@ ok "installed: one Enter, upgrades and keeps every setting" one_enter_upgrade
 ok "installed: the backup it suggests, only its owner can read" backup_private
 ok "installed: an upgrade through sudo sh, gives a backup command for other terminals" backup_below_sudo
 ok "installed: an upgrade as root, gives a backup command without sudo" backup_as_root
+ok "installed: another project's name in the shell, still finds the site" project_in_shell
 ok "installed: the same version, says so and applies the settings" same_version
 ok "installed: an upgrade that was stopped halfway, is offered again" halfway
 ok "installed: the same version, but it isn't running, offers to start it" not_running

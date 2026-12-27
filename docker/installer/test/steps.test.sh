@@ -40,7 +40,17 @@ second_time() { # everything is there: only the settings are applied
   fresh && : > "$c/calls" && upgraded && ! grep -q ' pull \|apt-get' "$c/calls" && did ' up -d ' 'caddy reload'
 }
 
+strict_umask() { # as on hardened servers, and sudo keeps it
+  new_case strict-umask
+  ( umask 077; fresh ) || return 1
+  modes=$(cd "$c" && stat -c '%a %n' opt opt/yato opt/yato/docker/yato.sh opt/yato/.env.production sysctl/99-yato.conf)
+  printf '%s\n' '755 opt' '755 opt/yato' '755 opt/yato/docker/yato.sh' '600 opt/yato/.env.production' \
+    '644 sysctl/99-yato.conf' > "$c/want"
+  printf '%s\n' "$modes" | diff "$c/want" -
+}
+
 ok "steps: a new install, shows its steps and nothing else" only_steps
+ok "steps: a server that hides new files, still lets everybody run yato" strict_umask
 ok "steps: a new install, keeps the answers before it installs Docker" order_new
 ok "steps: an upgrade, downloads while the old site runs" order_upgrade
 ok "steps: the same version again, downloads nothing" second_time

@@ -268,7 +268,7 @@ port_user() { # port_user <port>: who has it, with quotes when it runs in Docker
 
 # The release itself, 12 kB of files, is downloaded here already.
 check_downloads() {
-  bundle_file=${bundle:-$work/bundle.tar.gz}
+  bundle_file=$work/bundle.tar.gz
   _hosts= _asked=
   if ! images_here; then
     _hosts='ghcr.io registry-1.docker.io'
@@ -304,11 +304,15 @@ check_downloads() {
 }
 
 check_bundle() { # it is a release, and the one this installer is for
-  if [ -n "$bundle" ] && [ ! -r "$bundle" ]; then trouble "There is no file $bundle on this server."; return 0; fi
+  if [ -n "$bundle" ] && ! $sudo cat "$bundle" > "$bundle_file" 2> /dev/null; then
+    trouble "There is no file $bundle on this server."
+    return 0
+  fi
   _holds=$(tar -xzOf "$bundle_file" yato/compose.prod.yaml 2> /dev/null | version_in_compose)
   if [ "$_holds" = "$version" ]; then return 0; fi
   if [ -z "$bundle" ]; then
-    trouble "YATO $version can't be downloaded any more. Get the newest installer from $github and run that one."
+    trouble "YATO $version can't be downloaded from GitHub at the moment. Try again in a few minutes, with the newest installer:"
+    say "    $(installer_line)"
   elif [ -z "$_holds" ]; then
     trouble "$bundle isn't a YATO release. Its name looks like yato-v$version.tar.gz."
   else

@@ -60,6 +60,12 @@ address_as_domain() { # 0.4 took it for a school-network site
   install --yes --domain 203.0.113.9 && grep -qx 'YATO_ACCESS="lan"' "$c/opt/yato/.env.production" &&
     grep -qx 'YATO_LAN_ADDRESS="203.0.113.9"' "$c/opt/yato/.env.production"
 }
+no_address_unattended() {
+  new_case no-address-unattended
+  echo '1: lo    inet 127.0.0.1/8 scope host lo' > "$c/ipaddr"
+  quiet --timezone Taipei
+}
+two_addresses_given() { new_case two-addresses-given; quiet --domain 10.0.0.5 --lan-address 10.0.0.6; }
 internet_by_address() { new_case internet-by-address; install --yes --access internet --domain 203.0.113.9; }
 short_name_flag() { # as in a Windows network; typed, it is taken for half a name
   new_case short-name
@@ -96,6 +102,10 @@ refused "unattended: the internet without a name, says both ways on" \
   "✗ --domain is missing. A site on the internet needs a name of its own. For one on the school network, use --access lan." no_domain_flag
 refused "unattended: the internet with an address, asks for a name" \
   "✗ --domain: 203.0.113.9 is an address. The site needs a name, such as judge.school.edu." internet_by_address
+refused_with "unattended: no address at all, says so with the rest" no_address_unattended \
+  "✗ This server has no IPv4 address of its own, such as 192.168.10.5." "✗ --timezone"
+refused "unattended: an address as the domain and another one, asks which" \
+  "✗ --domain and --lan-address name two different addresses. Give only the one that people type." two_addresses_given
 refused "unattended: one owner answer, wants all three" \
   "✗ --owner-email and YATO_OWNER_PASSWORD are missing. The owner account needs all three" lone_owner_flag
 refused "unattended: nobody knows such an access, lists the choices" "--access: Choose internet, lan or both." wrong_access

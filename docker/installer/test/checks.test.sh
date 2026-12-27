@@ -209,12 +209,19 @@ other_release() {
   sh docker/release.sh bundle 1.1.0 "$c/dist" > /dev/null
   run_at "$c" --dir "$c/opt" --yes --access lan --bundle "$c/dist/yato-v1.1.0.tar.gz"
 }
-withdrawn_release() { new_case withdrawn; : > "$c/no-release"; run_at "$c" --dir "$c/opt" --yes --access lan; }
+no_release() { new_case no-release; : > "$c/no-release"; run_at "$c" --dir "$c/opt" --yes --access lan; }
+bundle_of_root() { # who runs the installer may not open it, but root can
+  new_case bundle-of-root
+  fresh && did "sudo cat $bundle"
+}
 
 refused "release: the file isn't there, says so" "There is no file $tmp/cases/no-such-bundle/yato.tar.gz on this server." no_such_bundle
 refused "release: another kind of file, says so" "isn't a YATO release." not_a_release
 refused "release: a file of another version, says so" "holds YATO 1.1.0, but this installer is for 1.2.3." other_release
-refused "release: it was withdrawn, sends to the newest one" "YATO 1.2.3 can't be downloaded any more." withdrawn_release
+ok "release: a file, is read as root" bundle_of_root
+refused_with "release: GitHub answers, but doesn't send it, gives the command for a later try" no_release \
+  "✗ YATO 1.2.3 can't be downloaded from GitHub at the moment. Try again in a few minutes, with the newest installer:" \
+  "curl -fsSL https://github.com/cnrkuo/yato-judge/releases/latest/download/install.sh | sh -s -- --dir "
 
 # ----------------------------------------------------------------------------- Docker
 docker_missing() {

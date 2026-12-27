@@ -37,7 +37,7 @@ pick() { # pick <number for Enter> <choice>…: the chosen number, in $value
     prompt Choose "$_preset"
     value=$(plain "$line")
     value=${value%[).]}
-    case $value in [1-9]) if [ "$value" -le "$_count" ]; then return 0; fi ;; esac
+    case $value in [1-9]|[1-9][0-9]) if [ "$value" -le "$_count" ]; then return 0; fi ;; esac
     mark bad "Type a number from 1 to $_count."
   done
 }
@@ -337,6 +337,8 @@ take_flags() {
     # An address means a site that is opened by it. A short name is fine on a
     # school network, where computers complete it themselves.
     if [ "${f_access:-lan}" = lan ] && check_address "$f_domain"; then
+      [ -z "$f_lan_address" ] || [ "$lan_addr" = "$value" ] ||
+        trouble '--domain and --lan-address name two different addresses. Give only the one that people type.'
       access=lan lan_addr=$value domain=
     elif check_name "$f_domain" ||
       { [ "$access" = lan ] && printf '%s\n' "$value" | grep -qE '^[a-z0-9]([a-z0-9-]*[a-z0-9])?$'; }; then
@@ -424,6 +426,8 @@ collect_answers() {
   look_for_accounts
   load_answers
   take_flags
+  [ -n "$lan_addr$(own_addresses)" ] ||
+    trouble 'This server has no IPv4 address of its own, such as 192.168.10.5. Check its network connection, or name the address that people use with --lan-address.'
   if [ -n "$interactive" ]; then stop_if_trouble; fi
 
   [ -z "$port_holder" ] || share_ports
@@ -468,9 +472,7 @@ collect_answers() {
 find_addresses() {
   if [ -z "$lan_addr" ]; then
     lan_addr=$(own_addresses | head -n 1)
-    if [ -z "$lan_addr" ]; then
-      [ -n "$interactive" ] || trouble "$(missing --lan-address) This server has no address of its own."
-    elif [ -n "$interactive" ] && [ "$(own_addresses | grep -c .)" -gt 1 ]; then
+    if [ -n "$interactive" ] && [ "$(own_addresses | grep -c .)" -gt 1 ]; then
       case $access/$domain in
         lan/) ask_school_address ;;
         lan/*|both/*) ask_lab_address ;;

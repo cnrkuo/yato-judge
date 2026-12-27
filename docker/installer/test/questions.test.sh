@@ -128,6 +128,24 @@ several_addresses() {
     "3) A name in the school's DNS" '' 'Choose [1]:' '2\n' &&
     showed '1) 192.168.10.5 2) 10.0.0.5 3) A name' && answered domain= lan_addr=10.0.0.5
 }
+ten_choices() {
+  new_case ten-choices
+  for i in 1 2 3 4 5 6 7 8 9; do
+    echo "$i: eth$i    inet 10.0.$i.5/24 brd 10.0.$i.255 scope global eth$i"
+  done > "$c/ipaddr"
+  talk "$owner" 'Site name' '\n' 'Choose' '1\n' "10) A name in the school's DNS" '' 'Choose [1]:' '11\n' \
+    'Type a number from 1 to 10.' '' 'Choose [1]:' '10\n' 'Name, such as' 'judge.school.edu\n' \
+    'do lab computers use?' '' 'Choose [1]:' '9\n' && answered domain=judge.school.edu lan_addr=10.0.9.5
+}
+no_address() { # its cable is out, and what it downloads is here already
+  new_case no-address
+  echo '1: lo    inet 127.0.0.1/8 scope host lo' > "$c/ipaddr"
+  if talk "$owner"; then return 1; fi
+  showed '✗ This server has no IPv4 address of its own, such as 192.168.10.5. Check its network connection, or name the address that people use with --lan-address.' \
+    'Nothing has changed on this server.' && hid 'Site name' || return 1
+  look "$owner --site-name Lab --access lan --lan-address 10.0.0.5" "$install_key" '\n' &&
+    showed "This server doesn't have the address 10.0.0.5. It has none." && answered lan_addr=10.0.0.5
+}
 school_name() {
   new_case school-name
   two_addresses
@@ -221,6 +239,8 @@ ok "questions: a Chinese keyboard left on, counts like plain letters" chinese_ke
 ok "questions: people on the internet, asks for the domain name" internet_site
 ok "questions: no domain yet, offers the school network" no_domain_way_on
 ok "questions: several addresses, offers each and a name" several_addresses
+ok "questions: nine addresses, the tenth choice can be typed too" ten_choices
+ok "questions: no address at all, says so before asking anything" no_address
 ok "questions: a name in the school's DNS, asks which address it leads to" school_name
 ok "questions: both, asks which address lab computers use" both_ways
 ok "questions: the lab computers' address is gone, offers the one there is" lost_lab_address

@@ -28,6 +28,8 @@ own_addresses() { # the ones people could type, on a line each, the usual one fi
   } | awk 'NF && !seen[$0]++'
 }
 
+what_it_has() { _all=$(own_addresses | in_words); printf '%s' "${_all:-none}"; }
+
 public_address() { # fails when nobody can say
   _seen_as=$(fetch 8 "$YATO_MYIP" 2> /dev/null) && check_address "$_seen_as" && printf '%s' "$value"
 }

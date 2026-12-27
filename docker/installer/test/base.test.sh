@@ -252,6 +252,17 @@ https://github.com/cnrkuo/yato-judge/issues
 WANT
   own_error installing
 }
+no_room() ( # as on a full disk
+  new_case no-room
+  export TMPDIR="$c/full"
+  part no-room <<'PART'
+start_up
+echo 'went on'
+PART
+  if part_plain no-room > "$c/said" 2>&1; then return 1; fi
+  says "$c/said" "✗ Nothing can be written to $c/full. The disk may be full, which \`df -h\` tells. Nothing has changed on this server." &&
+    ! grep -q 'mktemp\|went on' "$c/said"
+)
 cleans_up() {
   new_case clean-up
   part tidy <<'PART'
@@ -268,6 +279,7 @@ refused "stopping: the terminal is gone at a question, ends the same way" \
   "Stopped. Nothing has changed on this server." end_of_input
 ok "stopping: an error of the installer itself, says so and that nothing has changed" own_error_early
 ok "stopping: an error of the installer itself after Enter, says how to go on" own_error_later
+ok "stopping: no room for temporary files, says what may be the reason" no_room
 ok "stopping: its temporary folder is private, and removed at the end" cleans_up
 
 # ------------------------------------------------------------------------------ rights

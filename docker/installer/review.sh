@@ -50,7 +50,7 @@ change_line() {
   esac
   if [ "$access" = "$_access_was" ]; then return 0; fi
   # On the internet it didn't matter which address the school network uses.
-  if [ "$_access_was" = internet ] && [ -z "$f_lan_address" ]; then lan_addr=; fi
+  if [ "$_access_was" = internet ] && [ -z "$f_lan_address" ] && [ -n "$(own_addresses)" ]; then lan_addr=; fi
   find_addresses
   fit_https
 }
@@ -149,7 +149,7 @@ address_remarks() {
   if [ "$access" = internet ]; then return 0; fi
   if ! on_interface "$lan_addr"; then
     if [ -n "$interactive" ]; then _fix='type 3 to change it'; else _fix='change it with --lan-address'; fi
-    remark warn "This server doesn't have the address $lan_addr. It has $(own_addresses | in_words). If nothing passes visitors on to it, $_fix."
+    remark warn "This server doesn't have the address $lan_addr. It has $(what_it_has). If nothing passes visitors on to it, $_fix."
   elif [ -z "$_settled" ] && lent "$lan_addr"; then
     remark warn 'The router lent this server its address and may change it. Ask whoever runs the network for a fixed one.'
   fi
