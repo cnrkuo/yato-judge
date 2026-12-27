@@ -3,10 +3,10 @@
 
 refuse() { why=$1; return 1; }
 
-# Without the spaces around it. A Chinese keyboard left on types letters,
-# digits and signs that are twice as wide; here they count like plain ones.
+# On one line and without the spaces around it. A Chinese keyboard left on types
+# letters, digits and signs that are twice as wide; here they count like plain ones.
 plain() {
-  printf '%s' "$1" | sed \
+  printf '%s' "$1" | tr '\n' ' ' | sed \
     -e 'y|０１２３４５６７８９．。｡＠：／－＿　|0123456789...@:/-_ |' \
     -e 'y|ＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯＰＱＲＳＴＵＶＷＸＹＺ|ABCDEFGHIJKLMNOPQRSTUVWXYZ|' \
     -e 'y|ａｂｃｄｅｆｇｈｉｊｋｌｍｎｏｐｑｒｓｔｕｖｗｘｙｚ|abcdefghijklmnopqrstuvwxyz|' \
@@ -14,7 +14,9 @@ plain() {
 }
 
 no_odd_keys() {
-  if printf '%s' "$1" | tr '\n' '\t' | LC_ALL=C grep -q '[[:cntrl:]]'; then
+  case $1 in *'
+'*) refuse 'There is a line break in it. It must be a single line.'; return ;; esac
+  if printf '%s' "$1" | LC_ALL=C grep -q '[[:cntrl:]]'; then
     refuse "There is a key in it that isn't a character, such as an arrow key. Type it again."
   fi
 }
@@ -157,7 +159,7 @@ similar_zone() { # similar_zone <typed>: the one with the same city, or the usua
   case $_city in
     ''|*[!A-Za-z_-]*) ;;
     *) _similar=$(cd "$YATO_ZONEINFO" 2> /dev/null && find . ! -type d -iname "$_city" |
-        sed -n 's|^\./\([A-Z]\)|\1|p' | sort | head -n 1) ;;
+        sed -n 's|^\./\([A-Z]\)|\1|p' | sort | head -n 1) || true ;; # a small system has no list
   esac
   printf '%s' "${_similar:-Asia/Taipei}"
 }
@@ -165,8 +167,9 @@ similar_zone() { # similar_zone <typed>: the one with the same city, or the usua
 # -------------------------------------------------------------------------- HTTPS
 check_tls() { # what goes with who uses the site
   value=$1
+  case $1 in files|proxy) return 0 ;; esac
   case "$access $1" in
-    *' files'|*' proxy'|'lan internal'|'internet auto'|'both auto') ;;
+    'lan internal'|'internet auto'|'both auto') ;;
     *' internal') refuse 'A certificate made on this server is only for the school network. Choose auto, files or proxy.' ;;
     'lan '*) refuse 'Choose internal, files or proxy.' ;;
     *) refuse 'Choose auto, files or proxy.' ;;
@@ -186,7 +189,7 @@ check_authority() {
 # use of its own for braces, quotes and backslashes.
 check_copied() {
   value=$(plain "$1")
-  if printf '%s' "$value" | tr '\n' ' ' | LC_ALL=C grep -qE '[^!-~]|["`{}\]'; then
+  if printf '%s' "$value" | LC_ALL=C grep -qE '[^!-~]|["`{}\]'; then
     refuse 'There is a space or another odd character in it. Copy it once more.'
   fi
 }
@@ -218,6 +221,7 @@ typed_path() { # typed_path <path>: from the root, also when it was typed from h
 
 a_file() {
   [ -n "$1" ] || refuse "Type the file's path, such as /etc/ssl/judge.pem." || return
+  no_odd_keys "$1" || return
   $sudo test -f "$1" || refuse "There is no file $1 on this server."
 }
 

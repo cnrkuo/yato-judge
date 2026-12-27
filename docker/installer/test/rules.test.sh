@@ -59,6 +59,14 @@ plain_addresses() { # from a flag, or the public one: this server may not know i
     refuses check_address judge.school.edu "isn't an address." &&
     refuses check_address fd00::5 'YATO needs an IPv4 address here'
 }
+kinds() { # one of the words, and nothing around it
+  takes check_access both both &&
+    refuses check_access 'lan both' 'Choose internet, lan or both.' &&
+    takes check_tls files files &&
+    takes check_tls proxy proxy &&
+    refuses check_tls 'my files' 'Choose auto, files or proxy.' &&
+    refuses check_tls 'no proxy' 'Choose auto, files or proxy.'
+}
 # Everything that the site can read in TRUSTED_PROXIES. It skips the rest without
 # a word, and then nobody can sign in through the web server in front.
 proxies() {
@@ -116,8 +124,7 @@ passwords() {
     refuses check_password 12345 'needs at least 6 characters' &&
     refuses check_password 密碼一二三 'needs at least 6 characters' &&
     refuses check_password "$(printf '%0129d' 0)" 'up to 128 characters' &&
-    refuses check_password "secret$(printf '\033')[D" "a key in it that isn't a character" &&
-    refuses check_password "$(printf 'mrchen\nsecret')" "a key in it that isn't a character"
+    refuses check_password "secret$(printf '\033')[D" "a key in it that isn't a character"
 }
 # Caddy refuses all of its settings for a space there, and the authority asks for
 # something else when there is an arrow key in it.
@@ -152,15 +159,33 @@ time_zones() {
 no_zone_files() { # a system without them can't tell, and the site knows them all
   mv "$rules/zoneinfo" "$rules/zoneinfo.away"
   if takes check_time_zone Asia/Taipei Asia/Taipei &&
-    refuses check_time_zone 'Taipei time' 'Use a name such as Asia/Taipei.'; then st=0; else st=1; fi
+    refuses check_time_zone 'Taipei time' 'Use a name such as Asia/Taipei.' &&
+    refuses check_time_zone tokyo 'Use a name such as Asia/Taipei.' &&
+    refuses check_time_zone "$(printf 'Asia/Taipei\nAsia/Tokyo')" 'Use a name such as Asia/Taipei.'; then st=0; else st=1; fi
   mv "$rules/zoneinfo.away" "$rules/zoneinfo"
   return "$st"
+}
+# A flag can hold a line break, which nobody can type. The rules look at the whole
+# answer, or its second line would reach the settings and the Caddyfile.
+broken_lines() {
+  lines() { printf '%s\n%s' "$1" "$2"; }
+  refuses check_name "$(lines judge.school.edu bad)" 'A domain name has no spaces in it.' &&
+    refuses check_school_address "$(lines 192.168.10.5 bad)" 'A domain name has no spaces in it.' &&
+    refuses check_address "$(lines 10.0.0.5 10.0.0.6)" "10.0.0.5 10.0.0.6 isn't an address." &&
+    refuses check_username "$(lines mrchen wang)" 'a to z, digits, dots and underscores' &&
+    refuses check_email "$(lines a@school.edu b@school.edu)" 'One looks like name@school.edu.' &&
+    refuses check_time_zone "$(lines Asia/Taipei Asia/Tokyo)" "This server doesn't know the time zone Asia/Taipei Asia/Tokyo." &&
+    refuses check_site_name "$(lines Lab SESSION_SECRET=x)" 'There is a line break in it.' &&
+    refuses check_password "$(lines mrchen secret)" 'There is a line break in it.' &&
+    takes check_proxy "$(lines 10.0.0.2 10.0.0.3)" '10.0.0.2 10.0.0.3' &&
+    takes check_name "$(printf 'judge.school.edu\r')" judge.school.edu &&
+    takes check_name 'judge.school.edu
+' judge.school.edu
 }
 site_names() {
   takes check_site_name '  北一女 "Judge" $1 ' '北一女 "Judge" $1' &&
     takes check_site_name 'Ａ Judge　' 'Ａ Judge' &&
     refuses check_site_name "Lab$(printf '\033')[D" "a key in it that isn't a character" &&
-    refuses check_site_name "$(printf 'Lab\nSESSION_SECRET=x')" "a key in it that isn't a character" &&
     refuses check_site_name '' 'Type a name for the site.'
 }
 
@@ -168,6 +193,7 @@ ok "names: copied from a browser, are cleaned" names
 ok "names: that can't work, say what is wrong with them" no_names
 ok "school addresses: this server's own or a name, nothing else" school_addresses
 ok "addresses: any that is one, nothing else" plain_addresses
+ok "who uses the site, and its certificate: one of the choices, nothing else" kinds
 ok "proxies: every address and network the site can read, is taken" proxies
 ok "proxies: anything else, is named" no_proxies
 ok "usernames: the site's own rules" usernames
@@ -178,6 +204,7 @@ ok "keys from an authority: one word without odd characters" copied_keys
 ok "time zones: the ones this server knows" time_zones
 ok "time zones: a server without the list, takes what looks like one" no_zone_files
 ok "site names: any text on one line" site_names
+ok "every rule: an answer with a line break in it, is refused as a whole" broken_lines
 
 # ------------------------------------------------------------------ certificate files
 certificates_in "$rules"
@@ -215,6 +242,11 @@ no_certificates() {
     file refuses check_certificate address.crt "This certificate isn't for judge.school.edu. It is for 192.168.10.5." &&
     file refuses check_certificate '' "Type the file's path"
 }
+odd_file_names() { # the settings hold the path on one line
+  for odd in "$(printf 'judge\ncopy.crt')" "$(printf 'judge\033[D.crt')"; do cp "$rules/judge.crt" "$rules/$odd"; done
+  file refuses check_certificate "$(printf 'judge\ncopy.crt')" 'There is a line break in it.' &&
+    file refuses check_certificate "$(printf 'judge\033[D.crt')" "There is a key in it that isn't a character"
+}
 expired_certificate() {
   file refuses check_certificate old.crt 'This certificate expired on '
 }
@@ -228,6 +260,7 @@ keys() {
 
 ok "certificate: readable, for this site and still valid, is taken" certificates
 ok "certificate: missing, not one, or for another site, says which" no_certificates
+ok "certificate: a path with a line break or an arrow key in it, is refused" odd_file_names
 ok "certificate: expired, says since when" expired_certificate
 ok "key: only the one that belongs to the certificate" keys
 

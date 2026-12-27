@@ -30,6 +30,12 @@ bad_flags() {
     --timezone Taipei --tls nothing
 }
 nothing_written() { [ ! -e "$c/opt" ] && ! grep -q '^sudo \(tee\|mkdir\|cp\|install\|apt-get\)' "$c/calls"; }
+broken_flags() { # each first line alone would do
+  new_case broken-flags
+  YATO_OWNER_PASSWORD=s3cret-1 install --yes --access lan --domain "$(printf 'judge.school.edu\nbad')" \
+    --lan-address "$(printf '10.0.0.5\n10.0.0.6')" --owner-username "$(printf 'mrchen\nwang')" \
+    --owner-email "$(printf 'a@school.edu\nb@school.edu')"
+}
 no_domain_flag() { new_case no-domain-flag; install --yes; }
 lone_owner_flag() ( unset YATO_OWNER_PASSWORD; new_case lone-owner; quiet --owner-username mrchen )
 wrong_access() { new_case wrong-access; install --yes --access everyone; }
@@ -65,6 +71,10 @@ refused_with "unattended: several answers missing or wrong, names them all" bad_
   "✗ --domain: A domain name has no spaces in it." "✗ --owner-email: That isn't an e-mail address." \
   "✗ --timezone: This server doesn't know the time zone Taipei." \
   "✗ --tls: Choose auto, files or proxy." "Nothing has changed on this server."
+refused_with "unattended: answers with a line break in them, names them all" broken_flags \
+  "✗ --domain: A domain name has no spaces in it." "✗ --lan-address: 10.0.0.5 10.0.0.6 isn't an address." \
+  "✗ --owner-username: A username has 2 to 30 characters" "✗ --owner-email: That isn't an e-mail address." \
+  "Nothing has changed on this server."
 refused_and "unattended: a wrong answer, writes nothing" "Nothing has changed" nothing_written bad_flags
 refused "unattended: the internet without a name, says both ways on" \
   "✗ --domain is missing. A site on the internet needs a name of its own. For one on the school network, use --access lan." no_domain_flag
