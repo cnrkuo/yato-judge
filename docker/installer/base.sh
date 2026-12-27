@@ -177,6 +177,13 @@ mark() { # mark ok|note|warn|bad <text>: one line of a list
   wrap "  $_sign " '    ' "$2"
 }
 
+# What takes a moment is named on the screen until it is over.
+waiting() { # waiting <what is going on>
+  if [ -z "$live" ] || [ -n "$ticker" ]; then return 0; fi
+  printf '\r%.*s\033[K' "$((columns - 1))" "  - $1" >&5
+}
+waited() { if [ -n "$live" ] && [ -z "$ticker" ]; then printf '\r\033[K' >&5; fi; }
+
 shell_word() { # shell_word <path>: the way it goes into a command to paste
   case $1 in
     *[!A-Za-z0-9_./-]*) printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")" ;;

@@ -1,5 +1,5 @@
 #!/bin/sh
-# The internet. $CASE/curl-fails: nothing answers. $CASE/silent: hosts that don't.
+# The internet. $CASE/silent: hosts that don't answer.
 # $CASE/no-release: the release isn't there any more. $CASE/newest: the newest one.
 # $CASE/site-down: YATO itself doesn't answer. $CASE/visit: what the site's address does,
 # and $CASE/own-port what YATO's own port does:
@@ -9,7 +9,6 @@
 # $CASE/forms-refused: YATO doesn't believe the web server in front.
 # $CASE/at-<address>: what a visit does that goes to this address of the server's.
 echo "curl $*" >> "$CALLS"
-[ ! -f "$CASE/curl-fails" ] || exit 22
 url= trusting= out= tells= to=
 while [ $# -gt 0 ]; do
   case $1 in
@@ -17,7 +16,7 @@ while [ $# -gt 0 ]; do
     -k) trusting=1; shift ;;
     -w) tells=$2; shift 2 ;;
     --connect-to) to=${2%:*}; to=${to##*:}; shift 2 ;;
-    -H|-d|--connect-timeout|--max-time|--cacert|--noproxy) shift 2 ;;
+    -H|-d|--connect-timeout|--speed-limit|--speed-time|--max-time|--cacert|--noproxy) shift 2 ;;
     -*) shift ;;
     *) url=$1; shift ;;
   esac

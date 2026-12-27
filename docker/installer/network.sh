@@ -2,12 +2,16 @@
 
 # ---------------------------------------------------------------------- downloads
 # Debian comes with wget only. The installer adds curl together with Docker.
-fetch() { # fetch <seconds> <url> [<header>]: its content
+fetch() { # fetch <seconds> <url> [<header>]: its content. Returns 2 when the server doesn't have it
   if command -v curl > /dev/null 2>&1; then
-    curl -fsSL --connect-timeout 8 --max-time "$1" ${3:+-H "$3"} "$2"
+    # A server that goes quiet is given up after eight seconds, as wget does.
+    curl -fsSL --connect-timeout 8 --speed-limit 1 --speed-time 8 --max-time "$1" ${3:+-H "$3"} "$2"
   else
     timeout "$1" wget -qO- -T 8 -t 2 ${3:+--header "$3"} "$2"
-  fi || { echo "$2 did not answer" >&2; return 1; }
+  fi || case $? in
+    22|8) echo "$2 is not there" >&2; return 2 ;;
+    *) echo "$2 did not answer" >&2; return 1 ;;
+  esac
 }
 
 answers() { # answers <url>: somebody is there, whatever they say
@@ -31,7 +35,10 @@ own_addresses() { # the ones people could type, on a line each, the usual one fi
 what_it_has() { _all=$(own_addresses | in_words); printf '%s' "${_all:-none}"; }
 
 public_address() { # fails when nobody can say
-  _seen_as=$(fetch 8 "$YATO_MYIP" 2> /dev/null) && check_address "$_seen_as" && printf '%s' "$value"
+  waiting "Looking up this server's address"
+  _seen_as=$(fetch 8 "$YATO_MYIP" 2> /dev/null) || _seen_as=
+  waited
+  check_address "$_seen_as" && printf '%s' "$value"
 }
 
 public_ipv6() { # one that lasts and that the internet can reach, if there is any
@@ -58,14 +65,17 @@ look_up_name() {
   [ "$looked_up" != "$access $domain" ] || return 0
   looked_up="$access $domain" leads_to= leads_to_v6= only_from= own_dns_only=
   [ -n "$domain" ] || return 0
+  waiting "Looking up $domain"
   # The public DNS, because the school's own may answer differently. Where it
   # is blocked, this server's own has to do.
   if [ "$access" = lan ] || ! leads_to=$(addresses A); then
     leads_to=$(own_dns) own_dns_only=1
   fi
-  if [ "$access" = lan ]; then return 0; fi
-  leads_to_v6=$(addresses AAAA || true)
-  only_from=$(caa_allows "$domain" letsencrypt.org || true)
+  if [ "$access" != lan ]; then
+    leads_to_v6=$(addresses AAAA || true)
+    only_from=$(caa_allows "$domain" letsencrypt.org || true)
+  fi
+  waited
 }
 
 own_dns() { # the name's addresses in this server's own DNS, on a line each

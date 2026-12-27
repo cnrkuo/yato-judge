@@ -153,6 +153,14 @@ early_enter() { # pressed while the checks still run
   if look "$school" 'Checking this server' '\n\n\n' "$install_key" '\003'; then return 1; fi
   showed 'Stopped. Nothing has changed on this server.' && [ ! -e "$c/answers" ]
 }
+waits() { # a server that is slow or silent keeps nobody waiting for long, and never without a word
+  new_case waits
+  look "$internet" "$install_key" '\n' || return 1
+  if grep '^curl' "$c/calls" | grep -vE -- '--max-time ([1-9]|1[0-9]|20) '; then return 1; fi
+  printf '  - %s\n' 'Asking the download servers' "Looking up this server's address" 'Looking up judge.school.edu' > "$c/want"
+  tr '\r' '\n' < "$c/screen" | sed "$colours" | grep -E '^  - (Asking|Looking)' | diff "$c/want" - || return 1
+  if final_screen | grep -E -- '- (Asking|Looking)'; then echo 'still there'; return 1; fi
+}
 untouched() { # untouched: nothing outside the temporary folder was written
   [ ! -e "$c/opt" ] && [ ! -e "$c/apt" ] && [ -z "$(find "$c/sysctl" "$c/systemd" -type f)" ] &&
     ! grep -E '^sudo (-n )?(tee|mkdir|cp|install|apt-get|mv|chmod|systemctl|sysctl) |^docker .* (up|pull|rm) |ufw allow' "$c/calls"
@@ -182,6 +190,7 @@ answers_end() { # the connection drops: no more input
   says "$c/said" 'Stopped. Nothing has changed on this server.' && untouched
 }
 
+ok "review: what takes a moment, is named meanwhile and has an end" waits
 ok "review: Enter pressed during the checks, does not answer it" early_enter
 ok "review: stopped at any question, has written nothing" stopped_anywhere
 ok "review: the terminal goes away, has written nothing" answers_end

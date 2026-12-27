@@ -3,6 +3,22 @@
 set -eu
 . "$(dirname "$0")/harness.sh"
 
+# --------------------------------------------------------------------------- downloads
+goes_quiet() { # with the real curl: a server that takes the request and then says nothing
+  new_case goes-quiet
+  openssl s_server -accept 127.0.0.1:0 -nocert > "$c/server" 2>&1 < /dev/null &
+  server=$!
+  soon grep -q '^ACCEPT ' "$c/server" || return 1
+  kill -STOP "$server" # connections still arrive, and nobody answers them
+  began=$(date +%s)
+  ( . "$tmp/lib.sh"; PATH=/usr/bin:/bin; fetch 30 "http://$(sed -n 's/^ACCEPT //p' "$c/server")/" ); st=$?
+  took=$(($(date +%s) - began))
+  kill -KILL "$server"
+  wait "$server" 2> /dev/null
+  [ "$st" = 1 ] && [ "$took" -lt 20 ] || { echo "returned $st after $took s"; return 1; }
+}
+ok "download: a server that goes quiet, is given up long before the limit" goes_quiet
+
 # --------------------------------------------------------------------------- CAA
 caa_call() { # caa_call <domain> <issuer> [own]: caa_allows with this case's records, in the public DNS or this server's own
   (

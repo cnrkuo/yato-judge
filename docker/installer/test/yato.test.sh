@@ -279,6 +279,12 @@ status_newer() {
   echo github.com > "$c/silent"
   works && unsaid 'is out'
 }
+status_waits() { # where a school blocks one of these servers, each takes eight seconds
+  online status-waits
+  ln -s "$c/opt/yato/docker/yato.sh" "$c/bin/yato"
+  dialog "sh $c/bin/yato status" 'Looking up judge.school.edu' '' 'Looking for a newer version' '' || return 1
+  if final_screen | grep Looking; then echo 'still there'; return 1; fi
+}
 status_stopped() {
   online status-stopped
   : > "$c/containers"
@@ -344,6 +350,7 @@ ok "status: the server has just started, says to wait" status_starting
 ok "status: a site set up by hand, checks YATO's own port" status_by_hand
 ok "status: little disk space, warns" status_disk
 ok "status: a newer version is out, says how to get it" status_newer
+ok "status: on a terminal, names what it waits for" status_waits
 odd_folder() { # people paste the commands that it shows
   new_case odd-folder
   running_site 1.2.3

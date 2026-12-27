@@ -181,8 +181,10 @@ show_certificate() { # behind another web server it is that one's business
 }
 
 show_newest() {
+  waiting 'Looking for a newer version'
   _newest=$(curl -fsS -o /dev/null -w '%{redirect_url}' --connect-timeout 4 --max-time 8 "$github/releases/latest" \
     2> /dev/null | sed -n 's|.*/v\([0-9.]*\)$|\1|p')
+  waited
   if [ -n "$_newest" ] && newer "$_newest" "${site_version:-$version}"; then
     mark note "YATO $_newest is out. To get it, run the installer again:"
     say "    $(installer_line)"

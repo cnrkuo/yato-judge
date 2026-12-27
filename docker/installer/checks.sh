@@ -266,7 +266,7 @@ port_user() { # port_user <port>: who has it, with quotes when it runs in Docker
   printf '%s' "${_program:-Another program}"
 }
 
-# The release itself, 12 kB of files, is downloaded here already.
+# The release itself, 56 kB of files, is downloaded here already.
 check_downloads() {
   bundle_file=$work/bundle.tar.gz
   _hosts= _asked=
@@ -283,12 +283,16 @@ check_downloads() {
     _host=${YATO_RELEASES#*://}
     _host=${_host%%/*}
     _hosts="$_hosts $_host"
-    ( fetch 60 "$YATO_RELEASES/v$version/yato-v$version.tar.gz" > "$bundle_file" 2> /dev/null ||
-        answers "$YATO_RELEASES" || : > "$work/silent-$_host" ) &
+    ( fetch 20 "$YATO_RELEASES/v$version/yato-v$version.tar.gz" > "$bundle_file" 2> /dev/null ||
+        [ $? = 2 ] || : > "$work/silent-$_host" ) &
     _asked="$_asked $!"
   fi
-  # shellcheck disable=SC2086 # one word per process
-  [ -z "$_asked" ] || wait $_asked
+  if [ -n "$_asked" ]; then
+    waiting 'Asking the download servers'
+    # shellcheck disable=SC2086 # one word per process
+    wait $_asked
+    waited
+  fi
   set --
   for _host in $_hosts; do
     [ -e "$work/silent-$_host" ] || continue

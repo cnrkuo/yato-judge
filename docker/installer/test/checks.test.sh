@@ -168,6 +168,7 @@ silent() { # silent <host…>
   look
 }
 ghcr_silent() { silent ghcr.io; }
+asked_once() { [ "$(grep -c '^curl .*releases.test' "$c/calls")" = 1 ] || { grep '^curl' "$c/calls"; return 1; }; }
 no_docker_repo() {
   new_case silent-docker
   : > "$c/no-docker"
@@ -188,7 +189,7 @@ wget_only() {
   cat > "$tmp/few/curl/fake/wget" <<'STUB'
 #!/bin/sh
 echo "wget $*" >> "$CALLS"
-case $* in *"$YATO_RELEASES"/v*) cat "$BUNDLE" ;; esac
+case $* in *"$YATO_RELEASES"/v*) cat "$BUNDLE"; exit ;; esac
 exit 6 # what it does with the 401 of a registry
 STUB
   chmod +x "$tmp/few/curl/fake/wget"
@@ -200,6 +201,8 @@ refused_with "downloads: ghcr.io doesn't answer, names it" ghcr_silent \
   "If that doesn't help, check this server's internet connection, or ask whoever runs the network to allow it."
 refused "downloads: two don't answer, names both" "ghcr.io and Docker Hub don't answer" \
   silent ghcr.io registry-1.docker.io
+refused_and "downloads: the release doesn't come, names that server and asks it once" \
+  "releases.test doesn't answer, and the installer downloads from there." asked_once silent releases.test
 refused "downloads: Docker's own server doesn't answer, matters when Docker is missing" \
   "download.docker.com doesn't answer" no_docker_repo
 ok "downloads: everything is here already, asks nobody and needs no space" images_here
