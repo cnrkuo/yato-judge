@@ -93,6 +93,13 @@ published() {
     ["ghcr.io/cnrkuo/yato-judge/api:1.2.3","ghcr.io/cnrkuo/yato-judge/web:1.2.3","ghcr.io/cnrkuo/yato-judge/judge:1.2.3"]' |
     grep -qx true
 }
+installer_downloads() { # although a version is held by hand in the settings, and most of those are missing
+  mkdir "$tmp/new" && cp -R "$tmp/x/yato" "$tmp/new/yato" && echo YATO_TAG=0.1.0 > "$tmp/settings" || return 1
+  sed '$d' "$tmp/dist/install.sh" > "$tmp/lib.sh"
+  sh -c '. "$1"; work=$2 sudo= tls_mode=proxy; new_images config --images' sh "$tmp/lib.sh" "$tmp" > "$tmp/images" || return 1
+  printf 'ghcr.io/cnrkuo/yato-judge/%s:1.2.3\n' api judge web > "$tmp/want"
+  grep yato-judge "$tmp/images" | LC_ALL=C sort | diff "$tmp/want" -
+}
 caddy_cert_mount() {
   { cat "$tmp/env"; echo COMPOSE_PROFILES=caddy; } > "$tmp/env-caddy"
   env -u YATO_IMAGES -u YATO_TAG docker compose -f "$tmp/x/yato/compose.prod.yaml" \
@@ -118,6 +125,7 @@ ok "bundle: holds the same file as the server's yato command" command_in_bundle
 ok "bundle: compose runs Caddy only in its profile" caddy_only_in_profile
 ok "bundle: its compose file, names the published images of that version" published
 ok "bundle: its compose file, differs from the checkout's only in images and builds" otherwise_unchanged
+ok "bundle: the installer, downloads the images of its own version" installer_downloads
 
 # ------------------------------------------------- stand-ins for the commands
 mkdir "$tmp/bin"
