@@ -1,7 +1,7 @@
 FROM docker.io/library/debian:sid-20261218@sha256:b0f6e1fc2c96ae35458c7cb139100f2453c68977d8962bf7d25b0ab06dea6225 AS base
 # sid changes daily: installing from a dated snapshot keeps the compilers and
 # interpreters the same in every build. Change the date to upgrade them.
-ARG DEBIAN_SNAPSHOT=20261215T000000Z
+ARG DEBIAN_SNAPSHOT=20261218T000000Z
 # A snapshot's Release file is past its Valid-Until, and snapshot.debian.org
 # mixes up pipelined responses.
 RUN sed -i -e "s|^URIs: .*|URIs: http://snapshot.debian.org/archive/debian/$DEBIAN_SNAPSHOT|" \
