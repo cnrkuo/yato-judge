@@ -8,14 +8,14 @@
 
 ## Unpacking
 
-`scripts/unpack-cppreference.ts` checks the archive and stores its pages, styles and images compressed in `dist/`, which git ignores. It removes every script, and the "Run this code" buttons that need one, and names the licence on the last line of each page.
+`scripts/unpack-cppreference.ts` checks the archive and stores its pages, styles and images compressed in `dist/`, which git ignores. It strips every script, and the "Run this code" buttons that need one. It also names the licence on the last line of each page.
 
-The web image's build and `pnpm dev` run it. It needs `tar` and `xz`. It does nothing when `dist/` is complete, so delete `dist/` after changing the script.
+The web image's build and `pnpm dev` run it. It needs `tar` and `xz`. It does nothing when `dist/` is complete, so delete `dist/` after you change the script.
 
 ## Replacing the book
 
-1. Put the new archive here and delete the old one.
-2. Change its name and checksum in `scripts/unpack-cppreference.ts`, and in this file.
-3. Change the year in `contest_cpp_reference_hint`, in both files of `messages/`.
-4. Run `pnpm --filter @yato/web cppreference:unpack`. It stops at a page it cannot
-   clean, and at a file type missing from `app/lib/cpp-reference-types.ts`.
+1. Put the new archive here.
+2. Delete the old one.
+3. Change its name and checksum in `scripts/unpack-cppreference.ts`, and in this file.
+4. Change the year in `contest_cpp_reference_hint`, in both files of `messages/`.
+5. Run `pnpm --filter @yato/web cppreference:unpack`. It stops at a page that it cannot clean, and at a file type that `app/lib/cpp-reference-types.ts` does not list.

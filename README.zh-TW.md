@@ -7,7 +7,7 @@
 
 [English](README.md) | 正體中文
 
-**YATO Judge** 是 **Y**et **A**nother **T**rashy **O**nline **Judge** 的縮寫，一套為學校電腦教室打造的開源線上程式碼判題系統，支援多種程式語言。網站本身是以 TypeScript 開發的全端應用程式（[React Router](https://reactrouter.com/) + [NestJS](https://nestjs.com/) + [oRPC](https://orpc.dev/)），每份提交都會由 [Go](https://go.dev/) 撰寫的判題常駐程式放進 [nsjail](https://github.com/google/nsjail) 沙箱中執行。
+**YATO Judge** 是為學校電腦教室打造的開源線上程式碼判題系統，支援多種程式語言，名稱是 **Y**et **A**nother **T**rashy **O**nline **Judge** 的縮寫。網站本身是以 TypeScript 開發的全端應用程式（[React Router](https://reactrouter.com/) + [NestJS](https://nestjs.com/) + [oRPC](https://orpc.dev/)），每份提交都會由 [Go](https://go.dev/) 撰寫的判題常駐程式放進 [nsjail](https://github.com/google/nsjail) 沙箱中執行。
 
 ## 示範網站
 
@@ -30,34 +30,36 @@
 curl -fsSL https://github.com/cnrkuo/yato-judge/releases/latest/download/install.sh | sh
 ```
 
-伺服器上如果沒有 `curl`，把 `curl -fsSL` 換成 `wget -qO-` 也行。如果沒有 `sudo`，請先用 `su -` 切換成 root。
+伺服器上如果沒有 `curl`，可以把 `curl -fsSL` 換成 `wget -qO-`，如果沒有 `sudo`，請先用 `su -` 切換成 root。
 
-安裝程式會先檢查伺服器，詢問網站名稱、哪些人會使用網站，以及站長帳號的資料，再把所有答案列在同一個畫面上，按下 Enter 之前不會更動伺服器。接著才會視需要安裝 Docker，套用 [Ubuntu 24.04 需要的核心設定](docs/getting-started.md#ubuntu-2404-needs-one-kernel-setting-first)，把 YATO 解壓縮到 `/opt/yato`，設定 HTTPS，最後實際打開網站，確認能正常使用。〈[Starting YATO on a server](docs/getting-started.md#starting-yato-on-a-server)〉一節說明整個安裝過程。只在校內使用的網站，通常會使用在伺服器上產生的憑證，[電腦教室的電腦](docs/getting-started.md#lab-computers)要先信任這張憑證，才不會出現警告。
+安裝程式會先檢查伺服器，詢問網站名稱、哪些人會使用網站，以及站長帳號的資料，再把所有答案列在同一個畫面上，按下 Enter 之前不會更動伺服器。按下 Enter 之後，安裝程式才會視需要安裝 Docker，套用 [Ubuntu 24.04 需要的核心設定](docs/getting-started.md#ubuntu-2404-needs-one-kernel-setting-first)，把 YATO 解壓縮到 `/opt/yato`，設定 HTTPS，最後實際打開網站，確認能正常使用。整個安裝過程見〈[Starting YATO on a server](docs/getting-started.md#starting-yato-on-a-server)〉。
 
-安裝完成後，在伺服器上執行 `yato status` 就能確認一切是否正常。升級 YATO 或修改答案時，重新執行上面的安裝指令即可，細節見〈[Operating the instance](docs/diving-deeper/operating.md)〉一節。
+只供校內使用的網站通常會自行產生憑證，[電腦教室的電腦](docs/getting-started.md#lab-computers)要先信任這張憑證，才不會出現警告。
 
-每個答案都可以事先用參數或環境變數指定，加上 `--yes` 後，其餘問題會採用預設值，所以也能[在無人操作的情況下安裝](docs/getting-started.md#installing-without-questions)。YATO 在任何支援 Docker 的 x86_64 環境下都應該能正常運作，但筆者強力推薦 **Debian 13** 或 **Ubuntu LTS**，因為我們的開發測試與自架站台主要在這兩個發行版上進行和營運。
+安裝完成後，在伺服器上執行 `yato status` 就能確認一切是否正常。升級 YATO 或修改答案時，重新執行上面的安裝指令即可，細節見〈[Operating the instance](docs/diving-deeper/operating.md)〉。
+
+每個答案都可以事先用參數或環境變數指定，加上 `--yes` 後，其餘問題會採用預設值，所以也能[在無人操作的情況下安裝](docs/getting-started.md#installing-without-questions)。YATO 在任何支援 Docker 的 x86_64 環境下都應該能正常運作，但筆者強力推薦 **Debian 13** 或 **Ubuntu LTS**，因為我們的開發測試與自架站台主要都跑在這兩個發行版上。
 
 ### 從發布包安裝
 
-發布的映像檔只支援 `linux/amd64`。如果想改用手動方式執行發布版本，請從 [Releases 頁面](https://github.com/cnrkuo/yato-judge/releases)下載 `yato-vX.Y.Z.tar.gz`，再[手動執行發布包內附的指令稿](docs/getting-started.md#running-a-downloaded-bundle-by-hand)。指令裡出現 `compose.prod.yaml` 或 `.env.production` 時，請在 `yato/` 目錄內執行。
+發布的映像檔只支援 `linux/amd64`。如果想改用手動方式執行發布版本，請從 [Releases 頁面](https://github.com/cnrkuo/yato-judge/releases)下載 `yato-vX.Y.Z.tar.gz`，再[執行發布包內附的指令稿](docs/getting-started.md#running-a-downloaded-bundle-by-hand)。指令裡出現 `compose.prod.yaml` 或 `.env.production` 時，請在 `yato/` 目錄內執行。
 
-升級之前請先備份資料庫，因為系統啟動時會執行資料庫遷移。〈[Operating the instance](docs/diving-deeper/operating.md#design-decisions)〉一節說明升級流程，以及其他需要備份的項目。
+升級之前請先備份資料庫，因為系統啟動時會執行資料庫遷移。升級流程和其他需要備份的項目，見〈[Operating the instance](docs/diving-deeper/operating.md#design-decisions)〉。
 
 ## 反向代理
 
-網站**必須**透過 TLS 反向代理對外提供服務，安裝程式會設定好 Caddy 來負責。〈[Serving the site through TLS](docs/getting-started.md#serving-the-site-through-tls)〉一節有 nginx 和 Caddy 的設定範例，並說明什麼情況下要設定 `TRUSTED_PROXIES`：這個變數規範 `X-Forwarded-For` 和 `X-Forwarded-Proto`。該設而未設時，表單會被拒絕。
+網站**必須**透過 TLS 反向代理對外提供服務，安裝程式會設定好 Caddy 來負責。〈[Serving the site through TLS](docs/getting-started.md#serving-the-site-through-tls)〉一節有 nginx 和 Caddy 的設定範例，並說明什麼情況下要設定 `TRUSTED_PROXIES`。這個變數規範 `X-Forwarded-For` 和 `X-Forwarded-Proto`，該設而未設時，表單會被拒絕。
 
 如果反向代理跑在 Docker host 上，而 `WEB_BIND` 綁定的範圍大於 loopback，可以把 `TRUSTED_PROXIES` 設成 `gateway`：
 
-- 在 rootless Docker 或 Docker Desktop 上**不要**這樣設：這類環境裡，直接連上網站的訪客看起來也會像來自 gateway，因此可能假冒成任何位址。請改把 `WEB_BIND` 綁在 loopback 上。
-- `gateway` 只代表 IPv4 閘道。如果反向代理是走 IPv6 連到 Web 容器（Docker Compose 預設不啟用），請列出它連線時的來源位址。
+- 在 rootless Docker 或 Docker Desktop 上**不要**這樣設：這類環境裡，直接連上網站的訪客看起來也可能像來自 gateway，進而假冒成任何位址。請改把 `WEB_BIND` 綁在 loopback 上。
+- `gateway` 只代表 IPv4 閘道，如果反向代理是走 IPv6 連到 Web 容器（Docker Compose 預設不啟用 IPv6），請列出反向代理連線時的來源位址。
 
 觸發速率限制的請求會收到 HTTP 429 (Too Many Requests) 錯誤，訊息會註明要等幾分鐘。清除計數的方式，請見〈[Troubleshooting a stuck site](docs/diving-deeper/operating.md#troubleshooting-a-stuck-site)〉。
 
 ## 發布
 
-推送一個版本標籤，剩下的交給工作流程處理，細節見〈[Releasing a version](docs/diving-deeper/operating.md#releasing-a-version)〉。首次發布之後，要到套件設定手動把 `ghcr.io/cnrkuo/yato-judge/{api,web,judge}` 三個套件設為公開：GitHub 建立套件時會把它們設成私有。
+推送版本標籤後，剩下的交給工作流程處理，細節見〈[Releasing a version](docs/diving-deeper/operating.md#releasing-a-version)〉。GitHub 建立套件時會設成私有，因此首次發布之後，要到套件設定手動把 `ghcr.io/cnrkuo/yato-judge/{api,web,judge}` 三個套件設為公開。
 
 ## 致謝
 
