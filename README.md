@@ -13,14 +13,8 @@ English | [正體中文](README.zh-TW.md)
 
 A live demo site runs at <https://yato.cnrkuo.cc>, on a 4C4G VPS in Los Angeles with Ubuntu 24.04. These screenshots give a quick preview:
 
-![Problem page (statement, dark)](https://upload.cc/i1/2026/12/15/1uSOHI.png)
-![Problem page (code editor, dark)](https://upload.cc/i1/2026/12/15/3VicH9.png)
-![Submission result page (dark)](https://upload.cc/i1/2026/12/15/cjvEkS.png)
-![Submissions page (dark)](https://upload.cc/i1/2026/12/15/BEs8S6.png)
-![Problem page (statement, light)](https://upload.cc/i1/2026/12/15/j87MSF.png)
-![Problem page (code editor, light)](https://upload.cc/i1/2026/12/15/b0u7fB.png)
-![Submission result page (light)](https://upload.cc/i1/2026/12/15/9yfnBq.png)
-![Submissions page (light)](https://upload.cc/i1/2026/12/15/WcFvGi.png)
+![Dark theme: problem statement, code editor, submission result and submissions list](https://upload.cc/i1/2026/12/30/R6krTw.png)
+![Light theme: problem statement, code editor, submission result and submissions list](https://upload.cc/i1/2026/12/30/hvIrHP.png)
 
 ## Deployment
 
