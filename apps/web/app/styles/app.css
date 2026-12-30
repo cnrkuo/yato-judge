@@ -5,7 +5,7 @@
  */
 :root {
   --oj-font-sans:
-    system-ui, -apple-system, "Sarasa UI TC", "Sarasa Gothic TC", "Source Han Sans TW VF",
+    "Open Sans Variable", system-ui, -apple-system, "Sarasa UI TC", "Sarasa Gothic TC", "Source Han Sans TW VF",
     "Noto Sans TC VF", "Source Han Sans TC", "Noto Sans TC", "PingFang TC",
     "Microsoft JhengHei UI", "Microsoft JhengHei", "-apple-system", "BlinkMacSystemFont", "ui-sans-serif", "system-ui",
     "Segoe UI", "Roboto", "Ubuntu", "Cantarell", "Noto Sans", "Comic Sans MS", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";

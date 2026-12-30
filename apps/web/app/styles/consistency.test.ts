@@ -96,10 +96,13 @@ describe('interface consistency', () => {
     expect(literals).toEqual([]);
   });
 
-  it('self-hosts JetBrains Mono and loads no font from a CDN', () => {
+  it('self-hosts Open Sans and JetBrains Mono, and loads no font from a CDN', () => {
     const root = read(join(appDir, 'root.tsx'));
+    const css = read(join(appDir, 'styles/app.css'));
+    expect(root).toMatch(/@fontsource-variable\/open-sans\//);
+    expect(css).toMatch(/--oj-font-sans:\s*['"]Open Sans Variable['"]/);
     expect(root).toMatch(/@fontsource\/jetbrains-mono\//);
-    expect(read(join(appDir, 'styles/app.css'))).toMatch(/--oj-font-mono:\s*['"]JetBrains Mono['"]/);
+    expect(css).toMatch(/--oj-font-mono:\s*['"]JetBrains Mono['"]/);
     expect(offenders(sources, /fonts\.(googleapis|gstatic)\.com|use\.typekit|fonts\.bunny/)).toEqual([]);
   });
 

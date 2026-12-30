@@ -29,6 +29,8 @@ import { m } from './paraglide/messages';
 import { getLocale } from './paraglide/runtime';
 // CSS Reset from https://www.joshwcomeau.com/css/custom-css-reset/
 import './styles/reset.css';
+import '@fontsource-variable/open-sans/wght.css';
+import '@fontsource-variable/open-sans/wght-italic.css';
 import '@fontsource/jetbrains-mono/400.css';
 import '@fontsource/jetbrains-mono/400-italic.css';
 import '@fontsource/jetbrains-mono/600.css';
