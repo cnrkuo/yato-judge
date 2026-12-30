@@ -1,0 +1,16 @@
+# @ai_agents {
+#   header_regexp User-Agent (?i)(Claude-User|ChatGPT-User|Google-Agent)
+# }
+#
+# respond @ai_agents "Access Denied :(" 403
+
+User-agent: *
+Disallow: /admin
+Disallow: /login
+Disallow: /problems/*/edit
+Disallow: /problems/*/attachments/
+Disallow: /problems/*/testcases/
+Disallow: /scoreboards
+Disallow: /settings
+Disallow: /submissions
+Disallow: /users/
