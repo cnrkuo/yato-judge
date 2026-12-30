@@ -1,0 +1,41 @@
+# On some machines GitHub's own proxy holds port 443, and YATO can't be installed
+# there. When that is all that failed, this runs the failed jobs again until they
+# get free machines. Delete it once GitHub has fixed this:
+# https://github.com/actions/runner-images/issues/15496
+name: Release retry
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  retry:
+    # Later attempts are this job's own, or a person's.
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      actions: write
+    steps:
+      - name: Run the failed jobs again while only the ports are in the way
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          run() { gh api "repos/$GH_REPO/actions/runs/$RUN" --jq "$1"; }
+          for attempt in 2 3 4 5 6 7 8 9 10; do
+            others=$(gh api "repos/$GH_REPO/actions/runs/$RUN/jobs?per_page=100" --jq '
+              .jobs[] | select(.conclusion | IN("success", "skipped") | not)
+              | select(any(.steps[]; .conclusion == "failure"
+                  and (.name | startswith("Ports 80 and 443 are free"))) | not) | .name')
+            if [ -n "$others" ]; then echo "Something else failed: $others"; exit 0; fi
+            echo "Attempt $attempt"
+            gh run rerun "$RUN" --failed
+            until [ "$(run '"\(.run_attempt) \(.status)"')" = "$attempt completed" ]; do sleep 20; done
+            [ "$(run .conclusion)" != success ] || exit 0
+          done
+          echo "::error::No free machine in 10 attempts."
+          exit 1
