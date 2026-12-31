@@ -22,6 +22,7 @@ import { currentNonce } from './lib/csp.server';
 // In the browser: keep the language the server rendered, on every page.
 import './lib/locale';
 import { useUserLocale } from './lib/locale.server';
+import { usePagePreload } from './lib/page-preload';
 import { SITE_NAME, SITE_TIMEZONE } from './lib/site.server';
 import { AUTO_THEME_SCRIPT, initialPalette } from './lib/theme';
 import { formatOffset } from './lib/time';
@@ -133,6 +134,7 @@ const navLinks = [
 
 export default function App({ loaderData }: Route.ComponentProps) {
   const { user, siteName, build } = loaderData;
+  usePagePreload();
   // One cache per browser tab, and a fresh one for every server render.
   const [queryClient] = useState(
     () =>
