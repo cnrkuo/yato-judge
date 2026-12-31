@@ -152,6 +152,57 @@ describe('CodeInput', () => {
   });
 });
 
+describe('CodeInput below the screen', () => {
+  /** jsdom has no layout, so the test says when the box comes near. */
+  let come: (isIntersecting: boolean) => void;
+  const disconnect = vi.fn();
+  beforeEach(() => {
+    disconnect.mockReset();
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        disconnect = disconnect;
+        observe = vi.fn();
+        constructor(report: (entries: { isIntersecting: boolean }[]) => void) {
+          come = (isIntersecting) => act(() => report([{ isIntersecting }]));
+        }
+      },
+    );
+    vi.mocked(mountCodeEditor).mockResolvedValue(fakeEditor());
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('stays a plain text box until the reader comes near, then becomes the editor', async () => {
+    renderForm();
+    come(false);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    const early = [vi.mocked(mountCodeEditor).mock.calls.length, textarea().required];
+    come(true);
+    await waitFor(() => expect(textarea().getAttribute('aria-hidden')).toBe('true'));
+    expect([early, vi.mocked(mountCodeEditor).mock.calls.length]).toEqual([[0, true], 1]);
+  });
+
+  it('stops watching when the input goes away', () => {
+    renderForm().unmount();
+    expect(disconnect).toHaveBeenCalledOnce();
+  });
+
+  it('lets an input method finish its character before the editor takes over', async () => {
+    renderForm();
+    come(true);
+    await waitFor(() => expect(mountCodeEditor).toHaveBeenCalled());
+    const settled = vi.mocked(mountCodeEditor).mock.calls[0]?.[4];
+    const order: string[] = [];
+    fireEvent.compositionStart(textarea());
+    const waiting = settled?.().then(() => order.push('editor'));
+    await Promise.resolve();
+    order.push('character');
+    fireEvent.compositionEnd(textarea());
+    await waiting;
+    expect(order).toEqual(['character', 'editor']);
+  });
+});
+
 describe('LoadFromFile', () => {
   it("stands in for the input's own file picker", async () => {
     vi.mocked(mountCodeEditor).mockRejectedValue(new Error('offline'));

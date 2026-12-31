@@ -215,16 +215,22 @@ export interface CodeEditor {
  * `maxLength` holds in the editor too: what goes past it is cut from the end
  * of what was just typed, pasted or loaded. `onLimit` hears when that
  * happens (true) and when the text is shorter than the limit again (false).
+ *
+ * Someone may be typing in `source` by now: `settled` resolves when it may be
+ * taken away, and the cursor moves to the same place in the editor.
  */
 export async function mountCodeEditor(
   host: HTMLElement,
   source: HTMLTextAreaElement,
   language: EditorLanguage,
   onLimit: (reached: boolean) => void = () => {},
+  settled: () => Promise<void> = () => Promise.resolve(),
 ): Promise<CodeEditor> {
   const palette = currentPalette();
   await setUpHighlighting(source, palette);
   await ensureTheme(palette, source);
+  await settled();
+  // Nothing below waits, so nothing can be typed into `source` between reading it and moving the cursor.
   followPalette(source);
   // With `fixedOverflowWidgets`, the right-click menu opens here in `host`,
   // beside the editor. Monaco gives its colours only to its own classes.
@@ -254,6 +260,14 @@ export async function mountCodeEditor(
   const model = editor.getModel();
   // Line breaks count once, as the textarea and the API count them.
   model?.setEOL(monaco.editor.EndOfLineSequence.LF);
+  if (model && document.activeElement === source) {
+    const [start, end] = [source.selectionStart, source.selectionEnd].map((offset) => model.getPositionAt(offset));
+    if (start && end) {
+      editor.setSelection(monaco.Range.fromPositions(start, end));
+      editor.revealPositionInCenterIfOutsideViewport(end);
+    }
+    editor.focus();
+  }
   // `maxLength` is -1 when the textarea has none.
   const limit = source.maxLength >= 0 ? source.maxLength : Number.POSITIVE_INFINITY;
   // Monaco applies a whole edit before it reports it, one event per typed
