@@ -3,6 +3,7 @@ import { type ServerType, serve } from '@hono/node-server';
 import { Hono } from 'hono';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { limitRequestBodies } from './body-limit.server';
+import { withLocale } from './locale.server';
 
 const DEFAULT_BYTES = 1024;
 const UPLOAD_BYTES = 4096;
@@ -19,6 +20,8 @@ let origin: string;
 
 beforeAll(async () => {
   const app = new Hono();
+  // Before it on the site, too (server.ts).
+  app.use((c, next) => withLocale(c.req.raw, next));
   app.use(
     limitRequestBodies({
       defaultBytes: DEFAULT_BYTES,
@@ -43,7 +46,7 @@ const bytes = (size: number) => Uint8Array.from({ length: size }, (_, i) => i % 
  * (`Transfer-Encoding: chunked`). `sent()` tells how much the server has
  * pulled so far.
  */
-function post(path: string, body: Uint8Array, { admin = false } = {}) {
+function post(path: string, body: Uint8Array, { admin = false, language = 'en' } = {}) {
   let offset = 0;
   const stream = new ReadableStream<Uint8Array>({
     pull(controller) {
@@ -55,7 +58,7 @@ function post(path: string, body: Uint8Array, { admin = false } = {}) {
   });
   const response = fetch(`${origin}${path}`, {
     method: 'POST',
-    headers: admin ? { 'X-Admin': 'yes' } : {},
+    headers: { 'Accept-Language': language, ...(admin && { 'X-Admin': 'yes' }) },
     body: stream,
     duplex: 'half',
   } as RequestInit);
@@ -67,6 +70,14 @@ describe('limitRequestBodies', () => {
     const response = await post('/rpc/problem/list', bytes(2048)).response;
     expect(response.status).toBe(413);
     expect(await response.json()).toMatchObject({ code: 'PAYLOAD_TOO_LARGE', status: 413 });
+  });
+
+  it.each([
+    ['en', 'The upload is larger than the limit of 1.0 KB. Make it smaller, then send it again.'],
+    ['zh-TW', '上傳內容超過 1.0 KB 的上限。請縮小後再送出。'],
+  ])('gives a page the limit and the way out, in the language of the visitor: %s', async (language, text) => {
+    const response = await post('/problems/7.data', bytes(2048), { language }).response;
+    expect([response.status, await response.text()]).toEqual([413, text]);
   });
 
   it('stops reading a body far over the limit instead of taking it all in', async () => {

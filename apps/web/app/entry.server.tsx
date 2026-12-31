@@ -6,8 +6,10 @@ import type { RenderToPipeableStreamOptions } from 'react-dom/server';
 import { renderToPipeableStream } from 'react-dom/server';
 import type { EntryContext, RouterContextProvider } from 'react-router';
 import { ServerRouter } from 'react-router';
+import { hasErrorPage, reasonOf } from './components/error-page';
 import { currentNonce } from './lib/csp.server';
 import { setDocumentCacheControl } from './lib/document-cache-control.server';
+import { problem } from './lib/problem-details.server';
 
 export const streamTimeout = 5_000;
 
@@ -22,6 +24,11 @@ export default function handleRequest(
   // looks like a file a public one-hour cache, even when the path falls through
   // to a rendered page (usernames may contain dots); the header keeps it off.
   setDocumentCacheControl(responseHeaders);
+
+  const { errors } = routerContext.staticHandlerContext;
+  if (errors && !hasErrorPage(responseStatusCode)) {
+    return problem(request, responseStatusCode, reasonOf(Object.values(errors)[0]), responseHeaders);
+  }
 
   // https://httpwg.org/specs/rfc9110.html#HEAD
   if (request.method.toUpperCase() === 'HEAD') {

@@ -3,7 +3,6 @@ import { UserLevel } from '@yato/contract';
 import { type ReactNode, useState } from 'react';
 import {
   data,
-  isRouteErrorResponse,
   Link,
   Links,
   Meta,
@@ -11,10 +10,12 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
+  type ShouldRevalidateFunctionArgs,
   useMatches,
   useRouteLoaderData,
 } from 'react-router';
 import type { Route } from './+types/root';
+import { ErrorPage, errorTitle } from './components/error-page';
 import { SiteFooter } from './components/site-footer';
 import { api, as } from './lib/api.server';
 import { BUILD } from './lib/build-info.server';
@@ -39,10 +40,14 @@ import { NavMenu, UserMenu } from './ui/overlays/popover';
 import { TipLayer } from './ui/overlays/tooltip';
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const user = await api.auth.me(undefined, await as(request));
+  // Undefined when the API does not say: the site still has a header and a footer to put around the error.
+  const user = await api.auth.me(undefined, await as(request)).catch((error: unknown) => {
+    console.error(error);
+    return undefined;
+  });
   // The user's stored choice corrects the request, and the cookie mirrors it.
   // biome-ignore lint/correctness/useHookAtTopLevel: not a React hook: it resolves this request's locale.
-  const setCookie = useUserLocale(request, user?.locale ?? 'auto');
+  const setCookie = user === undefined ? undefined : useUserLocale(request, user?.locale ?? 'auto');
   const headers = new Headers();
   if (setCookie) headers.append('Set-Cookie', setCookie);
   return data(
@@ -64,11 +69,23 @@ export async function loader({ request }: Route.LoaderArgs) {
 /** The language cookie a loader corrected reaches the browser. */
 export const headers: Route.HeadersFunction = ({ loaderHeaders }) => loaderHeaders;
 
-export const meta: Route.MetaFunction = ({ loaderData }) => [{ title: loaderData?.siteName ?? m.nav_site_fallback() }];
+/** The title of a page without one of its own, and of every error page. */
+export const meta: Route.MetaFunction = ({ loaderData, error }) => [
+  { title: error ? errorTitle(error) : (loaderData?.siteName ?? m.nav_site_fallback()) },
+];
 
-/** Only refetch the session after a mutation, not on every navigation. */
-export function shouldRevalidate({ formMethod }: { formMethod?: string }) {
-  return formMethod !== undefined && formMethod !== 'GET';
+/**
+ * Only refetch the session after a mutation, not on every navigation. Nor
+ * after one that failed: if the server is gone the session would fail too,
+ * and the header and footer with it.
+ */
+export function shouldRevalidate({
+  formMethod,
+  actionResult,
+  actionStatus = 200,
+}: Pick<ShouldRevalidateFunctionArgs, 'formMethod' | 'actionResult' | 'actionStatus'>) {
+  const failed = actionStatus >= 400 || actionResult instanceof Error;
+  return formMethod !== undefined && formMethod !== 'GET' && !failed;
 }
 
 export const links: Route.LinksFunction = () => [
@@ -167,9 +184,8 @@ export default function App({ loaderData }: Route.ComponentProps) {
               )}
             </NavMenu>
             <div className={shell.navEnd}>
-              {user ? (
-                <UserMenu user={user} />
-              ) : (
+              {user && <UserMenu user={user} />}
+              {user === null && (
                 <>
                   <NavLink to="/login" className={navLinkClass}>
                     {m.nav_login()}
@@ -192,32 +208,11 @@ export default function App({ loaderData }: Route.ComponentProps) {
   );
 }
 
+/** For an error of the root itself; those of the pages stay inside its header and footer (routes/error-boundary.tsx). */
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  let title: string = m.error_page_title();
-  let detail: string = m.error_page_detail();
-  if (isRouteErrorResponse(error)) {
-    const { status } = error;
-    // A status code means nothing to most people: name the problem instead.
-    if (status === 404) title = m.error_page_not_found();
-    else if (status === 403) title = m.error_page_forbidden();
-    else if (status >= 500) title = m.error_page_server();
-    const given = typeof error.data === 'string' ? error.data : '';
-    // A bare "Not found" would only repeat the title.
-    if (given && given !== m.error_page_not_found()) detail = given;
-    else if (status === 404) detail = m.error_page_not_found_detail();
-    else if (error.statusText) detail = error.statusText;
-  } else if (import.meta.env.DEV && error instanceof Error) {
-    detail = error.message;
-  }
   return (
-    <main className={shell.errorPage}>
-      <h1>{title}</h1>
-      <p className={css.muted}>{detail}</p>
-      <p>
-        <a className={css.button({ variant: 'secondary' })} href="/">
-          {m.nav_back_home()}
-        </a>
-      </p>
+    <main className={`${css.container} ${shell.main}`}>
+      <ErrorPage error={error} />
     </main>
   );
 }
