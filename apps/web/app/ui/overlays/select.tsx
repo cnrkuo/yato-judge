@@ -7,6 +7,15 @@ export interface Option<T extends string> {
   label: ReactNode;
 }
 
+export interface SelectBoxProps<T extends string> {
+  value: T;
+  onChange: (value: T) => void;
+  options: Option<T>[];
+  /** Accessible name; the visible label is the caller's `<Field>`. */
+  label: string;
+  size?: 'md' | 'sm';
+}
+
 /**
  * Picks one of a few options in a toolbar. Callers use a named "all" value
  * rather than an empty string, so every option reads as a choice.
@@ -17,17 +26,12 @@ export function SelectBox<T extends string>({
   options,
   label,
   size = 'md',
-}: {
-  value: T;
-  onChange: (value: T) => void;
-  options: Option<T>[];
-  /** Accessible name; the visible label is the caller's `<Field>`. */
-  label: string;
-  size?: 'md' | 'sm';
-}) {
+  defaultOpen,
+}: SelectBoxProps<T> & { defaultOpen?: boolean }) {
   return (
     <Select.Root
       items={options}
+      defaultOpen={defaultOpen}
       value={value}
       onValueChange={(next) => {
         if (next !== null) onChange(next);

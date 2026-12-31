@@ -12,8 +12,12 @@ const LIGHT_PAGES = [
   ...['problems', 'problem', 'submissions', 'submission'],
   ...['contests', 'contest', 'contest-scoreboard', 'boards', 'board'],
 ];
-/** Libraries that take longer to start than those pages do. */
-const HEAVY_LIBRARIES = ['arktype'];
+/**
+ * Libraries that take longer to start than those pages do: the contract's
+ * schemas, and the larger part of Base UI, which places its menus, selects
+ * and comboboxes.
+ */
+const HEAVY_LIBRARIES = ['arktype', '@floating-ui/react-dom'];
 
 /**
  * Fails the build when a light page loads a heavy library, itself or through

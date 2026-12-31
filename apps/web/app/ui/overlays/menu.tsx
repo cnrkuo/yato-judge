@@ -7,14 +7,16 @@ export function Menu({
   children,
   align = 'end',
   size = 'md',
+  defaultOpen,
 }: {
   label: ReactNode;
   children: ReactNode;
   align?: 'start' | 'end';
   size?: 'md' | 'sm';
+  defaultOpen?: boolean;
 }) {
   return (
-    <BaseMenu.Root>
+    <BaseMenu.Root defaultOpen={defaultOpen}>
       <BaseMenu.Trigger className={kit.button({ variant: 'secondary', size })}>
         {label}
         <span aria-hidden className={css.caret} />
