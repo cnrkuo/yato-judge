@@ -7,7 +7,12 @@ import { Menu } from './menu';
 import { MenuOnDemand, SelectOnDemand } from './on-demand';
 import { SelectBox } from './select';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.doUnmock('./menu');
+  vi.doUnmock('./select');
+});
 
 const sizes = [
   { value: '20', label: '20 per page' },
@@ -102,5 +107,41 @@ describe('SelectOnDemand', () => {
     await userEvent.keyboard('{ArrowDown}');
     const current = await screen.findByRole('option', { name: /50 per page/ });
     expect(current.getAttribute('aria-selected')).toBe('true');
+  });
+});
+
+describe.each([
+  { name: 'MenuOnDemand', file: './menu', role: 'button', label: 'Columns', opened: 'menu' },
+  { name: 'SelectOnDemand', file: './select', role: 'combobox', label: 'Rows per page', opened: 'listbox' },
+])('$name without a connection', ({ name, file, role, label, opened }) => {
+  it('keeps the page as it is, says so, and opens at a later click', async () => {
+    let connected = false;
+    const widget = await vi.importActual(file);
+    vi.resetModules();
+    vi.doMock(file, () => {
+      if (!connected) throw new Error('offline');
+      return widget;
+    });
+    const reload = vi.fn();
+    vi.stubGlobal('location', { reload });
+    const onDemand = await import('./on-demand');
+    render(
+      name === 'MenuOnDemand' ? (
+        <onDemand.MenuOnDemand label={label}>{({ MenuLabel }) => <MenuLabel>Show</MenuLabel>}</onDemand.MenuOnDemand>
+      ) : (
+        <onDemand.SelectOnDemand label={label} value="50" options={sizes} onChange={() => {}} />
+      ),
+    );
+
+    await userEvent.click(screen.getByRole(role, { name: label }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'This could not be loaded. Try again, or reload the page.',
+    );
+    expect(reload).not.toHaveBeenCalled();
+
+    connected = true;
+    await userEvent.click(screen.getByRole(role, { name: label }));
+    await screen.findByRole(opened);
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

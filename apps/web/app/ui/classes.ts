@@ -354,6 +354,8 @@ export const overlay = {
   menuItemDanger: '!text-danger',
   menuIndicator: 'inline-flex w-4 justify-center text-link',
   menuLabel: 'px-4 py-1 text-[0.875rem] text-muted',
+  /** Says that a menu or select list did not load: the last line of the control's row, so what is there stays put. */
+  loadFailed: 'order-1 w-0 min-w-full text-end text-[0.875rem] text-danger',
   /** A native popover's panel, under the header at the content column's end or start. */
   popover: { end: `${popoverPanel} oj-popover-end`, start: `${popoverPanel} oj-popover-start` },
   /** A popover's entry, link or button: one full-width row. */
