@@ -94,7 +94,7 @@ export function ErrorPage({ error }: { error: unknown }) {
             </ButtonLink>
           )}
           <ButtonLink variant={reload ? 'secondary' : 'primary'} to="/" reloadDocument>
-            {m.nav_back_home()}
+            {m.error_page_home()}
           </ButtonLink>
         </Cluster>
       </div>

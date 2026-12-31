@@ -133,17 +133,17 @@ describe('ErrorPage', () => {
   it.each([409, 413, 429, 500, 503])('offers to load the page again after a %i', async (status) => {
     await refused(status, null, '/problems?page=2#row-3');
     // Without the fragment, or the browser would only scroll.
-    expect(pageLoadedBy(button('Reload the page'))).toBe('/problems?page=2');
+    expect(pageLoadedBy(button('Reload'))).toBe('/problems?page=2');
   });
 
   it.each([400, 403, 404])('does not offer to load the page again after a %i, which would not help', async (status) => {
     await refused(status);
-    expect(button('Reload the page')).toBeNull();
+    expect(button('Reload')).toBeNull();
   });
 
   it('leads back to the home page, and leaves the error behind', async () => {
     await refused(404);
-    expect(pageLoadedBy(button('Back to the home page'))).toBe('/');
+    expect(pageLoadedBy(button('Home'))).toBe('/');
   });
 });
 
