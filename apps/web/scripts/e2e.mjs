@@ -553,7 +553,7 @@ async function checkEditorTheme(page, problemId) {
 async function checkGuestLayout(browser) {
   const guestContext = await browser.newContext({ viewport: { width: 375, height: 740 } });
   const guest = await guestContext.newPage();
-  for (const path of ['/', '/problems', '/contests', '/submissions']) {
+  for (const path of ['/', '/problems', '/contests', '/submissions', '/no-such-page']) {
     await guest.goto(`${BASE_URL}${path}`, { waitUntil: 'networkidle' });
     const { scrollWidth, innerWidth } = await guest.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
@@ -584,6 +584,23 @@ async function checkGuestLayout(browser) {
     `keyboard focus shows a 2 px ring (${outline.style} ${outline.width})`,
   );
   await guestContext.close();
+}
+
+/** An address that no page has: a 404, with a picture that is this site's own, inside the site's header and footer. */
+async function checkNotFoundPage(browser) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const response = await page.goto(`${BASE_URL}/no-such-page`, { waitUntil: 'networkidle' });
+  check(response?.status() === 404, `an address that no page has answers 404 (${response?.status()})`);
+  check(
+    (await page.isVisible('header a[href="/"]')) && (await page.isVisible('footer a[href="/about"]')),
+    'the 404 page keeps the header and the footer',
+  );
+  const picture = await page.$eval('main img', (img) => (img.src.startsWith(location.origin) ? img.naturalWidth : 0));
+  check(picture > 0, "the 404 page shows this site's own picture");
+  const [home] = await Promise.all([page.waitForResponse(`${BASE_URL}/`), page.click('main a[href="/"]')]);
+  check(home.ok(), 'the 404 page leads back to the home page');
+  await context.close();
 }
 
 /**
@@ -982,6 +999,7 @@ async function main() {
     await checkLanguages(page, browser);
     await checkSessions(browser, credentials);
     await checkGuestLayout(browser);
+    await checkNotFoundPage(browser);
     check(
       pageErrors.length === 0,
       `no script errors in the browser${pageErrors.length ? `: ${pageErrors.join('; ')}` : ''}`,
