@@ -377,7 +377,20 @@
     U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/* STIX Two Math, with the line height of the text around a formula. */
+/*
+ * STIX Two Math, with the line height of the text around a formula. The first
+ * file is the whole font, three times as large, which only a rare symbol
+ * needs. The second, asked first because it is last, has what TeX commands
+ * write, and every sign that grows with its content: a browser looks for the
+ * larger forms in the font that has the space.
+ *
+ * To make it again, after an update of the font or a change of its range,
+ * give the characters of that range to pyftsubset (from Python's
+ * "fonttools[woff]"), here in apps/web:
+ *   pyftsubset node_modules/@fontsource/stix-two-math/files/stix-two-math-latin-400-normal.woff2 \
+ *     --unicodes="U+20-7E, ..." --layout-features="*" --notdef-outline --no-bidi-closure \
+ *     --flavor=woff2 --output-file=app/styles/stix-two-math/tex.woff2
+ */
 @font-face {
   font-family: "YATO Math";
   src: url("@fontsource/stix-two-math/files/stix-two-math-latin-400-normal.woff2") format("woff2");
@@ -385,4 +398,28 @@
   ascent-override: 80%;
   descent-override: 25%;
   line-gap-override: 0%;
+  unicode-range: U+C0-2BFF, U+1D400-1D7FF;
+}
+@font-face {
+  font-family: "YATO Math";
+  src: url("./stix-two-math/tex.woff2") format("woff2");
+  font-display: swap;
+  ascent-override: 80%;
+  descent-override: 25%;
+  line-gap-override: 0%;
+  unicode-range:
+    U+20-7E, U+A0-BF, U+C6, U+D0, U+D7-D8, U+DE-DF, U+E6, U+F0, U+F7-F8, U+110-111, U+131, U+141, U+14A-14B,
+    U+152-153, U+237, U+299, U+2C6-2C7, U+2D8-2DD, U+302-305, U+30C, U+330-332, U+338, U+391-3A1, U+3A3-3CE,
+    U+3D0-3D2, U+3D5-3D6, U+3D8-3E1, U+3F0-3F1, U+3F4-3F6, U+1D00, U+2000-200D, U+2010-2022, U+2025-2026,
+    U+202F-203C, U+203E, U+2040, U+2043-2044, U+2047, U+204B-2052, U+2057, U+205F, U+2061-2064, U+20AC, U+20D0-20D1,
+    U+20D6-20D7, U+20E1, U+20EC-20EF, U+2102, U+210B-211D, U+2124-2127, U+212B-212C, U+2130-2138, U+2140-2141,
+    U+214B, U+2190-21B1, U+21B6-21D5, U+21DA-21E2, U+2200-22E1, U+22E6-22F1, U+2300, U+2308-230B, U+231C-2323,
+    U+233D, U+23B0-23B5, U+23DC-23E1, U+24C8, U+2571-2572, U+25A0-25A1, U+25B2-25C3, U+25CA-25CB, U+25CF, U+25EF,
+    U+2605, U+2609, U+263A-2642, U+2660-2667, U+266D-266F, U+2713, U+2720, U+2772-2773, U+27C2, U+27C7, U+27D1,
+    U+27D5-27D7, U+27DC, U+27E0-27F1, U+27F5-27FC, U+290A-290B, U+294E-2950, U+295A-295F, U+297C-297D, U+2982-298A,
+    U+29B5-29B9, U+29C0-29C8, U+29D6-29D7, U+29DF-29E2, U+29EB, U+2A00-2A1C, U+2A2A-2A2F, U+2A33-2A3B, U+2A3F-2A4F,
+    U+2A53-2A56, U+2A5E-2A63, U+2A74-2A76, U+2A7D-2A7E, U+2A85-2A8C, U+2A95-2A96, U+2AAF-2AB0, U+2AB5-2ABA,
+    U+2AC5-2AC6, U+2ACB-2ACC, U+2AEB, U+2AF4-2AF6, U+2AFC-2AFF, U+1D400-1D454, U+1D456-1D467, U+1D49C,
+    U+1D49E-1D49F, U+1D4A2, U+1D4A5-1D4A6, U+1D4A9-1D4AC, U+1D4AE-1D4B5, U+1D538-1D539, U+1D53B-1D53E,
+    U+1D540-1D544, U+1D546, U+1D54A-1D550, U+1D670-1D6A5, U+1D6E2-1D71B, U+1D7CE-1D7E1, U+1D7F6-1D7FF;
 }

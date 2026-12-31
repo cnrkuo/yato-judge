@@ -1,6 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { renderMarkdown } from '~/lib/markdown.server';
+import { charactersOf } from '~/testing/woff2';
 
 /**
  * Enforce the interface rules. If one of these fails, the fix is almost
@@ -52,6 +54,17 @@ const fontFaces = [...fontsCss.matchAll(/@font-face\s*\{([^}]*)\}/g)].map(([, bo
     ),
   };
 });
+const fontPath = (file: string) => join(appDir, file.startsWith('./') ? 'styles' : '../node_modules', file);
+/** The file the browser fetches for a character: of the rules whose range has it, it takes the last. */
+const fileFor = (character: string, family: string, style = '') => {
+  const point = character.codePointAt(0) ?? 0;
+  return fontFaces.findLast(
+    (face) =>
+      face.family === family &&
+      face.style === style &&
+      face.ranges.some(([first, last]) => first <= point && point <= last),
+  )?.file;
+};
 
 describe('interface consistency', () => {
   it('has files to check', () => {
@@ -123,8 +136,8 @@ describe('interface consistency', () => {
     expect(offenders(sources, /fonts\.(googleapis|gstatic)\.com|use\.typekit|fonts\.bunny/)).toEqual([]);
   });
 
-  it('declares only font files the packages have', () => {
-    const missing = fontFaces.filter((face) => !existsSync(join(appDir, '../node_modules', face.file)));
+  it('declares only font files that exist', () => {
+    const missing = fontFaces.filter((face) => !existsSync(fontPath(face.file)));
     expect(missing.map((face) => face.file)).toEqual([]);
   });
 
@@ -133,17 +146,45 @@ describe('interface consistency', () => {
     const characters = [...new Set(written)].filter((character) => character > '\u007f');
     expect(characters).toContain('→');
     const fetched = characters.flatMap((character) => {
-      const point = character.codePointAt(0) ?? 0;
-      // Of the rules whose range has the character, the browser takes the last.
-      const face = fontFaces.findLast(
-        ({ family, style, ranges }) =>
-          family === 'Open Sans Variable' &&
-          style === 'normal' &&
-          ranges.some(([first, last]) => first <= point && point <= last),
-      );
-      return face && !face.file.includes('-latin-wght-') ? [`${character} ${face.file}`] : [];
+      const file = fileFor(character, 'Open Sans Variable', 'normal');
+      return file && !file.includes('-latin-wght-') ? [`${character} ${file}`] : [];
     });
     expect(fetched).toEqual([]);
+  });
+
+  it('writes formulas with the small math font alone', async () => {
+    const formulas = String.raw`
+      1 \le N \le 2 \times 10^5 , -10^9 < a_i \neq a_{i+1} \geqslant 0, x \leqslant y
+      O(N \log^2 N) = \mathcal{O}\left(\frac{n}{2}\right), \Theta(\sqrt[3]{n}), \Omega(1), \binom{n}{k}, \operatorname{lcm}(a, b)
+      \sum_{i=1}^{n} \left\lfloor \frac{a_i}{k} \right\rfloor \bmod 998244353, \prod_{p \mid n} p \pmod m, \int_0^\infty e^{-x} dx
+      a \oplus b \otimes c \land d \lor \lnot e, a \equiv b, \gcd(a, b) \nmid c, \lceil x \rceil, \lvert S \rvert, \lVert v \rVert
+      \forall x \in S, \exists y \notin T \subseteq U \cup V \cap W \setminus \emptyset, \varnothing, \{1, 2, \dots, n\}, 1 \cdots n
+      \mathbb{Z}, \mathbb{R}, \mathbb{N}, \mathbf{v}, \mathrm{ans}, \mathtt{AC}, \texttt{0b01}, \text{if }x, \textbf{no}
+      \hat{x}, \widehat{xy}, \bar{x}, \overline{AB}, \vec{v}, \overrightarrow{AB}, \tilde{x}, \dot{x}, \underbrace{a + b}_{2}, x', x''
+      \alpha, \beta, \gamma, \delta, \varepsilon, \theta, \lambda, \mu, \pi, \sigma, \varphi, \omega, \Delta, \Sigma, \Phi
+      a \to b, a \gets b, a \Rightarrow b, a \iff b, a \mapsto b, \angle ABC = 90^\circ, AB \perp CD, AB \parallel CD, \triangle ABC, \star, \ell
+      f(x) = \begin{cases} 0 & x < 0 \\ 1 & \text{otherwise} \end{cases}, \begin{pmatrix} 1 & 0 \\ \vdots & \ddots \end{pmatrix}
+    `
+      .trim()
+      .split('\n');
+    const source = formulas.map((tex) => `$${tex.trim()}$`).join('\n\n');
+    const html = await renderMarkdown(source, { sampleLabels: { input: '', output: '' } });
+    expect(html).not.toContain('temml-error');
+    const written = html
+      .replace(/<annotation[\s\S]*?<\/annotation>|<[^>]+>/g, '')
+      .replace(/&#x([\da-f]+);/gi, (_, point) => String.fromCodePoint(Number.parseInt(point, 16)));
+    expect(written).toContain('∑');
+    const fetched = new Set([...written].map((character) => fileFor(character, 'YATO Math')));
+    fetched.delete(undefined);
+    expect([...fetched]).toEqual(['./stix-two-math/tex.woff2']);
+  });
+
+  it('declares for the small math font the characters it has, neither more nor less', () => {
+    const face = fontFaces.find(({ file }) => file.startsWith('./stix-two-math/'));
+    const declared = face?.ranges.flatMap(([first, last]) =>
+      Array.from({ length: last - first + 1 }, (_, k) => first + k),
+    );
+    expect(declared).toEqual(charactersOf(fontPath(face?.file ?? '')));
   });
 
   it('names each fallback font once', () => {
