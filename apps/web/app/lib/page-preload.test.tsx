@@ -2,9 +2,11 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { type ReactNode, use } from 'react';
 import { createRoutesStub, UNSAFE_FrameworkContext as FrameworkContext, Link, useSearchParams } from 'react-router';
-import { expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import '~/testing/render';
 import { usePagePreload } from './page-preload';
+
+afterEach(() => vi.unstubAllGlobals());
 
 /** The files of the page that `<name>` stands for: React asks for each file once, so every test has other names. */
 const files = (name: string) => [`/assets/${name}.js`, `/assets/${name}-code.js`, `/assets/${name}-copy.js`];
@@ -83,3 +85,29 @@ it('fetches nothing for a page that has been open before', async () => {
   fireEvent.pointerOver(screen.getByText('Inside'));
   expect(preloaded()).toEqual(before);
 });
+
+/** Fails the loading of what `selector` finds, and gives the addresses that the page then asks for itself. */
+function failToLoad(selector: string) {
+  const ask = vi.fn((_url: string) => Promise.reject(new TypeError('offline')));
+  vi.stubGlobal('fetch', ask);
+  const element = document.querySelector(selector);
+  if (!element) throw new Error(`nothing matches ${selector}`);
+  fireEvent.error(element);
+  return ask.mock.calls.map(([url]) => new URL(url).pathname);
+}
+
+it('asks in another way for a script that did not come, so that Safari forgets it failed', async () => {
+  await renderLinks('lost');
+  fireEvent.pointerOver(screen.getByText('Inside'));
+  const [script = ''] = files('lost');
+  expect(failToLoad(`link[href="${script}"]`)).toEqual([script]);
+});
+
+it.each(['<img src="/avatar.png">', '<link rel="stylesheet" href="/theme.css">'])(
+  'does not ask again for anything else that did not come: %s',
+  async (html) => {
+    await renderLinks('other');
+    document.body.insertAdjacentHTML('beforeend', html);
+    expect(failToLoad('body > :last-child')).toEqual([]);
+  },
+);

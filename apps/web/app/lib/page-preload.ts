@@ -30,12 +30,20 @@ export function usePagePreload(): void {
         for (const file of [files.module, ...(files.imports ?? [])]) preloadModule(file);
       }
     };
+    // Safari remembers a script that it could not fetch ahead, for one of these links or one of Vite's: a page that
+    // needs it opens without any script running, even after a reload. Asking for it in another way makes it forget.
+    const forget = ({ target }: Event) => {
+      if (target instanceof HTMLLinkElement && target.rel === 'modulepreload') fetch(target.href).catch(() => {});
+    };
     // A touch, too, begins with `pointerover`.
     document.addEventListener('pointerover', preload);
     document.addEventListener('focusin', preload);
+    // `error` does not bubble, but it can be caught on its way down.
+    document.addEventListener('error', forget, true);
     return () => {
       document.removeEventListener('pointerover', preload);
       document.removeEventListener('focusin', preload);
+      document.removeEventListener('error', forget, true);
     };
   }, [router, framework]);
 }
