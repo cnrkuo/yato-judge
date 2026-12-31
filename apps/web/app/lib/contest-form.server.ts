@@ -6,8 +6,9 @@ import {
   SUBMIT_COOLDOWN_MAX_SEC,
 } from '@yato/contract';
 import { m } from '~/paraglide/messages';
+import { parseLocalInput } from './local-time';
 import { SITE_TIMEZONE } from './site.server';
-import { formatNumber, parseLocalInput } from './time';
+import { formatNumber } from './time';
 
 const STATE_WORDS: Record<string, ContestProblemState> = {
   normal: ContestProblemState.NORMAL,

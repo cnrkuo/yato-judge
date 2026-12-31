@@ -1,7 +1,7 @@
 import { AdminUsernameSchema, accepts } from '@yato/contract';
 import { m } from '~/paraglide/messages';
+import { parseLocalInput } from './local-time';
 import { SITE_TIMEZONE } from './site.server';
-import { parseLocalInput } from './time';
 
 /** Reads the fields of `<BoardForm>` into a board create/update input. */
 export function parseBoardForm(form: FormData) {
