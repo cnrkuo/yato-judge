@@ -26,7 +26,7 @@ import {
 } from '~/ui';
 import { table } from '~/ui/classes';
 import { type Column, DataTable } from '~/ui/data-table';
-import { Tip } from '~/ui/overlays';
+import { Tip } from '~/ui/overlays/tooltip';
 import type { Route } from './+types/contest-scoreboard';
 
 export async function loader({ request, params }: Route.LoaderArgs) {

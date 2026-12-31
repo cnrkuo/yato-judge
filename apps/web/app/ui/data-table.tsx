@@ -13,7 +13,7 @@ import { Link, useSearchParams } from 'react-router';
 import { formatNumber } from '~/lib/time';
 import { m } from '~/paraglide/messages';
 import { table as css, css as kit } from './classes';
-import { Menu, MenuCheck, MenuLabel, SelectBox } from './overlays';
+import { MenuOnDemand, SelectOnDemand } from './overlays/on-demand';
 
 /**
  * The one table of the application. Every tabular view — problems,
@@ -139,17 +139,21 @@ export function DataTable<T extends RowData>({
         <div className={css.toolbar} data-table-toolbar>
           <div className={kit.grow}>{toolbar}</div>
           {columnMenu && hideable.length > 0 && (
-            <Menu label={m.ui_columns()}>
-              <MenuLabel>{m.ui_show_columns()}</MenuLabel>
-              {hideable.map((column) => (
-                <MenuCheck
-                  key={column.id}
-                  checked={column.getIsVisible()}
-                  onChange={(visible) => column.toggleVisibility(visible)}>
-                  {text(byId.get(column.id)?.header ?? '')}
-                </MenuCheck>
-              ))}
-            </Menu>
+            <MenuOnDemand label={m.ui_columns()}>
+              {({ MenuCheck, MenuLabel }) => (
+                <>
+                  <MenuLabel>{m.ui_show_columns()}</MenuLabel>
+                  {hideable.map((column) => (
+                    <MenuCheck
+                      key={column.id}
+                      checked={column.getIsVisible()}
+                      onChange={(visible) => column.toggleVisibility(visible)}>
+                      {text(byId.get(column.id)?.header ?? '')}
+                    </MenuCheck>
+                  ))}
+                </>
+              )}
+            </MenuOnDemand>
           )}
         </div>
       )}
@@ -256,7 +260,7 @@ export function Pager({
       </span>
       <div className={css.footerEnd}>
         {sizes && (
-          <SelectBox
+          <SelectOnDemand
             size="sm"
             label={m.ui_rows_per_page()}
             value={String(pageSize) as (typeof PAGE_SIZES)[number]}

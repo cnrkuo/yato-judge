@@ -35,6 +35,7 @@
   "ui_pagination": "Pagination",
   "ui_rows_per_page": "Rows per page",
   "ui_per_page": "{count} per page",
+  "ui_load_failed": "This could not be loaded. Try again, or reload the page.",
   "ui_previous": "← Previous",
   "ui_next": "Next →",
   "ui_page_of": "Page {page} of {pages}",

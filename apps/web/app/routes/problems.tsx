@@ -25,7 +25,7 @@ import {
   VerdictBadge,
 } from '~/ui';
 import { type Column, DataTable, Pager } from '~/ui/data-table';
-import { Dialog, dialogFocus } from '~/ui/overlays';
+import { Dialog, dialogFocus } from '~/ui/overlays/popover';
 import type { Route } from './+types/problems';
 
 /**

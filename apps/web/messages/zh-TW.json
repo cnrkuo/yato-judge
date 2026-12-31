@@ -35,6 +35,7 @@
   "ui_pagination": "分頁",
   "ui_rows_per_page": "每頁筆數",
   "ui_per_page": "每頁 {count} 筆",
+  "ui_load_failed": "無法載入。請再試一次，或重新載入頁面。",
   "ui_previous": "← 上一頁",
   "ui_next": "下一頁 →",
   "ui_page_of": "第 {page} 頁，共 {pages} 頁",

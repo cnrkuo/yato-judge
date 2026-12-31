@@ -4,7 +4,7 @@ import { Form, useSubmit } from 'react-router';
 import { rich } from '~/lib/rich';
 import { m } from '~/paraglide/messages';
 import { Badge, Button, Card, CardBody, Notice, SettingRow, SettingsList, Time } from '~/ui';
-import { Confirm } from '~/ui/overlays';
+import { Confirm } from '~/ui/overlays/confirm';
 
 /** "Firefox on Windows · 192.168.222.14", as much of it as is known. */
 function sessionName({ browser, system, address }: Session): string {

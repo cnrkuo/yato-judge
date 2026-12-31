@@ -6,7 +6,7 @@ import { type api, orpc } from '~/lib/orpc';
 import { formatNumber } from '~/lib/time';
 import { m } from '~/paraglide/messages';
 import { Badge, Cluster, css, Field, Muted } from '~/ui';
-import { Combobox } from '~/ui/overlays';
+import { Combobox } from '~/ui/overlays/combobox';
 
 /** `value` once it has stayed the same for `ms`. */
 function useSettled<T>(value: T, ms: number): T {

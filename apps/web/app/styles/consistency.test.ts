@@ -1,6 +1,8 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { renderMarkdown } from '~/lib/markdown.server';
+import { charactersOf } from '~/testing/woff2';
 
 /**
  * Enforce the interface rules. If one of these fails, the fix is almost
@@ -40,16 +42,44 @@ function offenders(paths: string[], pattern: RegExp): string[] {
   });
 }
 
+const fontsCss = code(existsSync(join(appDir, 'styles/fonts.css')) ? read(join(appDir, 'styles/fonts.css')) : '');
+const fontFaces = [...fontsCss.matchAll(/@font-face\s*\{([^}]*)\}/g)].map(([, body = '']) => {
+  const value = (name: string) => new RegExp(`${name}:\\s*([^;]+);`).exec(body)?.[1]?.trim() ?? '';
+  return {
+    family: value('font-family').replaceAll('"', ''),
+    style: value('font-style'),
+    file: /url\("([^"]+)"\)/.exec(body)?.[1] ?? '',
+    ranges: [...value('unicode-range').matchAll(/U\+([\da-f]+)(?:-([\da-f]+))?/gi)].map(
+      ([, first = '', last = first]) => [Number.parseInt(first, 16), Number.parseInt(last, 16)] as const,
+    ),
+  };
+});
+const STAND_IN = 'Open Sans Stand-in';
+const fontPath = (file: string) => join(appDir, file.startsWith('./') ? 'styles' : '../node_modules', file);
+/** The file the browser fetches for a character: of the rules whose range has it, it takes the last. */
+const fileFor = (character: string, family: string, style = '') => {
+  const point = character.codePointAt(0) ?? 0;
+  return fontFaces.findLast(
+    (face) =>
+      face.family === family &&
+      face.style === style &&
+      face.ranges.some(([first, last]) => first <= point && point <= last),
+  )?.file;
+};
+
 describe('interface consistency', () => {
   it('has files to check', () => {
     expect(pages.length).toBeGreaterThan(20);
   });
 
-  it('styles with UnoCSS plus exactly one stylesheet of our own, after a reset', () => {
+  it('styles with UnoCSS plus exactly one stylesheet of our own, after a reset and the fonts', () => {
     expect(files(appDir, (name) => name.endsWith('.css') || name.endsWith('.css.ts')).map(rel)).toEqual([
       'styles/app.css',
+      'styles/fonts.css',
       'styles/reset.css',
     ]);
+    // Fonts only: nothing in it styles an element.
+    expect(fontsCss.replace(/@font-face\s*\{[^}]*\}/g, '').trim()).toBe('');
     const manifest = JSON.parse(read(join(appDir, '..', 'package.json'))) as {
       dependencies: Record<string, string>;
       devDependencies: Record<string, string>;
@@ -97,13 +127,101 @@ describe('interface consistency', () => {
   });
 
   it('self-hosts Open Sans and JetBrains Mono, and loads no font from a CDN', () => {
-    const root = read(join(appDir, 'root.tsx'));
     const css = read(join(appDir, 'styles/app.css'));
-    expect(root).toMatch(/@fontsource-variable\/open-sans\//);
+    expect(code(read(join(appDir, 'root.tsx')))).toMatch(/import ['"]\.\/styles\/fonts\.css['"]/);
+    expect(new Set(fontFaces.map((face) => face.family))).toEqual(
+      new Set(['Open Sans Variable', 'Open Sans Stand-in', 'JetBrains Mono', 'YATO Math']),
+    );
     expect(css).toMatch(/--oj-font-sans:\s*['"]Open Sans Variable['"]/);
-    expect(root).toMatch(/@fontsource\/jetbrains-mono\//);
     expect(css).toMatch(/--oj-font-mono:\s*['"]JetBrains Mono['"]/);
     expect(offenders(sources, /fonts\.(googleapis|gstatic)\.com|use\.typekit|fonts\.bunny/)).toEqual([]);
+  });
+
+  it('declares only font files that exist', () => {
+    const missing = fontFaces.filter((face) => face.family !== STAND_IN && !existsSync(fontPath(face.file)));
+    expect(missing.map((face) => face.file)).toEqual([]);
+  });
+
+  it('stands in for Open Sans, until it is there, with fonts of the device, and only for characters it will draw', () => {
+    expect(code(read(join(appDir, 'styles/app.css')))).toMatch(
+      /--oj-font-sans:\s*"Open Sans Variable", "Open Sans Stand-in", system-ui,/,
+    );
+    const standIns = fontFaces.filter((face) => face.family === STAND_IN);
+    expect(standIns.map((face) => face.file)).toEqual(standIns.map(() => ''));
+    const latin = new Set(charactersOf(fontPath(fileFor('a', 'Open Sans Variable', 'normal') ?? '')));
+    const claimed = standIns.flatMap(({ ranges }) =>
+      ranges.flatMap(([first, last]) => Array.from({ length: last - first + 1 }, (_, k) => first + k)),
+    );
+    expect(claimed).toContain(' '.codePointAt(0));
+    expect(claimed.filter((point) => !latin.has(point))).toEqual([]);
+  });
+
+  it('shows its own English with one file per Open Sans style: no other file claims a character of it', () => {
+    const written = [read(join(appDir, '../messages/en.json')), ...sources.map((path) => code(read(path)))].join('');
+    const characters = [...new Set(written)].filter((character) => character > '\u007f');
+    expect(characters).toContain('→');
+    const fetched = characters.flatMap((character) => {
+      const file = fileFor(character, 'Open Sans Variable', 'normal');
+      return file && !file.includes('-latin-wght-') ? [`${character} ${file}`] : [];
+    });
+    expect(fetched).toEqual([]);
+  });
+
+  it('writes formulas with the small math font alone', async () => {
+    const formulas = String.raw`
+      1 \le N \le 2 \times 10^5 , -10^9 < a_i \neq a_{i+1} \geqslant 0, x \leqslant y
+      O(N \log^2 N) = \mathcal{O}\left(\frac{n}{2}\right), \Theta(\sqrt[3]{n}), \Omega(1), \binom{n}{k}, \operatorname{lcm}(a, b)
+      \sum_{i=1}^{n} \left\lfloor \frac{a_i}{k} \right\rfloor \bmod 998244353, \prod_{p \mid n} p \pmod m, \int_0^\infty e^{-x} dx
+      a \oplus b \otimes c \land d \lor \lnot e, a \equiv b, \gcd(a, b) \nmid c, \lceil x \rceil, \lvert S \rvert, \lVert v \rVert
+      \forall x \in S, \exists y \notin T \subseteq U \cup V \cap W \setminus \emptyset, \varnothing, \{1, 2, \dots, n\}, 1 \cdots n
+      \mathbb{Z}, \mathbb{R}, \mathbb{N}, \mathbf{v}, \mathrm{ans}, \mathtt{AC}, \texttt{0b01}, \text{if }x, \textbf{no}
+      \hat{x}, \widehat{xy}, \bar{x}, \overline{AB}, \vec{v}, \overrightarrow{AB}, \tilde{x}, \dot{x}, \underbrace{a + b}_{2}, x', x''
+      \alpha, \beta, \gamma, \delta, \varepsilon, \theta, \lambda, \mu, \pi, \sigma, \varphi, \omega, \Delta, \Sigma, \Phi
+      a \to b, a \gets b, a \Rightarrow b, a \iff b, a \mapsto b, \angle ABC = 90^\circ, AB \perp CD, AB \parallel CD, \triangle ABC, \star, \ell
+      f(x) = \begin{cases} 0 & x < 0 \\ 1 & \text{otherwise} \end{cases}, \begin{pmatrix} 1 & 0 \\ \vdots & \ddots \end{pmatrix}
+    `
+      .trim()
+      .split('\n');
+    const source = formulas.map((tex) => `$${tex.trim()}$`).join('\n\n');
+    const html = await renderMarkdown(source, { sampleLabels: { input: '', output: '' } });
+    expect(html).not.toContain('temml-error');
+    const written = html
+      .replace(/<annotation[\s\S]*?<\/annotation>|<[^>]+>/g, '')
+      .replace(/&#x([\da-f]+);/gi, (_, point) => String.fromCodePoint(Number.parseInt(point, 16)));
+    expect(written).toContain('∑');
+    const fetched = new Set([...written].map((character) => fileFor(character, 'YATO Math')));
+    fetched.delete(undefined);
+    expect([...fetched]).toEqual(['./stix-two-math/tex.woff2']);
+  });
+
+  it('has the pieces of tall brackets in the small math font, since Firefox asks for them as characters', () => {
+    const pieces = Array.from({ length: 21 }, (_, k) => String.fromCodePoint(0x239b + k));
+    expect([pieces[0], pieces.at(-1)]).toEqual(['⎛', '⎯']);
+    const fetched = new Set([...pieces, '⏐'].map((piece) => fileFor(piece, 'YATO Math')));
+    expect([...fetched]).toEqual(['./stix-two-math/tex.woff2']);
+  });
+
+  it('declares for the small math font the characters it has, neither more nor less', () => {
+    const face = fontFaces.find(({ file }) => file.startsWith('./stix-two-math/'));
+    const declared = face?.ranges.flatMap(([first, last]) =>
+      Array.from({ length: last - first + 1 }, (_, k) => first + k),
+    );
+    expect(declared).toEqual(charactersOf(fontPath(face?.file ?? '')));
+  });
+
+  it('names each fallback font once', () => {
+    const css = code(read(join(appDir, 'styles/app.css')));
+    for (const [, stack = ''] of css.matchAll(/--oj-font-(?:sans|mono):\s*([^;]+);/g)) {
+      const names = stack.split(',').map((name) => name.trim().replace(/['"]/g, ''));
+      expect(names).toEqual([...new Set(names)]);
+    }
+  });
+
+  it('links from the document head only to files this site has', () => {
+    const root = code(read(join(appDir, 'root.tsx')));
+    const linked = [...root.matchAll(/\brel: '[^']+'[^}]*\bhref: '\/([^']+)'/g)].map(([, path = '']) => path);
+    expect(linked).toContain('favicon.ico');
+    expect(linked.filter((path) => !existsSync(join(appDir, '../public', path)))).toEqual([]);
   });
 
   it('falls back to the system fonts for Traditional Chinese', () => {
@@ -162,18 +280,22 @@ describe('interface consistency', () => {
     expect(offenders(pages, /<(table|thead|tbody|tr|td|th)[\s>]/)).toEqual([]);
   });
 
-  it('builds overlays on Base UI, in ui/overlays.tsx only', () => {
+  it('builds overlays on Base UI, in ui/overlays/ only, one file per widget', () => {
     const manifest = read(join(appDir, '..', 'package.json'));
     expect(manifest).toMatch(/"@base-ui\/react": "\d/);
     expect(manifest).not.toMatch(/radix/i);
     expect(offenders(sources, /from ['"](radix-ui|@radix-ui\/)/)).toEqual([]);
     const baseUi = sources.filter((path) => /from ['"]@base-ui\/react/.test(code(read(path)))).map(rel);
-    expect(baseUi).toEqual(['ui/overlays.tsx']);
+    expect(baseUi.length).toBeGreaterThan(0);
+    expect(baseUi.filter((path) => !path.startsWith('ui/overlays/'))).toEqual([]);
+    // A file that named two would load both on every page that shows one.
+    const widgets = baseUi.map((path) => [...read(join(appDir, path)).matchAll(/from ['"]@base-ui\/react/g)].length);
+    expect(new Set(widgets)).toEqual(new Set([1]));
   });
 
-  it('opens native popovers in ui/overlays.tsx only', () => {
+  it('opens native popovers in ui/overlays/ only: menus and dialogs, and the tooltip', () => {
     const popovers = sources.filter((path) => /\bpopover=|popoverTarget|popovertarget/.test(code(read(path)))).map(rel);
-    expect(popovers).toEqual(['ui/overlays.tsx']);
+    expect(popovers).toEqual(['ui/overlays/popover.tsx', 'ui/overlays/tooltip.tsx']);
   });
 
   it('writes no English into code: what a reader sees is a message in messages/en.json', () => {

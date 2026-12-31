@@ -14,7 +14,7 @@ import { m } from '~/paraglide/messages';
 import { Button, Card, ControlLink, css, Empty, Muted, Notice, PageHeader, Stack, Time, UserLink, useRoot } from '~/ui';
 import { table } from '~/ui/classes';
 import { type Column, DataTable } from '~/ui/data-table';
-import { Tip } from '~/ui/overlays';
+import { Tip } from '~/ui/overlays/tooltip';
 import type { Route } from './+types/board';
 
 export async function loader({ request, params }: Route.LoaderArgs) {

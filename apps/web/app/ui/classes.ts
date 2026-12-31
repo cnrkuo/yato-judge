@@ -333,19 +333,29 @@ export const table = {
   stale: 'opacity-50',
 };
 
-/** Base UI primitives, raised above the page: menus, select lists, tooltips, dialogs, tabs. */
+/**
+ * What is raised above the page (ui/overlays/): menus, select lists,
+ * tooltips, dialogs, tabs. Most are Base UI's, which handles focus, keyboard
+ * and screen readers; the wrappers there give them the kit's look and trim
+ * the API down to what the app uses. Each has a file of its own, so a page
+ * loads only those it shows.
+ *
+ * Rule of thumb: controls inside a <form> that must work without JavaScript
+ * stay native; Base UI is for toolbars and one-click actions. The header's
+ * menus must work without it too, so they are native popovers.
+ */
 export const overlay = {
   menu: popup,
   /** The positioner around a menu or select list. */
   popLayer: 'oj-pop-layer',
-  /** The positioner around a tooltip, above the menus. */
-  tooltipLayer: 'oj-tooltip-layer',
   // The highlight shows where the keyboard is, in place of the focus ring.
   menuItem:
     'flex items-center gap-2 px-4 py-1 text-body cursor-pointer select-none data-[highlighted]:outline-none data-[highlighted]:bg-hover data-[highlighted]:text-strong',
   menuItemDanger: '!text-danger',
   menuIndicator: 'inline-flex w-4 justify-center text-link',
   menuLabel: 'px-4 py-1 text-[0.875rem] text-muted',
+  /** Says that a menu or select list did not load: the last line of the control's row, so what is there stays put. */
+  loadFailed: 'order-1 w-0 min-w-full text-end text-[0.875rem] text-danger',
   /** A native popover's panel, under the header at the content column's end or start. */
   popover: { end: `${popoverPanel} oj-popover-end`, start: `${popoverPanel} oj-popover-start` },
   /** A popover's entry, link or button: one full-width row. */
@@ -353,6 +363,8 @@ export const overlay = {
     'flex items-center w-full h-[2rem] px-4 bg-transparent text-body text-start [font:inherit] whitespace-nowrap cursor-pointer hover:bg-hover hover:text-strong hover:no-underline',
   /** The line between a popover's groups of entries. */
   popoverRule: 'my-2',
+  /** The triangle on a button that opens a menu. */
+  caret: 'oj-caret',
   /** A name on a trigger: cut short with an ellipsis, so a long one never widens the header. */
   triggerName: 'max-w-[8rem] lg:max-w-[12rem] truncate',
   /** The phone menu: a popover below 768px, the bar's inline nav from there (`oj-nav-menu`). */
@@ -368,7 +380,7 @@ export const overlay = {
   selectTrigger: `${inputLook} ${control.md} !w-auto oj-select text-start`,
   selectSmall: css.selectSm,
   selectContent: popup,
-  tooltip: 'max-w-[18rem] px-2 py-1 rounded-panel bg-strong text-page text-[0.875rem]',
+  tooltip: 'oj-tooltip max-w-[18rem] px-2 py-1 rounded-panel bg-strong text-page text-[0.875rem]',
   dialogOverlay: 'oj-dialog-backdrop',
   dialog: 'oj-dialog bg-raised border border-line rounded-panel shadow-[0_0.5rem_1rem_var(--oj-shadow)]',
   /** A native dialog: centred by the browser's popover defaults, over a `::backdrop` (app.css). */

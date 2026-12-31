@@ -22,6 +22,7 @@ import { currentNonce } from './lib/csp.server';
 // In the browser: keep the language the server rendered, on every page.
 import './lib/locale';
 import { useUserLocale } from './lib/locale.server';
+import { usePagePreload } from './lib/page-preload';
 import { SITE_NAME, SITE_TIMEZONE } from './lib/site.server';
 import { AUTO_THEME_SCRIPT, initialPalette } from './lib/theme';
 import { formatOffset } from './lib/time';
@@ -29,16 +30,13 @@ import { m } from './paraglide/messages';
 import { getLocale } from './paraglide/runtime';
 // CSS Reset from https://www.joshwcomeau.com/css/custom-css-reset/
 import './styles/reset.css';
-import '@fontsource-variable/open-sans/wght.css';
-import '@fontsource-variable/open-sans/wght-italic.css';
-import '@fontsource/jetbrains-mono/400.css';
-import '@fontsource/jetbrains-mono/400-italic.css';
-import '@fontsource/jetbrains-mono/600.css';
+import './styles/fonts.css';
 import 'virtual:uno.css';
 import './styles/app.css';
 import { ButtonLink, css } from './ui';
 import { shell } from './ui/classes';
-import { NavMenu, TooltipProvider, UserMenu } from './ui/overlays';
+import { NavMenu, UserMenu } from './ui/overlays/popover';
+import { TipLayer } from './ui/overlays/tooltip';
 
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await api.auth.me(undefined, await as(request));
@@ -74,7 +72,6 @@ export function shouldRevalidate({ formMethod }: { formMethod?: string }) {
 }
 
 export const links: Route.LinksFunction = () => [
-  { rel: 'manifest', href: '/.vite/manifest.json' },
   { rel: 'icon', type: 'image/svg+xml', href: '/1f986.svg' }, // Twemoji U+1F986 duck emoji
   { rel: 'icon', type: 'image/png', href: '/favicon-96x96.png', sizes: '96x96' },
   { rel: 'shortcut icon', href: '/favicon.ico' },
@@ -137,6 +134,7 @@ const navLinks = [
 
 export default function App({ loaderData }: Route.ComponentProps) {
   const { user, siteName, build } = loaderData;
+  usePagePreload();
   // One cache per browser tab, and a fresh one for every server render.
   const [queryClient] = useState(
     () =>
@@ -150,47 +148,46 @@ export default function App({ loaderData }: Route.ComponentProps) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider delay={200}>
-        <div className={shell.page}>
-          <header className={shell.header}>
-            <nav aria-label={m.nav_main()} className={shell.bar}>
-              <Link to="/" className={shell.brand}>
-                {siteName}
-              </Link>
-              <NavMenu user={user}>
-                {navLinks.map((link) => (
-                  <NavLink key={link.to} to={link.to} className={navLinkClass}>
-                    {link.label()}
+      <div className={shell.page}>
+        <header className={shell.header}>
+          <nav aria-label={m.nav_main()} className={shell.bar}>
+            <Link to="/" className={shell.brand}>
+              {siteName}
+            </Link>
+            <NavMenu user={user}>
+              {navLinks.map((link) => (
+                <NavLink key={link.to} to={link.to} className={navLinkClass}>
+                  {link.label()}
+                </NavLink>
+              ))}
+              {user && user.level >= UserLevel.ADMIN && (
+                <NavLink to="/admin" className={navLinkClass}>
+                  {m.nav_admin()}
+                </NavLink>
+              )}
+            </NavMenu>
+            <div className={shell.navEnd}>
+              {user ? (
+                <UserMenu user={user} />
+              ) : (
+                <>
+                  <NavLink to="/login" className={navLinkClass}>
+                    {m.nav_login()}
                   </NavLink>
-                ))}
-                {user && user.level >= UserLevel.ADMIN && (
-                  <NavLink to="/admin" className={navLinkClass}>
-                    {m.nav_admin()}
-                  </NavLink>
-                )}
-              </NavMenu>
-              <div className={shell.navEnd}>
-                {user ? (
-                  <UserMenu user={user} />
-                ) : (
-                  <>
-                    <NavLink to="/login" className={navLinkClass}>
-                      {m.nav_login()}
-                    </NavLink>
-                    <ButtonLink to="/register">{m.nav_register()}</ButtonLink>
-                  </>
-                )}
-              </div>
-            </nav>
-          </header>
-          <main className={`${css.container} ${shell.main}`}>
-            <Hydrated>
-              <Outlet />
-            </Hydrated>
-          </main>
-          <SiteFooter build={build} />
-        </div>
-      </TooltipProvider>
+                  <ButtonLink to="/register">{m.nav_register()}</ButtonLink>
+                </>
+              )}
+            </div>
+          </nav>
+        </header>
+        <main className={`${css.container} ${shell.main}`}>
+          <Hydrated>
+            <Outlet />
+          </Hydrated>
+        </main>
+        <SiteFooter build={build} />
+      </div>
+      <TipLayer />
     </QueryClientProvider>
   );
 }

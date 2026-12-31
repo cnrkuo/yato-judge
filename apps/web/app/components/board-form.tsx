@@ -1,5 +1,5 @@
 import { Form, useNavigation } from 'react-router';
-import { isoToLocalInput } from '~/lib/time';
+import { isoToLocalInput } from '~/lib/local-time';
 import { m } from '~/paraglide/messages';
 import { Button, Card, CheckField, css, Field, Fieldset, FormFooter, Grid, Notice, Stack, useRoot } from '~/ui';
 import { MarkdownInput } from '~/ui/code';

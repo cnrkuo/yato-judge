@@ -16,6 +16,14 @@ The container mounts its configuration, `caddy/Caddyfile`, as read-only. It also
 
 **One contract package defines the types on both sides of every call.** `packages/contract` is the single source of truth for the HTTP API. ArkType schemas check inputs at runtime, and oRPC derives the TypeScript types from them. The web client comes from the same contract, so a renamed field or a changed limit becomes a compile error for the caller. It does not become a surprise in production. The runtime checks also catch what types cannot: multipart uploads deliver every field as a string, and the contract parses those strings into ids.
 
+**The browser gets the contract's types, not its schemas.** ArkType builds every schema when it loads. On a weak computer or a phone, that takes longer than everything else a page does at its start. The API validates each request, so the browser does not have to. Its client uses `routes`, which is the contract without the schemas. Browser code can import the enums, the limits, `routes` and the plain helpers from `@yato/contract`.
+
+**A page loads only what the reader uses.** The code editor, Monaco, is about one megabyte. A page shows a plain textarea first, and loads the editor when the reader scrolls near it. The column menu of a table and its page-size box also load on their first use.
+
+When the pointer reaches a link, the browser fetches the scripts of the page behind it (`usePagePreload`), so that they are there at the click. It does not fetch the data of that page.
+
+The web build guards this rule. It fails when a page that a whole class opens loads ArkType or another heavy library (`lightPages` in `apps/web/vite.config.ts`).
+
 **Every procedure is a POST under the contract's namespace.** Each procedure appears as `POST /<namespace>/<name>`. Because of this uniform shape, the `/rpc` gateway can block the `auth/*`, `judge/*` and upload procedures by prefix. The Go judge can use the same protocol, with plain JSON POSTs and a bearer token.
 
 **Database writes go through a queue, not through a request.** A submission request reserves an id from the database sequence and publishes a write command to RabbitMQ. It answers as soon as the broker acknowledges the command as persistent. A consumer then inserts the submission at a rate that the database can hold, and queues it for judging.
@@ -59,6 +67,8 @@ The policy also allows:
 
 Under `pnpm dev`, the middleware sends only `frame-ancestors`, because Vite injects inline scripts without a nonce.
 
+**`precompress`** in `apps/web/react-router.config.ts` compresses the static files at the end of the build. It writes a Brotli copy and a gzip copy next to each script, style sheet and similar file. The server sends the copy that the browser accepts, and spends no time on compression. The name of each file under `/assets` contains a hash of its content. Thus browsers keep these files for a year and do not ask for them again (`keepForever`).
+
 **`serveReference`** serves the C++ reference under `/reference`. This is the offline copy of cppreference that a contest may open to its participants. The copy is not in the public folder, because anyone can read that folder. For each file, the middleware asks the API, through `contest.checkReferenceAccess`, if this visitor may read it now. It sends the file only if the answer is yes.
 
 Pages carry `no-store`, so no page is left in a browser's cache when the contest ends. Styles and images may stay for a day. The `cpp-reference.tsx` route handles every request that the middleware does not answer. It leads a guest to the login page and back, says why the reference is closed, or shows Not found.
@@ -94,6 +104,7 @@ The rate-limit keys derive from that address. An IPv4 address is its own key. An
 
 **The repositories** hold the Drizzle queries. The interesting SQL is here:
 
+- **Submission counts.** The lists and the scoreboards count submissions from the index `submissions_outcome_idx`. Thus PostgreSQL does not read the rows themselves, which hold the code.
 - **Submission slots.** One locked `UPDATE ... RETURNING` takes a user's submission slot, so two requests at once cannot both pass a rate limit.
 - **Claims.** A judge's claim is a conditional update that succeeds only while nobody else holds the submission.
 - **Rate-limit counts.** One transaction decides on an attempt and adds it to the counts. It first takes the advisory lock of each key that it touches, in key order. Thus parallel attempts on one key cannot all pass its limit, across all instances, while attempts on other keys continue.

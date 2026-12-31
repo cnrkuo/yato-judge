@@ -14,7 +14,6 @@ import {
   IntroductionsSchema,
   JudgeFetchInputSchema,
   LocalePreferenceSchema,
-  normalizeTag,
   PageInputSchema,
   PasswordSchema,
   ProblemTagsSchema,
@@ -24,13 +23,13 @@ import {
   SessionUserSchema,
   SiteSettingsSchema,
   SubmitInputSchema,
-  splitTags,
   TagSchema,
   ThemePreferenceSchema,
   TimestampSchema,
   UpdateProfileInputSchema,
   UsernameSchema,
 } from './schemas.js';
+import { normalizeTag, splitTags } from './tags.js';
 
 const ok = <T>(result: T | InstanceType<typeof type.errors>) => {
   if (result instanceof type.errors) throw new Error(result.summary);

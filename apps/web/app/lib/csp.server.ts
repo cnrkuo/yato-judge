@@ -33,8 +33,7 @@ export function currentNonce(): string | undefined {
  *   elements and `style` attributes at run time, which cannot carry a nonce.
  *   It must stay out of any directive that has a nonce: browsers ignore it
  *   there. Styles cannot run code, so scripts stay the line that matters.
- * - fonts: this origin's files, and the small ones Vite inlines into the
- *   stylesheet as `data:` URIs (the JetBrains Mono subsets).
+ * - fonts: this origin's files.
  * - images: any HTTPS host, since rendered Markdown and avatars link them.
  */
 export function contentSecurityPolicy(nonce: string): string {
@@ -43,7 +42,7 @@ export function contentSecurityPolicy(nonce: string): string {
     `script-src 'self' 'nonce-${nonce}' 'wasm-unsafe-eval'`,
     "worker-src 'self'",
     "style-src 'self' 'unsafe-inline'",
-    "font-src 'self' data:",
+    "font-src 'self'",
     "img-src 'self' data: https:",
     "connect-src 'self'",
     "object-src 'none'",

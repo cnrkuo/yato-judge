@@ -23,7 +23,8 @@ import {
   Verdict,
 } from './enums.js';
 import { parseNetwork } from './networks.js';
-import { ResolvedSubtaskSchema, SubtasksSchema } from './subtasks.js';
+import { ResolvedSubtaskSchema, SubtasksSchema } from './subtask-schemas.js';
+import { distinctTags, normalizeTag, TAG_MAX_LENGTH, TAGS_PER_PROBLEM } from './tags.js';
 
 /** Builds a literal union from one of the `as const` enum objects. */
 function valuesOf<const T extends Record<string, string | number>>(obj: T): Type<T[keyof T]> {
@@ -303,12 +304,6 @@ export const ChangePasswordInputSchema = type({
 // variants); no one but administrators ever sees them, since a tag like "dp" gives away
 // the approach.
 
-/** Normalises a tag for storage: trims it, collapses inner whitespace to one space and lowercases it. */
-export const normalizeTag = (text: string): string => text.trim().replace(/\s+/g, ' ').toLowerCase();
-
-export const TAG_MAX_LENGTH = 40;
-export const TAGS_PER_PROBLEM = 20;
-
 /** 1–40 characters of any script once normalised; commas separate tags, so none inside one. */
 export const TagSchema = type('string')
   .pipe(normalizeTag)
@@ -316,16 +311,10 @@ export const TagSchema = type('string')
   // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what it refuses
   .narrow((tag, ctx) => !/[,\u0000-\u001f\u007f]/.test(tag) || ctx.mustBe('free of commas and control characters'));
 
-/** Sorted distinct tags, so a problem's list reads the same however it was typed. */
-const distinctSorted = (tags: string[]) => [...new Set(tags)].sort();
-
 /** A problem's normalised, deduplicated and sorted tags, at most 20. */
 export const ProblemTagsSchema = TagSchema.array()
-  .pipe(distinctSorted)
+  .pipe(distinctTags)
   .to(type('string[]').atMostLength(TAGS_PER_PROBLEM));
-
-/** Normalised, sorted tags from a comma-separated list, without empties or repeats. */
-export const splitTags = (text: string): string[] => distinctSorted(text.split(',').map(normalizeTag).filter(Boolean));
 
 export const TagCountSchema = type({
   tag: 'string',

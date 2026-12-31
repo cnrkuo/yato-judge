@@ -137,16 +137,12 @@ export class SubmissionRepository {
       filter.username ? this.byAuthor(filter.username) : undefined,
       filter.verdict !== undefined ? eq(submissions.verdict, filter.verdict) : undefined,
       filter.within ? this.madeWithin(filter.within) : undefined,
-      or(eq(submissions.userId, actor.id), this.problemVisibleTo(actor)),
+      or(eq(submissions.userId, actor.id), inArray(submissions.problemId, this.problemsVisibleTo(actor))),
       unfrozenFor(actor),
     );
     const [rows, [total]] = await Promise.all([
       this.selectSummaries().where(where).orderBy(desc(submissions.id)).limit(page.pageSize).offset(offsetOf(page)),
-      this.db
-        .select({ n: count() })
-        .from(submissions)
-        .innerJoin(problems, eq(problems.id, submissions.problemId))
-        .where(where),
+      this.db.select({ n: count() }).from(submissions).where(where),
     ]);
     return { rows, total: total?.n ?? 0 };
   }
@@ -174,9 +170,13 @@ export class SubmissionRepository {
     ) as SQL;
   }
 
-  /** `visibleTo` needs the problem owner's level, which is not joined here. */
-  private problemVisibleTo(actor: Actor): SQL {
-    return sql`exists (select 1 from ${users} where ${users.id} = ${problems.ownerId} and ${visibleTo(actor)})`;
+  /** The ids as a subquery of their own, so the database finds them once and not again for every submission. */
+  private problemsVisibleTo(actor: Actor) {
+    return this.db
+      .select({ id: problems.id })
+      .from(problems)
+      .innerJoin(users, eq(users.id, problems.ownerId))
+      .where(visibleTo(actor));
   }
 
   async findSummary(id: number) {

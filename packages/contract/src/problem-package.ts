@@ -1,8 +1,7 @@
+import './arktype-config.js';
 import { type } from 'arktype';
 import { ProblemTagsSchema } from './schemas.js';
-import { type ResolvedSubtask, SubtasksSchema } from './subtasks.js';
-
-export { SubtaskSchema, SubtasksSchema } from './subtasks.js';
+import { SubtasksSchema } from './subtask-schemas.js';
 
 /** The only package format this version reads and writes. */
 export const PACKAGE_FORMAT = 'yato/1';
@@ -38,51 +37,3 @@ export const ProblemManifestSchema = type({
 );
 
 export type ProblemManifest = typeof ProblemManifestSchema.infer;
-
-/**
- * Whether a testcase name matches a pattern: `*` matches any run of
- * characters and everything else matches literally, `.` included.
- *
- * This walks the strings with two pointers instead of building a regular
- * expression: a pattern with many stars makes a backtracking regular
- * expression take polynomial time, which would stall the API and editor.
- */
-export function matchesTestcase(pattern: string, name: string): boolean {
-  let p = 0;
-  let n = 0;
-  let star = -1;
-  let mark = 0;
-  while (n < name.length) {
-    if (pattern[p] === '*') {
-      star = p++;
-      mark = n;
-    } else if (p < pattern.length && pattern[p] === name[n]) {
-      p++;
-      n++;
-    } else if (star >= 0) {
-      p = star + 1;
-      n = ++mark;
-    } else {
-      return false;
-    }
-  }
-  while (pattern[p] === '*') p++;
-  return p === pattern.length;
-}
-
-/**
- * Each subtask's matching testcase ordinals, ascending, without duplicates.
- * Testcases may belong to several subtasks; a subtask whose patterns match
- * nothing keeps an empty list and earns nothing.
- */
-export function resolveSubtasks(
-  subtasks: readonly { name: string; points: number; testcases: readonly string[] }[],
-  testcases: readonly { name: string; ordinal: number }[],
-): ResolvedSubtask[] {
-  return subtasks.map(({ name, points, testcases: patterns }) => {
-    const ordinals = testcases
-      .filter((testcase) => patterns.some((pattern) => matchesTestcase(pattern, testcase.name)))
-      .map((testcase) => testcase.ordinal);
-    return { name, points, ordinals: [...new Set(ordinals)].sort((a, b) => a - b) };
-  });
-}

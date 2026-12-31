@@ -133,6 +133,15 @@ describe('CodeInput', () => {
     await waitFor(() => expect(textarea().value).toBe('print(3)'));
   });
 
+  it('keeps the text when no file is chosen after all', async () => {
+    vi.mocked(mountCodeEditor).mockRejectedValue(new Error('offline'));
+    renderForm();
+    await userEvent.type(textarea(), 'print(1)');
+    fireEvent.change(screen.getByLabelText('or load it from a file'), { target: { files: [] } });
+    await act(async () => {});
+    expect(textarea().value).toBe('print(1)');
+  });
+
   it('says so when the editor cut what went past the length limit', async () => {
     vi.mocked(mountCodeEditor).mockImplementation(async (_host, _source, _language, onLimit) => {
       queueMicrotask(() => onLimit?.(true));
@@ -149,6 +158,74 @@ describe('CodeInput', () => {
     await waitFor(() => expect(textarea().getAttribute('aria-hidden')).toBe('true'));
     act(() => unmount());
     expect(editor.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('makes no editor for an input that went away while the file was loading', async () => {
+    renderForm().unmount();
+    await vi.dynamicImportSettled();
+    expect(mountCodeEditor).not.toHaveBeenCalled();
+  });
+
+  it('closes an editor that is ready only after the input went away', async () => {
+    const editor = fakeEditor();
+    const { promise, resolve } = Promise.withResolvers<CodeEditor>();
+    vi.mocked(mountCodeEditor).mockReturnValue(promise);
+    const { unmount } = renderForm();
+    await waitFor(() => expect(mountCodeEditor).toHaveBeenCalled());
+    unmount();
+    resolve(editor);
+    await waitFor(() => expect(editor.dispose).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe('CodeInput below the screen', () => {
+  /** jsdom has no layout, so the test says when the box comes near. */
+  let come: (isIntersecting: boolean) => void;
+  const disconnect = vi.fn();
+  beforeEach(() => {
+    disconnect.mockReset();
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        disconnect = disconnect;
+        observe = vi.fn();
+        constructor(report: (entries: { isIntersecting: boolean }[]) => void) {
+          come = (isIntersecting) => act(() => report([{ isIntersecting }]));
+        }
+      },
+    );
+    vi.mocked(mountCodeEditor).mockResolvedValue(fakeEditor());
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('stays a plain text box until the reader comes near, then becomes the editor', async () => {
+    renderForm();
+    come(false);
+    await act(() => vi.dynamicImportSettled());
+    const early = [vi.mocked(mountCodeEditor).mock.calls.length, textarea().required];
+    come(true);
+    await waitFor(() => expect(textarea().getAttribute('aria-hidden')).toBe('true'));
+    expect([early, vi.mocked(mountCodeEditor).mock.calls.length]).toEqual([[0, true], 1]);
+  });
+
+  it('stops watching when the input goes away', () => {
+    renderForm().unmount();
+    expect(disconnect).toHaveBeenCalledOnce();
+  });
+
+  it('lets an input method finish its character before the editor takes over', async () => {
+    renderForm();
+    come(true);
+    await waitFor(() => expect(mountCodeEditor).toHaveBeenCalled());
+    const settled = vi.mocked(mountCodeEditor).mock.calls[0]?.[4];
+    const order: string[] = [];
+    fireEvent.compositionStart(textarea());
+    const waiting = settled?.().then(() => order.push('editor'));
+    await Promise.resolve();
+    order.push('character');
+    fireEvent.compositionEnd(textarea());
+    await waiting;
+    expect(order).toEqual(['character', 'editor']);
   });
 });
 

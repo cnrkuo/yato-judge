@@ -163,6 +163,24 @@ export const EDITOR_LANGUAGE: Record<Language, EditorLanguage> = {
   java25: 'java',
 };
 
+/** Calls `start` once `element` is on the screen or half a screen from it. Returns the function that calls it off. */
+function whenNear(element: Element, start: () => void): () => void {
+  if (!('IntersectionObserver' in window)) {
+    start();
+    return () => {};
+  }
+  const observer = new IntersectionObserver(
+    (entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      start();
+    },
+    { rootMargin: '50%' },
+  );
+  observer.observe(element);
+  return () => observer.disconnect();
+}
+
 interface EditorInputProps {
   name: string;
   /** The accessible name, read out for the editor. */
@@ -182,9 +200,10 @@ interface EditorInputProps {
  * Text for a form, typed in Monaco (the editor of VS Code).
  *
  * The server renders a plain textarea, which works without JavaScript and
- * while the page loads. In the browser, Monaco then takes its place, in the
- * same box: the hidden textarea stays where it was and receives every
- * change, so the form submits it as before.
+ * while the page loads. Monaco, a megabyte, takes its place in the same box
+ * once the reader comes near: many open a problem only to read it. The hidden
+ * textarea stays where it was and receives every change, so the form submits
+ * it as before.
  *
  * Put it in a `<Fieldset>` rather than a `<Field>`: a `<label>` would hand
  * clicks in the editor to the hidden textarea.
@@ -225,27 +244,40 @@ function EditorInput({
       }
     };
 
+    // Taking the textarea away would lose the character an input method is composing in it.
+    let composed = Promise.resolve();
+    const compose = () => {
+      composed = new Promise((done) => source.addEventListener('compositionend', () => done(), { once: true }));
+    };
+    source.addEventListener('compositionstart', compose);
+
     let cancelled = false;
-    import('./code-editor.client')
-      .then(({ mountCodeEditor }) => (cancelled ? null : mountCodeEditor(mount, source, language(), setAtLimit)))
-      .then((created) => {
-        if (!created) return;
-        // Unmounted while the editor was loading.
-        if (cancelled) {
-          created.dispose();
-          return;
-        }
-        editor.current = created;
-        editors.set(source, created);
-        select?.addEventListener('change', follow);
-        form?.addEventListener('submit', refuseEmpty);
-        setReady(true);
-      })
-      .catch(() => {
-        // The textarea stays in charge.
-      });
+    const load = () =>
+      import('./code-editor.client')
+        .then(({ mountCodeEditor }) =>
+          cancelled ? null : mountCodeEditor(mount, source, language(), setAtLimit, () => composed),
+        )
+        .then((created) => {
+          if (!created) return;
+          // Unmounted while the editor was loading.
+          if (cancelled) {
+            created.dispose();
+            return;
+          }
+          editor.current = created;
+          editors.set(source, created);
+          select?.addEventListener('change', follow);
+          form?.addEventListener('submit', refuseEmpty);
+          setReady(true);
+        })
+        .catch(() => {
+          // The textarea stays in charge.
+        });
+    const callOff = whenNear(source, load);
     return () => {
+      callOff();
       cancelled = true;
+      source.removeEventListener('compositionstart', compose);
       select?.removeEventListener('change', follow);
       form?.removeEventListener('submit', refuseEmpty);
       editors.delete(source);

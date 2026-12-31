@@ -8,8 +8,8 @@ import {
 import { useState } from 'react';
 import { Form, useNavigation } from 'react-router';
 import { addProblemLine } from '~/lib/contest-problems';
+import { isoToLocalInput } from '~/lib/local-time';
 import { rich } from '~/lib/rich';
-import { isoToLocalInput } from '~/lib/time';
 import { m } from '~/paraglide/messages';
 import {
   Button,
