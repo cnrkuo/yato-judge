@@ -442,7 +442,16 @@ export const shell = {
   footer: 'border-t border-line py-4 text-center text-[0.875em] text-faint',
   /** A footer link to the page on screen: plain strong text, as in the header. */
   footerLinkActive: 'text-strong font-semibold no-underline',
-  errorPage: 'oj-measure-form px-[0.75rem] py-12 text-center',
+  /**
+   * An error's picture and its text: side by side from 768px, the picture on
+   * top below that. The text comes first in the page, for screen readers.
+   */
+  errorPage:
+    'flex flex-col-reverse md:flex-row-reverse md:justify-center md:items-center gap-6 md:gap-12 md:min-h-[70vh]',
+  errorText: 'flex flex-col items-start gap-4 min-w-0 md:max-w-[24rem] [overflow-wrap:anywhere]',
+  errorPicture: 'w-full max-w-[30rem] md:flex-1',
+  errorImage: 'block w-full h-auto bg-raised border border-line rounded-panel shadow-[0_0.5rem_1rem_var(--oj-shadow)]',
+  errorCredit: 'mt-2 text-[0.875em] text-faint [&_a]:text-inherit',
 };
 
 export const prose = 'oj-prose';

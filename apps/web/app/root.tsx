@@ -3,7 +3,6 @@ import { UserLevel } from '@yato/contract';
 import { type ReactNode, useState } from 'react';
 import {
   data,
-  isRouteErrorResponse,
   Link,
   Links,
   Meta,
@@ -15,6 +14,7 @@ import {
   useRouteLoaderData,
 } from 'react-router';
 import type { Route } from './+types/root';
+import { ErrorPage, errorTitle } from './components/error-page';
 import { SiteFooter } from './components/site-footer';
 import { api, as } from './lib/api.server';
 import { BUILD } from './lib/build-info.server';
@@ -64,7 +64,10 @@ export async function loader({ request }: Route.LoaderArgs) {
 /** The language cookie a loader corrected reaches the browser. */
 export const headers: Route.HeadersFunction = ({ loaderHeaders }) => loaderHeaders;
 
-export const meta: Route.MetaFunction = ({ loaderData }) => [{ title: loaderData?.siteName ?? m.nav_site_fallback() }];
+/** The title of a page without one of its own, and of every error page. */
+export const meta: Route.MetaFunction = ({ loaderData, error }) => [
+  { title: error ? errorTitle(error) : (loaderData?.siteName ?? m.nav_site_fallback()) },
+];
 
 /** Only refetch the session after a mutation, not on every navigation. */
 export function shouldRevalidate({ formMethod }: { formMethod?: string }) {
@@ -193,31 +196,9 @@ export default function App({ loaderData }: Route.ComponentProps) {
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  let title: string = m.error_page_title();
-  let detail: string = m.error_page_detail();
-  if (isRouteErrorResponse(error)) {
-    const { status } = error;
-    // A status code means nothing to most people: name the problem instead.
-    if (status === 404) title = m.error_page_not_found();
-    else if (status === 403) title = m.error_page_forbidden();
-    else if (status >= 500) title = m.error_page_server();
-    const given = typeof error.data === 'string' ? error.data : '';
-    // A bare "Not found" would only repeat the title.
-    if (given && given !== m.error_page_not_found()) detail = given;
-    else if (status === 404) detail = m.error_page_not_found_detail();
-    else if (error.statusText) detail = error.statusText;
-  } else if (import.meta.env.DEV && error instanceof Error) {
-    detail = error.message;
-  }
   return (
-    <main className={shell.errorPage}>
-      <h1>{title}</h1>
-      <p className={css.muted}>{detail}</p>
-      <p>
-        <a className={css.button({ variant: 'secondary' })} href="/">
-          {m.nav_back_home()}
-        </a>
-      </p>
+    <main className={`${css.container} ${shell.main}`}>
+      <ErrorPage error={error} />
     </main>
   );
 }
