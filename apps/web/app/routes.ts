@@ -1,6 +1,6 @@
-import { index, prefix, type RouteConfig, route } from '@react-router/dev/routes';
+import { index, layout, prefix, type RouteConfig, type RouteConfigEntry, route } from '@react-router/dev/routes';
 
-export default [
+const routes: RouteConfigEntry[] = [
   index('routes/home.tsx'),
   route('about', 'routes/about.tsx'),
 
@@ -45,4 +45,8 @@ export default [
   route('reference/*', 'routes/cpp-reference.tsx'),
 
   route('rpc/*', 'routes/rpc.ts'),
-] satisfies RouteConfig;
+
+  route('*', 'routes/not-found.tsx'),
+];
+
+export default [layout('routes/error-boundary.tsx', routes)] satisfies RouteConfig;

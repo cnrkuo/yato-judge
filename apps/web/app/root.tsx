@@ -10,6 +10,7 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
+  type ShouldRevalidateFunctionArgs,
   useMatches,
   useRouteLoaderData,
 } from 'react-router';
@@ -39,10 +40,14 @@ import { NavMenu, UserMenu } from './ui/overlays/popover';
 import { TipLayer } from './ui/overlays/tooltip';
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const user = await api.auth.me(undefined, await as(request));
+  // Undefined when the API does not say: the site still has a header and a footer to put around the error.
+  const user = await api.auth.me(undefined, await as(request)).catch((error: unknown) => {
+    console.error(error);
+    return undefined;
+  });
   // The user's stored choice corrects the request, and the cookie mirrors it.
   // biome-ignore lint/correctness/useHookAtTopLevel: not a React hook: it resolves this request's locale.
-  const setCookie = useUserLocale(request, user?.locale ?? 'auto');
+  const setCookie = user === undefined ? undefined : useUserLocale(request, user?.locale ?? 'auto');
   const headers = new Headers();
   if (setCookie) headers.append('Set-Cookie', setCookie);
   return data(
@@ -69,9 +74,18 @@ export const meta: Route.MetaFunction = ({ loaderData, error }) => [
   { title: error ? errorTitle(error) : (loaderData?.siteName ?? m.nav_site_fallback()) },
 ];
 
-/** Only refetch the session after a mutation, not on every navigation. */
-export function shouldRevalidate({ formMethod }: { formMethod?: string }) {
-  return formMethod !== undefined && formMethod !== 'GET';
+/**
+ * Only refetch the session after a mutation, not on every navigation. Nor
+ * after one that failed: if the server is gone the session would fail too,
+ * and the header and footer with it.
+ */
+export function shouldRevalidate({
+  formMethod,
+  actionResult,
+  actionStatus = 200,
+}: Pick<ShouldRevalidateFunctionArgs, 'formMethod' | 'actionResult' | 'actionStatus'>) {
+  const failed = actionStatus >= 400 || actionResult instanceof Error;
+  return formMethod !== undefined && formMethod !== 'GET' && !failed;
 }
 
 export const links: Route.LinksFunction = () => [
@@ -170,9 +184,8 @@ export default function App({ loaderData }: Route.ComponentProps) {
               )}
             </NavMenu>
             <div className={shell.navEnd}>
-              {user ? (
-                <UserMenu user={user} />
-              ) : (
+              {user && <UserMenu user={user} />}
+              {user === null && (
                 <>
                   <NavLink to="/login" className={navLinkClass}>
                     {m.nav_login()}
@@ -195,6 +208,7 @@ export default function App({ loaderData }: Route.ComponentProps) {
   );
 }
 
+/** For an error of the root itself; those of the pages stay inside its header and footer (routes/error-boundary.tsx). */
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   return (
     <main className={`${css.container} ${shell.main}`}>

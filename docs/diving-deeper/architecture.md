@@ -86,6 +86,10 @@ The gateway attaches the token from the http-only cookie. It forwards the client
 
 **The `api` client** is the one typed client that every loader and page uses. On the server, it calls the NestJS API directly with the bearer token, the forwarded address and the visitor's `User-Agent`, cut to the same length. In the browser, it calls the same-origin `/rpc` gateway. TanStack Query keys derive from the procedure path and the input. Thus the browser finds the data that a loader prefetched on the server, without a second fetch.
 
+**The error page** in `apps/web/app/components/error-page.tsx` takes the place of a page that fails. The `error-boundary.tsx` route contains every page and catches its errors, so the site's header and footer stay. The `not-found.tsx` route answers each address that no other route has with 404. If the API does not answer, the site does not know the visitor. The header then shows no account and no login link.
+
+The error page names the problem and the next step, and shows the [http.cat](https://http.cat/) picture for the status. A status without a page of its own gets the page of 400 or 500. The site has copies of most pictures, because a school network often has no internet. The pictures for 400, 502, 503 and 504 come from http.cat, for two reasons. The licence of two of them does not permit a copy. Also, 502, 503 and 504 mean that the server with the copies does not answer. If a picture does not load, the page shows only the text.
+
 **The session cookie functions** `getToken`, `startSession` and `endSession` in `apps/web/app/lib/session.server.ts` own the `yato_session` cookie. The cookie is http-only and SameSite=Lax, with a maximum age of 30 days. `SESSION_SECRET` signs it, and `COOKIE_SECURE` decides if it is `secure`. The cookie holds only the API bearer token, and the API never sees the cookie itself.
 
 ### Handling an API request

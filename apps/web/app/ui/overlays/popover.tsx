@@ -193,8 +193,11 @@ export function UserMenu({ user }: { user: { username: string } }) {
  * that a "Menu" button opens them, with the account entries the bar has no
  * room for. One copy of the links serves both: from 768px the panel is the
  * bar's inline nav (`oj-nav-menu` in app.css), and its trigger is hidden.
+ *
+ * `user` is null for a guest, who can log in, and undefined while it is not
+ * known who the visitor is.
  */
-export function NavMenu({ user, children }: { user: { username: string } | null; children: ReactNode }) {
+export function NavMenu({ user, children }: { user: { username: string } | null | undefined; children: ReactNode }) {
   const ref = useCloseOnFollow();
   return (
     <>
@@ -204,21 +207,23 @@ export function NavMenu({ user, children }: { user: { username: string } | null;
       </button>
       <div ref={ref} id="nav-menu" popover="auto" className={css.navMenu}>
         {children}
-        <div className={css.navMenuAccount}>
-          <hr className={css.popoverRule} />
-          {user ? (
-            <AccountEntries username={user.username} />
-          ) : (
-            <>
-              <Link to="/login" className={css.popoverItem}>
-                {m.nav_login()}
-              </Link>
-              <Link to="/register" className={css.popoverItem}>
-                {m.nav_register()}
-              </Link>
-            </>
-          )}
-        </div>
+        {user !== undefined && (
+          <div className={css.navMenuAccount}>
+            <hr className={css.popoverRule} />
+            {user ? (
+              <AccountEntries username={user.username} />
+            ) : (
+              <>
+                <Link to="/login" className={css.popoverItem}>
+                  {m.nav_login()}
+                </Link>
+                <Link to="/register" className={css.popoverItem}>
+                  {m.nav_register()}
+                </Link>
+              </>
+            )}
+          </div>
+        )}
       </div>
     </>
   );
