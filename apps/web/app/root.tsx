@@ -74,7 +74,6 @@ export function shouldRevalidate({ formMethod }: { formMethod?: string }) {
 }
 
 export const links: Route.LinksFunction = () => [
-  { rel: 'manifest', href: '/.vite/manifest.json' },
   { rel: 'icon', type: 'image/svg+xml', href: '/1f986.svg' }, // Twemoji U+1F986 duck emoji
   { rel: 'icon', type: 'image/png', href: '/favicon-96x96.png', sizes: '96x96' },
   { rel: 'shortcut icon', href: '/favicon.ico' },

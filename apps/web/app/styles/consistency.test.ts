@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -104,6 +104,13 @@ describe('interface consistency', () => {
     expect(root).toMatch(/@fontsource\/jetbrains-mono\//);
     expect(css).toMatch(/--oj-font-mono:\s*['"]JetBrains Mono['"]/);
     expect(offenders(sources, /fonts\.(googleapis|gstatic)\.com|use\.typekit|fonts\.bunny/)).toEqual([]);
+  });
+
+  it('links from the document head only to files this site has', () => {
+    const root = code(read(join(appDir, 'root.tsx')));
+    const linked = [...root.matchAll(/\brel: '[^']+'[^}]*\bhref: '\/([^']+)'/g)].map(([, path = '']) => path);
+    expect(linked).toContain('favicon.ico');
+    expect(linked.filter((path) => !existsSync(join(appDir, '../public', path)))).toEqual([]);
   });
 
   it('falls back to the system fonts for Traditional Chinese', () => {
