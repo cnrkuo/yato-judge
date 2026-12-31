@@ -613,8 +613,9 @@ a.oj-problem-cell:hover {
 .oj-pop-layer {
   z-index: 1000;
 }
-.oj-tooltip-layer {
-  z-index: 1080;
+/* The page's one tooltip, a popover in the top layer. Script moves it from this corner to its label. */
+.oj-tooltip {
+  inset: 0 auto auto 0;
 }
 /*
  * Native popovers (ui Popover, NavMenu): the browser opens and closes them,

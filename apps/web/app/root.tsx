@@ -35,7 +35,7 @@ import './styles/app.css';
 import { ButtonLink, css } from './ui';
 import { shell } from './ui/classes';
 import { NavMenu, UserMenu } from './ui/overlays/popover';
-import { TooltipProvider } from './ui/overlays/tooltip';
+import { TipLayer } from './ui/overlays/tooltip';
 
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await api.auth.me(undefined, await as(request));
@@ -146,47 +146,46 @@ export default function App({ loaderData }: Route.ComponentProps) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider delay={200}>
-        <div className={shell.page}>
-          <header className={shell.header}>
-            <nav aria-label={m.nav_main()} className={shell.bar}>
-              <Link to="/" className={shell.brand}>
-                {siteName}
-              </Link>
-              <NavMenu user={user}>
-                {navLinks.map((link) => (
-                  <NavLink key={link.to} to={link.to} className={navLinkClass}>
-                    {link.label()}
+      <div className={shell.page}>
+        <header className={shell.header}>
+          <nav aria-label={m.nav_main()} className={shell.bar}>
+            <Link to="/" className={shell.brand}>
+              {siteName}
+            </Link>
+            <NavMenu user={user}>
+              {navLinks.map((link) => (
+                <NavLink key={link.to} to={link.to} className={navLinkClass}>
+                  {link.label()}
+                </NavLink>
+              ))}
+              {user && user.level >= UserLevel.ADMIN && (
+                <NavLink to="/admin" className={navLinkClass}>
+                  {m.nav_admin()}
+                </NavLink>
+              )}
+            </NavMenu>
+            <div className={shell.navEnd}>
+              {user ? (
+                <UserMenu user={user} />
+              ) : (
+                <>
+                  <NavLink to="/login" className={navLinkClass}>
+                    {m.nav_login()}
                   </NavLink>
-                ))}
-                {user && user.level >= UserLevel.ADMIN && (
-                  <NavLink to="/admin" className={navLinkClass}>
-                    {m.nav_admin()}
-                  </NavLink>
-                )}
-              </NavMenu>
-              <div className={shell.navEnd}>
-                {user ? (
-                  <UserMenu user={user} />
-                ) : (
-                  <>
-                    <NavLink to="/login" className={navLinkClass}>
-                      {m.nav_login()}
-                    </NavLink>
-                    <ButtonLink to="/register">{m.nav_register()}</ButtonLink>
-                  </>
-                )}
-              </div>
-            </nav>
-          </header>
-          <main className={`${css.container} ${shell.main}`}>
-            <Hydrated>
-              <Outlet />
-            </Hydrated>
-          </main>
-          <SiteFooter build={build} />
-        </div>
-      </TooltipProvider>
+                  <ButtonLink to="/register">{m.nav_register()}</ButtonLink>
+                </>
+              )}
+            </div>
+          </nav>
+        </header>
+        <main className={`${css.container} ${shell.main}`}>
+          <Hydrated>
+            <Outlet />
+          </Hydrated>
+        </main>
+        <SiteFooter build={build} />
+      </div>
+      <TipLayer />
     </QueryClientProvider>
   );
 }

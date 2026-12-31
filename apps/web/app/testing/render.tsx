@@ -3,11 +3,20 @@ import { cleanup, render, screen } from '@testing-library/react';
 import type { ComponentType } from 'react';
 import { createRoutesStub } from 'react-router';
 import { afterEach } from 'vitest';
+import { TipLayer } from '~/ui/overlays/tooltip';
 
 /** Test-only helpers for component tests (jsdom). Not part of the build. */
 
 // Vitest runs without globals here, so Testing Library cannot clean up by itself.
 afterEach(cleanup);
+
+// jsdom hides a closed popover, as a browser does, but has no methods to open one.
+HTMLElement.prototype.showPopover ??= function (this: HTMLElement) {
+  this.removeAttribute('popover');
+};
+HTMLElement.prototype.hidePopover ??= function (this: HTMLElement) {
+  this.setAttribute('popover', 'manual');
+};
 
 export interface RootData {
   user: { id: number; username: string; level: number } | null;
@@ -42,6 +51,7 @@ export async function renderPage(
           <main data-testid="page">
             <Page />
           </main>
+          <TipLayer />
         </QueryClientProvider>
       ),
       action,

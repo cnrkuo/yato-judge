@@ -348,8 +348,6 @@ export const overlay = {
   menu: popup,
   /** The positioner around a menu or select list. */
   popLayer: 'oj-pop-layer',
-  /** The positioner around a tooltip, above the menus. */
-  tooltipLayer: 'oj-tooltip-layer',
   // The highlight shows where the keyboard is, in place of the focus ring.
   menuItem:
     'flex items-center gap-2 px-4 py-1 text-body cursor-pointer select-none data-[highlighted]:outline-none data-[highlighted]:bg-hover data-[highlighted]:text-strong',
@@ -380,7 +378,7 @@ export const overlay = {
   selectTrigger: `${inputLook} ${control.md} !w-auto oj-select text-start`,
   selectSmall: css.selectSm,
   selectContent: popup,
-  tooltip: 'max-w-[18rem] px-2 py-1 rounded-panel bg-strong text-page text-[0.875rem]',
+  tooltip: 'oj-tooltip max-w-[18rem] px-2 py-1 rounded-panel bg-strong text-page text-[0.875rem]',
   dialogOverlay: 'oj-dialog-backdrop',
   dialog: 'oj-dialog bg-raised border border-line rounded-panel shadow-[0_0.5rem_1rem_var(--oj-shadow)]',
   /** A native dialog: centred by the browser's popover defaults, over a `::backdrop` (app.css). */

@@ -230,9 +230,9 @@ describe('interface consistency', () => {
     expect(new Set(widgets)).toEqual(new Set([1]));
   });
 
-  it('opens native popovers in ui/overlays/popover.tsx only', () => {
+  it('opens native popovers in ui/overlays/ only: menus and dialogs, and the tooltip', () => {
     const popovers = sources.filter((path) => /\bpopover=|popoverTarget|popovertarget/.test(code(read(path)))).map(rel);
-    expect(popovers).toEqual(['ui/overlays/popover.tsx']);
+    expect(popovers).toEqual(['ui/overlays/popover.tsx', 'ui/overlays/tooltip.tsx']);
   });
 
   it('writes no English into code: what a reader sees is a message in messages/en.json', () => {
