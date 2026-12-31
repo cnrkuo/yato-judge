@@ -1,4 +1,5 @@
 import type { Context, MiddlewareHandler, Next } from 'hono';
+import { m } from '~/paraglide/messages';
 import { formatBytes } from './files';
 
 /**
@@ -17,7 +18,7 @@ export interface BodyLimits {
   mayUpload: (request: Request) => Promise<boolean>;
 }
 
-/** The oRPC client reads `/rpc` errors as JSON; pages show a 413's text in the error boundary. */
+/** The oRPC client reads `/rpc` errors as JSON; a page shows a 413's text on its error page. */
 function refuse(c: Context, max: number): Response {
   const limit = formatBytes(max);
   return c.req.path.startsWith('/rpc/')
@@ -25,7 +26,7 @@ function refuse(c: Context, max: number): Response {
         { code: 'PAYLOAD_TOO_LARGE', status: 413, message: `Request body is too large; the limit is ${limit}` },
         413,
       )
-    : c.text(`The upload is too large; the limit is ${limit}`, 413);
+    : c.text(m.error_page_upload_limit({ limit }), 413);
 }
 
 /**

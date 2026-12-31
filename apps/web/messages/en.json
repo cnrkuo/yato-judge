@@ -271,6 +271,7 @@
   "error_page_conflict_detail": "Someone may have changed it in the meantime. Reload the page and try again.",
   "error_page_too_large": "Too large to send",
   "error_page_too_large_detail": "The server does not take this much at once. Make it smaller, then send it again.",
+  "error_page_upload_limit": "The upload is larger than the limit of {limit}. Make it smaller, then send it again.",
   "error_page_too_many": "Too many requests",
   "error_page_too_many_detail": "Wait a minute, then reload the page.",
   "error_page_server_detail": "Reload the page. If this happens again, tell an administrator.",

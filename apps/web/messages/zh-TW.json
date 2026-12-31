@@ -271,6 +271,7 @@
   "error_page_conflict_detail": "資料可能已經有人更動過。請重新載入頁面，再試一次。",
   "error_page_too_large": "內容過大，無法送出",
   "error_page_too_large_detail": "伺服器一次無法接收這麼多內容。請縮小後再送出。",
+  "error_page_upload_limit": "上傳內容超過 {limit} 的上限。請縮小後再送出。",
   "error_page_too_many": "請求過於頻繁",
   "error_page_too_many_detail": "請等一分鐘，再重新載入頁面。",
   "error_page_server_detail": "請重新載入頁面。如果再次發生，請通知管理員。",
