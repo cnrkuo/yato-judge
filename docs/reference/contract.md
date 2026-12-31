@@ -173,7 +173,7 @@ These are ArkType schemas, and every one validates at runtime on both sides. A `
 | `formatOrdinals(ordinals)` | Ordinals as `1–3, 7` | |
 | `TagSchema` | 1–40 chars, no commas or control characters | Normalized: trimmed, whitespace collapsed, lowercased |
 | `ProblemTagsSchema` | Up to 20 tags | Deduplicated and sorted |
-| `normalizeTag(text)` / `splitTags(text)` | String helpers behind the schemas | |
+| `normalizeTag(text)` / `splitTags(text)` / `distinctTags(tags)` | String helpers behind the schemas | |
 | `TagCountSchema` | `{ tag, problems }` | `problems` counts only those that the administrator may see |
 | `ProblemSummarySchema` | `{ id, title, contentAccess, tags, acceptedUsers, accepted, submissions, myVerdict }` | `tags` is for administrators only |
 | `ProblemSchema` | `{ id, owner, title, content, statementPdf, contentAccess, tags, submitOpen, codeviewAccess, timeLimitMs, memoryLimitKb, scoreMode, subtasks, hasChecker, interactive, strictOutput, languages, checker, testcaseCount, createdAt, updatedAt, canEdit, canSubmit }` | `statementPdf` is the PDF attachment that the page draws as the statement, and null when the statement is Markdown. `tags` is for administrators only, and `checker` for editors only |
@@ -263,6 +263,8 @@ The keys are the API's own names. The web reads the message `error_<key>` from i
 ## Procedures
 
 Every procedure may raise the shared errors `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `TOO_MANY_REQUESTS` and `SERVICE_UNAVAILABLE`. Inputs are JSON, or multipart where a `FileSchema` field appears.
+
+`contract` is this table with the schemas. `routes` is the same table without them, for a client that only calls the API. The web app's client uses `routes`, so browsers do not load ArkType.
 
 ### `auth`
 

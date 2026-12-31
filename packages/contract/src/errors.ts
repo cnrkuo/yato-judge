@@ -1,3 +1,4 @@
+import './arktype-config.js';
 import { type } from 'arktype';
 
 /**

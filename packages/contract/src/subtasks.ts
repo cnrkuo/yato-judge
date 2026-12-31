@@ -1,5 +1,5 @@
-import { type Type, type } from 'arktype';
 import { Verdict } from './enums.js';
+import type { ResolvedSubtaskSchema } from './subtask-schemas.js';
 
 /** Most subtasks one problem may have, which bounds resolution work per submission. */
 export const MAX_SUBTASKS = 100;
@@ -10,29 +10,6 @@ export const MAX_PATTERNS_PER_SUBTASK = 200;
 /** Longest testcase-name pattern, which bounds the matcher's per-pattern work. */
 export const MAX_PATTERN_LENGTH = 100;
 
-/** A subtask in a problem's package or editor: named, worth points, and selecting testcases by pattern. */
-export const SubtaskSchema = type({
-  name: type('string.trim').to('1 <= string <= 60'),
-  points: 'number >= 0',
-  testcases: type(`string <= ${MAX_PATTERN_LENGTH}`).array().atMostLength(MAX_PATTERNS_PER_SUBTASK),
-});
-
-/** Subtasks whose names are unique within the problem. */
-export const SubtasksSchema = SubtaskSchema.array()
-  .atMostLength(MAX_SUBTASKS)
-  .narrow(
-    (subtasks, ctx) =>
-      new Set(subtasks.map((subtask) => subtask.name)).size === subtasks.length ||
-      ctx.mustBe('subtasks with unique names'),
-  ) as unknown as Type<{ name: string; points: number; testcases: string[] }[]>;
-
-/** A subtask once its patterns name concrete testcases. */
-export const ResolvedSubtaskSchema = type({
-  name: 'string',
-  points: 'number',
-  /** Zero-based testcase ordinals, ascending and without duplicates. */
-  ordinals: 'number.integer[]',
-});
 export type ResolvedSubtask = typeof ResolvedSubtaskSchema.infer;
 
 /** One subtask of a problem, measured against a submission's results. */
@@ -96,4 +73,52 @@ export function formatOrdinals(ordinals: readonly number[]): string {
     start = end + 1;
   }
   return parts.join(', ');
+}
+
+/**
+ * Whether a testcase name matches a pattern: `*` matches any run of
+ * characters and everything else matches literally, `.` included.
+ *
+ * This walks the strings with two pointers instead of building a regular
+ * expression: a pattern with many stars makes a backtracking regular
+ * expression take polynomial time, which would stall the API and editor.
+ */
+export function matchesTestcase(pattern: string, name: string): boolean {
+  let p = 0;
+  let n = 0;
+  let star = -1;
+  let mark = 0;
+  while (n < name.length) {
+    if (pattern[p] === '*') {
+      star = p++;
+      mark = n;
+    } else if (p < pattern.length && pattern[p] === name[n]) {
+      p++;
+      n++;
+    } else if (star >= 0) {
+      p = star + 1;
+      n = ++mark;
+    } else {
+      return false;
+    }
+  }
+  while (pattern[p] === '*') p++;
+  return p === pattern.length;
+}
+
+/**
+ * Each subtask's matching testcase ordinals, ascending, without duplicates.
+ * Testcases may belong to several subtasks; a subtask whose patterns match
+ * nothing keeps an empty list and earns nothing.
+ */
+export function resolveSubtasks(
+  subtasks: readonly { name: string; points: number; testcases: readonly string[] }[],
+  testcases: readonly { name: string; ordinal: number }[],
+): ResolvedSubtask[] {
+  return subtasks.map(({ name, points, testcases: patterns }) => {
+    const ordinals = testcases
+      .filter((testcase) => patterns.some((pattern) => matchesTestcase(pattern, testcase.name)))
+      .map((testcase) => testcase.ordinal);
+    return { name, points, ordinals: [...new Set(ordinals)].sort((a, b) => a - b) };
+  });
 }

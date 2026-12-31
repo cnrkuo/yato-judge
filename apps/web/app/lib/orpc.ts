@@ -3,7 +3,7 @@ import type { ContractRouterClient } from '@orpc/contract';
 import type { JsonifiedClient } from '@orpc/openapi-client';
 import { OpenAPILink } from '@orpc/openapi-client/fetch';
 import { createTanstackQueryUtils } from '@orpc/tanstack-query';
-import { contract } from '@yato/contract';
+import { type Contract, routes } from '@yato/contract';
 
 /** Per-call context: whose session a server-side call is made with, from where and with which browser. */
 export interface ClientContext {
@@ -56,7 +56,7 @@ export function forwardingHeaders({ clientAddress, userAgent }: Omit<ClientConte
  *   (`routes/rpc.ts`). The browser never sees the token or the API's address.
  */
 const link = new OpenAPILink<ClientContext>(
-  contract,
+  routes,
   typeof window === 'undefined'
     ? {
         url: apiUrl(),
@@ -69,7 +69,7 @@ const link = new OpenAPILink<ClientContext>(
     : { url: `${window.location.origin}/rpc` },
 );
 
-export const api: JsonifiedClient<ContractRouterClient<typeof contract, ClientContext>> = createORPCClient(link);
+export const api: JsonifiedClient<ContractRouterClient<Contract, ClientContext>> = createORPCClient(link);
 
 /**
  * TanStack Query bindings: `orpc.problem.list.queryOptions({ input })`,
