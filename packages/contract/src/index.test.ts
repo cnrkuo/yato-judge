@@ -53,6 +53,14 @@ describe('package entry', () => {
     expect(checked).toHaveProperty('value.file', file);
   });
 
+  it('takes an object without a prototype, and gives one back', () => {
+    const sent = Object.assign(Object.create(null), { problemId: 1, language: 'cpp', code: 'x', extra: true });
+    const checked = SubmitInputSchema['~standard'].validate(sent) as { value: Record<string, unknown> };
+
+    expect({ ...checked.value }).toEqual({ problemId: 1, language: 'cpp', code: 'x' });
+    expect(Object.getPrototypeOf(checked.value)).toBeNull();
+  });
+
   it('does not let a sent `__proto__` add properties', () => {
     const sent = JSON.parse('{"problemId":1,"language":"cpp","code":"x","__proto__":{"admin":true}}');
     const checked = SubmitInputSchema['~standard'].validate(sent) as { value: Record<string, unknown> };

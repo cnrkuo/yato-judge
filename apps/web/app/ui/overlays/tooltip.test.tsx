@@ -35,6 +35,12 @@ const tip = () => screen.queryByRole('tooltip')?.textContent ?? null;
 const link = (name: RegExp) => screen.getByRole('link', { name });
 const point = (at: Element, pointerType = 'mouse') => fireEvent.pointerOver(at, { pointerType });
 const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+/** jsdom has no layout: puts a label, 20 pixels tall, this far below the top of the window. */
+const placeAt = (label: Element, top: number) => {
+  label.getBoundingClientRect = () => ({ left: 100, top, bottom: top + 20, width: 40 }) as DOMRect;
+};
+/** How far the open tip, which jsdom takes to be 0 pixels tall, is below the top of the window. */
+const tipTop = () => screen.getByRole('tooltip').style.translate.split(' ')[1];
 
 describe('Tip', () => {
   beforeEach(async () => {
@@ -125,6 +131,23 @@ describe('Tip', () => {
     const open = tip();
     close();
     expect([open, tip()]).toEqual(['Accepted', null]);
+  });
+
+  it.each([
+    ['above its label', 300, '294px'],
+    ['below it where there is no room above', 5, '31px'],
+  ])('opens %s', (_place, top, expected) => {
+    placeAt(link(/WA/), top);
+    act(() => link(/WA/).focus());
+    expect(tipTop()).toBe(expected);
+  });
+
+  it('follows its label when something scrolls', () => {
+    placeAt(link(/WA/), 300);
+    act(() => link(/WA/).focus());
+    placeAt(link(/WA/), 200);
+    fireEvent.scroll(screen.getByTestId('page'));
+    expect(tipTop()).toBe('194px');
   });
 
   it('does not open for a finger, which would cover it', () => {

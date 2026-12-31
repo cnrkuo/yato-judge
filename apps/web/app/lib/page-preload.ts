@@ -22,7 +22,7 @@ export function usePagePreload(): void {
   useEffect(() => {
     if (!router || !framework) return;
     const preload = ({ target }: Event) => {
-      const link = target instanceof Element ? target.closest('a') : null;
+      const link = (target as Element).closest('a');
       if (link?.origin !== location.origin) return;
       for (const { route } of router.match(link.pathname) ?? []) {
         const files = framework.manifest.routes[route.id];

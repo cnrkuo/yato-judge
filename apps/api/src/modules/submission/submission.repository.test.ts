@@ -145,6 +145,19 @@ describe('SubmissionRepository.list', () => {
     expect(rows.map((row) => row.id)).toEqual([hers.id]);
   });
 
+  it('keeps only the submissions to one problem, or with one verdict', async () => {
+    const { author, problem } = await authorWithProblem();
+    const other = await insertProblem(db(), author.id);
+    const wrong = await insertSubmission(db(), { problemId: problem.id, userId: author.id, verdict: Verdict.WA });
+    const right = await insertSubmission(db(), { problemId: other.id, userId: author.id, verdict: Verdict.AC });
+    const toProblem = await repository().list(guest, { problemId: problem.id }, page);
+    const accepted = await repository().list(guest, { verdict: Verdict.AC }, page);
+    expect([toProblem, accepted].map(({ rows, total }) => [rows.map((row) => row.id), total])).toEqual([
+      [[wrong.id], 1],
+      [[right.id], 1],
+    ]);
+  });
+
   it('keeps only the submissions that count for a contest: its problems, its window and its languages', async () => {
     const { author, problem } = await authorWithProblem();
     const elsewhere = await insertProblem(db(), author.id);
