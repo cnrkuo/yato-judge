@@ -18,7 +18,7 @@ import { formatDateTime, formatDateTimeMinutes, formatOffset } from '~/lib/time'
 import { m } from '~/paraglide/messages';
 import type { loader as rootLoader } from '~/root';
 import { type ButtonVariant, css, overlay, type Tone, type VerdictKind } from './classes';
-import { Tip } from './overlays';
+import { Tip } from './overlays/tooltip';
 
 export type { Tone };
 export { css };

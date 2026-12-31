@@ -333,7 +333,17 @@ export const table = {
   stale: 'opacity-50',
 };
 
-/** Base UI primitives, raised above the page: menus, select lists, tooltips, dialogs, tabs. */
+/**
+ * What is raised above the page (ui/overlays/): menus, select lists,
+ * tooltips, dialogs, tabs. Most are Base UI's, which handles focus, keyboard
+ * and screen readers; the wrappers there give them the kit's look and trim
+ * the API down to what the app uses. Each has a file of its own, so a page
+ * loads only those it shows.
+ *
+ * Rule of thumb: controls inside a <form> that must work without JavaScript
+ * stay native; Base UI is for toolbars and one-click actions. The header's
+ * menus must work without it too, so they are native popovers.
+ */
 export const overlay = {
   menu: popup,
   /** The positioner around a menu or select list. */

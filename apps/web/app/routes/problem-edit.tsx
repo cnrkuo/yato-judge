@@ -41,7 +41,7 @@ import {
 } from '~/ui';
 import { CodeInput, MarkdownInput } from '~/ui/code';
 import { type Column, DataTable } from '~/ui/data-table';
-import { Confirm } from '~/ui/overlays';
+import { Confirm } from '~/ui/overlays/confirm';
 import type { Route } from './+types/problem-edit';
 
 export async function loader({ request, params }: Route.LoaderArgs) {

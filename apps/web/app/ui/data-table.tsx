@@ -13,7 +13,8 @@ import { Link, useSearchParams } from 'react-router';
 import { formatNumber } from '~/lib/time';
 import { m } from '~/paraglide/messages';
 import { table as css, css as kit } from './classes';
-import { Menu, MenuCheck, MenuLabel, SelectBox } from './overlays';
+import { Menu, MenuCheck, MenuLabel } from './overlays/menu';
+import { SelectBox } from './overlays/select';
 
 /**
  * The one table of the application. Every tabular view — problems,

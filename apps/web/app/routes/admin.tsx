@@ -37,7 +37,8 @@ import {
 } from '~/ui';
 import { languageName, MarkdownInput } from '~/ui/code';
 import { type Column, DataTable, Pager } from '~/ui/data-table';
-import { Confirm, SelectBox } from '~/ui/overlays';
+import { Confirm } from '~/ui/overlays/confirm';
+import { SelectBox } from '~/ui/overlays/select';
 import type { Route } from './+types/admin';
 
 const LEVELS: { level: UserLevel; label: () => string }[] = [

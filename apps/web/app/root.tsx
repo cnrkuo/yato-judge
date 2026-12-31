@@ -34,7 +34,8 @@ import 'virtual:uno.css';
 import './styles/app.css';
 import { ButtonLink, css } from './ui';
 import { shell } from './ui/classes';
-import { NavMenu, TooltipProvider, UserMenu } from './ui/overlays';
+import { NavMenu, UserMenu } from './ui/overlays/popover';
+import { TooltipProvider } from './ui/overlays/tooltip';
 
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await api.auth.me(undefined, await as(request));

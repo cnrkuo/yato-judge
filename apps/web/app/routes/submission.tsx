@@ -38,7 +38,7 @@ import {
 } from '~/ui';
 import { CodeView, languageName } from '~/ui/code';
 import { type Column, DataTable } from '~/ui/data-table';
-import { Tabs } from '~/ui/overlays';
+import { Tabs } from '~/ui/overlays/tabs';
 import type { Route } from './+types/submission';
 
 export async function loader({ request, params }: Route.LoaderArgs) {

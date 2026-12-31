@@ -217,18 +217,22 @@ describe('interface consistency', () => {
     expect(offenders(pages, /<(table|thead|tbody|tr|td|th)[\s>]/)).toEqual([]);
   });
 
-  it('builds overlays on Base UI, in ui/overlays.tsx only', () => {
+  it('builds overlays on Base UI, in ui/overlays/ only, one file per widget', () => {
     const manifest = read(join(appDir, '..', 'package.json'));
     expect(manifest).toMatch(/"@base-ui\/react": "\d/);
     expect(manifest).not.toMatch(/radix/i);
     expect(offenders(sources, /from ['"](radix-ui|@radix-ui\/)/)).toEqual([]);
     const baseUi = sources.filter((path) => /from ['"]@base-ui\/react/.test(code(read(path)))).map(rel);
-    expect(baseUi).toEqual(['ui/overlays.tsx']);
+    expect(baseUi.length).toBeGreaterThan(0);
+    expect(baseUi.filter((path) => !path.startsWith('ui/overlays/'))).toEqual([]);
+    // A file that named two would load both on every page that shows one.
+    const widgets = baseUi.map((path) => [...read(join(appDir, path)).matchAll(/from ['"]@base-ui\/react/g)].length);
+    expect(new Set(widgets)).toEqual(new Set([1]));
   });
 
-  it('opens native popovers in ui/overlays.tsx only', () => {
+  it('opens native popovers in ui/overlays/popover.tsx only', () => {
     const popovers = sources.filter((path) => /\bpopover=|popoverTarget|popovertarget/.test(code(read(path)))).map(rel);
-    expect(popovers).toEqual(['ui/overlays.tsx']);
+    expect(popovers).toEqual(['ui/overlays/popover.tsx']);
   });
 
   it('writes no English into code: what a reader sees is a message in messages/en.json', () => {

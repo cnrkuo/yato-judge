@@ -5,8 +5,8 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { renderPage } from '~/testing/render';
-import { css } from './classes';
-import { Dialog, dialogFocus, NavMenu, Popover, UserMenu } from './overlays';
+import { css } from '../classes';
+import { Dialog, dialogFocus, NavMenu, Popover, UserMenu } from './popover';
 
 /** What a browser without script gets: the server's markup, never hydrated. */
 function serverRender(element: Parameters<typeof renderToString>[0]) {
@@ -178,7 +178,7 @@ describe('Dialog focus', () => {
   });
 
   it('is centred by explicit inset and auto margins, as the reset zeroes margins', () => {
-    const css = readFileSync(join(import.meta.dirname, '../styles/app.css'), 'utf8');
+    const css = readFileSync(join(import.meta.dirname, '../../styles/app.css'), 'utf8');
     const rule = /\.oj-dialog-panel\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
     expect([/inset:\s*0\s*;/.test(rule), /margin:\s*auto\s*;/.test(rule)]).toEqual([true, true]);
   });
