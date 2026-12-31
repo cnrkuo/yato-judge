@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
-import type { ComponentType } from 'react';
+import { act, cleanup, render, screen } from '@testing-library/react';
+import { type ComponentType, useEffect } from 'react';
 import { createRoutesStub } from 'react-router';
 import { afterEach } from 'vitest';
 import { TipLayer } from '~/ui/overlays/tooltip';
@@ -28,7 +28,8 @@ export interface RootData {
 /**
  * Renders `Page` at `url` below a stand-in for the root route, so
  * `useRoot()`, links and search params work as on the site, and waits for
- * it to appear. `Page` may read `useActionData` after `action` runs.
+ * it to appear and for its effects, which React may run a moment later.
+ * `Page` may read `useActionData` after `action` runs.
  */
 export async function renderPage(
   Page: ComponentType,
@@ -40,6 +41,12 @@ export async function renderPage(
 ) {
   const data: RootData = { user: null, siteName: 'Judge', timeZone: 'Asia/Taipei', offset: '+08:00', ...root };
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const effects = Promise.withResolvers<void>();
+  // The last component of the page, so the last to run its effect.
+  const Settled = () => {
+    useEffect(() => effects.resolve(), []);
+    return null;
+  };
   const Stub = createRoutesStub([
     {
       id: 'root',
@@ -52,6 +59,7 @@ export async function renderPage(
             <Page />
           </main>
           <TipLayer />
+          <Settled />
         </QueryClientProvider>
       ),
       action,
@@ -59,6 +67,7 @@ export async function renderPage(
   ]);
   const rendered = render(<Stub initialEntries={[url]} />);
   await screen.findByTestId('page');
+  await act(() => effects.promise);
   return rendered;
 }
 
