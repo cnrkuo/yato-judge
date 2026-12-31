@@ -179,6 +179,13 @@ describe('interface consistency', () => {
     expect([...fetched]).toEqual(['./stix-two-math/tex.woff2']);
   });
 
+  it('has the pieces of tall brackets in the small math font, since Firefox asks for them as characters', () => {
+    const pieces = Array.from({ length: 21 }, (_, k) => String.fromCodePoint(0x239b + k));
+    expect([pieces[0], pieces.at(-1)]).toEqual(['⎛', '⎯']);
+    const fetched = new Set([...pieces, '⏐'].map((piece) => fileFor(piece, 'YATO Math')));
+    expect([...fetched]).toEqual(['./stix-two-math/tex.woff2']);
+  });
+
   it('declares for the small math font the characters it has, neither more nor less', () => {
     const face = fontFaces.find(({ file }) => file.startsWith('./stix-two-math/'));
     const declared = face?.ranges.flatMap(([first, last]) =>

@@ -382,7 +382,8 @@
  * file is the whole font, three times as large, which only a rare symbol
  * needs. The second, asked first because it is last, has what TeX commands
  * write, and every sign that grows with its content: a browser looks for the
- * larger forms in the font that has the space.
+ * larger forms in the font that has the space. Firefox also asks for the
+ * pieces of a tall bracket (U+239B-23AF, U+23D0) as characters.
  *
  * To make it again, after an update of the font or a change of its range,
  * give the characters of that range to pyftsubset (from Python's
@@ -414,8 +415,8 @@
     U+202F-203C, U+203E, U+2040, U+2043-2044, U+2047, U+204B-2052, U+2057, U+205F, U+2061-2064, U+20AC, U+20D0-20D1,
     U+20D6-20D7, U+20E1, U+20EC-20EF, U+2102, U+210B-211D, U+2124-2127, U+212B-212C, U+2130-2138, U+2140-2141,
     U+214B, U+2190-21B1, U+21B6-21D5, U+21DA-21E2, U+2200-22E1, U+22E6-22F1, U+2300, U+2308-230B, U+231C-2323,
-    U+233D, U+23B0-23B5, U+23DC-23E1, U+24C8, U+2571-2572, U+25A0-25A1, U+25B2-25C3, U+25CA-25CB, U+25CF, U+25EF,
-    U+2605, U+2609, U+263A-2642, U+2660-2667, U+266D-266F, U+2713, U+2720, U+2772-2773, U+27C2, U+27C7, U+27D1,
+    U+233D, U+239B-23B5, U+23D0, U+23DC-23E1, U+24C8, U+2571-2572, U+25A0-25A1, U+25B2-25C3, U+25CA-25CB, U+25CF,
+    U+25EF, U+2605, U+2609, U+263A-2642, U+2660-2667, U+266D-266F, U+2713, U+2720, U+2772-2773, U+27C2, U+27C7, U+27D1,
     U+27D5-27D7, U+27DC, U+27E0-27F1, U+27F5-27FC, U+290A-290B, U+294E-2950, U+295A-295F, U+297C-297D, U+2982-298A,
     U+29B5-29B9, U+29C0-29C8, U+29D6-29D7, U+29DF-29E2, U+29EB, U+2A00-2A1C, U+2A2A-2A2F, U+2A33-2A3B, U+2A3F-2A4F,
     U+2A53-2A56, U+2A5E-2A63, U+2A74-2A76, U+2A7D-2A7E, U+2A85-2A8C, U+2A95-2A96, U+2AAF-2AB0, U+2AB5-2ABA,
