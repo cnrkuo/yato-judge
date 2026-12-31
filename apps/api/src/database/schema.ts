@@ -188,7 +188,9 @@ export const submissions = pgTable(
     judgedAt: timestamp({ withTimezone: true }),
   },
   (t) => [
-    index('submissions_problem_idx').on(t.problemId),
+    // Lists and scoreboards count who got what on which problem. With all of that in the index, they need not
+    // read the rows themselves, which hold the code.
+    index('submissions_outcome_idx').on(t.problemId, t.userId, t.verdict, t.createdAt, t.language, t.score),
     index('submissions_user_idx').on(t.userId),
     index('submissions_verdict_idx').on(t.verdict),
     index('submissions_created_idx').on(t.createdAt),
