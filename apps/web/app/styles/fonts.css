@@ -205,6 +205,72 @@
     U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
+/*
+ * What shows until Open Sans has arrived: a font of the device, scaled to the
+ * width of Open Sans. So a line holds the same words before and after, and
+ * the text below it stays where it is. Unscaled, a page of text moves at
+ * almost every window width, since Segoe UI is 5% narrower and Apple's own
+ * font more than that.
+ *
+ * Of the fonts a device has, the last here wins: Segoe UI on Windows, Roboto
+ * on Android, Arial on Apple's devices, and on Linux Liberation Sans, which
+ * has the widths of Arial.
+ *
+ * `size-adjust` is the width of Open Sans divided by that of the font, over
+ * the English of docs/. The space has a factor of its own where it differs:
+ * Chinese text has spaces around numbers and formulas, but hardly a letter.
+ * The overrides are the ascent (1.0688) and descent (0.293) of Open Sans,
+ * divided by the factor, so that the baseline stays too. The ranges hold only
+ * characters that Open Sans has: nothing is left in a stand-in.
+ */
+@font-face {
+  font-family: "Open Sans Stand-in";
+  src: local("Arial"), local("ArialMT"), local("Liberation Sans"), local("LiberationSans");
+  size-adjust: 105.7%;
+  ascent-override: 101.1%;
+  descent-override: 27.7%;
+  line-gap-override: 0%;
+  unicode-range: U+21-7E, U+A1-FF, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026;
+}
+@font-face {
+  font-family: "Open Sans Stand-in";
+  src: local("Arial"), local("ArialMT"), local("Liberation Sans"), local("LiberationSans");
+  size-adjust: 93.5%;
+  ascent-override: 114.3%;
+  descent-override: 31.3%;
+  line-gap-override: 0%;
+  unicode-range: U+20, U+A0;
+}
+
+@font-face {
+  font-family: "Open Sans Stand-in";
+  src: local("Roboto"), local("Roboto-Regular");
+  size-adjust: 104.7%;
+  ascent-override: 102.1%;
+  descent-override: 28.0%;
+  line-gap-override: 0%;
+  unicode-range: U+20-7E, U+A0-FF, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026;
+}
+
+@font-face {
+  font-family: "Open Sans Stand-in";
+  src: local("Segoe UI"), local("SegoeUI");
+  size-adjust: 106.7%;
+  ascent-override: 100.2%;
+  descent-override: 27.5%;
+  line-gap-override: 0%;
+  unicode-range: U+21-7E, U+A1-FF, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026;
+}
+@font-face {
+  font-family: "Open Sans Stand-in";
+  src: local("Segoe UI"), local("SegoeUI");
+  size-adjust: 94.8%;
+  ascent-override: 112.7%;
+  descent-override: 30.9%;
+  line-gap-override: 0%;
+  unicode-range: U+20, U+A0;
+}
+
 /* JetBrains Mono. */
 @font-face {
   font-family: "JetBrains Mono";

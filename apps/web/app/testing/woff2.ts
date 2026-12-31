@@ -28,15 +28,30 @@ export function charactersOf(path: string): number[] {
     end += transformed ? length() : original;
   }
   const tables = brotliDecompressSync(file.subarray(at, at + file.readUInt32BE(20)));
-  // Of its subtables, format 12 lists all of Unicode, as groups of consecutive characters.
-  for (let i = 0; i < tables.readUInt16BE(cmap + 2); i++) {
-    const subtable = cmap + tables.readUInt32BE(cmap + 8 + i * 8);
-    if (tables.readUInt16BE(subtable) !== 12) continue;
-    return Array.from({ length: tables.readUInt32BE(subtable + 12) }, (_, group) => {
-      const first = tables.readUInt32BE(subtable + 16 + group * 12);
-      const last = tables.readUInt32BE(subtable + 20 + group * 12);
-      return Array.from({ length: last - first + 1 }, (_, k) => first + k);
-    }).flat();
+  const subtables = Array.from({ length: tables.readUInt16BE(cmap + 2) }, (_, i) => {
+    const start = cmap + tables.readUInt32BE(cmap + 8 + i * 8);
+    return { start, format: tables.readUInt16BE(start) };
+  });
+  const span = (first: number, last: number) => Array.from({ length: last - first + 1 }, (_, k) => first + k);
+  // Format 12 lists all of Unicode, as groups of consecutive characters.
+  const all = subtables.find(({ format }) => format === 12)?.start;
+  if (all !== undefined) {
+    return Array.from({ length: tables.readUInt32BE(all + 12) }, (_, group) =>
+      span(tables.readUInt32BE(all + 16 + group * 12), tables.readUInt32BE(all + 20 + group * 12)),
+    ).flat();
   }
-  throw new Error(`${path} has no cmap subtable of format 12`);
+  // Format 4, for fonts with nothing beyond U+FFFF, has four numbers per segment, in four lists.
+  const basic = subtables.find(({ format }) => format === 4)?.start;
+  if (basic === undefined) throw new Error(`${path} has no cmap subtable of format 4 or 12`);
+  const size = tables.readUInt16BE(basic + 6);
+  return Array.from({ length: size / 2 }, (_, segment) => {
+    const at = (list: number) => basic + 14 + list * size + (list > 0 ? 2 : 0) + segment * 2;
+    const first = tables.readUInt16BE(at(1));
+    const delta = tables.readUInt16BE(at(2));
+    const offset = tables.readUInt16BE(at(3));
+    // Glyph 0 stands for a character the font does not have.
+    const glyph = (point: number) =>
+      offset === 0 ? (point + delta) % 65536 : tables.readUInt16BE(at(3) + offset + (point - first) * 2);
+    return span(first, tables.readUInt16BE(at(0))).filter((point) => glyph(point) !== 0);
+  }).flat();
 }

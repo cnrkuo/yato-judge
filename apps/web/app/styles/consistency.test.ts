@@ -54,6 +54,7 @@ const fontFaces = [...fontsCss.matchAll(/@font-face\s*\{([^}]*)\}/g)].map(([, bo
     ),
   };
 });
+const STAND_IN = 'Open Sans Stand-in';
 const fontPath = (file: string) => join(appDir, file.startsWith('./') ? 'styles' : '../node_modules', file);
 /** The file the browser fetches for a character: of the rules whose range has it, it takes the last. */
 const fileFor = (character: string, family: string, style = '') => {
@@ -129,7 +130,7 @@ describe('interface consistency', () => {
     const css = read(join(appDir, 'styles/app.css'));
     expect(code(read(join(appDir, 'root.tsx')))).toMatch(/import ['"]\.\/styles\/fonts\.css['"]/);
     expect(new Set(fontFaces.map((face) => face.family))).toEqual(
-      new Set(['Open Sans Variable', 'JetBrains Mono', 'YATO Math']),
+      new Set(['Open Sans Variable', 'Open Sans Stand-in', 'JetBrains Mono', 'YATO Math']),
     );
     expect(css).toMatch(/--oj-font-sans:\s*['"]Open Sans Variable['"]/);
     expect(css).toMatch(/--oj-font-mono:\s*['"]JetBrains Mono['"]/);
@@ -137,8 +138,22 @@ describe('interface consistency', () => {
   });
 
   it('declares only font files that exist', () => {
-    const missing = fontFaces.filter((face) => !existsSync(fontPath(face.file)));
+    const missing = fontFaces.filter((face) => face.family !== STAND_IN && !existsSync(fontPath(face.file)));
     expect(missing.map((face) => face.file)).toEqual([]);
+  });
+
+  it('stands in for Open Sans, until it is there, with fonts of the device, and only for characters it will draw', () => {
+    expect(code(read(join(appDir, 'styles/app.css')))).toMatch(
+      /--oj-font-sans:\s*"Open Sans Variable", "Open Sans Stand-in", system-ui,/,
+    );
+    const standIns = fontFaces.filter((face) => face.family === STAND_IN);
+    expect(standIns.map((face) => face.file)).toEqual(standIns.map(() => ''));
+    const latin = new Set(charactersOf(fontPath(fileFor('a', 'Open Sans Variable', 'normal') ?? '')));
+    const claimed = standIns.flatMap(({ ranges }) =>
+      ranges.flatMap(([first, last]) => Array.from({ length: last - first + 1 }, (_, k) => first + k)),
+    );
+    expect(claimed).toContain(' '.codePointAt(0));
+    expect(claimed.filter((point) => !latin.has(point))).toEqual([]);
   });
 
   it('shows its own English with one file per Open Sans style: no other file claims a character of it', () => {

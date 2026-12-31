@@ -6,7 +6,7 @@
 :root {
   /* A character no font before it has is looked up in each name in turn, on every page: keep the list short. */
   --oj-font-sans:
-    "Open Sans Variable", system-ui, "Sarasa UI TC", "Sarasa Gothic TC", "Source Han Sans TW VF",
+    "Open Sans Variable", "Open Sans Stand-in", system-ui, "Sarasa UI TC", "Sarasa Gothic TC", "Source Han Sans TW VF",
     "Noto Sans TC VF", "Source Han Sans TC", "Noto Sans TC", "PingFang TC",
     "Microsoft JhengHei UI", "Microsoft JhengHei", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
   --oj-font-mono:
@@ -157,6 +157,17 @@
  */
 html {
   font-family: var(--oj-font-sans);
+}
+/*
+ * Firefox loads no second font, not even one of the device, while it waits
+ * for the first. So a text that is never seen, ahead of the page's own, asks
+ * for nothing but the stand-in for Open Sans (fonts.css).
+ */
+html::before {
+  content: "a b";
+  position: absolute;
+  visibility: hidden;
+  font-family: "Open Sans Stand-in", sans-serif;
 }
 @media screen and (min-width: 1200px) {
   html {
