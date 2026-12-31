@@ -6,6 +6,7 @@ import { RegExpRouter } from 'hono/router/reg-exp-router';
 import { trimTrailingSlash } from 'hono/trailing-slash';
 import { createHonoServer } from 'react-router-hono-server/node';
 import { api, as } from './lib/api.server';
+import { keepForever } from './lib/asset-cache.server';
 import { limitRequestBodies } from './lib/body-limit.server';
 import { clientAddress, trusted, withClientAddress } from './lib/client-address.server';
 import { serveReference } from './lib/cpp-reference.server';
@@ -28,6 +29,8 @@ app.use(trimTrailingSlash({ alwaysRedirect: true }));
 
 export default await createHonoServer({
   app,
+  // The build leaves compressed copies next to the files (react-router.config.ts).
+  serveStaticOptions: { clientAssets: { precompressed: true }, publicAssets: { precompressed: true } },
   beforeAll(server) {
     // First, so that every API call for the request, including the body
     // limit's, carries the visitor's address: the API limits logins by it.
@@ -49,7 +52,9 @@ export default await createHonoServer({
         mayUpload: isAdministrator,
       }),
     );
+    // Pages; most files are compressed already, and pass through as they are.
     server.use(compress());
+    server.use('/assets/*', keepForever());
     // Behind a TLS proxy the socket is plain HTTP; give the request the
     // scheme the proxy reports, so React Router's Origin check passes.
     server.use(async (c, next) => {
