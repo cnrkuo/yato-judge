@@ -83,4 +83,4 @@ Special thanks to [Sky Online Judge](https://github.com/TFcis/SkyOnlinejudge) fo
 
 The C++ reference is an offline copy of [cppreference.com](https://en.cppreference.com/), &copy; cppreference.com and its contributors, packaged by [PeterFeicht/cppreference-doc](https://github.com/PeterFeicht/cppreference-doc) and licensed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) and the [GFDL](https://www.gnu.org/licenses/fdl.html).
 
-The cats on the error pages are the work of [Tomomi Imura](https://www.flickr.com/photos/girliemac/), from [http.cat](https://http.cat/). The copies in this repository are licensed under [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/).
+The cats on the error pages are the work of [Tomomi Imura](https://www.flickr.com/photos/girliemac/), from [http.cat](https://http.cat/) and licensed under [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/).

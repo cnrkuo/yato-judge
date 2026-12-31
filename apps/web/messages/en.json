@@ -263,8 +263,6 @@
   "error_page_forbidden": "Access denied",
   "error_page_server": "The server ran into a problem",
   "error_page_not_found_detail": "There is nothing at this address. Check it, or start again from the home page.",
-  "error_page_invalid": "Invalid request",
-  "error_page_invalid_detail": "The server cannot use something in the address or the form. Go back and try again.",
   "error_page_forbidden_detail": "Your account cannot open this page.",
   "error_page_conflict": "This conflicts with existing data",
   "error_page_conflict_detail": "Someone may have changed it in the meantime. Reload the page and try again.",

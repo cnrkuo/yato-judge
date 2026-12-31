@@ -603,6 +603,17 @@ async function checkNotFoundPage(browser) {
   await context.close();
 }
 
+/** An error that has no page, here for a form sent to a page that takes none: problem details (RFC 9457). */
+async function checkProblemDetails() {
+  const response = await fetch(`${BASE_URL}/about`, { method: 'POST', body: 'name=value' });
+  const type = response.headers.get('content-type');
+  const { status, title } = type === 'application/problem+json' ? await response.json() : {};
+  check(
+    response.status === 405 && status === 405 && response.headers.get('allow') === 'GET, HEAD',
+    `an error without a page answers with problem details (${response.status}, ${type}, ${title})`,
+  );
+}
+
 /**
  * The C++ reference opens to a contest's participants while the contest
  * allows it, and to no other student.
@@ -1000,6 +1011,7 @@ async function main() {
     await checkSessions(browser, credentials);
     await checkGuestLayout(browser);
     await checkNotFoundPage(browser);
+    await checkProblemDetails();
     check(
       pageErrors.length === 0,
       `no script errors in the browser${pageErrors.length ? `: ${pageErrors.join('; ')}` : ''}`,

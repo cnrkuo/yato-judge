@@ -11,6 +11,7 @@ import { limitRequestBodies } from './lib/body-limit.server';
 import { clientAddress, trusted, withClientAddress } from './lib/client-address.server';
 import { serveReference } from './lib/cpp-reference.server';
 import { withLocale } from './lib/locale.server';
+import { problemDetails } from './lib/problem-details.server';
 import { securityHeaders } from './lib/security-headers.server';
 
 const MiB = 1024 * 1024;
@@ -42,6 +43,7 @@ export default await createHonoServer({
     // Around everything after it, so every page, file and redirect gets the
     // security headers.
     server.use(securityHeaders());
+    server.use(problemDetails());
     // Next, so nothing reads an oversized body. 2 MiB covers every form and
     // API call outside the problem editor: the largest, a submission of up
     // to 100 000 characters, is under 1 MiB even URL-encoded.
