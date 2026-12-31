@@ -353,6 +353,8 @@ export const overlay = {
     'flex items-center w-full h-[2rem] px-4 bg-transparent text-body text-start [font:inherit] whitespace-nowrap cursor-pointer hover:bg-hover hover:text-strong hover:no-underline',
   /** The line between a popover's groups of entries. */
   popoverRule: 'my-2',
+  /** The triangle on a button that opens a menu. */
+  caret: 'oj-caret',
   /** A name on a trigger: cut short with an ellipsis, so a long one never widens the header. */
   triggerName: 'max-w-[8rem] lg:max-w-[12rem] truncate',
   /** The phone menu: a popover below 768px, the bar's inline nav from there (`oj-nav-menu`). */

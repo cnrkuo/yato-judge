@@ -4,11 +4,11 @@
  * palette blocks names a colour.
  */
 :root {
+  /* A character no font before it has is looked up in each name in turn, on every page: keep the list short. */
   --oj-font-sans:
-    "Open Sans Variable", system-ui, -apple-system, "Sarasa UI TC", "Sarasa Gothic TC", "Source Han Sans TW VF",
+    "Open Sans Variable", system-ui, "Sarasa UI TC", "Sarasa Gothic TC", "Source Han Sans TW VF",
     "Noto Sans TC VF", "Source Han Sans TC", "Noto Sans TC", "PingFang TC",
-    "Microsoft JhengHei UI", "Microsoft JhengHei", "-apple-system", "BlinkMacSystemFont", "ui-sans-serif", "system-ui",
-    "Segoe UI", "Roboto", "Ubuntu", "Cantarell", "Noto Sans", "Comic Sans MS", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+    "Microsoft JhengHei UI", "Microsoft JhengHei", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
   --oj-font-mono:
     "JetBrains Mono", ui-monospace, "IBM Plex Mono", "SFMono-Regular", "SF Mono", "Menlo", "Cascadia Mono", "Consolas", "Ubuntu Mono", "Roboto Mono",
     "DejaVu Sans Mono", "Liberation Mono", "Sarasa Mono TC", "Sarasa Fixed TC", monospace;
@@ -341,15 +341,6 @@ input[type="file"] {
   color: var(--oj-body);
 }
 
-@font-face {
-  font-family: "YATO Math";
-  src: url("@fontsource/stix-two-math/files/stix-two-math-latin-400-normal.woff2") format("woff2");
-  font-display: swap;
-  ascent-override: 80%;
-  descent-override: 25%;
-  line-gap-override: 0%;
-}
-
 /* The page's column: 75rem at most, with 1.5rem at the sides (1rem on a phone). */
 .oj-container {
   width: 100%;
@@ -607,6 +598,15 @@ a.oj-problem-cell:hover {
   display: block;
   font-size: 0.75rem;
   font-weight: 400;
+}
+
+/* The triangle on a button that opens a menu. Drawn, because the interface font has no such character. */
+.oj-caret {
+  display: inline-block;
+  margin-top: 0.2em;
+  border-style: solid;
+  border-width: 0.5em 0.25em 0;
+  border-color: currentColor transparent transparent;
 }
 
 /* Base UI's positioners place the popups; these keep Bootstrap's stacking order. */

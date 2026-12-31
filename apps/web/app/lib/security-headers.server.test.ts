@@ -51,7 +51,7 @@ describe('securityHeaders', () => {
     // A nonce here would make browsers ignore 'unsafe-inline'.
     expect(directives.get('style-src')).toBe("style-src 'self' 'unsafe-inline'");
     // Vite inlines the small JetBrains Mono subsets into the stylesheet.
-    expect(directives.get('font-src')).toBe("font-src 'self' data:");
+    expect(directives.get('font-src')).toBe("font-src 'self'");
   });
 
   it('only restricts framing under the dev server, whose inline scripts carry no nonce', async () => {

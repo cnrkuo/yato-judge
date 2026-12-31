@@ -142,7 +142,8 @@ export function Menu({
   return (
     <BaseMenu.Root>
       <BaseMenu.Trigger className={kit.button({ variant: 'secondary', size })}>
-        {label} <span aria-hidden>▾</span>
+        {label}
+        <span aria-hidden className={css.caret} />
       </BaseMenu.Trigger>
       <BaseMenu.Portal>
         <BaseMenu.Positioner className={css.popLayer} align={align} sideOffset={6}>
@@ -245,7 +246,7 @@ export function PopoverPanel({
   );
 }
 
-/** A secondary button, `trigger ▾`, that opens a panel of links and forms. */
+/** A secondary button with a caret that opens a panel of links and forms. */
 export function Popover({
   id,
   trigger,
@@ -260,7 +261,8 @@ export function Popover({
   return (
     <>
       <button type="button" popoverTarget={id} className={kit.button({ variant: 'secondary' })}>
-        {trigger} <span aria-hidden>▾</span>
+        {trigger}
+        <span aria-hidden className={css.caret} />
       </button>
       <PopoverPanel id={id} align={align}>
         {children}
@@ -397,7 +399,8 @@ export function NavMenu({ user, children }: { user: { username: string } | null;
   return (
     <>
       <button type="button" popoverTarget="nav-menu" className={css.navMenuTrigger}>
-        {m.nav_menu()} <span aria-hidden>▾</span>
+        {m.nav_menu()}
+        <span aria-hidden className={css.caret} />
       </button>
       <div ref={ref} id="nav-menu" popover="auto" className={css.navMenu}>
         {children}

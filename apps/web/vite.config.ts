@@ -10,6 +10,9 @@ export default defineConfig({
   build: {
     manifest: true,
     cssMinify: 'lightningcss',
+    // Fonts stay files of their own, however small: inside the stylesheet every
+    // visitor would wait for them, and most are for scripts a page never shows.
+    assetsInlineLimit: (file) => (/\.woff2$/.test(file) ? false : undefined),
   },
   plugins: [
     // Messages (messages/<locale>.json) compile to typed functions in app/paraglide.

@@ -40,16 +40,32 @@ function offenders(paths: string[], pattern: RegExp): string[] {
   });
 }
 
+const fontsCss = code(existsSync(join(appDir, 'styles/fonts.css')) ? read(join(appDir, 'styles/fonts.css')) : '');
+const fontFaces = [...fontsCss.matchAll(/@font-face\s*\{([^}]*)\}/g)].map(([, body = '']) => {
+  const value = (name: string) => new RegExp(`${name}:\\s*([^;]+);`).exec(body)?.[1]?.trim() ?? '';
+  return {
+    family: value('font-family').replaceAll('"', ''),
+    style: value('font-style'),
+    file: /url\("([^"]+)"\)/.exec(body)?.[1] ?? '',
+    ranges: [...value('unicode-range').matchAll(/U\+([\da-f]+)(?:-([\da-f]+))?/gi)].map(
+      ([, first = '', last = first]) => [Number.parseInt(first, 16), Number.parseInt(last, 16)] as const,
+    ),
+  };
+});
+
 describe('interface consistency', () => {
   it('has files to check', () => {
     expect(pages.length).toBeGreaterThan(20);
   });
 
-  it('styles with UnoCSS plus exactly one stylesheet of our own, after a reset', () => {
+  it('styles with UnoCSS plus exactly one stylesheet of our own, after a reset and the fonts', () => {
     expect(files(appDir, (name) => name.endsWith('.css') || name.endsWith('.css.ts')).map(rel)).toEqual([
       'styles/app.css',
+      'styles/fonts.css',
       'styles/reset.css',
     ]);
+    // Fonts only: nothing in it styles an element.
+    expect(fontsCss.replace(/@font-face\s*\{[^}]*\}/g, '').trim()).toBe('');
     const manifest = JSON.parse(read(join(appDir, '..', 'package.json'))) as {
       dependencies: Record<string, string>;
       devDependencies: Record<string, string>;
@@ -97,13 +113,45 @@ describe('interface consistency', () => {
   });
 
   it('self-hosts Open Sans and JetBrains Mono, and loads no font from a CDN', () => {
-    const root = read(join(appDir, 'root.tsx'));
     const css = read(join(appDir, 'styles/app.css'));
-    expect(root).toMatch(/@fontsource-variable\/open-sans\//);
+    expect(code(read(join(appDir, 'root.tsx')))).toMatch(/import ['"]\.\/styles\/fonts\.css['"]/);
+    expect(new Set(fontFaces.map((face) => face.family))).toEqual(
+      new Set(['Open Sans Variable', 'JetBrains Mono', 'YATO Math']),
+    );
     expect(css).toMatch(/--oj-font-sans:\s*['"]Open Sans Variable['"]/);
-    expect(root).toMatch(/@fontsource\/jetbrains-mono\//);
     expect(css).toMatch(/--oj-font-mono:\s*['"]JetBrains Mono['"]/);
     expect(offenders(sources, /fonts\.(googleapis|gstatic)\.com|use\.typekit|fonts\.bunny/)).toEqual([]);
+  });
+
+  it('declares only font files the packages have', () => {
+    const missing = fontFaces.filter((face) => !existsSync(join(appDir, '../node_modules', face.file)));
+    expect(missing.map((face) => face.file)).toEqual([]);
+  });
+
+  it('shows its own English with one file per Open Sans style: no other file claims a character of it', () => {
+    const written = [read(join(appDir, '../messages/en.json')), ...sources.map((path) => code(read(path)))].join('');
+    const characters = [...new Set(written)].filter((character) => character > '\u007f');
+    expect(characters).toContain('→');
+    const fetched = characters.flatMap((character) => {
+      const point = character.codePointAt(0) ?? 0;
+      // Of the rules whose range has the character, the browser takes the last.
+      const face = fontFaces.findLast(
+        ({ family, style, ranges }) =>
+          family === 'Open Sans Variable' &&
+          style === 'normal' &&
+          ranges.some(([first, last]) => first <= point && point <= last),
+      );
+      return face && !face.file.includes('-latin-wght-') ? [`${character} ${face.file}`] : [];
+    });
+    expect(fetched).toEqual([]);
+  });
+
+  it('names each fallback font once', () => {
+    const css = code(read(join(appDir, 'styles/app.css')));
+    for (const [, stack = ''] of css.matchAll(/--oj-font-(?:sans|mono):\s*([^;]+);/g)) {
+      const names = stack.split(',').map((name) => name.trim().replace(/['"]/g, ''));
+      expect(names).toEqual([...new Set(names)]);
+    }
   });
 
   it('links from the document head only to files this site has', () => {
