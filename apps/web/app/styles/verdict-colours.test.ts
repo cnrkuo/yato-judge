@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Verdict } from '@yato/contract';
 import { describe, expect, it } from 'vitest';
-import { VERDICT_KINDS } from '../ui/classes';
 import { verdictKind } from '../ui/index';
+import { color } from './tokens';
 
 /**
  * The verdict palettes: one colour per kind of verdict, all equally bright.
@@ -16,6 +16,8 @@ import { verdictKind } from '../ui/index';
 const appCss = readFileSync(join(import.meta.dirname, 'app.css'), 'utf8');
 
 type Palette = 'dark' | 'light';
+
+const KINDS = Object.keys(color.verdict);
 
 /** The custom properties of one palette block. */
 function palette(palette: Palette): Record<string, string> {
@@ -52,12 +54,12 @@ function oklabLightness(hex: string): number {
 
 describe.each(['dark', 'light'] as const)('verdict colours (%s)', (palette) => {
   it('are equally bright', () => {
-    const lightness = VERDICT_KINDS.map((kind) => oklabLightness(colourOf(kind, palette)));
+    const lightness = KINDS.map((kind) => oklabLightness(colourOf(kind, palette)));
     expect(Math.max(...lightness) - Math.min(...lightness)).toBeLessThan(0.01);
   });
 
   it('are distinct', () => {
-    const colours = VERDICT_KINDS.map((kind) => colourOf(kind, palette));
+    const colours = KINDS.map((kind) => colourOf(kind, palette));
     expect(new Set(colours).size).toBe(colours.length);
   });
 });

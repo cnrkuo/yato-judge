@@ -27,9 +27,8 @@ describe('links in running text', () => {
   });
 
   it('has no exception here', () => {
-    const optOuts = decorations.filter(([, value]) => value === 'none').map(([selector]) => selector);
-    // Bare `a` is the base; a lone kit class (`.oj-score-link`) styles its own link.
-    const rest = optOuts.filter((selector) => selector !== 'a' && !/^\.[\w-]+$/.test(selector));
-    expect(rest).toEqual([]);
+    const plain = decorations.filter(([, value]) => value === 'none').map(([selector]) => selector);
+    // Bare `a` is the base, which the rule for classless links refines.
+    expect(plain).toEqual(['a']);
   });
 });

@@ -1,6 +1,6 @@
 /**
  * The UI kit. Pages are composed from these components and write no class
- * names of their own; the UnoCSS utilities behind them live in classes.ts.
+ * names of their own; the styles are in the .css.ts file next to each component.
  */
 import { ContestPhase, VERDICT_SHORT, Verdict } from '@yato/contract';
 import {
@@ -20,7 +20,7 @@ import type { loader as rootLoader } from '~/root';
 import { type ButtonVariant, button } from './button';
 import { controlLink, spinner } from './button.css';
 import * as card from './card.css';
-import { css, type Tone, type VerdictKind } from './classes';
+import { css } from './classes';
 import * as disclosure from './disclosure.css';
 import * as facts from './facts.css';
 import * as form from './form.css';
@@ -32,8 +32,12 @@ import * as settings from './settings.css';
 import * as text from './text.css';
 import * as tones from './tone.css';
 
-export type { Tone };
 export { css };
+
+/** A status colour; `neutral` is a hairline. */
+export type Tone = keyof typeof tones.alert;
+/** Kinds of verdict; each has its own colour (see `--oj-verdict-*` in app.css). */
+type VerdictKind = keyof typeof tones.verdict;
 
 interface BoxProps {
   children: ReactNode;

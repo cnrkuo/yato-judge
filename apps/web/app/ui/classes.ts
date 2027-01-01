@@ -9,39 +9,11 @@ import * as text from './text.css';
 import * as tone from './tone.css';
 
 /**
- * Every class name the interface uses, in one place: UnoCSS utilities, whose
- * colours, fonts and corners uno.config.ts maps onto the palette variables
- * in `styles/app.css`, and the `oj-*` classes app.css defines for what
- * utilities express badly.
- *
- * Components in `ui/` read from here, and pages only use those components,
- * so a visual decision (say, how a secondary button looks) is made once.
- *
- * UnoCSS writes CSS only for the names it finds in this file's text, so
- * every name is written out whole, never assembled (`items-${align}`). It
- * also orders utilities of one kind alphabetically, not as a class
- * attribute lists them: a value that refines another on the same element
- * (a narrower select, a smaller type size) marks its utilities `!` to win.
+ * The styles a page may put on an element of its own. Nearly all of a page is
+ * made of the kit's components, which bring their styles themselves; this is
+ * for the rest: a link in a toolbar, a field's width, muted text. A style that
+ * one page part alone needs goes into a .css.ts file next to that part.
  */
-
-/** A status colour; `neutral` is a hairline. */
-export type Tone = 'neutral' | 'success' | 'danger' | 'warning' | 'info';
-
-/** Kinds of verdict; each has its own colour (see `--oj-verdict-*` in app.css). */
-export type VerdictKind =
-  'accepted' | 'presentation' | 'wrong' | 'limit' | 'output' | 'runtime' | 'compile' | 'restricted' | 'neutral';
-export const VERDICT_KINDS: readonly VerdictKind[] = [
-  'accepted',
-  'presentation',
-  'wrong',
-  'limit',
-  'output',
-  'runtime',
-  'compile',
-  'restricted',
-  'neutral',
-];
-
 export const css = {
   container: layout.container,
   grow: layout.grow,

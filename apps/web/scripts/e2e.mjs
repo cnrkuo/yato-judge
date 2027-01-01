@@ -605,6 +605,28 @@ async function checkNotFoundPage(browser) {
   await context.close();
 }
 
+/**
+ * A page must look the same whichever way a visitor came to it. Styles that
+ * arrived with the pages before it could change which of two rules wins.
+ */
+async function checkStylesheets(browser) {
+  const sheets = (page) => page.$$eval('link[rel="stylesheet"]', (links) => links.map((link) => link.href).sort());
+  const byAddress = await (await browser.newContext()).newPage();
+  await byAddress.goto(`${BASE_URL}/problems`, { waitUntil: 'networkidle' });
+  const byLink = await (await browser.newContext()).newPage();
+  await byLink.goto(`${BASE_URL}/`, { waitUntil: 'networkidle' });
+  await byLink.click('header a[href="/problems"]');
+  await byLink.waitForURL(`${BASE_URL}/problems`);
+  await byLink.waitForLoadState('networkidle');
+  const [direct, followed] = [await sheets(byAddress), await sheets(byLink)];
+  check(
+    direct.length === 2 && direct.join() === followed.join(),
+    `a page has the same stylesheets whether reached by its address or by a link (${direct.length}, ${followed.length})`,
+  );
+  await byAddress.context().close();
+  await byLink.context().close();
+}
+
 /** An error that has no page, here for a form sent to a page that takes none: problem details (RFC 9457). */
 async function checkProblemDetails() {
   const response = await fetch(`${BASE_URL}/about`, { method: 'POST', body: 'name=value' });
@@ -1013,6 +1035,7 @@ async function main() {
     await checkSessions(browser, credentials);
     await checkGuestLayout(browser);
     await checkNotFoundPage(browser);
+    await checkStylesheets(browser);
     await checkProblemDetails();
     check(
       pageErrors.length === 0,

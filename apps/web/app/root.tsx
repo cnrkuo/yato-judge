@@ -31,7 +31,6 @@ import { m } from './paraglide/messages';
 import { getLocale } from './paraglide/runtime';
 import './styles/reset.css';
 import './styles/fonts.css';
-import 'virtual:uno.css';
 import './styles/app.css';
 import { ButtonLink, css } from './ui';
 import { NavMenu, UserMenu } from './ui/overlays/popover';

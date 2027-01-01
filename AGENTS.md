@@ -35,6 +35,7 @@ CI (`.github/workflows/ci.yaml`) runs: `pnpm lint`, `pnpm typecheck`, `pnpm test
 - `pnpm build`, `typecheck` and `test` run through Turborepo (`turbo.json`, plus one in `packages/contract` and `apps/web`) and replay unchanged packages from `.turbo/`. A task that reads a file outside its package must list it in `inputs`, or it replays a stale result. `--force` ignores the cache: `pnpm build --force`.
 - Biome formats and lints everything under `apps/` and `packages/` except `apps/web/public` and `apps/api/migrations` (`biome.json`): single quotes, 2-space indent, 120 cols, trailing commas. Don't hand-format; run `pnpm lint:fix`.
 - TypeScript is strict with `noUncheckedIndexedAccess` (`tsconfig.base.json`).
+- A web component's styles live in a `.css.ts` file next to it (vanilla-extract). Colours and repeated sizes come from `apps/web/app/styles/tokens.ts`. A style that overrides one from another file imports it and builds on it: `style([menu, { … }])`.
 - Runtime validation goes through ArkType schemas in `packages/contract` — never duplicate a shape in an app.
 - Go code: gofmt-clean, `go vet` and staticcheck must pass.
 - Coverage thresholds in `vitest.config.ts` sit just below current coverage; raise them when tests are added, never lower them to make a change pass.

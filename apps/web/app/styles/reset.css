@@ -1,7 +1,7 @@
 /*
  * Evens out the browsers' own styles. Two resets in one: Josh Comeau's
  * (https://www.joshwcomeau.com/css/custom-css-reset/), which has the numbers,
- * and below it UnoCSS's, which follows Tailwind's Preflight (both MIT).
+ * and below it one that follows Tailwind's Preflight, from UnoCSS (both MIT).
  */
 @layer base {
   /* 1. Use a more-intuitive box-sizing model, 2. remove default margin, padding and borders */

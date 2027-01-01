@@ -7,8 +7,8 @@ import * as tokens from './tokens';
 
 /**
  * Enforce the interface rules. If one of these fails, the fix is almost
- * never to relax the test: use a UI-kit component, or add the class to
- * ui/classes.ts.
+ * never to relax the test: use a UI-kit component, or give a component a
+ * .css.ts file of its own.
  */
 
 const appDir = join(import.meta.dirname, '..');
@@ -73,7 +73,7 @@ describe('interface consistency', () => {
     expect(pages.length).toBeGreaterThan(20);
   });
 
-  it('styles with UnoCSS plus exactly one stylesheet of our own, after a reset and the fonts', () => {
+  it('keeps plain CSS for the palettes and bare elements, the reset and the fonts', () => {
     expect(files(appDir, (name) => name.endsWith('.css')).map(rel)).toEqual([
       'styles/app.css',
       'styles/fonts.css',
@@ -81,29 +81,25 @@ describe('interface consistency', () => {
     ]);
     // Fonts only: nothing in it styles an element.
     expect(fontsCss.replace(/@font-face\s*\{[^}]*\}/g, '').trim()).toBe('');
-    const manifest = JSON.parse(read(join(appDir, '..', 'package.json'))) as {
-      dependencies: Record<string, string>;
-      devDependencies: Record<string, string>;
-    };
-    expect(manifest.devDependencies.unocss).toMatch(/^\^66\./);
-    expect({ ...manifest.dependencies, ...manifest.devDependencies }).not.toHaveProperty('bootstrap');
-    expect(JSON.stringify(manifest)).not.toMatch(/tailwind|react-bootstrap|"@popperjs/);
-    // The generated utilities come first, so app.css can refine them.
-    const root = code(read(join(appDir, 'root.tsx')));
-    const uno = root.search(/import ['"]virtual:uno\.css['"]/);
-    expect(uno).toBeGreaterThanOrEqual(0);
-    expect(uno).toBeLessThan(root.search(/import ['"]\.\/styles\/app\.css['"]/));
+    // A component's look is in the .css.ts file next to it.
+    const selectors = ['app', 'reset'].flatMap((name) =>
+      [...code(read(join(appDir, `styles/${name}.css`))).matchAll(/([^{};]+)\{/g)].map(([, selector = '']) =>
+        selector.trim(),
+      ),
+    );
+    expect(selectors).toContain(':root');
+    expect(selectors.filter((selector) => /\.[a-z]/i.test(selector))).toEqual([]);
     // The reset comes before every other stylesheet, so any of them can override it.
+    const root = code(read(join(appDir, 'root.tsx')));
     expect(root.search(/import ['"]\.\/styles\/reset\.css['"]/)).toBe(root.search(/import ['"][^'"]+\.css['"]/));
-    expect(root).not.toMatch(/(?:from|import) ['"]bootstrap[/'"]/);
   });
 
-  it('prefixes every class of its own with oj- so it cannot collide with UnoCSS utilities', () => {
-    const css = read(join(appDir, 'styles/app.css')).replace(/\/\*[\s\S]*?\*\//g, '');
-    const own = [...css.matchAll(/(?:^|[\s,>+~(])\.([a-zA-Z][\w-]*)/gm)].map(([, name = '']) => name);
-    // Classes that Shiki and the Markdown math pipeline put in their output, which app.css styles.
-    const allowed = new Set(['line', 'math-display', 'temml-error']);
-    expect(own.filter((name) => !name.startsWith('oj-') && !allowed.has(name))).toEqual([]);
+  it('has one way to write styles, and no CSS framework', () => {
+    const folders = sources.filter((path) => path.endsWith('.css.ts')).map((path) => rel(path).split('/')[0]);
+    expect(new Set(folders)).toEqual(new Set(['components', 'ui']));
+    const manifest = read(join(appDir, '..', 'package.json'));
+    expect(manifest).toContain('"@vanilla-extract/css"');
+    expect(manifest).not.toMatch(/unocss|tailwind|bootstrap|"@popperjs/);
   });
 
   it('has exactly two theme writers', () => {
@@ -137,7 +133,7 @@ describe('interface consistency', () => {
       return selectors;
     };
     const outside = ['reset', 'app'].flatMap((name) => unlayered(code(read(join(appDir, `styles/${name}.css`)))));
-    expect(outside.filter((selector) => !selector.includes('.oj-'))).toEqual([
+    expect(outside).toEqual([
       ':root',
       ':root[data-theme="dark"]',
       ':root[data-theme="light"]',
@@ -322,11 +318,11 @@ describe('interface consistency', () => {
     expect(offenders(components, /\bstyle=\{/)).toEqual([]);
   });
 
-  it('keeps class names out of pages: they come from the UI kit and ui/classes.ts', () => {
+  it('keeps class names out of pages: they come from the UI kit and the .css.ts files', () => {
     expect(offenders(pages, /className=["'`]/)).toEqual([]);
   });
 
-  it('builds className in the UI kit only from classes.ts', () => {
+  it('builds className in the UI kit only from the .css.ts files', () => {
     const kit = components.filter((path) => rel(path).startsWith('ui/'));
     const literals = kit.flatMap((path) => {
       const source = code(read(path));
@@ -380,8 +376,8 @@ describe('interface consistency', () => {
     const property = /\b(?:header|label|title|message|error):\s*['"`](?!\$\{)[^'"`]*[A-Za-z]{2}/;
     const textBetweenTags = />[^<>{}()=;]*[A-Za-z]{2,}[^<>{}()=;]*<\//;
     const textOnItsOwnLine = /^\s*[A-Z][a-z]*( [a-z]+)+[.!?]?\s*$/;
-    // Class names, errors in the API's own English shape, and the language names as each calls itself.
-    const exempt = new Set(['ui/classes.ts', 'lib/body-limit.server.ts', 'lib/locale.ts']);
+    // Errors in the API's own English shape, and the language names as each calls itself.
+    const exempt = new Set(['lib/body-limit.server.ts', 'lib/locale.ts']);
     // Sample usernames and ids read the same in every language.
     const examplePlaceholders = 'ann, bob, 11003027';
     const found = sources
