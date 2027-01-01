@@ -44,7 +44,8 @@ const tokens = [
     classStrings({ css, table, overlay, code, sample, shell, prose, pdf }).flatMap((names) => names.split(/\s+/)),
   ),
 ].filter(Boolean);
-const utilities = tokens.filter((token) => !token.startsWith('oj-'));
+/** Names that vanilla-extract made, such as `button_base__1x2y3z0`, have their styles by construction. */
+const utilities = tokens.filter((token) => !token.startsWith('oj-') && !/__\w+$/.test(token));
 const own = tokens.filter((token) => token.startsWith('oj-'));
 
 describe('the UI kit vocabulary', () => {

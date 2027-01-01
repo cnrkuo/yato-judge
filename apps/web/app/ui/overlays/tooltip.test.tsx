@@ -4,7 +4,9 @@ import userEvent from '@testing-library/user-event';
 import { useNavigate, useSearchParams } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderPage } from '~/testing/render';
+import { rulesOf } from '~/testing/styles';
 import { Tip } from './tooltip';
+import * as css from './tooltip.css';
 
 /** Moves to another page as the browser's Back button does: without a click on this one. */
 let leave: () => Promise<void>;
@@ -188,5 +190,11 @@ describe('Tip markup', () => {
     ));
     await userEvent.click(screen.getByRole('button'));
     expect(pressed).toHaveBeenCalledOnce();
+  });
+});
+
+describe('the tip itself', () => {
+  it('is dark on a light page and light on a dark one', () => {
+    expect(rulesOf(css.tooltip)[0]?.style.backgroundColor).toBe('var(--oj-strong)');
   });
 });

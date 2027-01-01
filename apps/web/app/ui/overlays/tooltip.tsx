@@ -1,6 +1,6 @@
 import { cloneElement, type ReactElement, useEffect, useId, useRef } from 'react';
 import { useLocation } from 'react-router';
-import { overlay as css } from '../classes';
+import * as css from './tooltip.css';
 
 /** The attribute that holds a label's explanation until someone asks for it. */
 const TIP = 'data-tip';

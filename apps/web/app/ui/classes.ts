@@ -380,7 +380,6 @@ export const overlay = {
   selectTrigger: `${inputLook} ${control.md} !w-auto oj-select text-start`,
   selectSmall: css.selectSm,
   selectContent: popup,
-  tooltip: 'oj-tooltip max-w-[18rem] px-2 py-1 rounded-panel bg-strong text-page text-[0.875rem]',
   dialogOverlay: 'oj-dialog-backdrop',
   dialog: 'oj-dialog bg-raised border border-line rounded-panel shadow-[0_0.5rem_1rem_var(--oj-shadow)]',
   /** A native dialog: centred by the browser's popover defaults, over a `::backdrop` (app.css). */

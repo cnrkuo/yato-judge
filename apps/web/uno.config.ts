@@ -18,7 +18,7 @@ export default defineConfig<PresetWind4Theme>({
   content: {
     pipeline: {
       include: [/[\\/]app[\\/]ui[\\/].*\.[jt]sx?($|\?)/],
-      exclude: [/[\\/]node_modules[\\/]/, /\.test\.[jt]sx?($|\?)/],
+      exclude: [/[\\/]node_modules[\\/]/, /\.(test|css)\.[jt]sx?($|\?)/],
     },
   },
   // `container` is a key of the kit's class table, not a utility we use.

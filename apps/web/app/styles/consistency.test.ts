@@ -3,6 +3,7 @@ import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { renderMarkdown } from '~/lib/markdown.server';
 import { charactersOf } from '~/testing/woff2';
+import * as tokens from './tokens';
 
 /**
  * Enforce the interface rules. If one of these fails, the fix is almost
@@ -73,7 +74,7 @@ describe('interface consistency', () => {
   });
 
   it('styles with UnoCSS plus exactly one stylesheet of our own, after a reset and the fonts', () => {
-    expect(files(appDir, (name) => name.endsWith('.css') || name.endsWith('.css.ts')).map(rel)).toEqual([
+    expect(files(appDir, (name) => name.endsWith('.css')).map(rel)).toEqual([
       'styles/app.css',
       'styles/fonts.css',
       'styles/reset.css',
@@ -86,7 +87,7 @@ describe('interface consistency', () => {
     };
     expect(manifest.devDependencies.unocss).toMatch(/^\^66\./);
     expect({ ...manifest.dependencies, ...manifest.devDependencies }).not.toHaveProperty('bootstrap');
-    expect(JSON.stringify(manifest)).not.toMatch(/tailwind|vanilla-extract|react-bootstrap|"@popperjs/);
+    expect(JSON.stringify(manifest)).not.toMatch(/tailwind|react-bootstrap|"@popperjs/);
     // The generated utilities come first, so app.css can refine them.
     const root = code(read(join(appDir, 'root.tsx')));
     const uno = root.search(/import ['"]virtual:uno\.css['"]/);
@@ -124,6 +125,53 @@ describe('interface consistency', () => {
       .replace(/:root\[data-theme="light"\]\s*\{[\s\S]*?\n\}/, '');
     const literals = css.match(/#[0-9a-f]{3,8}\b|(?:rgba?|hsla?|oklch|oklab|lab|lch)\([^)]*\)/gi) ?? [];
     expect(literals).toEqual([]);
+  });
+
+  describe('in the .css.ts files', () => {
+    const styles = sources.filter((path) => path.endsWith('.css.ts'));
+    /** Every `name: value` whose name matches, as [file:line, name, value without quotes]. */
+    const declarations = (name: RegExp) =>
+      styles.flatMap((path) =>
+        code(read(path))
+          .split('\n')
+          .flatMap((line, index) =>
+            [...line.matchAll(/\b(\w+): (`[^`]*`|'[^']*'|[\w.]+)/g)]
+              .filter(([, property = '']) => name.test(property))
+              .map(([, property = '', value = '']) => [`${rel(path)}:${index + 1}`, property, value] as const),
+          ),
+      );
+
+    it('has files to check', () => {
+      expect(styles.length).toBeGreaterThan(0);
+    });
+
+    it('names no colour outside the palettes', () => {
+      expect(offenders(styles, /#[0-9a-f]{3,8}\b|(?:rgba?|hsla?|oklch|oklab|lab|lch)\(/i)).toEqual([]);
+    });
+
+    it("rounds corners only with the theme's radii", () => {
+      const corners = declarations(/^border\w*Radius$/);
+      expect(corners.filter(([, , value]) => !/^(radius\.\w+|'50%'|'0')$/.test(value))).toEqual([]);
+    });
+
+    it('writes a size that has a name by its name', () => {
+      const unnamed = (property: RegExp, sizes: Record<string, string>) =>
+        declarations(property).filter(([, , value]) =>
+          value
+            .replace(/[`']/g, '')
+            .split(' ')
+            .some((part) => Object.values(sizes).includes(part.replace(/^-/, ''))),
+        );
+      expect([
+        ...unnamed(/^(gap|rowGap|columnGap|(padding|margin)\w*)$/, tokens.space),
+        ...unnamed(/^fontSize$/, tokens.text),
+        ...unnamed(/^(height|minHeight)$/, tokens.height),
+      ]).toEqual([]);
+    });
+
+    it('forces nothing with !important, except over the styles Temml writes into an element', () => {
+      expect(offenders(styles, /!important/).filter((at) => !at.startsWith('ui/prose.css.ts'))).toEqual([]);
+    });
   });
 
   it('self-hosts Open Sans and JetBrains Mono, and loads no font from a CDN', () => {
