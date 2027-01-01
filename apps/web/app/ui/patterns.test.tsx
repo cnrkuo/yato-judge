@@ -2,7 +2,7 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { renderPage } from '~/testing/render';
-import { css, FormFooter, PageHeader, SettingRow, SettingsList } from './index';
+import { Card, css, FormFooter, PageHeader, SettingRow, SettingsList } from './index';
 
 describe('page patterns', () => {
   it('a settings row puts its control after its text', async () => {
@@ -58,6 +58,19 @@ describe('page patterns', () => {
     const footer = screen.getByRole('button', { name: 'Load' }).parentElement as HTMLElement;
     const group = screen.getByRole('button', { name: 'Submit' }).parentElement as HTMLElement;
     expect([footer.lastElementChild === group, group.className]).toEqual([true, css.formFooterEnd]);
+  });
+
+  it('a card colours its title strip, but not its footer', async () => {
+    await renderPage(() => (
+      <Card title="Problems" footer={<a href="/problems">All problems</a>}>
+        Two Sum
+      </Card>
+    ));
+    const strip = screen.getByRole('heading', { name: 'Problems' }).closest('section')?.firstElementChild;
+    const footer = screen.getByRole('link', { name: 'All problems' }).parentElement;
+    const background = (element?: Element | null) =>
+      element?.className.split(/\s+/).filter((name) => /^bg-/.test(name));
+    expect({ strip: background(strip), footer: background(footer) }).toEqual({ strip: ['bg-head'], footer: [] });
   });
 
   it('page header tabs render under the title', async () => {

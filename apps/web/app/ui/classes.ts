@@ -131,7 +131,7 @@ export const css = {
   cardTitle: 'm-0 text-[1rem] font-medium leading-[1.5] text-strong',
   cardBody: 'p-4',
   cardSection: 'p-4 border-t border-line',
-  cardFooter: 'px-4 py-2 bg-head border-t border-line',
+  cardFooter: 'px-4 py-2 border-t border-line',
 
   // ---- disclosure (native <details>)
   disclosure: 'oj-disclosure',
