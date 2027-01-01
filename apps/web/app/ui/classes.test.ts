@@ -110,8 +110,6 @@ describe('the UI kit vocabulary', () => {
         css.button({ variant: 'danger', size: 'sm' }),
         overlay.selectSmall,
         css.selectSm,
-        table.pagerLink,
-        table.pagerOff,
       ],
     };
     expect({

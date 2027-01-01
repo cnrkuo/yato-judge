@@ -355,52 +355,6 @@
   outline: 2px solid var(--oj-ring);
   outline-offset: 1px;
 }
-/* The page's column: 75rem at most, with 1.5rem at the sides (1rem on a phone). */
-.oj-container {
-  width: 100%;
-  max-width: 75rem;
-  margin-inline: auto;
-  padding-inline: 1rem;
-}
-@media (min-width: 768px) {
-  .oj-container {
-    padding-inline: 1.5rem;
-  }
-}
-
-.oj-min0 {
-  min-width: 0;
-}
-.oj-grow {
-  flex: 1 1 0;
-  width: auto;
-  min-width: 0;
-}
-
-.oj-grid {
-  display: grid;
-  gap: 1rem;
-  grid-template-columns: minmax(0, 1fr);
-}
-.oj-grid-tiles {
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-}
-
-.oj-split {
-  display: grid;
-  gap: 1.5rem;
-  align-items: start;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-@media (min-width: 768px) {
-  .oj-grid-2 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .oj-grid-3 {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
 /* A profile's problem grid: rows of 5, 10 or 20, so 1, 11, 21… line up. */
 .oj-problem-grid {
   display: grid;
@@ -436,29 +390,6 @@ a.oj-problem-cell:hover {
   height: 0.875rem;
   border-radius: var(--oj-radius-grid);
   vertical-align: -0.125rem;
-}
-
-@media (min-width: 992px) {
-  .oj-split-narrow {
-    grid-template-columns: minmax(0, 1fr) 20rem;
-  }
-  .oj-split-wide {
-    grid-template-columns: minmax(0, 1fr) 23rem;
-  }
-  .oj-split-half {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  }
-}
-
-.oj-measure-form {
-  width: 100%;
-  max-width: 24rem;
-  margin-inline: auto;
-}
-.oj-measure-page {
-  width: 100%;
-  max-width: 50rem;
-  margin-inline: auto;
 }
 
 .oj-w-xs {
@@ -541,79 +472,6 @@ a.oj-problem-cell:hover {
   opacity: 0.5;
 }
 
-/* DataTable: hairlines between rows; the head cells' look is in classes.ts. */
-.oj-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-.oj-table th,
-.oj-table td {
-  padding: 0.25rem 0.75rem;
-  border-bottom: 1px solid var(--oj-rule);
-  vertical-align: middle;
-  /* A table cell's height is its minimum: rows are 2.125rem, taller only for a control. */
-  height: 2.125rem;
-  /* A wide table scrolls in its scroller; a row never squeezes into lines. */
-  white-space: nowrap;
-}
-/* Body text is 1rem (the head labels set their own, smaller size). */
-.oj-table td {
-  font-size: 1rem;
-  /* The frame a scoreboard tile fills. */
-  position: relative;
-  isolation: isolate;
-}
-/* Badge rows (tags) are flex-wrap elsewhere; inside a cell they stay on one line. */
-.oj-table th [class~="flex-wrap"],
-.oj-table td [class~="flex-wrap"] {
-  flex-wrap: nowrap;
-}
-.oj-table > tbody > tr:last-child > :is(td, th) {
-  border-bottom-width: 0;
-}
-/*
- * Scoreboard tiles: two short lines, the tint filling the table cell edge to
- * edge, so tiles in a row touch and only the row's rule divides them. The
- * tint is the cell's, drawn by ::before, as tall as the row's tallest cell.
- */
-.oj-score-cell {
-  min-width: 3.5rem;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.25;
-  text-align: center;
-}
-.oj-score-cell::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background-color: inherit;
-}
-.oj-score-cell a {
-  color: inherit;
-}
-/* The one underline opt-out: a link that is a whole table cell is a title, not a word in a sentence. */
-.oj-table a:not([class]) {
-  text-decoration: none;
-}
-.oj-table a:not([class]):hover {
-  text-decoration: underline;
-}
-.oj-score-link {
-  display: block;
-  color: inherit;
-  text-decoration: none;
-}
-.oj-score-link:hover,
-.oj-score-link:focus-visible {
-  text-decoration: underline;
-}
-.oj-score-sub {
-  display: block;
-  font-size: 0.75rem;
-  font-weight: 400;
-}
-
 /* The triangle on a button that opens a menu. Drawn, because the interface font has no such character. */
 .oj-caret {
   display: inline-block;
@@ -647,7 +505,7 @@ a.oj-problem-cell:hover {
   left: 1rem;
 }
 @media (min-width: 768px) {
-  /* The column is 75rem at most, centred, with 1.5rem at its sides (.oj-container). */
+  /* The column is 75rem at most, centred, with 1.5rem at its sides (`container` in layout.css.ts). */
   .oj-popover-end {
     right: calc(max(0px, (100% - 75rem) / 2) + 1.5rem);
   }
@@ -1009,10 +867,4 @@ a.oj-problem-cell:hover {
   display: block;
   width: 100%;
   height: auto;
-}
-
-/* The sidebar is 20rem wide: its tables (statistics) give up some padding so no column clips. */
-.oj-split-narrow .oj-table th,
-.oj-split-narrow .oj-table td {
-  padding-inline: 0.5rem;
 }

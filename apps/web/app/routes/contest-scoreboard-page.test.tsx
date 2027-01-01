@@ -6,7 +6,7 @@ import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderPage } from '~/testing/render';
 import { css } from '~/ui';
-import { table } from '~/ui/classes';
+import * as table from '~/ui/data-table.css';
 import Scoreboard from './contest-scoreboard';
 
 const api = vi.hoisted(() => ({ contest: { get: vi.fn(), scoreboard: vi.fn() } }));

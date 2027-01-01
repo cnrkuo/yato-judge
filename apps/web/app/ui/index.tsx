@@ -18,12 +18,12 @@ import { formatDateTime, formatDateTimeMinutes, formatOffset } from '~/lib/time'
 import { m } from '~/paraglide/messages';
 import type { loader as rootLoader } from '~/root';
 import { type ButtonVariant, css, overlay, type Tone, type VerdictKind } from './classes';
+import * as layout from './layout.css';
 import { Tip } from './overlays/tooltip';
 
 export type { Tone };
 export { css };
 
-type Gap = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 interface BoxProps {
   children: ReactNode;
   className?: string;
@@ -33,34 +33,39 @@ const cx = (...names: (string | false | null | undefined)[]) => names.filter(Boo
 // ----------------------------------------------------------------- layout
 
 /** Children stacked vertically with one consistent gap. */
-export function Stack({ gap, children, className }: BoxProps & { gap?: Gap }) {
-  return <div className={cx(css.stack({ gap }), className)}>{children}</div>;
+export function Stack({ gap = 'md', children, className }: BoxProps & { gap?: keyof typeof layout.gap }) {
+  return <div className={cx(layout.stack, layout.gap[gap], className)}>{children}</div>;
 }
 
 /** A row of things that wraps: buttons, filters, facts. */
 export function Cluster({
-  gap,
-  align,
-  justify,
+  gap = 'sm',
+  align = 'center',
+  justify = 'start',
   children,
   className,
-}: BoxProps & { gap?: Gap; align?: 'start' | 'center' | 'end'; justify?: 'start' | 'between' | 'end' }) {
-  return <div className={cx(css.cluster({ gap, align, justify }), className)}>{children}</div>;
+}: BoxProps & {
+  gap?: keyof typeof layout.gap;
+  align?: keyof typeof layout.align;
+  justify?: keyof typeof layout.justify;
+}) {
+  const names = [layout.cluster, layout.gap[gap], layout.align[align], layout.justify[justify]];
+  return <div className={cx(...names, className)}>{children}</div>;
 }
 
 /** Equal columns that stack into one column on small screens. */
-export function Grid({ columns, children }: BoxProps & { columns?: 2 | 3 | 'tiles' }) {
-  return <div className={css.grid({ columns })}>{children}</div>;
+export function Grid({ columns = 2, children }: BoxProps & { columns?: keyof typeof layout.grid }) {
+  return <div className={layout.grid[columns]}>{children}</div>;
 }
 
 /** Main content with a sidebar. Pass exactly two children. */
-export function Split({ aside, children }: BoxProps & { aside?: 'narrow' | 'wide' | 'half' }) {
-  return <div className={css.split({ aside })}>{children}</div>;
+export function Split({ aside = 'narrow', children }: BoxProps & { aside?: keyof typeof layout.split }) {
+  return <div className={layout.split[aside]}>{children}</div>;
 }
 
 /** Narrow centred column: `form` for sign-in sized forms, `page` for editors. */
 export function Measure({ size, children }: BoxProps & { size: 'form' | 'page' }) {
-  return <div className={css.measure[size]}>{children}</div>;
+  return <div className={layout.measure[size]}>{children}</div>;
 }
 
 // ------------------------------------------------------------- page, card
@@ -469,14 +474,16 @@ export function VerdictBadge({ verdict, long = false }: { verdict: Verdict; long
   const tone = cx(css.verdictText[verdictKind(verdict)], css.nowrap);
   const short = (
     <Tip label={verdictLabel(verdict)}>
-      <span className={long ? cx(tone, css.mono, css.narrowOnly) : cx(tone, css.mono)}>{VERDICT_SHORT[verdict]}</span>
+      <span className={long ? cx(tone, css.mono, layout.narrowOnly) : cx(tone, css.mono)}>
+        {VERDICT_SHORT[verdict]}
+      </span>
     </Tip>
   );
   if (!long) return short;
   // The name may wrap outside a table; a table cell's nowrap is inherited, so there it scrolls.
   return (
     <>
-      <span className={cx(css.verdictText[verdictKind(verdict)], css.wideOnly)}>{verdictLabel(verdict)}</span>
+      <span className={cx(css.verdictText[verdictKind(verdict)], layout.wideOnly)}>{verdictLabel(verdict)}</span>
       {short}
     </>
   );

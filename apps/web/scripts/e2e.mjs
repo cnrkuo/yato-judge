@@ -804,7 +804,7 @@ async function checkWideTables(page, problemId) {
       );
       // Every text run in a body cell sits on one line: its boxes share one top.
       const wrapped = await page.evaluate(() => {
-        const cells = [...document.querySelectorAll('.oj-table > tbody td')];
+        const cells = [...document.querySelectorAll('table[class] > tbody td')];
         if (cells.length === 0) return null;
         const range = document.createRange();
         return cells

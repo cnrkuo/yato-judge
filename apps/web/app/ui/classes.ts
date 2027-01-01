@@ -1,3 +1,6 @@
+import * as dataTable from './data-table.css';
+import * as layout from './layout.css';
+
 /**
  * Every class name the interface uses, in one place: UnoCSS utilities, whose
  * colours, fonts and corners uno.config.ts maps onto the palette variables
@@ -31,29 +34,6 @@ export const VERDICT_KINDS: readonly VerdictKind[] = [
   'restricted',
   'neutral',
 ];
-
-type Gap = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
-const gapClass: Record<Gap, string> = { xs: 'gap-1', sm: 'gap-2', md: 'gap-4', lg: 'gap-6', xl: 'gap-12' };
-type Align = 'start' | 'center' | 'end';
-const alignClass: Record<Align, string> = { start: 'items-start', center: 'items-center', end: 'items-end' };
-type Justify = 'start' | 'between' | 'end';
-const justifyClass: Record<Justify, string> = {
-  start: 'justify-start',
-  between: 'justify-between',
-  end: 'justify-end',
-};
-type Columns = 2 | 3 | 'tiles';
-const gridClass: Record<Columns, string> = {
-  2: 'oj-grid oj-grid-2',
-  3: 'oj-grid oj-grid-3',
-  tiles: 'oj-grid oj-grid-tiles',
-};
-type Aside = 'narrow' | 'wide' | 'half';
-const splitClass: Record<Aside, string> = {
-  narrow: 'oj-split oj-split-narrow',
-  wide: 'oj-split oj-split-wide',
-  half: 'oj-split oj-split-half',
-};
 
 export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'link';
 const buttonBase =
@@ -92,22 +72,7 @@ const navItem = 'flex items-center h-[2.25rem] px-4 md:px-2 whitespace-nowrap ho
 
 export const css = {
   control,
-  container: 'oj-container',
-
-  // ---- layout
-  stack: ({ gap = 'md' }: { gap?: Gap } = {}) => `flex flex-col oj-min0 ${gapClass[gap]}`,
-  cluster: ({
-    gap = 'sm',
-    align = 'center',
-    justify = 'start',
-  }: {
-    gap?: Gap;
-    align?: Align;
-    justify?: Justify;
-  } = {}) => `flex flex-wrap oj-min0 ${gapClass[gap]} ${alignClass[align]} ${justifyClass[justify]}`,
-  grid: ({ columns = 2 }: { columns?: Columns } = {}) => gridClass[columns],
-  split: ({ aside = 'narrow' }: { aside?: Aside } = {}) => splitClass[aside],
-  measure: { form: 'oj-measure-form', page: 'oj-measure-page' },
+  container: layout.container,
 
   // ---- buttons
   button: ({
@@ -291,46 +256,19 @@ export const css = {
   muted: 'text-muted',
   small: 'text-[0.875em]',
   nowrap: 'whitespace-nowrap',
-  /** Shown only from the `md` breakpoint up, and only below it. */
-  wideOnly: 'hidden md:inline',
-  narrowOnly: 'md:hidden',
   /** Numbers and IDs: the text face, every digit the same width. Mono is for code. */
   mono: 'tabular-nums',
   truncate: 'truncate',
-  grow: 'oj-grow',
+  grow: layout.grow,
   preWrap: 'oj-pre-wrap m-0',
   srOnly: 'sr-only',
 };
 
+/** What a scoreboard's own cells use of the table's styles. */
 export const table = {
-  /** A wide table scrolls inside its card, never the page. */
-  scroller: 'overflow-x-auto',
-  table: 'oj-table',
-  headCell: 'bg-head text-muted text-[0.8125rem] font-semibold uppercase tracking-[0.03em] whitespace-nowrap',
-  sortButton:
-    'inline-flex items-center gap-1 p-0 border-0 bg-transparent text-inherit [font:inherit] [letter-spacing:inherit] [text-transform:inherit] hover:text-strong',
-  sortIcon: { idle: 'opacity-25', active: 'text-link' },
-  row: 'hover:bg-hover',
-  /** The viewer's own row on a scoreboard. */
-  rowHighlight: 'bg-own',
-  align: { left: 'text-start', right: 'text-end', center: 'text-center' },
-  /** Body cells' figures: digits of one width, in the text face. */
-  kind: { text: '', numeric: 'tabular-nums', id: 'tabular-nums' },
-  /** Scoreboard cells: fixed width, two short lines. */
-  scoreCell: 'oj-score-cell',
-  scoreCellSub: 'oj-score-sub',
-  /** A scored cell's link to the submission it counts. */
-  scoreLink: 'oj-score-link',
-  toolbar: 'flex flex-wrap justify-between items-end gap-4 p-4 border-b border-rule',
-  /** The count at the left; the per-page select and the pager grouped at the right. */
-  footer: 'flex flex-wrap justify-between items-center gap-4 px-4 py-2 border-t border-rule text-[0.875rem] text-muted',
-  footerEnd: 'flex flex-wrap items-center gap-4',
-  /** Previous / next page: sm-high links, underlined on hover; at either end, plain text. */
-  pager: 'inline-flex flex-wrap items-center gap-2',
-  pagerLink: 'inline-flex items-center h-[1.875rem] px-2 text-link hover:text-link-hover hover:underline',
-  pagerOff: 'inline-flex items-center h-[1.875rem] px-2',
-  /** Dims the body while newer data is on its way. */
-  stale: 'opacity-50',
+  scoreCell: dataTable.scoreCell,
+  scoreCellSub: dataTable.scoreCellSub,
+  scoreLink: dataTable.scoreLink,
 };
 
 /**
@@ -430,7 +368,7 @@ export const shell = {
   page: 'flex flex-col min-h-screen',
   header: 'bg-bar border-b border-rule',
   /** One row at every width: the brand, the nav (a Menu below 768px), then the account. */
-  bar: 'oj-container flex items-center gap-4 h-[3rem]',
+  bar: `${layout.container} flex items-center gap-4 h-[3rem]`,
   /** A long site name gives way first, with an ellipsis. */
   brand: 'min-w-0 truncate text-[1.25rem] font-semibold text-strong hover:no-underline',
   navLink: `${navItem} text-muted hover:text-strong`,

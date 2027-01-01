@@ -12,7 +12,8 @@ import { type ReactNode, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { formatNumber } from '~/lib/time';
 import { m } from '~/paraglide/messages';
-import { table as css, css as kit } from './classes';
+import * as css from './data-table.css';
+import { grow } from './layout.css';
 import { MenuOnDemand, SelectOnDemand } from './overlays/on-demand';
 
 /**
@@ -137,7 +138,7 @@ export function DataTable<T extends RowData>({
     <>
       {(toolbar || columnMenu) && (
         <div className={css.toolbar} data-table-toolbar>
-          <div className={kit.grow}>{toolbar}</div>
+          <div className={grow}>{toolbar}</div>
           {columnMenu && hideable.length > 0 && (
             <MenuOnDemand label={m.ui_columns()}>
               {({ MenuCheck, MenuLabel }) => (
@@ -162,7 +163,7 @@ export function DataTable<T extends RowData>({
         empty
       ) : (
         <div className={css.scroller}>
-          <table className={css.table} aria-busy={stale || undefined}>
+          <table className={css.root} aria-busy={stale || undefined}>
             {caption && <caption hidden>{caption}</caption>}
             <thead>
               {table.getHeaderGroups().map((group) => (
