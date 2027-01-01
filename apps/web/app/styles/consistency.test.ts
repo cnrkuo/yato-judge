@@ -119,6 +119,34 @@ describe('interface consistency', () => {
     expect(root).toMatch(/content="light dark"/);
   });
 
+  it('keeps rules for bare elements in the base layer, so that any class beats them', () => {
+    /** The selectors of a stylesheet that are in no cascade layer, those in media queries too. */
+    const unlayered = (css: string): string[] => {
+      const selectors: string[] = [];
+      for (let at = 0; at < css.length; ) {
+        const open = css.indexOf('{', at);
+        if (open < 0) break;
+        const head = css.slice(at, open).trim().replace(/\s+/g, ' ');
+        let depth = 1;
+        let end = open + 1;
+        for (; depth > 0 && end < css.length; end++) depth += css[end] === '{' ? 1 : css[end] === '}' ? -1 : 0;
+        if (head.startsWith('@media')) selectors.push(...unlayered(css.slice(open + 1, end - 1)));
+        else if (!head.startsWith('@')) selectors.push(head);
+        at = end;
+      }
+      return selectors;
+    };
+    const outside = ['reset', 'app'].flatMap((name) => unlayered(code(read(join(appDir, `styles/${name}.css`)))));
+    expect(outside.filter((selector) => !selector.includes('.oj-'))).toEqual([
+      ':root',
+      ':root[data-theme="dark"]',
+      ':root[data-theme="light"]',
+      // Focus shows on every component, so these must beat the component's own border.
+      ':focus-visible',
+      ':is(input, select, textarea):focus',
+    ]);
+  });
+
   it('has no colour literal outside the palette blocks', () => {
     const css = code(read(join(appDir, 'styles/app.css')))
       .replace(/:root\[data-theme="dark"\]\s*\{[\s\S]*?\n\}/, '')

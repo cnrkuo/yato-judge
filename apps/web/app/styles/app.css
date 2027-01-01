@@ -149,182 +149,200 @@
   --shiki-token-function: #6639ba;
 }
 
-/*
+@layer base {
+  /*
  * Raw elements, as Bootstrap's reboot used to leave them, in the palette's
- * colours: the UnoCSS preflight zeroes every margin, strips list bullets and
- * makes images blocks. Element selectors weigh less than a class, so a
- * utility from classes.ts always wins over these.
+ * colours: the reset zeroes every margin, strips list bullets and makes images
+ * blocks. In a layer, they lose to any class, whatever their own weight and
+ * whichever stylesheet comes first.
  */
-html {
-  font-family: var(--oj-font-sans);
-}
-/*
+  html {
+    font-family: var(--oj-font-sans);
+  }
+  /*
  * Firefox loads no second font, not even one of the device, while it waits
  * for the first. So a text that is never seen, ahead of the page's own, asks
  * for nothing but the stand-in for Open Sans (fonts.css).
  */
-html::before {
-  content: "a b";
-  position: absolute;
-  visibility: hidden;
-  font-family: "Open Sans Stand-in", sans-serif;
-}
-@media screen and (min-width: 1200px) {
-  html {
-    font-size: 18px;
+  html::before {
+    content: "a b";
+    position: absolute;
+    visibility: hidden;
+    font-family: "Open Sans Stand-in", sans-serif;
   }
-}
-body {
-  background-color: var(--oj-page);
-  color: var(--oj-body);
-  font-size: 1rem;
-  line-height: 1.5;
-}
-/* So a bare `border` utility is a hairline. */
-*,
-::before,
-::after {
-  border-color: var(--oj-line);
-}
+  @media screen and (min-width: 1200px) {
+    html {
+      font-size: 18px;
+    }
+  }
+  body {
+    background-color: var(--oj-page);
+    color: var(--oj-body);
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+  /* So a border needs only a width. */
+  *,
+  ::before,
+  ::after {
+    border-color: var(--oj-line);
+  }
 
-h1,
-h2,
-h3,
-h4,
-h5,
-h6 {
-  margin: 0 0 0.5rem;
-  color: var(--oj-strong);
-  font-weight: 500;
-  line-height: 1.2;
-}
-h1 {
-  font-size: calc(1.375rem + 1.5vw);
-}
-h2 {
-  font-size: calc(1.325rem + 0.9vw);
-}
-h3 {
-  font-size: calc(1.3rem + 0.6vw);
-}
-h4 {
-  font-size: calc(1.275rem + 0.3vw);
-}
-h5 {
-  font-size: 1.25rem;
-}
-h6 {
-  font-size: 1rem;
-}
-@media (min-width: 1200px) {
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    margin: 0 0 0.5rem;
+    color: var(--oj-strong);
+    font-weight: 500;
+    line-height: 1.2;
+  }
   h1 {
-    font-size: 2.5rem;
+    font-size: calc(1.375rem + 1.5vw);
   }
   h2 {
-    font-size: 2rem;
+    font-size: calc(1.325rem + 0.9vw);
   }
   h3 {
-    font-size: 1.75rem;
+    font-size: calc(1.3rem + 0.6vw);
   }
   h4 {
-    font-size: 1.5rem;
+    font-size: calc(1.275rem + 0.3vw);
+  }
+  h5 {
+    font-size: 1.25rem;
+  }
+  h6 {
+    font-size: 1rem;
+  }
+  @media (min-width: 1200px) {
+    h1 {
+      font-size: 2.5rem;
+    }
+    h2 {
+      font-size: 2rem;
+    }
+    h3 {
+      font-size: 1.75rem;
+    }
+    h4 {
+      font-size: 1.5rem;
+    }
+  }
+
+  p,
+  ul,
+  ol,
+  dl,
+  pre,
+  blockquote {
+    margin: 0 0 1rem;
+  }
+  ul,
+  ol {
+    padding-left: 2rem;
+  }
+  ul {
+    list-style: disc;
+  }
+  ol {
+    list-style: decimal;
+  }
+  :is(ul, ol) :is(ul, ol) {
+    margin-bottom: 0;
+  }
+  dd {
+    margin: 0 0 0.5rem;
+  }
+  blockquote {
+    padding-left: 1rem;
+    border-left: 0.25rem solid var(--oj-line);
+    color: var(--oj-muted);
+  }
+  hr {
+    margin: 1rem 0;
+    border: 0;
+    border-top: 1px solid var(--oj-line);
+  }
+  small {
+    font-size: 0.875em;
+  }
+
+  a {
+    color: var(--oj-link);
+    text-decoration: none;
+  }
+  /* :where() keeps this at an element's weight: a link with a colour of its own (a button, a nav link) keeps it on hover. */
+  a:where(:hover) {
+    color: var(--oj-link-hover);
+    text-decoration: underline;
+  }
+  /* In running text a link must not rely on colour alone (WCAG 1.4.1). Links the kit styles carry a class. */
+  a:not([class]) {
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+  }
+
+  code,
+  kbd,
+  samp,
+  pre {
+    font-family: var(--oj-font-mono);
+  }
+  code {
+    color: var(--oj-code);
+    font-size: 0.875em;
+    overflow-wrap: break-word;
+  }
+  pre {
+    overflow: auto;
+    background-color: var(--oj-code-bg);
+    font-size: 0.875em;
+  }
+  pre code {
+    color: inherit;
+    font-size: inherit;
+  }
+
+  fieldset {
+    min-width: 0;
+  }
+  th {
+    text-align: inherit;
+  }
+  img,
+  svg {
+    display: inline;
+    vertical-align: middle;
+  }
+  button:not(:disabled),
+  [role="button"] {
+    cursor: pointer;
+  }
+  /* The reset's default, half of the text colour, falls below 4.5 : 1. */
+  ::placeholder {
+    color: var(--oj-faint);
+    opacity: 1;
+  }
+  /* The file chooser's button, which the reset strips: a strip at the start of the input. */
+  input[type="file"] {
+    overflow: hidden;
+  }
+  ::file-selector-button {
+    /* The input is one control height tall; the strip fills it edge to edge. */
+    height: 100%;
+    margin-block: 0;
+    margin-inline: -0.75rem 0.75rem;
+    padding: 0 0.75rem;
+    border-inline-end: 1px solid var(--oj-control);
+    background-color: var(--oj-head);
+    color: var(--oj-body);
   }
 }
 
-p,
-ul,
-ol,
-dl,
-pre,
-blockquote {
-  margin: 0 0 1rem;
-}
-ul,
-ol {
-  padding-left: 2rem;
-}
-ul {
-  list-style: disc;
-}
-ol {
-  list-style: decimal;
-}
-:is(ul, ol) :is(ul, ol) {
-  margin-bottom: 0;
-}
-dd {
-  margin: 0 0 0.5rem;
-}
-blockquote {
-  padding-left: 1rem;
-  border-left: 0.25rem solid var(--oj-line);
-  color: var(--oj-muted);
-}
-hr {
-  margin: 1rem 0;
-  border: 0;
-  border-top: 1px solid var(--oj-line);
-}
-small {
-  font-size: 0.875em;
-}
-
-a {
-  color: var(--oj-link);
-  text-decoration: none;
-}
-/* :where() keeps this at an element's weight: a link with a colour of its own (a button, a nav link) keeps it on hover. */
-a:where(:hover) {
-  color: var(--oj-link-hover);
-  text-decoration: underline;
-}
-/* In running text a link must not rely on colour alone (WCAG 1.4.1). Links the kit styles carry a class. */
-a:not([class]) {
-  text-decoration: underline;
-  text-underline-offset: 0.15em;
-}
-
-code,
-kbd,
-samp,
-pre {
-  font-family: var(--oj-font-mono);
-}
-code {
-  color: var(--oj-code);
-  font-size: 0.875em;
-  overflow-wrap: break-word;
-}
-pre {
-  overflow: auto;
-  background-color: var(--oj-code-bg);
-  font-size: 0.875em;
-}
-pre code {
-  color: inherit;
-  font-size: inherit;
-}
-
-fieldset {
-  min-width: 0;
-}
-th {
-  text-align: inherit;
-}
-img,
-svg {
-  display: inline;
-  vertical-align: middle;
-}
-button:not(:disabled),
-[role="button"] {
-  cursor: pointer;
-}
-/* The preflight's default, half of the text colour, falls below 4.5 : 1. */
-::placeholder {
-  color: var(--oj-faint);
-  opacity: 1;
-}
+/* Not in the layer: focus shows on every component, over the border it has itself. */
 :focus-visible {
   outline: 2px solid var(--oj-ring);
   outline-offset: 1px;
@@ -337,21 +355,6 @@ button:not(:disabled),
   outline: 2px solid var(--oj-ring);
   outline-offset: 1px;
 }
-/* The file chooser's button, which the preflight strips: a strip at the start of the input. */
-input[type="file"] {
-  overflow: hidden;
-}
-::file-selector-button {
-  /* The input is one control height tall; the strip fills it edge to edge. */
-  height: 100%;
-  margin-block: 0;
-  margin-inline: -0.75rem 0.75rem;
-  padding: 0 0.75rem;
-  border-inline-end: 1px solid var(--oj-control);
-  background-color: var(--oj-head);
-  color: var(--oj-body);
-}
-
 /* The page's column: 75rem at most, with 1.5rem at the sides (1rem on a phone). */
 .oj-container {
   width: 100%;

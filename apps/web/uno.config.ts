@@ -7,8 +7,8 @@ import { defineConfig, type PresetWind4Theme, presetWind4 } from 'unocss';
  * never the classes.
  */
 export default defineConfig<PresetWind4Theme>({
-  // The reset stands in for Bootstrap's reboot.
-  presets: [presetWind4({ preflights: { reset: true } })],
+  // The reset is in app/styles/reset.css.
+  presets: [presetWind4({ preflights: { reset: false } })],
   // The default skips .ts, and the class names live in app/ui/classes.ts.
   // Libraries are not ours to scan: words in their code (`invisible`, `p1`)
   // would become utilities, and the stylesheet would change with their versions.
