@@ -11,7 +11,7 @@
 
 ## 示範網站
 
-示範網站是 <https://yato.cnrkuo.cc>，跑在一台美國洛杉磯的 Ubuntu 24.04 4C4G VPS 上。以下是截圖預覽：
+示範網站是 <https://yato.cnrkuo.cc>，跑在一台香港的 Debian 13 4C16G VPS 上。以下是截圖預覽：
 
 ![深色版本：題敘、程式碼編輯器、提交結果、提交紀錄](https://upload.cc/i1/2026/12/30/R6krTw.png)
 ![淺色版本：題敘、程式碼編輯器、提交結果、提交紀錄](https://upload.cc/i1/2026/12/30/hvIrHP.png)

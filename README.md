@@ -11,7 +11,7 @@ English | [正體中文](README.zh-TW.md)
 
 ## Demo
 
-A live demo site runs at <https://yato.cnrkuo.cc>, on a 4C4G VPS in Los Angeles with Ubuntu 24.04. These screenshots give a quick preview:
+A live demo site runs at <https://yato.cnrkuo.cc>, on a 4C16G VPS in Hong Kong with Debian 13. These screenshots give a quick preview:
 
 ![Dark theme: problem statement, code editor, submission result and submissions list](https://upload.cc/i1/2026/12/30/R6krTw.png)
 ![Light theme: problem statement, code editor, submission result and submissions list](https://upload.cc/i1/2026/12/30/hvIrHP.png)
