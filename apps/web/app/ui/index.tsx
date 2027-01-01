@@ -23,6 +23,7 @@ import * as card from './card.css';
 import { css, overlay, type Tone, type VerdictKind } from './classes';
 import * as disclosure from './disclosure.css';
 import * as facts from './facts.css';
+import * as form from './form.css';
 import * as layout from './layout.css';
 import { Tip } from './overlays/tooltip';
 import * as page from './page.css';
@@ -161,9 +162,9 @@ export function FormFooter({
   children: ReactNode;
 }) {
   return (
-    <div className={sticky ? css.formFooterSticky : css.formFooter}>
+    <div className={sticky ? form.footerSticky : form.footer}>
       {children}
-      {end && <div className={css.formFooterEnd}>{end}</div>}
+      {end && <div className={form.footerEnd}>{end}</div>}
     </div>
   );
 }
@@ -293,7 +294,7 @@ function control(element: ReactNode): ReactNode {
   const { type, props } = element as ReactElement<{ className?: string; type?: string }>;
   if (type !== 'input' && type !== 'select' && type !== 'textarea') return element;
   if (props.type === 'checkbox' || props.type === 'radio' || props.type === 'hidden') return element;
-  const base = type === 'select' ? css.select : type === 'textarea' ? css.textarea : css.input;
+  const base = type === 'select' ? form.select : type === 'textarea' ? form.textarea : form.input;
   return cloneElement(element as ReactElement<{ className?: string }>, { className: cx(base, props.className) });
 }
 
@@ -305,10 +306,10 @@ function control(element: ReactNode): ReactNode {
 export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
     // biome-ignore lint/a11y/noLabelWithoutControl: the control is `children`, wrapped by control().
-    <label className={css.field}>
-      <span className={css.fieldLabel}>{label}</span>
+    <label className={form.field}>
+      <span className={form.label}>{label}</span>
       {control(children)}
-      {hint && <span className={css.fieldHint}>{hint}</span>}
+      {hint && <span className={form.hint}>{hint}</span>}
     </label>
   );
 }
@@ -340,14 +341,14 @@ export function Slider({
   onChange: (value: number) => void;
 }) {
   return (
-    <label className={css.field}>
-      <span className={css.sliderLabel}>
+    <label className={form.field}>
+      <span className={form.sliderLabel}>
         <span>{label}</span>
-        <span className={css.sliderValue}>{valueText}</span>
+        <span className={form.sliderValue}>{valueText}</span>
       </span>
       <input
         type="range"
-        className={css.slider}
+        className={form.slider}
         value={value}
         min={min}
         max={max}
@@ -374,10 +375,10 @@ export function CheckGroup({ label, hint, children }: { label: string; hint?: Re
 /** Several controls under one label: a `<Field>` that holds more than one. */
 export function Fieldset({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
-    <fieldset className={css.field}>
-      <legend className={css.groupLabel}>{label}</legend>
+    <fieldset className={form.field}>
+      <legend className={form.groupLabel}>{label}</legend>
       {children}
-      {hint && <span className={css.fieldHint}>{hint}</span>}
+      {hint && <span className={form.hint}>{hint}</span>}
     </fieldset>
   );
 }
@@ -389,11 +390,11 @@ export function CheckField({
   ...props
 }: { label: ReactNode; hint?: ReactNode } & ComponentProps<'input'>) {
   return (
-    <label className={css.check}>
-      <input type="checkbox" className={css.checkInput} {...props} />
-      <span className={css.checkLabel}>
+    <label className={form.check}>
+      <input type="checkbox" className={form.checkInput} {...props} />
+      <span className={form.checkLabel}>
         {label}
-        {hint && <span className={css.fieldHint}>{hint}</span>}
+        {hint && <span className={form.hint}>{hint}</span>}
       </span>
     </label>
   );
@@ -402,15 +403,15 @@ export function CheckField({
 /** An on/off switch: a checkbox drawn as a switch. */
 export function Switch({ label, ...props }: { label: ReactNode } & ComponentProps<'input'>) {
   return (
-    <label className={css.switch}>
+    <label className={form.check}>
       <input
         type="checkbox"
         role="switch"
         aria-checked={Boolean(props.checked ?? props.defaultChecked)}
-        className={css.switchInput}
+        className={form.switchInput}
         {...props}
       />
-      <span className={css.checkLabel}>{label}</span>
+      <span className={form.checkLabel}>{label}</span>
     </label>
   );
 }

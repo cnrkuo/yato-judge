@@ -4,6 +4,7 @@ import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderPage } from '~/testing/render';
 import { css } from '~/ui';
+import * as formCss from '~/ui/form.css';
 import Settings from './settings';
 
 // Monaco cannot run in jsdom; the introduction stays a plain text box.
@@ -57,7 +58,7 @@ describe('settings page', () => {
         .filter((b) => b.getAttribute('type') !== 'button');
       const submit = buttons.at(-1) as HTMLElement;
       expect(submit.className).toBe(css.button({ variant: 'secondary' }));
-      expect(submit.parentElement?.className).toBe(css.formFooter);
+      expect(submit.parentElement?.className).toBe(formCss.footer);
       expect(submit.parentElement?.parentElement?.lastElementChild).toBe(submit.parentElement);
     }
   });

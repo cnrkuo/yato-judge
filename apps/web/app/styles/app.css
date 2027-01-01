@@ -392,16 +392,6 @@ a.oj-problem-cell:hover {
   vertical-align: -0.125rem;
 }
 
-.oj-w-xs {
-  width: 6rem;
-}
-.oj-w-sm {
-  width: 10rem;
-}
-.oj-w-md {
-  width: 16rem;
-}
-
 /* Native selects and the Base UI select trigger, with Bootstrap's chevron in a grey that suits both palettes. */
 .oj-select {
   appearance: none;
@@ -410,54 +400,6 @@ a.oj-problem-cell:hover {
   background-position: right 0.75rem center;
   background-size: 1rem 0.75rem;
   background-repeat: no-repeat;
-}
-
-/* Checkboxes and switches: a control border when off, ink when on. */
-.oj-check,
-.oj-switch {
-  appearance: none;
-  position: relative;
-  height: 1em;
-  border: 1px solid var(--oj-control);
-  background-color: var(--oj-page);
-}
-.oj-check {
-  width: 1em;
-  border-radius: var(--oj-radius-cell);
-}
-.oj-switch {
-  width: 2em;
-  border-radius: 9999px;
-}
-.oj-switch::before {
-  content: "";
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: calc(1em - 6px);
-  height: calc(1em - 6px);
-  border-radius: 50%;
-  background-color: var(--oj-muted);
-}
-.oj-check:checked,
-.oj-switch:checked {
-  border-color: var(--oj-ink);
-  background-color: var(--oj-ink);
-}
-.oj-check:checked::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-color: var(--oj-on-ink);
-  clip-path: polygon(20% 47%, 10% 58%, 40% 85%, 90% 30%, 80% 20%, 40% 63%);
-}
-.oj-switch:checked::before {
-  background-color: var(--oj-on-ink);
-  transform: translateX(1em);
-}
-.oj-check:disabled,
-.oj-switch:disabled {
-  opacity: 0.5;
 }
 
 /* The triangle on a button that opens a menu. Drawn, because the interface font has no such character. */

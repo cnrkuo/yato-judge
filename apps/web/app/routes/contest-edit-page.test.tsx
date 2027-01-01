@@ -6,6 +6,7 @@ import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { formRecorder, renderPage } from '~/testing/render';
 import { css } from '~/ui';
+import * as formCss from '~/ui/form.css';
 import ContestEdit from './contest-edit';
 
 vi.mock('~/lib/orpc', async () => {
@@ -95,7 +96,7 @@ describe('contest editor page', () => {
   it('keeps Save in a sticky footer of the settings form', async () => {
     await open();
     const save = screen.getByRole('button', { name: 'Save contest' });
-    expect(save.parentElement?.className).toBe(css.formFooterSticky);
+    expect(save.parentElement?.className).toBe(formCss.footerSticky);
     expect(save.className).toBe(css.button({ variant: 'primary' }));
   });
 

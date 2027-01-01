@@ -2,6 +2,7 @@ import { button } from './button';
 import * as buttonStyles from './button.css';
 import * as card from './card.css';
 import * as dataTable from './data-table.css';
+import * as form from './form.css';
 import * as layout from './layout.css';
 import * as page from './page.css';
 import * as text from './text.css';
@@ -50,7 +51,6 @@ export const VERDICT_KINDS: readonly VerdictKind[] = [
 const control = { md: 'h-[2.25rem] px-[0.75rem] py-0', sm: 'h-[1.875rem] px-2 py-0' };
 /** The input look: also the Base UI select trigger's, which sizes to its content. */
 const inputLook = 'block w-full text-[1rem] leading-[1.5] bg-page text-body border border-control rounded-control';
-const input = `${inputLook} ${control.md}`;
 const popup =
   'min-w-[11rem] max-h-[20rem] overflow-y-auto py-2 bg-raised border border-line rounded-panel shadow-[0_0.5rem_1rem_var(--oj-shadow)]';
 /** A native popover's panel: the popup look, placed by `oj-popover` in app.css. */
@@ -62,7 +62,6 @@ const popoverPanel =
 const navItem = 'flex items-center h-[2.25rem] px-4 md:px-2 whitespace-nowrap hover:no-underline';
 
 export const css = {
-  control,
   container: layout.container,
   grow: layout.grow,
   button,
@@ -80,14 +79,11 @@ export const css = {
   nowrap: text.nowrap,
   truncate: text.truncate,
   preWrap: text.preWrap,
-
-  /** The row of a form's actions, bottom-left. */
-  formFooter: 'flex flex-wrap items-center gap-2 mt-4',
-  /** Sticks to the card's bottom edge while its form scrolls; spans the card's padding. */
-  formFooterSticky:
-    'sticky bottom-0 flex flex-wrap items-center gap-2 mt-4 -mx-4 -mb-4 px-4 py-2 bg-panel border-t border-line rounded-b-panel',
-  /** The footer's last group (a Submit at the right): at the end of the row from 768px, after the rest below. */
-  formFooterEnd: 'flex flex-wrap items-center gap-2 md:ms-auto',
+  select: form.select,
+  /** Refines `select` to the sm control size, for a select inside a table row. */
+  selectSm: form.selectSm,
+  inputWidth: form.inputWidth,
+  monoInput: form.monoInput,
 
   /** A bar above the page header that places the page in a larger context (a contest). */
   contestBar:
@@ -98,34 +94,6 @@ export const css = {
   /** Scrolls sideways inside the bar when the tabs do not fit, which would clip an outer focus ring: the tabs' ring is drawn inside. */
   contestBarTabs:
     'flex self-end min-w-0 max-w-full -mb-px overflow-x-auto [scrollbar-width:thin] [&_a:focus-visible]:[outline-offset:-2px]',
-
-  // ---- forms
-  field: 'block mb-0',
-  fieldLabel: 'block mb-2 text-body',
-  /** A fieldset's legend, sized like a field label. */
-  groupLabel: 'block mb-2 text-body text-[1rem]',
-  fieldHint: 'block mt-1 text-[0.875em] text-faint',
-  input,
-  /** A textarea has the input look but grows with its rows. */
-  textarea: `${inputLook} px-[0.75rem] py-1.5`,
-  select: `${input} oj-select`,
-  /** Refines `select` to the sm control size, for a select inside a table row. */
-  selectSm: '!h-[1.875rem] !pl-2 !text-[0.875rem]',
-  /** A slider's label row: the label, and the value it reads as at the far end. */
-  sliderLabel: 'flex items-baseline justify-between gap-4 mb-2 text-body',
-  sliderValue: 'tabular-nums text-strong',
-  slider: 'block w-full m-0 accent-ink cursor-pointer',
-  check: 'flex items-start gap-2',
-  checkInput: 'oj-check mt-[0.25em] shrink-0',
-  checkLabel: 'min-w-0',
-  switch: 'flex items-start gap-2',
-  switchInput: 'oj-switch mt-[0.25em] shrink-0',
-  /**
-   * Controls that should not stretch (filters, short numbers). `auto` fits
-   * the content, but never beyond its container (long option labels on a phone).
-   */
-  inputWidth: { xs: 'oj-w-xs', sm: 'oj-w-sm', md: 'oj-w-md', auto: '!w-auto max-w-full' },
-  monoInput: 'font-mono !text-[0.875rem]',
 
   /** A profile's grid of problem numbers: 5, 10 or 20 to a row, by width. */
   problemGrid: 'oj-problem-grid list-none m-0 p-0',
@@ -194,7 +162,7 @@ export const overlay = {
   /** Hidden by app.css while there are matches (Base UI keeps the element). */
   comboboxEmpty: 'block px-4 py-1 text-muted oj-combobox-empty',
   selectTrigger: `${inputLook} ${control.md} !w-auto oj-select text-start`,
-  selectSmall: css.selectSm,
+  selectSmall: '!h-[1.875rem] !pl-2 !text-[0.875rem]',
   selectContent: popup,
   dialogOverlay: 'oj-dialog-backdrop',
   dialog: 'oj-dialog bg-raised border border-line rounded-panel shadow-[0_0.5rem_1rem_var(--oj-shadow)]',

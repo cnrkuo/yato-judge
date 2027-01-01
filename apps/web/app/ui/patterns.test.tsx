@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { color } from '~/styles/tokens';
 import { renderPage } from '~/testing/render';
 import { rulesOf } from '~/testing/styles';
-import { Card, css, FormFooter, PageHeader, SettingRow, SettingsList } from './index';
+import * as form from './form.css';
+import { Card, FormFooter, PageHeader, SettingRow, SettingsList } from './index';
 
 describe('page patterns', () => {
   it('a settings row puts its control after its text', async () => {
@@ -44,11 +45,9 @@ describe('page patterns', () => {
         </FormFooter>
       </>
     ));
-    const classes = (name: string) => screen.getByRole('button', { name }).parentElement?.className.split(/\s+/);
-    expect({ sticky: classes('Save')?.includes('sticky'), plain: classes('Create')?.includes('sticky') }).toEqual({
-      sticky: true,
-      plain: false,
-    });
+    const position = (name: string) =>
+      getComputedStyle(screen.getByRole('button', { name }).parentElement as HTMLElement).position;
+    expect([position('Save'), position('Create')]).toEqual(['sticky', 'static']);
   });
 
   it('a form footer puts its end actions last, grouped apart from the rest', async () => {
@@ -59,7 +58,7 @@ describe('page patterns', () => {
     ));
     const footer = screen.getByRole('button', { name: 'Load' }).parentElement as HTMLElement;
     const group = screen.getByRole('button', { name: 'Submit' }).parentElement as HTMLElement;
-    expect([footer.lastElementChild === group, group.className]).toEqual([true, css.formFooterEnd]);
+    expect([footer.lastElementChild === group, group.className]).toEqual([true, form.footerEnd]);
   });
 
   it('a card colours its title strip, but not its footer', async () => {

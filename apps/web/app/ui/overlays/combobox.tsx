@@ -1,6 +1,7 @@
 import { Combobox as BaseCombobox } from '@base-ui/react/combobox';
 import type { ReactNode } from 'react';
-import { overlay as css, css as kit } from '../classes';
+import { overlay as css } from '../classes';
+import { input } from '../form.css';
 
 /**
  * A search box with a list of matches to pick from. The caller searches
@@ -49,7 +50,7 @@ export function Combobox<T>({
       }}
       itemToStringLabel={itemLabel}>
       <BaseCombobox.Input
-        className={kit.input}
+        className={input}
         aria-label={label}
         placeholder={placeholder}
         onKeyDown={(event) => {

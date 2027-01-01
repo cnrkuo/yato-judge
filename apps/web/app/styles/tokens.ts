@@ -64,7 +64,7 @@ export const radius = {
   cell: 'var(--oj-radius-cell)',
   grid: 'var(--oj-radius-grid)',
   /** A pill, or a circle. */
-  full: 'calc(infinity * 1px)',
+  full: '9999px',
 } as const;
 
 /** Gaps and padding; `control` is the side padding of a button or a field. */

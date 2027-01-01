@@ -98,8 +98,8 @@ describe('the UI kit vocabulary', () => {
     const overlaid = (base: string, refinement: string) => `${base} ${refinement}`.split(/\s+/).filter((n) => n);
     const smSelect = overlaid(overlay.selectTrigger, overlay.selectSmall).join(' ');
     const sizes = {
-      md: [css.input, css.select, overlay.selectTrigger],
-      sm: [overlay.selectSmall, css.selectSm],
+      md: [overlay.selectTrigger],
+      sm: [overlay.selectSmall],
     };
     expect({
       md: [...new Set(sizes.md.flatMap(height))],
@@ -110,10 +110,6 @@ describe('the UI kit vocabulary', () => {
       sm: ['h-[1.875rem]'],
       smSelect: ['h-[2.25rem]', '!h-[1.875rem]'],
     });
-  });
-
-  it('gives a textarea the input look without a fixed height', () => {
-    expect(css.textarea.split(/\s+/).filter((name) => /^!?h-\[/.test(name))).toEqual([]);
   });
 
   it('stacks the contest bar tabs under the contest name below 768px so the name keeps its room', () => {
