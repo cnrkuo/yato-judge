@@ -13,8 +13,7 @@ English | [正體中文](README.zh-TW.md)
 
 A live demo site runs at <https://yato.cnrkuo.cc>, on a 4C16G VPS in Hong Kong with Debian 13. These screenshots give a quick preview:
 
-![Dark theme: problem statement, code editor, submission result and submissions list](https://upload.cc/i1/2026/12/30/R6krTw.png)
-![Light theme: problem statement, code editor, submission result and submissions list](https://upload.cc/i1/2026/12/30/hvIrHP.png)
+![Image preview with an English interface](https://upload.cc/i1/2027/01/01/2Lguwm.png)
 
 ## Deployment
 
