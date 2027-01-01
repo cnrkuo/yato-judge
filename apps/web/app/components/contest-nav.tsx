@@ -3,7 +3,8 @@ import { Link } from 'react-router';
 import { type ContestNavData, contestClock } from '~/lib/contest-nav';
 import { REFERENCE_HOME } from '~/lib/cpp-reference';
 import { m } from '~/paraglide/messages';
-import { css, LinkTabs, useRoot } from '~/ui';
+import { LinkTabs, useRoot } from '~/ui';
+import * as css from './contest-nav.css';
 
 export type { ContestNavData };
 
@@ -28,7 +29,7 @@ function Clock({ contest }: { contest: ContestNavData }) {
     return () => clearInterval(timer);
   }, [contest.serverNow]);
   return (
-    <span className={css.contestClock} suppressHydrationWarning>
+    <span className={css.clock} suppressHydrationWarning>
       {contestClock(contest, now)}
     </span>
   );
@@ -71,14 +72,14 @@ export function ContestBar({
     ...(contest.reference ? [{ to: REFERENCE_HOME, label: m.nav_cpp_reference(), current: false, newTab: true }] : []),
   ];
   return (
-    <div className={css.contestBar}>
-      <div className={css.contestBarName}>
-        <Link to={`/contests/${contest.id}`} title={contest.title} className={css.contestBarTitle}>
+    <div className={css.bar}>
+      <div className={css.name}>
+        <Link to={`/contests/${contest.id}`} title={contest.title} className={css.title}>
           {contest.title}
         </Link>
         <Clock contest={contest} />
       </div>
-      <div className={css.contestBarTabs}>
+      <div className={css.tabs}>
         <LinkTabs label={m.nav_contest({ title: contest.title })} tabs={tabs} />
       </div>
     </div>

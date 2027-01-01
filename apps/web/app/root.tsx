@@ -34,9 +34,9 @@ import './styles/fonts.css';
 import 'virtual:uno.css';
 import './styles/app.css';
 import { ButtonLink, css } from './ui';
-import { shell } from './ui/classes';
 import { NavMenu, UserMenu } from './ui/overlays/popover';
 import { TipLayer } from './ui/overlays/tooltip';
+import * as shell from './ui/shell.css';
 
 export async function loader({ request }: Route.LoaderArgs) {
   // Undefined when the API does not say: the site still has a header and a footer to put around the error.

@@ -5,7 +5,9 @@ import { ContestPhase, UserLevel } from '@yato/contract';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { contestClock } from '~/lib/contest-nav';
 import { renderPage } from '~/testing/render';
+import { rulesOf } from '~/testing/styles';
 import { ContestBar, type ContestNavData, inContest } from './contest-nav';
+import * as css from './contest-nav.css';
 
 const contest: ContestNavData = {
   id: 9,
@@ -32,6 +34,18 @@ afterEach(() => {
 });
 
 describe('ContestBar', () => {
+  it('puts the tabs under the contest name on a phone, so the name keeps its room', () => {
+    expect(rulesOf(css.bar).map(({ media, style }) => [media, style.flexDirection])).toEqual([
+      ['', 'column'],
+      ['(min-width: 768px)', 'row'],
+    ]);
+  });
+
+  it("draws a tab's focus ring inside it, as the sideways scroller would clip an outer one", () => {
+    const ring = rulesOf(css.tabs).find(({ selector }) => selector.endsWith('a:focus-visible'));
+    expect([rulesOf(css.tabs)[0]?.style.overflowX, ring?.style.outlineOffset]).toEqual(['auto', '-2px']);
+  });
+
   it('shows the letters, Scoreboard and My submissions as tabs, the current one marked', async () => {
     await renderPage(() => <ContestBar contest={contest} current={15} />, { root: { user } });
     const tabs = within(screen.getByRole('navigation', { name: 'Contest: Weekly' }));

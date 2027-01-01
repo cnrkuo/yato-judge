@@ -357,39 +357,3 @@
 :is(input, select, textarea):focus {
   border-color: var(--oj-ring);
 }
-/* A profile's problem grid: rows of 5, 10 or 20, so 1, 11, 21… line up. */
-.oj-problem-grid {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 2px;
-}
-@media (min-width: 576px) {
-  .oj-problem-grid {
-    grid-template-columns: repeat(10, minmax(0, 1fr));
-  }
-}
-@media (min-width: 992px) {
-  .oj-problem-grid {
-    grid-template-columns: repeat(20, minmax(0, 1fr));
-  }
-}
-.oj-problem-cell {
-  display: block;
-  padding: 0.25rem 0;
-  border-radius: var(--oj-radius-grid);
-  font-family: var(--oj-font-mono);
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-  text-decoration: none;
-}
-a.oj-problem-cell:hover {
-  text-decoration: underline;
-}
-.oj-problem-swatch {
-  display: inline-block;
-  width: 0.875rem;
-  height: 0.875rem;
-  border-radius: var(--oj-radius-grid);
-  vertical-align: -0.125rem;
-}

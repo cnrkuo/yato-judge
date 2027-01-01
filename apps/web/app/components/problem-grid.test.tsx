@@ -2,8 +2,9 @@
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { renderPage } from '~/testing/render';
-import { css } from '~/ui/classes';
+import { rulesOf } from '~/testing/styles';
 import { ProblemGrid } from './problem-grid';
+import * as css from './problem-grid.css';
 
 const open = (props: { last: number; solved?: number[]; tried?: number[] }) =>
   renderPage(() => <ProblemGrid solved={[]} tried={[]} {...props} />);
@@ -53,7 +54,12 @@ describe('ProblemGrid', () => {
   it('tints solved and tried cells differently', async () => {
     await open({ last: 5, solved: [2], tried: [4] });
     const [solved, tried] = screen.getAllByRole('link');
-    expect([solved?.className, tried?.className]).toEqual([css.problemCell.solved, css.problemCell.tried]);
+    expect([solved?.className, tried?.className]).toEqual([css.cell.solved, css.cell.tried]);
+  });
+
+  it('underlines under the pointer only what is a link', () => {
+    const underlined = (cell: string) => rulesOf(cell).some(({ selector }) => selector.endsWith(':hover'));
+    expect([css.cell.solved, css.cell.tried, css.cell.untouched].map(underlined)).toEqual([true, true, false]);
   });
 
   it('explains the colours in a legend', async () => {

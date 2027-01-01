@@ -2,8 +2,8 @@ import { Fragment } from 'react';
 import { isRouteErrorResponse, useLocation } from 'react-router';
 import { rich } from '~/lib/rich';
 import { m } from '~/paraglide/messages';
-import { ButtonLink, Cluster, css } from '~/ui';
-import { shell } from '~/ui/classes';
+import { ButtonLink, Cluster, css as kit } from '~/ui';
+import * as css from './error-page.css';
 import cat403 from './http-cats/403.jpg';
 import cat404 from './http-cats/404.jpg';
 import cat409 from './http-cats/409.jpg';
@@ -76,10 +76,10 @@ export function ErrorPage({ error }: { error: unknown }) {
   const { title, detail, reload, cat } = pageOf(status);
   const { pathname, search } = useLocation();
   return (
-    <div className={shell.errorPage}>
-      <div className={shell.errorText}>
-        <h1 className={css.pageTitle}>{title()}</h1>
-        <p className={css.muted}>{reasonOf(error) ?? detail()}</p>
+    <div className={css.root}>
+      <div className={css.text}>
+        <h1 className={kit.pageTitle}>{title()}</h1>
+        <p className={kit.muted}>{reasonOf(error) ?? detail()}</p>
         {/* The browser loads these pages itself, which leaves the error behind. */}
         <Cluster>
           {reload && (
@@ -114,9 +114,9 @@ function Picture({ src, alt }: { src: string; alt: string }) {
     </Fragment>
   ));
   return (
-    <figure className={shell.errorPicture}>
-      <img className={shell.errorImage} src={src} alt={alt} width={750} height={600} />
-      <figcaption className={shell.errorCredit}>{rich((inputs) => m.error_page_photo(inputs), { credit })}</figcaption>
+    <figure className={css.picture}>
+      <img className={css.image} src={src} alt={alt} width={750} height={600} />
+      <figcaption className={css.credit}>{rich((inputs) => m.error_page_photo(inputs), { credit })}</figcaption>
     </figure>
   );
 }

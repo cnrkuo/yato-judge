@@ -42,11 +42,6 @@ export const VERDICT_KINDS: readonly VerdictKind[] = [
   'neutral',
 ];
 
-/**
- * A header nav item: a row in the phone menu, plain text in the bar from 768px.
- */
-const navItem = 'flex items-center h-[2.25rem] px-4 md:px-2 whitespace-nowrap hover:no-underline';
-
 export const css = {
   container: layout.container,
   grow: layout.grow,
@@ -70,30 +65,6 @@ export const css = {
   selectSm: form.selectSm,
   inputWidth: form.inputWidth,
   monoInput: form.monoInput,
-
-  /** A bar above the page header that places the page in a larger context (a contest). */
-  contestBar:
-    'flex flex-col md:flex-row md:items-stretch md:justify-between gap-x-4 px-4 mb-6 bg-head border border-line rounded-panel',
-  contestBarName: 'flex items-center gap-4 min-w-0 py-2',
-  contestBarTitle: 'min-w-0 truncate font-medium text-strong',
-  contestClock: 'shrink-0 tabular-nums text-[0.875rem] text-muted whitespace-nowrap',
-  /** Scrolls sideways inside the bar when the tabs do not fit, which would clip an outer focus ring: the tabs' ring is drawn inside. */
-  contestBarTabs:
-    'flex self-end min-w-0 max-w-full -mb-px overflow-x-auto [scrollbar-width:thin] [&_a:focus-visible]:[outline-offset:-2px]',
-
-  /** A profile's grid of problem numbers: 5, 10 or 20 to a row, by width. */
-  problemGrid: 'oj-problem-grid list-none m-0 p-0',
-  /** One number in the grid, tinted by the user's standing on that problem. */
-  problemCell: {
-    solved: 'oj-problem-cell bg-success-bg text-success',
-    tried: 'oj-problem-cell bg-warning-bg text-warning',
-    untouched: 'oj-problem-cell text-faint',
-  },
-  /** The colour key above the grid. */
-  problemSwatch: {
-    solved: 'oj-problem-swatch bg-success-bg border border-success-line',
-    tried: 'oj-problem-swatch bg-warning-bg border border-warning-line',
-  },
 };
 
 /** What a scoreboard's own cells use of the table's styles. */
@@ -101,31 +72,4 @@ export const table = {
   scoreCell: dataTable.scoreCell,
   scoreCellSub: dataTable.scoreCellSub,
   scoreLink: dataTable.scoreLink,
-};
-
-export const shell = {
-  page: 'flex flex-col min-h-screen',
-  header: 'bg-bar border-b border-rule',
-  /** One row at every width: the brand, the nav (a Menu below 768px), then the account. */
-  bar: `${layout.container} flex items-center gap-4 h-[3rem]`,
-  /** A long site name gives way first, with an ellipsis. */
-  brand: 'min-w-0 truncate text-[1.25rem] font-semibold text-strong hover:no-underline',
-  navLink: `${navItem} text-muted hover:text-strong`,
-  navLinkActive: `${navItem} text-strong font-semibold`,
-  /** The user menu, or Log in and Register: from 768px, at the end of the bar. */
-  navEnd: 'hidden md:flex items-center gap-2 ms-auto shrink-0',
-  main: 'grow py-6',
-  footer: 'border-t border-line py-4 text-center text-[0.875em] text-faint',
-  /** A footer link to the page on screen: plain strong text, as in the header. */
-  footerLinkActive: 'text-strong font-semibold no-underline',
-  /**
-   * An error's picture and its text: side by side from 768px, the picture on
-   * top below that. The text comes first in the page, for screen readers.
-   */
-  errorPage:
-    'flex flex-col-reverse md:flex-row-reverse md:justify-center md:items-center gap-6 md:gap-12 md:min-h-[70vh]',
-  errorText: 'flex flex-col items-start gap-4 min-w-0 md:max-w-[24rem] [overflow-wrap:anywhere]',
-  errorPicture: 'w-full max-w-[30rem] md:flex-1',
-  errorImage: 'block w-full h-auto bg-raised border border-line rounded-panel shadow-[0_0.5rem_1rem_var(--oj-shadow)]',
-  errorCredit: 'mt-2 text-[0.875em] text-faint [&_a]:text-inherit',
 };
