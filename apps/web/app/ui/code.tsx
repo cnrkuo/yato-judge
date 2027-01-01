@@ -3,9 +3,11 @@ import type { ChangeEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { formatNumber } from '~/lib/time';
 import { m } from '~/paraglide/messages';
-import { code as css, css as kit } from './classes';
+import * as css from './code.css';
 import type { CodeEditor, EditorLanguage } from './code-editor.client';
 import { createCopyButton } from './copy-button';
+import * as form from './form.css';
+import { srOnly } from './text.css';
 
 export { languageName };
 
@@ -88,7 +90,7 @@ export function LanguageSelect({
     <>
       {mounted && (
         <select
-          className={`${kit.select} ${kit.inputWidth.auto}`}
+          className={`${form.select} ${form.inputWidth.auto}`}
           value={family?.id}
           aria-label={m.ui_language()}
           onChange={(event) => {
@@ -104,7 +106,7 @@ export function LanguageSelect({
       )}
       <select
         ref={select}
-        className={`${kit.select} ${kit.inputWidth.auto}`}
+        className={`${form.select} ${form.inputWidth.auto}`}
         name="language"
         value={variant}
         hidden={mounted && choices.length === 1}
@@ -297,7 +299,7 @@ function EditorInput({
       <div className={ready ? css.editorReady : css.editor}>
         <textarea
           ref={area}
-          className={`${kit.textarea} ${kit.monoInput}`}
+          className={`${form.textarea} ${form.monoInput}`}
           name={name}
           rows={rows}
           maxLength={maxLength}
@@ -316,13 +318,13 @@ function EditorInput({
         <div ref={host} className={css.editorHost} />
       </div>
       {/* Always there, so screen readers announce it when it fills. */}
-      <output className={atLimit ? kit.fieldHint : undefined}>
+      <output className={atLimit ? form.hint : undefined}>
         {atLimit && maxLength !== undefined && m.ui_characters_kept({ count: formatNumber(maxLength) })}
       </output>
       {fromFile && (
         <label className={css.fileLink}>
           {m.ui_load_from_file()}
-          <input type="file" className={kit.srOnly} onChange={loadFile} />
+          <input type="file" className={srOnly} onChange={loadFile} />
         </label>
       )}
     </div>
@@ -385,7 +387,7 @@ export function LoadFromFile({ name = 'code' }: { name?: string }) {
   return (
     <label className={css.fileButton}>
       {m.ui_load_file()}
-      <input type="file" className={kit.srOnly} onChange={load} />
+      <input type="file" className={srOnly} onChange={load} />
     </label>
   );
 }
@@ -458,7 +460,7 @@ export function CodeView({
   const box = (
     <div
       ref={source}
-      className={[css.code, lineNumbers && css.numbered, scroll && css.scroll].filter(Boolean).join(' ')}
+      className={[css.box, lineNumbers && css.numbered, scroll && css.scroll].filter(Boolean).join(' ')}
       dangerouslySetInnerHTML={{ __html: html }}
     />
   );

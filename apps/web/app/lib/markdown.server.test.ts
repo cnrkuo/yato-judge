@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import * as code from '~/ui/code.css';
+import { sample, samples } from '~/ui/prose.css';
 import { renderMarkdown } from './markdown.server';
 
 const sampleLabels = { input: 'Input', output: 'Output' };
@@ -88,12 +90,12 @@ describe('renderMarkdown', () => {
 
 describe('renderMarkdown samples', () => {
   const box = (kind: 'input' | 'output', caption: string, text: string) =>
-    `<figure class="oj-sample" data-kind="${kind}"><figcaption>${caption}</figcaption><pre>${text}</pre></figure>`;
+    `<figure class="${sample}" data-kind="${kind}"><figcaption>${caption}</figcaption><pre>${text}</pre></figure>`;
 
   it('an input block followed by an output block becomes one labelled pair', async () => {
     const html = await render('```input\n1 2\n3 4\n```\n\n```output\n3\n7\n```');
     expect(html).toBe(
-      `<div class="oj-samples">${box('input', 'Input', '1 2\n3 4')}${box('output', 'Output', '3\n7')}</div>`,
+      `<div class="${samples}">${box('input', 'Input', '1 2\n3 4')}${box('output', 'Output', '3\n7')}</div>`,
     );
   });
 
@@ -105,13 +107,13 @@ describe('renderMarkdown samples', () => {
   it('an output block first stays alone', async () => {
     const html = await render('```output\n3\n```\n\n```input\n1 2\n```\n\n```output\n3\n```');
     expect(html).toBe(
-      `${box('output', 'Output', '3')}\n<div class="oj-samples">${box('input', 'Input', '1 2')}${box('output', 'Output', '3')}</div>`,
+      `${box('output', 'Output', '3')}\n<div class="${samples}">${box('input', 'Input', '1 2')}${box('output', 'Output', '3')}</div>`,
     );
   });
 
   it('pairs an output block only when nothing stands between it and its input', async () => {
     const html = await render('```input\n1 2\n```\n\nThen:\n\n```output\n3\n```');
-    expect(html).not.toContain('oj-samples');
+    expect(html).not.toContain(samples);
     expect(html.match(/<figure /g)).toHaveLength(2);
   });
 
@@ -123,14 +125,14 @@ describe('renderMarkdown samples', () => {
   it('untagged code blocks render as before', async () => {
     for (const source of ['```\nplain\n```', '```cpp\nint x;\n```', '```inputs\n1 2\n```']) {
       const html = await render(source);
-      expect(html).toMatch(/^<div class="oj-code"><pre class="shiki[^"]*"[^>]*><code>/);
-      expect(html).not.toMatch(/oj-sample|<figure/);
+      expect(html.startsWith(`<div class="${code.box}"><pre class="shiki`)).toBe(true);
+      expect(html).not.toContain('<figure');
     }
   });
 
   it('sanitizing keeps the sample classes and still drops scripts', async () => {
     const html = await render(
-      '<script>alert(1)</script>\n\n```input\n<script>alert(2)</script>\n```\n\n<figure class="oj-sample" onclick="alert(3)">raw</figure>',
+      `<script>alert(1)</script>\n\n\`\`\`input\n<script>alert(2)</script>\n\`\`\`\n\n<figure class="${sample}" onclick="alert(3)">raw</figure>`,
     );
     expect(html).toBe(box('input', 'Input', '&#x3C;script>alert(2)&#x3C;/script>'));
     expect(html).not.toMatch(/<script|onclick/i);

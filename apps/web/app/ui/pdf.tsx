@@ -1,6 +1,6 @@
 import { Component, lazy, type ReactNode, Suspense, useEffect, useState } from 'react';
 import { m } from '~/paraglide/messages';
-import { pdf as css } from './classes';
+import * as css from './pdf.css';
 
 const PdfPages = lazy(() => import('./pdf-viewer.client'));
 

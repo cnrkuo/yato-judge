@@ -1,11 +1,9 @@
 // @vitest-environment jsdom
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { renderPage } from '~/testing/render';
-import { css } from '../classes';
+import { rulesOf } from '~/testing/styles';
 import { Dialog, dialogFocus, NavMenu, Popover, UserMenu } from './popover';
 
 /** What a browser without script gets: the server's markup, never hydrated. */
@@ -68,18 +66,19 @@ describe('UserMenu', () => {
     const label = screen.getByTitle(username);
     expect({
       inTrigger: label.closest('button')?.getAttribute('popovertarget'),
-      truncates: label.className.split(/\s+/).includes(css.truncate),
-    }).toEqual({ inTrigger: 'user-menu', truncates: true });
+      overflow: getComputedStyle(label).textOverflow,
+    }).toEqual({ inTrigger: 'user-menu', overflow: 'ellipsis' });
   });
 });
 
 describe('NavMenu', () => {
   const links = <a href="/problems">Problems</a>;
+  /** The panel that the Menu button opens. By its text: jsdom's window is 1024px wide, where the button is hidden. */
+  const menuPanel = () => document.getElementById(screen.getByText('Menu').getAttribute('popovertarget') ?? '');
 
   it("a phone's Menu holds the nav links and the account entries, and opens without script", async () => {
     await renderPage(() => <NavMenu user={{ username: 'alice' }}>{links}</NavMenu>);
-    const trigger = screen.getByRole('button', { name: 'Menu' });
-    const panel = document.getElementById(trigger.getAttribute('popovertarget') ?? '');
+    const panel = menuPanel();
     const names = [...(panel?.querySelectorAll('a, button') ?? [])].map((entry) => entry.textContent);
     expect({ popover: panel?.getAttribute('popover'), names }).toEqual({
       popover: 'auto',
@@ -89,9 +88,7 @@ describe('NavMenu', () => {
 
   it("a guest's Menu offers Log in and Register", async () => {
     await renderPage(() => <NavMenu user={null}>{links}</NavMenu>);
-    const panel = document.getElementById(
-      screen.getByRole('button', { name: 'Menu' }).getAttribute('popovertarget') ?? '',
-    );
+    const panel = menuPanel();
     expect(
       within(panel ?? document.createElement('div'))
         .getAllByRole('link', { hidden: true })
@@ -131,7 +128,7 @@ describe('Dialog', () => {
     expect([
       close.getAttribute('popovertarget'),
       close.getAttribute('popovertargetaction'),
-      html.querySelector('#new-thing')?.className.includes('oj-popover'),
+      rulesOf(html.querySelector('#new-thing')?.className ?? '').some(({ style }) => style.position === 'absolute'),
     ]).toEqual(['new-thing', 'hide', false]);
   });
 });
@@ -178,8 +175,8 @@ describe('Dialog focus', () => {
   });
 
   it('is centred by explicit inset and auto margins, as the reset zeroes margins', () => {
-    const css = readFileSync(join(import.meta.dirname, '../../styles/app.css'), 'utf8');
-    const rule = /\.oj-dialog-panel\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
-    expect([/inset:\s*0\s*;/.test(rule), /margin:\s*auto\s*;/.test(rule)]).toEqual([true, true]);
+    render(dialog);
+    const style = getComputedStyle(document.getElementById('new-thing') as HTMLElement);
+    expect([style.inset, style.margin]).toEqual(['0px', 'auto']);
   });
 });

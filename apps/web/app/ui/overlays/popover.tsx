@@ -8,7 +8,10 @@ import { Children, isValidElement, type ReactNode, useEffect, useId, useRef } fr
 import { Form, Link } from 'react-router';
 import { userPath } from '~/lib/params';
 import { m } from '~/paraglide/messages';
-import { overlay as css, css as kit } from '../classes';
+import { button } from '../button';
+import * as dialog from './dialog.css';
+import { caret } from './menu.css';
+import * as css from './popover.css';
 
 /**
  * Once script runs, following a link keeps the page, and the popover would
@@ -40,7 +43,7 @@ export function PopoverPanel({
 }) {
   const ref = useCloseOnFollow();
   return (
-    <div ref={ref} id={id} popover="auto" className={css.popover[align]}>
+    <div ref={ref} id={id} popover="auto" className={align === 'end' ? css.end : css.start}>
       {children}
     </div>
   );
@@ -60,9 +63,9 @@ export function Popover({
 }) {
   return (
     <>
-      <button type="button" popoverTarget={id} className={kit.button({ variant: 'secondary' })}>
+      <button type="button" popoverTarget={id} className={button({ variant: 'secondary' })}>
         {trigger}
-        <span aria-hidden className={css.caret} />
+        <span aria-hidden className={caret} />
       </button>
       <PopoverPanel id={id} align={align}>
         {children}
@@ -120,7 +123,7 @@ export function Dialog({
   }, [ref, ownTarget]);
   return (
     <>
-      <button type="button" popoverTarget={id} className={kit.button()}>
+      <button type="button" popoverTarget={id} className={button()}>
         {trigger}
       </button>
       <div
@@ -132,17 +135,17 @@ export function Dialog({
         tabIndex={-1}
         // biome-ignore lint/a11y/noAutofocus: the user opened the dialog; a popover focuses only its autofocus element
         autoFocus={!ownTarget}
-        className={css.dialogPanel}>
-        <div className={css.dialogBody}>
-          <div className={css.dialogHead}>
-            <h2 id={titleId} className={css.dialogTitle}>
+        className={dialog.panel}>
+        <div className={dialog.body}>
+          <div className={dialog.head}>
+            <h2 id={titleId} className={dialog.title}>
               {title}
             </h2>
             <button
               type="button"
               popoverTarget={id}
               popoverTargetAction="hide"
-              className={kit.button({ variant: 'secondary', size: 'sm' })}>
+              className={button({ variant: 'secondary', size: 'sm' })}>
               {m.ui_close()}
             </button>
           </div>
@@ -157,15 +160,15 @@ export function Dialog({
 function AccountEntries({ username }: { username: string }) {
   return (
     <>
-      <Link to={userPath(username)} className={css.popoverItem}>
+      <Link to={userPath(username)} className={css.item}>
         {m.nav_profile()}
       </Link>
-      <Link to="/settings" className={css.popoverItem}>
+      <Link to="/settings" className={css.item}>
         {m.nav_settings()}
       </Link>
-      <hr className={css.popoverRule} />
+      <hr className={css.rule} />
       <Form method="post" action="/logout" reloadDocument>
-        <button type="submit" className={css.popoverItem}>
+        <button type="submit" className={css.item}>
           {m.nav_log_out()}
         </button>
       </Form>
@@ -192,7 +195,7 @@ export function UserMenu({ user }: { user: { username: string } }) {
  * The header's nav links (`children`). From 768px they sit in the bar; below
  * that a "Menu" button opens them, with the account entries the bar has no
  * room for. One copy of the links serves both: from 768px the panel is the
- * bar's inline nav (`oj-nav-menu` in app.css), and its trigger is hidden.
+ * bar's inline nav (`navMenu` in popover.css.ts), and its trigger is hidden.
  *
  * `user` is null for a guest, who can log in, and undefined while it is not
  * known who the visitor is.
@@ -203,21 +206,21 @@ export function NavMenu({ user, children }: { user: { username: string } | null 
     <>
       <button type="button" popoverTarget="nav-menu" className={css.navMenuTrigger}>
         {m.nav_menu()}
-        <span aria-hidden className={css.caret} />
+        <span aria-hidden className={caret} />
       </button>
       <div ref={ref} id="nav-menu" popover="auto" className={css.navMenu}>
         {children}
         {user !== undefined && (
           <div className={css.navMenuAccount}>
-            <hr className={css.popoverRule} />
+            <hr className={css.rule} />
             {user ? (
               <AccountEntries username={user.username} />
             ) : (
               <>
-                <Link to="/login" className={css.popoverItem}>
+                <Link to="/login" className={css.item}>
                   {m.nav_login()}
                 </Link>
-                <Link to="/register" className={css.popoverItem}>
+                <Link to="/register" className={css.item}>
                   {m.nav_register()}
                 </Link>
               </>

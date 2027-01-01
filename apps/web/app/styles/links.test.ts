@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 /**
  * A link in running text must not rely on colour alone (WCAG 1.4.1). Text
  * sits in <p>, <span> and <div> alike, so the rule is read from app.css:
- * every classless link is underlined, and only a table cell opts out.
+ * every classless link is underlined. Only a table cell opts out, in the
+ * table's own styles (tables.test.ts).
  */
 
 const appCss = readFileSync(join(import.meta.dirname, 'app.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
@@ -25,10 +26,9 @@ describe('links in running text', () => {
     expect(decorations.filter(([selector]) => /\bp\b/.test(selector) && selector.includes('a:not'))).toEqual([]);
   });
 
-  it('opts out only inside a table', () => {
-    const optOuts = decorations.filter(([, value]) => value === 'none').map(([selector]) => selector);
-    // Bare `a` is the base; a lone kit class (`.oj-score-link`) styles its own link.
-    const rest = optOuts.filter((selector) => selector !== 'a' && !/^\.[\w-]+$/.test(selector));
-    expect(rest).toEqual(['.oj-table a:not([class])']);
+  it('has no exception here', () => {
+    const plain = decorations.filter(([, value]) => value === 'none').map(([selector]) => selector);
+    // Bare `a` is the base, which the rule for classless links refines.
+    expect(plain).toEqual(['a']);
   });
 });

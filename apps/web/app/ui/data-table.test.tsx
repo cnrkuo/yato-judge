@@ -3,8 +3,9 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderPage } from '~/testing/render';
-import { css, table as tableCss } from './classes';
+import { css } from './classes';
 import { type Column, DataTable, Pager } from './data-table';
+import * as tableCss from './data-table.css';
 
 interface Row {
   id: number;

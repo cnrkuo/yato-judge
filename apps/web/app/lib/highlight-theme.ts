@@ -6,7 +6,7 @@ import { createCssVariablesTheme, type ThemeRegistration } from 'shiki/core';
  * (ui/code-editor.client), so code looks the same wherever it appears.
  *
  * The theme itself holds no colours. It names CSS variables
- * (`--shiki-token-keyword`, …), which `styles/app.css` defines on `.oj-code`.
+ * (`--shiki-token-keyword`, …), which `styles/app.css` defines beside the palettes.
  */
 export const highlightTheme: ThemeRegistration = createCssVariablesTheme({
   name: 'yato',

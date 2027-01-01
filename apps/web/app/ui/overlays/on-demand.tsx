@@ -1,7 +1,9 @@
 import { type KeyboardEvent, type ReactNode, useState } from 'react';
 import { m } from '~/paraglide/messages';
-import { overlay as css, css as kit } from '../classes';
+import { button } from '../button';
+import * as menu from './menu.css';
 import type { SelectBoxProps } from './select';
+import * as select from './select.css';
 
 /*
  * The menu and the select, for controls of a list that few readers touch.
@@ -32,7 +34,7 @@ function useOnDemand<Widget>(load: () => Promise<Widget>) {
     },
   } as const;
   const note = failed && (
-    <span role="alert" className={css.loadFailed}>
+    <span role="alert" className={menu.loadFailed}>
       {m.ui_load_failed()}
     </span>
   );
@@ -57,9 +59,9 @@ export function MenuOnDemand({
   }
   return (
     <>
-      <button {...trigger} aria-haspopup="menu" aria-expanded={false} className={kit.button({ variant: 'secondary' })}>
+      <button {...trigger} aria-haspopup="menu" aria-expanded={false} className={button({ variant: 'secondary' })}>
         {label}
-        <span aria-hidden className={css.caret} />
+        <span aria-hidden className={menu.caret} />
       </button>
       {note}
     </>
@@ -79,7 +81,7 @@ export function SelectOnDemand<T extends string>(props: SelectBoxProps<T>) {
         aria-haspopup="listbox"
         aria-expanded={false}
         aria-label={label}
-        className={`${css.selectTrigger} ${size === 'sm' ? css.selectSmall : ''}`}>
+        className={`${select.trigger} ${size === 'sm' ? select.small : ''}`}>
         <span>{options.find((option) => option.value === value)?.label}</span>
       </button>
       {note}

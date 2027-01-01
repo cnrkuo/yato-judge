@@ -1,6 +1,7 @@
 import { Menu as BaseMenu } from '@base-ui/react/menu';
 import type { ReactNode } from 'react';
-import { overlay as css, css as kit } from '../classes';
+import { button } from '../button';
+import * as css from './menu.css';
 
 export function Menu({
   label,
@@ -17,7 +18,7 @@ export function Menu({
 }) {
   return (
     <BaseMenu.Root defaultOpen={defaultOpen}>
-      <BaseMenu.Trigger className={kit.button({ variant: 'secondary', size })}>
+      <BaseMenu.Trigger className={button({ variant: 'secondary', size })}>
         {label}
         <span aria-hidden className={css.caret} />
       </BaseMenu.Trigger>
@@ -34,7 +35,7 @@ export function Menu({
 }
 
 export function MenuLabel({ children }: { children: ReactNode }) {
-  return <BaseMenu.GroupLabel className={css.menuLabel}>{children}</BaseMenu.GroupLabel>;
+  return <BaseMenu.GroupLabel className={css.label}>{children}</BaseMenu.GroupLabel>;
 }
 
 export function MenuItem({
@@ -47,7 +48,7 @@ export function MenuItem({
   danger?: boolean;
 }) {
   return (
-    <BaseMenu.Item className={`${css.menuItem} ${danger ? css.menuItemDanger : ''}`} onClick={onSelect}>
+    <BaseMenu.Item className={danger ? css.itemDanger : css.item} onClick={onSelect}>
       {children}
     </BaseMenu.Item>
   );
@@ -65,11 +66,11 @@ export function MenuCheck({
 }) {
   return (
     <BaseMenu.CheckboxItem
-      className={css.menuItem}
+      className={css.item}
       checked={checked}
       onCheckedChange={(next) => onChange(next)}
       closeOnClick={false}>
-      <span className={css.menuIndicator}>
+      <span className={css.indicator}>
         <BaseMenu.CheckboxItemIndicator>✓</BaseMenu.CheckboxItemIndicator>
       </span>
       {children}

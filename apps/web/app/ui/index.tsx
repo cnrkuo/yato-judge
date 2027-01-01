@@ -1,6 +1,6 @@
 /**
  * The UI kit. Pages are composed from these components and write no class
- * names of their own; the UnoCSS utilities behind them live in classes.ts.
+ * names of their own; the styles are in the .css.ts file next to each component.
  */
 import { ContestPhase, VERDICT_SHORT, Verdict } from '@yato/contract';
 import {
@@ -17,13 +17,28 @@ import { userPath } from '~/lib/params';
 import { formatDateTime, formatDateTimeMinutes, formatOffset } from '~/lib/time';
 import { m } from '~/paraglide/messages';
 import type { loader as rootLoader } from '~/root';
-import { type ButtonVariant, css, overlay, type Tone, type VerdictKind } from './classes';
+import { type ButtonVariant, button } from './button';
+import { controlLink, spinner } from './button.css';
+import * as card from './card.css';
+import { css } from './classes';
+import * as disclosure from './disclosure.css';
+import * as facts from './facts.css';
+import * as form from './form.css';
+import * as layout from './layout.css';
+import * as tabStyles from './overlays/tabs.css';
 import { Tip } from './overlays/tooltip';
+import * as page from './page.css';
+import * as settings from './settings.css';
+import * as text from './text.css';
+import * as tones from './tone.css';
 
-export type { Tone };
 export { css };
 
-type Gap = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+/** A status colour; `neutral` is a hairline. */
+export type Tone = keyof typeof tones.alert;
+/** Kinds of verdict; each has its own colour (see `--oj-verdict-*` in app.css). */
+type VerdictKind = keyof typeof tones.verdict;
+
 interface BoxProps {
   children: ReactNode;
   className?: string;
@@ -33,34 +48,39 @@ const cx = (...names: (string | false | null | undefined)[]) => names.filter(Boo
 // ----------------------------------------------------------------- layout
 
 /** Children stacked vertically with one consistent gap. */
-export function Stack({ gap, children, className }: BoxProps & { gap?: Gap }) {
-  return <div className={cx(css.stack({ gap }), className)}>{children}</div>;
+export function Stack({ gap = 'md', children, className }: BoxProps & { gap?: keyof typeof layout.gap }) {
+  return <div className={cx(layout.stack, layout.gap[gap], className)}>{children}</div>;
 }
 
 /** A row of things that wraps: buttons, filters, facts. */
 export function Cluster({
-  gap,
-  align,
-  justify,
+  gap = 'sm',
+  align = 'center',
+  justify = 'start',
   children,
   className,
-}: BoxProps & { gap?: Gap; align?: 'start' | 'center' | 'end'; justify?: 'start' | 'between' | 'end' }) {
-  return <div className={cx(css.cluster({ gap, align, justify }), className)}>{children}</div>;
+}: BoxProps & {
+  gap?: keyof typeof layout.gap;
+  align?: keyof typeof layout.align;
+  justify?: keyof typeof layout.justify;
+}) {
+  const names = [layout.cluster, layout.gap[gap], layout.align[align], layout.justify[justify]];
+  return <div className={cx(...names, className)}>{children}</div>;
 }
 
 /** Equal columns that stack into one column on small screens. */
-export function Grid({ columns, children }: BoxProps & { columns?: 2 | 3 | 'tiles' }) {
-  return <div className={css.grid({ columns })}>{children}</div>;
+export function Grid({ columns = 2, children }: BoxProps & { columns?: keyof typeof layout.grid }) {
+  return <div className={layout.grid[columns]}>{children}</div>;
 }
 
 /** Main content with a sidebar. Pass exactly two children. */
-export function Split({ aside, children }: BoxProps & { aside?: 'narrow' | 'wide' | 'half' }) {
-  return <div className={css.split({ aside })}>{children}</div>;
+export function Split({ aside = 'narrow', children }: BoxProps & { aside?: keyof typeof layout.split }) {
+  return <div className={layout.split[aside]}>{children}</div>;
 }
 
 /** Narrow centred column: `form` for sign-in sized forms, `page` for editors. */
 export function Measure({ size, children }: BoxProps & { size: 'form' | 'page' }) {
-  return <div className={css.measure[size]}>{children}</div>;
+  return <div className={layout.measure[size]}>{children}</div>;
 }
 
 // ------------------------------------------------------------- page, card
@@ -83,22 +103,22 @@ export function PageHeader({
   tight?: boolean;
 }) {
   return (
-    <div className={tight ? css.pageHeaderTight : css.pageHeader}>
-      <header className={css.pageHeaderRow}>
-        <div className={css.pageHeaderText}>
-          <h1 className={css.pageTitle}>{title}</h1>
-          {meta && <div className={css.pageMeta}>{meta}</div>}
+    <div className={tight ? page.headerTight : page.header}>
+      <header className={page.row}>
+        <div className={page.text}>
+          <h1 className={page.title}>{title}</h1>
+          {meta && <div className={page.meta}>{meta}</div>}
         </div>
         {actions && <Cluster>{actions}</Cluster>}
       </header>
-      {tabs && <div className={css.pageHeaderTabs}>{tabs}</div>}
+      {tabs && <div className={page.tabs}>{tabs}</div>}
     </div>
   );
 }
 
 /** A card of rows, each a setting: see `SettingRow`. */
 export function SettingsList({ children }: { children: ReactNode }) {
-  return <ul className={css.settingsList}>{children}</ul>;
+  return <ul className={settings.list}>{children}</ul>;
 }
 
 /**
@@ -117,16 +137,16 @@ export function SettingRow({
   control: ReactNode;
 }) {
   return (
-    <li className={css.settingRow}>
-      <div className={css.settingText}>
-        <div className={css.settingTitle}>{title}</div>
+    <li className={settings.row}>
+      <div className={settings.text}>
+        <div className={settings.title}>{title}</div>
         {description && (
-          <div id={descriptionId} className={css.settingDescription}>
+          <div id={descriptionId} className={settings.description}>
             {description}
           </div>
         )}
       </div>
-      <div className={css.settingControl}>{control}</div>
+      <div className={settings.control}>{control}</div>
     </li>
   );
 }
@@ -147,9 +167,9 @@ export function FormFooter({
   children: ReactNode;
 }) {
   return (
-    <div className={sticky ? css.formFooterSticky : css.formFooter}>
+    <div className={sticky ? form.footerSticky : form.footer}>
       {children}
-      {end && <div className={css.formFooterEnd}>{end}</div>}
+      {end && <div className={form.footerEnd}>{end}</div>}
     </div>
   );
 }
@@ -172,17 +192,17 @@ export function Card({
   children: ReactNode;
 }) {
   return (
-    <section className={flush ? css.cardFlush : css.card}>
+    <section className={flush ? card.flush : card.card}>
       {(title || actions) && (
-        <div className={css.cardHeader}>
+        <div className={card.header}>
           <Cluster justify="between">
-            <h2 className={css.cardTitle}>{title}</h2>
+            <h2 className={card.title}>{title}</h2>
             {actions}
           </Cluster>
         </div>
       )}
-      {flush ? children : <div className={css.cardBody}>{children}</div>}
-      {footer && <div className={css.cardFooter}>{footer}</div>}
+      {flush ? children : <div className={card.body}>{children}</div>}
+      {footer && <div className={card.footer}>{footer}</div>}
     </section>
   );
 }
@@ -198,12 +218,12 @@ export function Disclosure({
   children: ReactNode;
 }) {
   return (
-    <details className={css.disclosure}>
-      <summary className={css.disclosureSummary}>
+    <details className={disclosure.root}>
+      <summary className={disclosure.summary}>
         <span>{summary}</span>
         {aside}
       </summary>
-      <div className={css.disclosureBody}>{children}</div>
+      <div className={disclosure.body}>{children}</div>
     </details>
   );
 }
@@ -211,7 +231,7 @@ export function Disclosure({
 /** A line like a `Disclosure`'s, for an item with nothing to open. */
 export function DisclosureRow({ name, aside }: { name: ReactNode; aside?: ReactNode }) {
   return (
-    <div className={css.disclosureRow}>
+    <div className={disclosure.row}>
       <span>{name}</span>
       {aside}
     </div>
@@ -219,7 +239,7 @@ export function DisclosureRow({ name, aside }: { name: ReactNode; aside?: ReactN
 }
 
 export function CardBody({ children, divided = false }: { children: ReactNode; divided?: boolean }) {
-  return <div className={divided ? css.cardSection : css.cardBody}>{children}</div>;
+  return <div className={divided ? card.section : card.body}>{children}</div>;
 }
 
 // ---------------------------------------------------------------- buttons
@@ -246,10 +266,10 @@ export function Button({
   return (
     <button
       {...props}
-      className={cx(css.button({ variant, size, block }), className)}
+      className={cx(button({ variant, size, block }), className)}
       aria-busy={busy || undefined}
       disabled={props.disabled || busy}>
-      {busy && <span className={css.spinner} aria-hidden />} {children}
+      {busy && <span className={spinner} aria-hidden />} {children}
     </button>
   );
 }
@@ -260,7 +280,7 @@ export function ButtonLink({
   block,
   ...props
 }: ButtonStyle & ComponentProps<typeof Link>) {
-  return <Link {...props} role="button" className={css.button({ variant, size, block })} />;
+  return <Link {...props} role="button" className={button({ variant, size, block })} />;
 }
 
 /**
@@ -268,7 +288,7 @@ export function ButtonLink({
  * goes to another page, so it is not a button, but lines up with them.
  */
 export function ControlLink(props: Omit<ComponentProps<typeof Link>, 'className'>) {
-  return <Link {...props} className={css.controlLink} />;
+  return <Link {...props} className={controlLink} />;
 }
 
 // ------------------------------------------------------------------ forms
@@ -279,7 +299,7 @@ function control(element: ReactNode): ReactNode {
   const { type, props } = element as ReactElement<{ className?: string; type?: string }>;
   if (type !== 'input' && type !== 'select' && type !== 'textarea') return element;
   if (props.type === 'checkbox' || props.type === 'radio' || props.type === 'hidden') return element;
-  const base = type === 'select' ? css.select : type === 'textarea' ? css.textarea : css.input;
+  const base = type === 'select' ? form.select : type === 'textarea' ? form.textarea : form.input;
   return cloneElement(element as ReactElement<{ className?: string }>, { className: cx(base, props.className) });
 }
 
@@ -291,10 +311,10 @@ function control(element: ReactNode): ReactNode {
 export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
     // biome-ignore lint/a11y/noLabelWithoutControl: the control is `children`, wrapped by control().
-    <label className={css.field}>
-      <span className={css.fieldLabel}>{label}</span>
+    <label className={form.field}>
+      <span className={form.label}>{label}</span>
       {control(children)}
-      {hint && <span className={css.fieldHint}>{hint}</span>}
+      {hint && <span className={form.hint}>{hint}</span>}
     </label>
   );
 }
@@ -326,14 +346,14 @@ export function Slider({
   onChange: (value: number) => void;
 }) {
   return (
-    <label className={css.field}>
-      <span className={css.sliderLabel}>
+    <label className={form.field}>
+      <span className={form.sliderLabel}>
         <span>{label}</span>
-        <span className={css.sliderValue}>{valueText}</span>
+        <span className={form.sliderValue}>{valueText}</span>
       </span>
       <input
         type="range"
-        className={css.slider}
+        className={form.slider}
         value={value}
         min={min}
         max={max}
@@ -360,10 +380,10 @@ export function CheckGroup({ label, hint, children }: { label: string; hint?: Re
 /** Several controls under one label: a `<Field>` that holds more than one. */
 export function Fieldset({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
-    <fieldset className={css.field}>
-      <legend className={css.groupLabel}>{label}</legend>
+    <fieldset className={form.field}>
+      <legend className={form.groupLabel}>{label}</legend>
       {children}
-      {hint && <span className={css.fieldHint}>{hint}</span>}
+      {hint && <span className={form.hint}>{hint}</span>}
     </fieldset>
   );
 }
@@ -375,11 +395,11 @@ export function CheckField({
   ...props
 }: { label: ReactNode; hint?: ReactNode } & ComponentProps<'input'>) {
   return (
-    <label className={css.check}>
-      <input type="checkbox" className={css.checkInput} {...props} />
-      <span className={css.checkLabel}>
+    <label className={form.check}>
+      <input type="checkbox" className={form.checkInput} {...props} />
+      <span className={form.checkLabel}>
         {label}
-        {hint && <span className={css.fieldHint}>{hint}</span>}
+        {hint && <span className={form.hint}>{hint}</span>}
       </span>
     </label>
   );
@@ -388,15 +408,15 @@ export function CheckField({
 /** An on/off switch: a checkbox drawn as a switch. */
 export function Switch({ label, ...props }: { label: ReactNode } & ComponentProps<'input'>) {
   return (
-    <label className={css.switch}>
+    <label className={form.check}>
       <input
         type="checkbox"
         role="switch"
         aria-checked={Boolean(props.checked ?? props.defaultChecked)}
-        className={css.switchInput}
+        className={form.switchInput}
         {...props}
       />
-      <span className={css.checkLabel}>{label}</span>
+      <span className={form.checkLabel}>{label}</span>
     </label>
   );
 }
@@ -412,18 +432,18 @@ export function Notice({ result }: { result?: { ok: boolean; error?: string; mes
   if (!result) return null;
   if (!result.ok) {
     return (
-      <div role="alert" className={css.alert.danger}>
+      <div role="alert" className={tones.alert.danger}>
         {sentence(result.error ?? '')}
       </div>
     );
   }
   if (!result.message) return null;
-  return <output className={css.alert.success}>{result.message}</output>;
+  return <output className={tones.alert.success}>{result.message}</output>;
 }
 
 /** Standing information about the page's state (not the result of an action). */
 export function Callout({ tone = 'info', children }: { tone?: Tone; children: ReactNode }) {
-  return <output className={css.alert[tone]}>{children}</output>;
+  return <output className={tones.alert[tone]}>{children}</output>;
 }
 
 // ------------------------------------------------------------ data display
@@ -437,7 +457,7 @@ export function Badge({
   active?: boolean;
   children: ReactNode;
 }) {
-  return <span className={active ? css.badgeActive : css.badge[tone]}>{children}</span>;
+  return <span className={active ? tones.badgeActive : tones.badge[tone]}>{children}</span>;
 }
 
 /** Every verdict belongs to one kind, and so has one colour, everywhere it appears. */
@@ -466,17 +486,19 @@ export const verdictKind = (verdict: Verdict): VerdictKind => VERDICT_KIND[verdi
  * instead) — except on narrow screens, which get the code.
  */
 export function VerdictBadge({ verdict, long = false }: { verdict: Verdict; long?: boolean }) {
-  const tone = cx(css.verdictText[verdictKind(verdict)], css.nowrap);
+  const tone = cx(tones.verdict[verdictKind(verdict)], text.nowrap);
   const short = (
     <Tip label={verdictLabel(verdict)}>
-      <span className={long ? cx(tone, css.mono, css.narrowOnly) : cx(tone, css.mono)}>{VERDICT_SHORT[verdict]}</span>
+      <span className={long ? cx(tone, text.mono, layout.narrowOnly) : cx(tone, text.mono)}>
+        {VERDICT_SHORT[verdict]}
+      </span>
     </Tip>
   );
   if (!long) return short;
   // The name may wrap outside a table; a table cell's nowrap is inherited, so there it scrolls.
   return (
     <>
-      <span className={cx(css.verdictText[verdictKind(verdict)], css.wideOnly)}>{verdictLabel(verdict)}</span>
+      <span className={cx(tones.verdict[verdictKind(verdict)], layout.wideOnly)}>{verdictLabel(verdict)}</span>
       {short}
     </>
   );
@@ -496,9 +518,9 @@ export function Stats({ items }: { items: Fact[] }) {
   return (
     <Grid columns="tiles">
       {items.map(([label, value, style]) => (
-        <div key={label} className={css.stat}>
-          <div className={css.statLabel}>{label}</div>
-          <p className={cx(css.statValue, style?.mono && css.mono)}>{value}</p>
+        <div key={label} className={facts.stat}>
+          <div className={facts.statLabel}>{label}</div>
+          <p className={cx(facts.statValue, style?.mono && text.mono)}>{value}</p>
         </div>
       ))}
     </Grid>
@@ -508,11 +530,11 @@ export function Stats({ items }: { items: Fact[] }) {
 /** Facts as label and value, one per row: the content of a "Details" card. */
 export function Details({ items }: { items: Fact[] }) {
   return (
-    <dl className={css.details}>
+    <dl className={facts.details}>
       {items.map(([label, value, style]) => (
-        <div key={label} className={css.detailsRow}>
-          <dt className={css.detailsLabel}>{label}</dt>
-          <dd className={cx(css.detailsValue, style?.mono && css.mono)}>{value}</dd>
+        <div key={label} className={facts.row}>
+          <dt className={facts.label}>{label}</dt>
+          <dd className={cx(facts.value, style?.mono && text.mono)}>{value}</dd>
         </div>
       ))}
     </dl>
@@ -520,11 +542,11 @@ export function Details({ items }: { items: Fact[] }) {
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <p className={css.empty}>{children}</p>;
+  return <p className={text.empty}>{children}</p>;
 }
 
 export function Muted({ children, small = false }: { children: ReactNode; small?: boolean }) {
-  return <span className={cx(css.muted, small && css.small)}>{children}</span>;
+  return <span className={cx(text.muted, small && text.small)}>{children}</span>;
 }
 
 // ------------------------------------------------------------ app helpers
@@ -544,7 +566,7 @@ export function Time({ value, precision = 'second' }: { value: string; precision
   const { timeZone } = useRoot();
   const offset = formatOffset(value, timeZone);
   return (
-    <time dateTime={value} title={`${timeZone} (${offset})`} className={css.nowrap}>
+    <time dateTime={value} title={`${timeZone} (${offset})`} className={text.nowrap}>
       {precision === 'minute' ? formatDateTimeMinutes(value, timeZone) : formatDateTime(value, timeZone)}
     </time>
   );
@@ -559,7 +581,7 @@ export function LinkTabs({
   tabs: { to: string; label: ReactNode; current: boolean; title?: string; newTab?: boolean }[];
 }) {
   return (
-    <nav aria-label={label} className={overlay.linkTabs}>
+    <nav aria-label={label} className={tabStyles.linkTabs}>
       {tabs.map((tab) => (
         <Link
           key={tab.to}
@@ -568,7 +590,7 @@ export function LinkTabs({
           {...(tab.newTab && { target: '_blank', rel: 'noreferrer' })}
           aria-current={tab.current ? 'page' : undefined}
           data-active={tab.current ? '' : undefined}
-          className={overlay.tab}>
+          className={tabStyles.tab}>
           {tab.label}
         </Link>
       ))}

@@ -3,7 +3,7 @@ import { Document, Page, pdfjs } from 'react-pdf';
 import 'react-pdf/dist/Page/AnnotationLayer.css';
 import 'react-pdf/dist/Page/TextLayer.css';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
-import { pdf as css } from './classes';
+import * as css from './pdf.css';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 

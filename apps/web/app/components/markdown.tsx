@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { m } from '~/paraglide/messages';
-import { code, prose, sample } from '~/ui/classes';
+import * as code from '~/ui/code.css';
 import { type CopyButton, createCopyButton } from '~/ui/copy-button';
+import { prose, sample, sampleCopy } from '~/ui/prose.css';
 
 /**
  * Gives each sample's caption, and each code box, a Copy button. Called
@@ -18,7 +19,7 @@ function addCopyButtons(root: HTMLElement): () => void {
     return [copy.button, copy.status] as const;
   };
 
-  for (const figure of root.querySelectorAll<HTMLElement>(`figure.${sample.box}`)) {
+  for (const figure of root.querySelectorAll<HTMLElement>(`figure.${sample}`)) {
     const caption = figure.querySelector('figcaption');
     const pre = figure.querySelector('pre');
     if (!caption || !pre) continue;
@@ -26,10 +27,10 @@ function addCopyButtons(root: HTMLElement): () => void {
     figure.setAttribute('aria-label', caption.textContent ?? '');
     labelled.push(figure);
     const label = figure.dataset.kind === 'output' ? m.ui_copy_output() : m.ui_copy_input();
-    caption.append(...copyButton(sample.copy, label, pre));
+    caption.append(...copyButton(sampleCopy, label, pre));
   }
   // The button sits in a frame around the box, which scrolls sideways under it.
-  for (const box of root.querySelectorAll<HTMLElement>(`.${code.code}`)) {
+  for (const box of root.querySelectorAll<HTMLElement>(`.${code.box}`)) {
     const frame = document.createElement('div');
     frame.className = code.frame;
     box.replaceWith(frame);

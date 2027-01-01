@@ -6,6 +6,7 @@ import { AccessLevel, ContestStyle, LANGUAGE_FAMILIES, RegisterType } from '@yat
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderPage } from '~/testing/render';
 import { css } from '~/ui';
+import * as formCss from '~/ui/form.css';
 import { ContestForm, type ContestFormValues } from './contest-form';
 
 const api = vi.hoisted(() => ({ problem: { find: vi.fn() } }));
@@ -50,7 +51,7 @@ describe('ContestForm', () => {
   it('keeps Save, primary, in a sticky footer inside the form', async () => {
     await form();
     const save = screen.getByRole('button', { name: 'Save' });
-    expect(save.parentElement?.className).toBe(css.formFooterSticky);
+    expect(save.parentElement?.className).toBe(formCss.footerSticky);
     expect(save.parentElement?.parentElement).toBe(save.closest('form'));
     expect(save.className).toBe(css.button({ variant: 'primary' }));
   });

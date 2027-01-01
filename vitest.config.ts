@@ -16,6 +16,8 @@ export default defineConfig({
         '**/*.test.{ts,tsx}',
         'apps/api/src/testing/**',
         'apps/web/app/testing/**',
+        // Styles: vanilla-extract runs them, not the tests.
+        'apps/web/app/**/*.css.ts',
         // Paraglide writes this from the messages while building.
         'apps/web/app/paraglide/**',
       ],

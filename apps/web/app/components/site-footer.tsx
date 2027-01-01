@@ -1,7 +1,7 @@
 import { NavLink } from 'react-router';
 import { rich } from '~/lib/rich';
 import { m } from '~/paraglide/messages';
-import { shell } from '~/ui/classes';
+import * as shell from '~/ui/shell.css';
 
 /** The YATO Judge version and commit the site was built from, as `lib/build-info.server.ts` finds them. */
 interface Build {

@@ -162,7 +162,7 @@ describe.each(['dark', 'light'] as const)('contrast (%s palette, WCAG AA)', (pal
   });
 
   it('every syntax colour on the code background', () => {
-    const code = { ...paletteVars(palette), ...declarations(appCss, /\.oj-code\s*\{/) };
+    const code = paletteVars(palette);
     const tokens = Object.keys(code).filter((name) => name.startsWith('--shiki-') && name !== '--shiki-background');
     expect(tokens.length).toBeGreaterThan(8);
     check(
@@ -186,7 +186,7 @@ describe.each(['dark', 'light'] as const)('contrast (%s palette, WCAG AA)', (pal
 
   it('placeholder text is faint, which passes on the page', () => {
     // Inputs sit on the page; the preflight's default (half of currentColor) would not pass.
-    const colour = /(?:^|;)\s*color\s*:\s*([^;]+);/.exec(block(appCss, /^::placeholder\s*\{/m))?.[1] ?? '';
+    const colour = /(?:^|;)\s*color\s*:\s*([^;]+);/.exec(block(appCss, /^\s*::placeholder\s*\{/m))?.[1] ?? '';
     check([['placeholder on page', colour, 'var(--oj-page)']], 4.5, paletteVars(palette));
   });
 

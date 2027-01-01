@@ -537,7 +537,9 @@ async function checkEditorTheme(page, problemId) {
     return editor ? getComputedStyle(editor).backgroundColor !== before : false;
   }, dark);
   const light = await background();
-  const frame = await page.evaluate(() => getComputedStyle(document.querySelector('.oj-editor-host')).backgroundColor);
+  const frame = await page.evaluate(
+    () => getComputedStyle(document.querySelector('.monaco-editor').parentElement).backgroundColor,
+  );
   check(light === frame, "the editor's background becomes the frame's, as the palette asks");
   check(light !== dark, "the editor's background changes with the palette");
   const lightToken = await tokenColour();
@@ -601,6 +603,28 @@ async function checkNotFoundPage(browser) {
   const [home] = await Promise.all([page.waitForResponse(`${BASE_URL}/`), page.click('main a[href="/"]')]);
   check(home.ok(), 'the 404 page leads back to the home page');
   await context.close();
+}
+
+/**
+ * A page must look the same whichever way a visitor came to it. Styles that
+ * arrived with the pages before it could change which of two rules wins.
+ */
+async function checkStylesheets(browser) {
+  const sheets = (page) => page.$$eval('link[rel="stylesheet"]', (links) => links.map((link) => link.href).sort());
+  const byAddress = await (await browser.newContext()).newPage();
+  await byAddress.goto(`${BASE_URL}/problems`, { waitUntil: 'networkidle' });
+  const byLink = await (await browser.newContext()).newPage();
+  await byLink.goto(`${BASE_URL}/`, { waitUntil: 'networkidle' });
+  await byLink.click('header a[href="/problems"]');
+  await byLink.waitForURL(`${BASE_URL}/problems`);
+  await byLink.waitForLoadState('networkidle');
+  const [direct, followed] = [await sheets(byAddress), await sheets(byLink)];
+  check(
+    direct.length === 2 && direct.join() === followed.join(),
+    `a page has the same stylesheets whether reached by its address or by a link (${direct.length}, ${followed.length})`,
+  );
+  await byAddress.context().close();
+  await byLink.context().close();
 }
 
 /** An error that has no page, here for a form sent to a page that takes none: problem details (RFC 9457). */
@@ -804,7 +828,7 @@ async function checkWideTables(page, problemId) {
       );
       // Every text run in a body cell sits on one line: its boxes share one top.
       const wrapped = await page.evaluate(() => {
-        const cells = [...document.querySelectorAll('.oj-table > tbody td')];
+        const cells = [...document.querySelectorAll('table[class] > tbody td')];
         if (cells.length === 0) return null;
         const range = document.createRange();
         return cells
@@ -1011,6 +1035,7 @@ async function main() {
     await checkSessions(browser, credentials);
     await checkGuestLayout(browser);
     await checkNotFoundPage(browser);
+    await checkStylesheets(browser);
     await checkProblemDetails();
     check(
       pageErrors.length === 0,

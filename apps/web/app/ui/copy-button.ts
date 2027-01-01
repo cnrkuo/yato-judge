@@ -1,6 +1,6 @@
 import { m } from '~/paraglide/messages';
-import { css as kit } from './classes';
 import { COPIED_MS, copyText } from './clipboard';
+import { srOnly } from './text.css';
 
 export interface CopyButton {
   button: HTMLButtonElement;
@@ -30,7 +30,7 @@ export function createCopyButton({
   button.textContent = m.ui_copy();
   button.setAttribute('aria-label', label);
   const status = document.createElement('span');
-  status.className = kit.srOnly;
+  status.className = srOnly;
   status.setAttribute('role', 'status');
   let reset: ReturnType<typeof setTimeout> | undefined;
   let disposed = false;
