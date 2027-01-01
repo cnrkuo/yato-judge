@@ -1,6 +1,7 @@
 import { Menu as BaseMenu } from '@base-ui/react/menu';
 import type { ReactNode } from 'react';
-import { overlay as css, css as kit } from '../classes';
+import { button } from '../button';
+import { overlay as css } from '../classes';
 
 export function Menu({
   label,
@@ -17,7 +18,7 @@ export function Menu({
 }) {
   return (
     <BaseMenu.Root defaultOpen={defaultOpen}>
-      <BaseMenu.Trigger className={kit.button({ variant: 'secondary', size })}>
+      <BaseMenu.Trigger className={button({ variant: 'secondary', size })}>
         {label}
         <span aria-hidden className={css.caret} />
       </BaseMenu.Trigger>

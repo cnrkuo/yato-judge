@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
+import { button } from '../ui/button';
+import { controlLink } from '../ui/button.css';
 import * as table from '../ui/data-table.css';
 
 /** Controls in a row line up: a button beside a field, a select beside a pager. */
@@ -12,6 +14,16 @@ const heightOf = (classes: string) => {
 
 describe('control heights', () => {
   it.each([
+    ['a primary button', button()],
+    ['a secondary button', button({ variant: 'secondary' })],
+    ['a link among buttons', controlLink],
+  ])('%s is as tall as every md control', (_, classes) => {
+    expect(heightOf(classes)).toBe('36px');
+  });
+
+  it.each([
+    ['a small button', button({ size: 'sm' })],
+    ['a small danger button', button({ variant: 'danger', size: 'sm' })],
     ['a pager link', table.pagerLink],
     ['a pager without a page', table.pagerOff],
   ])('%s is as tall as every sm control', (_, classes) => {

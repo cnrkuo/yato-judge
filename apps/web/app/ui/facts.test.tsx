@@ -4,9 +4,11 @@ import { VERDICT_SHORT, Verdict } from '@yato/contract';
 import { describe, expect, it } from 'vitest';
 import { verdictLabel } from '~/lib/labels';
 import { renderPage } from '~/testing/render';
-import { Badge, css, Details, Stats, Time, VerdictBadge } from './index';
+import { Badge, Details, Stats, Time, VerdictBadge } from './index';
+import * as text from './text.css';
+import * as tone from './tone.css';
 
-const mono = css.mono.split(' ');
+const mono = text.mono.split(' ');
 
 describe('facts', () => {
   it('sets a Stats value marked mono in the mono face', async () => {
@@ -49,6 +51,6 @@ describe('facts', () => {
         AC
       </Badge>
     ));
-    expect(screen.getByText('AC').className).toBe(css.badgeActive);
+    expect(screen.getByText('AC').className).toBe(tone.badgeActive);
   });
 });

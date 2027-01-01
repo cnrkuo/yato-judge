@@ -6,6 +6,7 @@ import { m } from '~/paraglide/messages';
 import { code as css, css as kit } from './classes';
 import type { CodeEditor, EditorLanguage } from './code-editor.client';
 import { createCopyButton } from './copy-button';
+import { srOnly } from './text.css';
 
 export { languageName };
 
@@ -322,7 +323,7 @@ function EditorInput({
       {fromFile && (
         <label className={css.fileLink}>
           {m.ui_load_from_file()}
-          <input type="file" className={kit.srOnly} onChange={loadFile} />
+          <input type="file" className={srOnly} onChange={loadFile} />
         </label>
       )}
     </div>
@@ -385,7 +386,7 @@ export function LoadFromFile({ name = 'code' }: { name?: string }) {
   return (
     <label className={css.fileButton}>
       {m.ui_load_file()}
-      <input type="file" className={kit.srOnly} onChange={load} />
+      <input type="file" className={srOnly} onChange={load} />
     </label>
   );
 }

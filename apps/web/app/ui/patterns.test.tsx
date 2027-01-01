@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { color } from '~/styles/tokens';
 import { renderPage } from '~/testing/render';
+import { rulesOf } from '~/testing/styles';
 import { Card, css, FormFooter, PageHeader, SettingRow, SettingsList } from './index';
 
 describe('page patterns', () => {
@@ -69,8 +71,8 @@ describe('page patterns', () => {
     const strip = screen.getByRole('heading', { name: 'Problems' }).closest('section')?.firstElementChild;
     const footer = screen.getByRole('link', { name: 'All problems' }).parentElement;
     const background = (element?: Element | null) =>
-      element?.className.split(/\s+/).filter((name) => /^bg-/.test(name));
-    expect({ strip: background(strip), footer: background(footer) }).toEqual({ strip: ['bg-head'], footer: [] });
+      rulesOf(element?.className ?? '').flatMap(({ style }) => style.backgroundColor || []);
+    expect({ strip: background(strip), footer: background(footer) }).toEqual({ strip: [color.head], footer: [] });
   });
 
   it('page header tabs render under the title', async () => {

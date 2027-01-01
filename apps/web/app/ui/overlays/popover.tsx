@@ -8,7 +8,8 @@ import { Children, isValidElement, type ReactNode, useEffect, useId, useRef } fr
 import { Form, Link } from 'react-router';
 import { userPath } from '~/lib/params';
 import { m } from '~/paraglide/messages';
-import { overlay as css, css as kit } from '../classes';
+import { button } from '../button';
+import { overlay as css } from '../classes';
 
 /**
  * Once script runs, following a link keeps the page, and the popover would
@@ -60,7 +61,7 @@ export function Popover({
 }) {
   return (
     <>
-      <button type="button" popoverTarget={id} className={kit.button({ variant: 'secondary' })}>
+      <button type="button" popoverTarget={id} className={button({ variant: 'secondary' })}>
         {trigger}
         <span aria-hidden className={css.caret} />
       </button>
@@ -120,7 +121,7 @@ export function Dialog({
   }, [ref, ownTarget]);
   return (
     <>
-      <button type="button" popoverTarget={id} className={kit.button()}>
+      <button type="button" popoverTarget={id} className={button()}>
         {trigger}
       </button>
       <div
@@ -142,7 +143,7 @@ export function Dialog({
               type="button"
               popoverTarget={id}
               popoverTargetAction="hide"
-              className={kit.button({ variant: 'secondary', size: 'sm' })}>
+              className={button({ variant: 'secondary', size: 'sm' })}>
               {m.ui_close()}
             </button>
           </div>

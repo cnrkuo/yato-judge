@@ -98,19 +98,8 @@ describe('the UI kit vocabulary', () => {
     const overlaid = (base: string, refinement: string) => `${base} ${refinement}`.split(/\s+/).filter((n) => n);
     const smSelect = overlaid(overlay.selectTrigger, overlay.selectSmall).join(' ');
     const sizes = {
-      md: [
-        css.button({ size: 'md' }),
-        css.button({ variant: 'secondary', size: 'md' }),
-        css.input,
-        css.select,
-        overlay.selectTrigger,
-      ],
-      sm: [
-        css.button({ size: 'sm' }),
-        css.button({ variant: 'danger', size: 'sm' }),
-        overlay.selectSmall,
-        css.selectSm,
-      ],
+      md: [css.input, css.select, overlay.selectTrigger],
+      sm: [overlay.selectSmall, css.selectSm],
     };
     expect({
       md: [...new Set(sizes.md.flatMap(height))],

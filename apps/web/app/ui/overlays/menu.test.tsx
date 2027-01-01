@@ -6,11 +6,7 @@ import { Menu } from './menu';
 afterEach(cleanup);
 
 describe('Menu', () => {
-  const heightOf = (name: string) =>
-    screen
-      .getByRole('button', { name })
-      .className.split(/\s+/)
-      .filter((token) => token.startsWith('h-['));
+  const heightOf = (name: string) => getComputedStyle(screen.getByRole('button', { name })).height;
 
   it('has a trigger as tall as an md control, or an sm one when asked', () => {
     render(
@@ -21,6 +17,6 @@ describe('Menu', () => {
         </Menu>
       </>,
     );
-    expect([heightOf('Default'), heightOf('Small')]).toEqual([['h-[2.25rem]'], ['h-[1.875rem]']]);
+    expect([heightOf('Default'), heightOf('Small')]).toEqual(['36px', '30px']);
   });
 });

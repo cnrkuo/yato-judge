@@ -5,7 +5,6 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { renderPage } from '~/testing/render';
-import { css } from '../classes';
 import { Dialog, dialogFocus, NavMenu, Popover, UserMenu } from './popover';
 
 /** What a browser without script gets: the server's markup, never hydrated. */
@@ -68,8 +67,8 @@ describe('UserMenu', () => {
     const label = screen.getByTitle(username);
     expect({
       inTrigger: label.closest('button')?.getAttribute('popovertarget'),
-      truncates: label.className.split(/\s+/).includes(css.truncate),
-    }).toEqual({ inTrigger: 'user-menu', truncates: true });
+      overflow: getComputedStyle(label).textOverflow,
+    }).toEqual({ inTrigger: 'user-menu', overflow: 'ellipsis' });
   });
 });
 

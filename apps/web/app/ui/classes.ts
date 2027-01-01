@@ -1,5 +1,11 @@
+import { button } from './button';
+import * as buttonStyles from './button.css';
+import * as card from './card.css';
 import * as dataTable from './data-table.css';
 import * as layout from './layout.css';
+import * as page from './page.css';
+import * as text from './text.css';
+import * as tone from './tone.css';
 
 /**
  * Every class name the interface uses, in one place: UnoCSS utilities, whose
@@ -35,9 +41,6 @@ export const VERDICT_KINDS: readonly VerdictKind[] = [
   'neutral',
 ];
 
-export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'link';
-const buttonBase =
-  'inline-flex items-center justify-center gap-2 rounded-control leading-[1.5] whitespace-nowrap no-underline cursor-pointer select-none disabled:opacity-65 disabled:pointer-events-none';
 /**
  * One height per size, shared by every control: buttons, inputs, selects,
  * menu triggers and the file picker. md sits in forms, page headers and
@@ -45,18 +48,6 @@ const buttonBase =
  * by the box, so no vertical padding.
  */
 const control = { md: 'h-[2.25rem] px-[0.75rem] py-0', sm: 'h-[1.875rem] px-2 py-0' };
-/** Control size and type size; a button drawn as a link keeps the type size but has no box. */
-const buttonSize = { md: `${control.md} text-[1rem]`, sm: `${control.sm} text-[0.875rem]` };
-const linkSize = { md: 'text-[1rem]', sm: 'text-[0.875rem]' };
-const buttonVariant: Record<ButtonVariant, string> = {
-  primary: 'border border-ink bg-ink text-on-ink hover:bg-ink-hover hover:border-ink-hover hover:no-underline',
-  secondary:
-    'border border-control bg-transparent text-body hover:bg-hover hover:text-strong hover:no-underline aria-[current=page]:bg-hover aria-[current=page]:text-strong',
-  // A grey border: the danger tone's own would not reach 3 : 1.
-  danger: 'border border-control bg-transparent text-danger hover:bg-danger-bg',
-  link: 'text-link hover:text-link-hover hover:underline',
-};
-
 /** The input look: also the Base UI select trigger's, which sizes to its content. */
 const inputLook = 'block w-full text-[1rem] leading-[1.5] bg-page text-body border border-control rounded-control';
 const input = `${inputLook} ${control.md}`;
@@ -73,46 +64,23 @@ const navItem = 'flex items-center h-[2.25rem] px-4 md:px-2 whitespace-nowrap ho
 export const css = {
   control,
   container: layout.container,
+  grow: layout.grow,
+  button,
+  /** A link in a row of md controls: link text, centred on the controls' height. */
+  controlLink: buttonStyles.controlLink,
+  list: card.list,
+  listItem: card.listItem,
+  pageTitle: page.title,
+  avatar: page.avatar,
+  /** A tinted block or table cell with matching text. */
+  toneFill: tone.fill,
+  notice: tone.notice,
+  muted: text.muted,
+  small: text.small,
+  nowrap: text.nowrap,
+  truncate: text.truncate,
+  preWrap: text.preWrap,
 
-  // ---- buttons
-  button: ({
-    variant = 'primary',
-    size = 'md',
-    block = false,
-  }: {
-    variant?: ButtonVariant;
-    size?: 'md' | 'sm';
-    block?: boolean;
-  } = {}) =>
-    `${buttonBase} ${(variant === 'link' ? linkSize : buttonSize)[size]} ${buttonVariant[variant]}${block ? ' w-full' : ''}`,
-  spinner: 'inline-block size-[1em] rounded-full border-2 border-current border-r-transparent animate-spin',
-
-  // ---- card
-  card: 'flex flex-col min-w-0 bg-panel border border-line rounded-panel [overflow-wrap:break-word]',
-  /** Clips an edge-to-edge table to the card's rounded corners. */
-  cardFlush:
-    'flex flex-col min-w-0 bg-panel border border-line rounded-panel [overflow-wrap:break-word] overflow-hidden',
-  cardHeader: 'px-4 py-2 bg-head border-b border-line',
-  cardTitle: 'm-0 text-[1rem] font-medium leading-[1.5] text-strong',
-  cardBody: 'p-4',
-  cardSection: 'p-4 border-t border-line',
-  cardFooter: 'px-4 py-2 border-t border-line',
-
-  // ---- disclosure (native <details>)
-  disclosure: 'oj-disclosure',
-  disclosureSummary: 'oj-disclosure-summary',
-  disclosureRow: 'oj-disclosure-row',
-  disclosureBody: 'oj-disclosure-body',
-
-  // ---- settings rows, form footer
-  settingsList: 'list-none m-0 p-0',
-  /** Text left, control right and centred; stacked below 576px. */
-  settingRow:
-    'flex flex-col sm:flex-row sm:items-center sm:justify-between gap-x-4 gap-y-2 px-4 py-2 border-b border-line last:border-b-0',
-  settingText: 'min-w-0',
-  settingTitle: 'font-medium text-strong',
-  settingDescription: 'mt-0.5 text-[0.875rem] text-muted',
-  settingControl: 'shrink-0',
   /** The row of a form's actions, bottom-left. */
   formFooter: 'flex flex-wrap items-center gap-2 mt-4',
   /** Sticks to the card's bottom edge while its form scrolls; spans the card's padding. */
@@ -121,15 +89,6 @@ export const css = {
   /** The footer's last group (a Submit at the right): at the end of the row from 768px, after the rest below. */
   formFooterEnd: 'flex flex-wrap items-center gap-2 md:ms-auto',
 
-  // ---- page header
-  pageHeader: 'mb-6',
-  /** A page header beside an image (a profile's avatar), which sets the spacing below. */
-  pageHeaderTight: 'mb-2',
-  /** Title and meta, then the actions top-aligned beside them; under 768px the actions wrap below. */
-  pageHeaderRow: 'flex flex-wrap justify-between items-start gap-4',
-  pageHeaderText: 'w-full md:w-auto md:flex-1 min-w-0',
-  /** Sub-view tabs under the header, on a rule that the current tab opens onto the page. */
-  pageHeaderTabs: 'mt-4 border-b border-rule [&>nav]:-mb-px',
   /** A bar above the page header that places the page in a larger context (a contest). */
   contestBar:
     'flex flex-col md:flex-row md:items-stretch md:justify-between gap-x-4 px-4 mb-6 bg-head border border-line rounded-panel',
@@ -139,8 +98,6 @@ export const css = {
   /** Scrolls sideways inside the bar when the tabs do not fit, which would clip an outer focus ring: the tabs' ring is drawn inside. */
   contestBarTabs:
     'flex self-end min-w-0 max-w-full -mb-px overflow-x-auto [scrollbar-width:thin] [&_a:focus-visible]:[outline-offset:-2px]',
-  pageTitle: 'm-0 text-[2rem] font-medium leading-[1.2] text-strong',
-  pageMeta: 'mt-1 text-[0.875rem] text-muted',
 
   // ---- forms
   field: 'block mb-0',
@@ -163,8 +120,6 @@ export const css = {
   checkLabel: 'min-w-0',
   switch: 'flex items-start gap-2',
   switchInput: 'oj-switch mt-[0.25em] shrink-0',
-  /** A link in a row of md controls (a toolbar's Clear): link text, centred on the controls' height. */
-  controlLink: 'inline-flex items-center h-[2.25rem] text-link whitespace-nowrap hover:text-link-hover hover:underline',
   /**
    * Controls that should not stretch (filters, short numbers). `auto` fits
    * the content, but never beyond its container (long option labels on a phone).
@@ -172,69 +127,6 @@ export const css = {
   inputWidth: { xs: 'oj-w-xs', sm: 'oj-w-sm', md: 'oj-w-md', auto: '!w-auto max-w-full' },
   monoInput: 'font-mono !text-[0.875rem]',
 
-  // ---- tones
-  /** Coloured text only — for values inside tables. */
-  toneText: {
-    neutral: 'font-semibold text-muted',
-    success: 'font-semibold text-success',
-    danger: 'font-semibold text-danger',
-    warning: 'font-semibold text-warning',
-    info: 'font-semibold text-info',
-  } satisfies Record<Tone, string>,
-  /** Tinted block or table cell with matching text. */
-  toneFill: {
-    neutral: 'bg-raised text-body',
-    success: 'bg-success-bg text-success',
-    danger: 'bg-danger-bg text-danger',
-    warning: 'bg-warning-bg text-warning',
-    info: 'bg-info-bg text-info',
-  } satisfies Record<Tone, string>,
-  alert: {
-    neutral: 'block border rounded-panel px-4 py-2 bg-raised text-body border-line',
-    success: 'block border rounded-panel px-4 py-2 bg-success-bg text-success border-success-line',
-    danger: 'block border rounded-panel px-4 py-2 bg-danger-bg text-danger border-danger-line',
-    warning: 'block border rounded-panel px-4 py-2 bg-warning-bg text-warning border-warning-line',
-    info: 'block border rounded-panel px-4 py-2 bg-info-bg text-info border-info-line',
-  } satisfies Record<Tone, string>,
-  /** A small square tag. */
-  badge: {
-    neutral:
-      'inline-block rounded-control border px-[0.5em] py-[0.25em] text-[0.75em] font-medium leading-none whitespace-nowrap bg-head text-muted border-rule',
-    success:
-      'inline-block rounded-control border px-[0.5em] py-[0.25em] text-[0.75em] font-medium leading-none whitespace-nowrap bg-success-bg text-success border-success-line',
-    danger:
-      'inline-block rounded-control border px-[0.5em] py-[0.25em] text-[0.75em] font-medium leading-none whitespace-nowrap bg-danger-bg text-danger border-danger-line',
-    warning:
-      'inline-block rounded-control border px-[0.5em] py-[0.25em] text-[0.75em] font-medium leading-none whitespace-nowrap bg-warning-bg text-warning border-warning-line',
-    info: 'inline-block rounded-control border px-[0.5em] py-[0.25em] text-[0.75em] font-medium leading-none whitespace-nowrap bg-info-bg text-info border-info-line',
-  } satisfies Record<Tone, string>,
-  /** A badge the reader has switched on: blue, whatever its tone. */
-  badgeActive:
-    'inline-block rounded-control border px-[0.5em] py-[0.25em] text-[0.75em] font-medium leading-none whitespace-nowrap bg-ink text-on-ink border-ink',
-  notice: 'block border rounded-panel px-4 py-4',
-  /** Verdict text, in its kind's colour. */
-  verdictText: {
-    accepted: 'font-semibold text-verdict-accepted',
-    presentation: 'font-semibold text-verdict-presentation',
-    wrong: 'font-semibold text-verdict-wrong',
-    limit: 'font-semibold text-verdict-limit',
-    output: 'font-semibold text-verdict-output',
-    runtime: 'font-semibold text-verdict-runtime',
-    compile: 'font-semibold text-verdict-compile',
-    restricted: 'font-semibold text-verdict-restricted',
-    neutral: 'font-semibold text-verdict-neutral',
-  } satisfies Record<VerdictKind, string>,
-
-  // ---- data display
-  stat: 'bg-panel border border-line rounded-panel px-4 py-2',
-  /** A "Details" card: label on the left, value on the right, a rule between rows. */
-  details: 'mb-0',
-  detailsRow: 'oj-details-row',
-  detailsLabel: 'font-normal text-muted',
-  detailsValue: 'm-0 text-end',
-  statLabel: 'text-[0.875em] text-muted',
-  statValue: 'm-0 text-[1.25rem] font-semibold text-strong',
-  empty: 'm-0 py-12 text-center text-muted',
   /** A profile's grid of problem numbers: 5, 10 or 20 to a row, by width. */
   problemGrid: 'oj-problem-grid list-none m-0 p-0',
   /** One number in the grid, tinted by the user's standing on that problem. */
@@ -248,20 +140,6 @@ export const css = {
     solved: 'oj-problem-swatch bg-success-bg border border-success-line',
     tried: 'oj-problem-swatch bg-warning-bg border border-warning-line',
   },
-  list: 'list-none m-0 p-0',
-  listItem: 'flex items-center gap-4 px-4 py-2 border-b border-line last:border-b-0',
-  avatar: 'oj-avatar',
-
-  // ---- text helpers
-  muted: 'text-muted',
-  small: 'text-[0.875em]',
-  nowrap: 'whitespace-nowrap',
-  /** Numbers and IDs: the text face, every digit the same width. Mono is for code. */
-  mono: 'tabular-nums',
-  truncate: 'truncate',
-  grow: layout.grow,
-  preWrap: 'oj-pre-wrap m-0',
-  srOnly: 'sr-only',
 };
 
 /** What a scoreboard's own cells use of the table's styles. */
@@ -304,11 +182,11 @@ export const overlay = {
   /** The triangle on a button that opens a menu. */
   caret: 'oj-caret',
   /** A name on a trigger: cut short with an ellipsis, so a long one never widens the header. */
-  triggerName: 'max-w-[8rem] lg:max-w-[12rem] truncate',
+  triggerName: `max-w-[8rem] lg:max-w-[12rem] ${text.truncate}`,
   /** The phone menu: a popover below 768px, the bar's inline nav from there (`oj-nav-menu`). */
   navMenu: `${popoverPanel} oj-popover-end oj-nav-menu`,
   /** The phone menu's trigger, at the end of the bar; hidden from 768px, where the nav is inline. */
-  navMenuTrigger: `${css.button({ variant: 'secondary' })} ms-auto md:!hidden`,
+  navMenuTrigger: `${button({ variant: 'secondary' })} ms-auto md:!hidden`,
   /** The account entries in the phone menu; from 768px the bar shows its own. */
   navMenuAccount: 'md:hidden',
   /** A combobox's list: at least as wide as its input. */
@@ -346,7 +224,7 @@ export const code = {
   editorHost: 'oj-editor-host',
   /** A file picker drawn as a link or a button: a label around a hidden input, which shows its focus ring. */
   fileLink: `${css.button({ variant: 'link', size: 'sm' })} mt-1 oj-file-button`,
-  fileButton: `${css.button({ variant: 'secondary' })} oj-file-button`,
+  fileButton: `${button({ variant: 'secondary' })} oj-file-button`,
   /** A Markdown code box with its Copy button (components/markdown): the button stays put while the code scrolls. */
   frame: 'oj-code-frame',
   copy: `${css.button({ variant: 'link', size: 'sm' })} absolute top-1.5 right-1.5 px-2 bg-raised border border-line`,

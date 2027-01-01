@@ -1,6 +1,7 @@
 import { type KeyboardEvent, type ReactNode, useState } from 'react';
 import { m } from '~/paraglide/messages';
-import { overlay as css, css as kit } from '../classes';
+import { button } from '../button';
+import { overlay as css } from '../classes';
 import type { SelectBoxProps } from './select';
 
 /*
@@ -57,7 +58,7 @@ export function MenuOnDemand({
   }
   return (
     <>
-      <button {...trigger} aria-haspopup="menu" aria-expanded={false} className={kit.button({ variant: 'secondary' })}>
+      <button {...trigger} aria-haspopup="menu" aria-expanded={false} className={button({ variant: 'secondary' })}>
         {label}
         <span aria-hidden className={css.caret} />
       </button>
