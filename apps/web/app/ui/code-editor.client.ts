@@ -22,7 +22,6 @@ import { createHighlighterCore, type HighlighterCore } from 'shiki/core';
 import { createOnigurumaEngine } from 'shiki/engine/oniguruma';
 import { highlightTheme, resolveTheme } from '~/lib/highlight-theme';
 import { currentPalette, type Palette, watchPalette } from '~/lib/theme';
-import { code as codeCss } from './classes';
 import { type ContentChange, overflow } from './max-length';
 
 // Diffing, links and word suggestions run in a worker, which this site
@@ -58,29 +57,21 @@ function paint(color: string, under = '#000'): string | undefined {
 }
 
 /**
- * The site's syntax theme with the colours the stylesheet gives it on
- * `.oj-code`, framed like the textarea the editor replaces. Colours not set
- * here (menus, the command palette, the cursor) are Monaco's own defaults,
+ * The site's syntax theme with the colours the palette gives it, framed like
+ * the textarea the editor replaces. Colours not set here (menus, the command palette, the cursor) are Monaco's own defaults,
  * light or dark by the theme's `type`.
  */
 function editorTheme(frame: HTMLElement, palette: Palette) {
-  const probe = document.createElement('div');
-  probe.className = codeCss.code;
-  probe.hidden = true;
-  document.body.append(probe);
   const style = getComputedStyle(frame);
-  // The code background the syntax colours are checked against (contrast.test.ts), not the frame's own.
-  const background = paint(getComputedStyle(document.documentElement).getPropertyValue('--oj-code-bg')) ?? '#000000';
-  const variables = getComputedStyle(probe);
-  const theme = resolveTheme(highlightTheme, (variable) => paint(variables.getPropertyValue(variable), background));
-  probe.remove();
-
   const page = getComputedStyle(document.documentElement);
+  // The code background the syntax colours are checked against (contrast.test.ts), not the frame's own.
+  const background = paint(page.getPropertyValue('--oj-code-bg')) ?? '#000000';
   const colour = (variable: string) => paint(page.getPropertyValue(variable), background);
+  const theme = resolveTheme(highlightTheme, colour);
   const frameColours: Record<string, string | undefined> = {
     'editor.background': background,
     'editor.foreground': paint(style.color, background),
-    // As line numbers look next to highlighted code elsewhere (.oj-code-numbered).
+    // As line numbers look next to highlighted code elsewhere (`numbered` in code.css.ts).
     'editorLineNumber.foreground': colour('--oj-faint'),
     'editorGutter.background': background,
     'editorWidget.background': colour('--oj-raised'),

@@ -103,36 +103,6 @@ export const table = {
   scoreLink: dataTable.scoreLink,
 };
 
-export const code = {
-  /** Container of Shiki's output; also referenced by the Markdown pipeline. */
-  code: 'oj-code',
-  numbered: 'oj-code-numbered',
-  /** Long content scrolls inside the block instead of stretching the page. */
-  scroll: 'oj-code-scroll',
-  /** `<CodeInput>` and `<MarkdownInput>`: the editor takes the textarea's place, in the same box. */
-  editor: 'oj-editor',
-  editorReady: 'oj-editor oj-editor-ready',
-  editorHost: 'oj-editor-host',
-  /** A file picker drawn as a link or a button: a label around a hidden input, which shows its focus ring. */
-  fileLink: `${css.button({ variant: 'link', size: 'sm' })} mt-1 oj-file-button`,
-  fileButton: `${button({ variant: 'secondary' })} oj-file-button`,
-  /** A Markdown code box with its Copy button (components/markdown): the button stays put while the code scrolls. */
-  frame: 'oj-code-frame',
-  copy: `${css.button({ variant: 'link', size: 'sm' })} absolute top-1.5 right-1.5 px-2 bg-raised border border-line`,
-};
-
-/**
- * Samples in a statement: lib/markdown.server turns fenced `input` and
- * `output` blocks into labelled boxes (`box`), an input with its output
- * right after it into a pair (`pair`); components/markdown adds `copy`
- * to each caption once the page has hydrated.
- */
-export const sample = {
-  pair: 'oj-samples',
-  box: 'oj-sample',
-  copy: `${css.button({ variant: 'link', size: 'sm' })} normal-case tracking-normal`,
-};
-
 export const shell = {
   page: 'flex flex-col min-h-screen',
   header: 'bg-bar border-b border-rule',
@@ -158,13 +128,4 @@ export const shell = {
   errorPicture: 'w-full max-w-[30rem] md:flex-1',
   errorImage: 'block w-full h-auto bg-raised border border-line rounded-panel shadow-[0_0.5rem_1rem_var(--oj-shadow)]',
   errorCredit: 'mt-2 text-[0.875em] text-faint [&_a]:text-inherit',
-};
-
-export const prose = 'oj-prose';
-
-export const pdf = {
-  viewer: 'oj-pdf',
-  page: 'oj-pdf-page',
-  /** Holds the place of a page that is not drawn. */
-  slot: 'oj-pdf-slot',
 };

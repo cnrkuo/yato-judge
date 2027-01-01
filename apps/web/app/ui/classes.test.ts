@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { createGenerator } from 'unocss';
 import { describe, expect, it } from 'vitest';
 import config from '../../uno.config';
-import { code, css, pdf, prose, sample, shell, table } from './classes';
+import { css, shell, table } from './classes';
 
 /**
  * The kit's vocabulary against the stylesheets that give it a look. UnoCSS
@@ -39,9 +39,7 @@ function classStrings(value: unknown): string[] {
   return [];
 }
 
-const tokens = [
-  ...new Set(classStrings({ css, table, code, sample, shell, prose, pdf }).flatMap((names) => names.split(/\s+/))),
-].filter(Boolean);
+const tokens = [...new Set(classStrings({ css, table, shell }).flatMap((names) => names.split(/\s+/)))].filter(Boolean);
 /** Names that vanilla-extract made, such as `button_base__1x2y3z0`, have their styles by construction. */
 const utilities = tokens.filter((token) => !token.startsWith('oj-') && !/__\w+$/.test(token));
 const own = tokens.filter((token) => token.startsWith('oj-'));

@@ -537,7 +537,9 @@ async function checkEditorTheme(page, problemId) {
     return editor ? getComputedStyle(editor).backgroundColor !== before : false;
   }, dark);
   const light = await background();
-  const frame = await page.evaluate(() => getComputedStyle(document.querySelector('.oj-editor-host')).backgroundColor);
+  const frame = await page.evaluate(
+    () => getComputedStyle(document.querySelector('.monaco-editor').parentElement).backgroundColor,
+  );
   check(light === frame, "the editor's background becomes the frame's, as the palette asks");
   check(light !== dark, "the editor's background changes with the palette");
   const lightToken = await tokenColour();

@@ -162,7 +162,7 @@ describe.each(['dark', 'light'] as const)('contrast (%s palette, WCAG AA)', (pal
   });
 
   it('every syntax colour on the code background', () => {
-    const code = { ...paletteVars(palette), ...declarations(appCss, /\.oj-code\s*\{/) };
+    const code = paletteVars(palette);
     const tokens = Object.keys(code).filter((name) => name.startsWith('--shiki-') && name !== '--shiki-background');
     expect(tokens.length).toBeGreaterThan(8);
     check(

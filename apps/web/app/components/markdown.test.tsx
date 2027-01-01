@@ -1,24 +1,29 @@
 // @vitest-environment jsdom
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { stubClipboard } from '~/testing/clipboard';
+import { rulesOf } from '~/testing/styles';
+import { box, frame } from '~/ui/code.css';
+import { sample, samples } from '~/ui/prose.css';
 import { Markdown } from './markdown';
 
 afterEach(cleanup);
 
 /** What `renderMarkdown` makes of one sample pair and one fenced code block. */
 const statement = [
-  '<div class="oj-samples">',
-  '<figure class="oj-sample" data-kind="input"><figcaption>Input</figcaption><pre>1 2</pre></figure>',
-  '<figure class="oj-sample" data-kind="output"><figcaption>Output</figcaption><pre>3</pre></figure>',
+  `<div class="${samples}">`,
+  `<figure class="${sample}" data-kind="input"><figcaption>Input</figcaption><pre>1 2</pre></figure>`,
+  `<figure class="${sample}" data-kind="output"><figcaption>Output</figcaption><pre>3</pre></figure>`,
   '</div>',
-  '<div class="oj-code"><pre class="shiki"><code><span class="line">int x;</span></code></pre></div>',
+  `<div class="${box}"><pre class="shiki"><code><span class="line">int x;</span></code></pre></div>`,
 ].join('');
 
 describe('Markdown', () => {
+  it('looks for one class name in the HTML of the server, not for several', () => {
+    expect([box, sample, samples].filter((name) => name.includes(' '))).toEqual([]);
+  });
+
   it('sends no Copy button in the server HTML, where it would do nothing without script', () => {
     expect(renderToString(<Markdown html={statement} />)).not.toContain('<button');
   });
@@ -58,9 +63,8 @@ describe('Markdown', () => {
   });
 
   it('reserves the Copy chip width at the end of a code box, so the chip never covers its longest first line', () => {
-    const css = readFileSync(join(import.meta.dirname, '../styles/app.css'), 'utf8');
-    const rule = /\.oj-code-frame \.oj-code pre\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
-    expect(/padding-right:\s*var\(--oj-copy-width,\s*[\d.]+rem\)\s*;/.test(rule)).toBe(true);
+    const rule = rulesOf(frame).find(({ selector }) => selector.endsWith(' pre'));
+    expect(rule?.style.paddingRight).toMatch(/^var\(--oj-copy-width, [\d.]+rem\)$/);
   });
 
   it('copies the text of its own box, and says so', async () => {
@@ -76,7 +80,7 @@ describe('Markdown', () => {
 
   it('starts over when the HTML changes', () => {
     const { rerender } = render(<Markdown html={statement} />);
-    rerender(<Markdown html='<div class="oj-code"><pre><code>x</code></pre></div>' />);
+    rerender(<Markdown html={`<div class="${box}"><pre><code>x</code></pre></div>`} />);
     expect(screen.getAllByRole('button')).toHaveLength(1);
   });
 });

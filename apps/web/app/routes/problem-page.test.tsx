@@ -120,7 +120,7 @@ describe('problem page submit card', () => {
     expect({
       belowTheCode: footer?.contains(document.querySelector('textarea[name="code"]')),
       inOrder: follows(select, load) && follows(load, submit),
-      loadIsSecondary: load.closest('label')?.className.startsWith(css.button({ variant: 'secondary' })),
+      loadIsSecondary: load.closest('label')?.className.includes(css.button({ variant: 'secondary' })),
       submitIsPrimary: submit.className === css.button(),
       oneFilePicker: document.querySelectorAll('input[type="file"]').length,
     }).toEqual({ belowTheCode: false, inOrder: true, loadIsSecondary: true, submitIsPrimary: true, oneFilePicker: 1 });

@@ -12,7 +12,8 @@ import { unified } from 'unified';
 import { SKIP, visit } from 'unist-util-visit';
 import type { VFile } from 'vfile';
 import { m } from '~/paraglide/messages';
-import { code as codeClasses, sample } from '~/ui/classes';
+import { box } from '~/ui/code.css';
+import { sample, samples } from '~/ui/prose.css';
 import { highlightToHast } from './highlight.server';
 
 /**
@@ -143,7 +144,7 @@ const isBlank = (node: ElementContent | undefined) => node?.type === 'text' && n
 
 /**
  * Turns blocks fenced as `input` or `output` into captioned boxes,
- * `<figure class="oj-sample" data-kind="input"><figcaption>Input</figcaption><pre>…`,
+ * `<figure data-kind="input"><figcaption>Input</figcaption><pre>…`,
  * and wraps an input box and the output box right after it in a pair.
  */
 function rehypeSamples(labels: SampleLabels) {
@@ -157,7 +158,7 @@ function rehypeSamples(labels: SampleLabels) {
       parent.children[index] = {
         type: 'element',
         tagName: 'figure',
-        properties: { className: [sample.box], dataKind: kind },
+        properties: { className: [sample], dataKind: kind },
         children: [
           { type: 'element', tagName: 'figcaption', properties: {}, children: [{ type: 'text', value: labels[kind] }] },
           {
@@ -183,7 +184,7 @@ function rehypeSamples(labels: SampleLabels) {
         children.splice(index, next - index + 1, {
           type: 'element',
           tagName: 'div',
-          properties: { className: [sample.pair] },
+          properties: { className: [samples] },
           children: [input, output],
         });
       }
@@ -213,7 +214,7 @@ function rehypeHighlight() {
       parent.children[index] = {
         type: 'element',
         tagName: 'div',
-        properties: { className: [codeClasses.code] },
+        properties: { className: [box] },
         children: highlighted.children as ElementContent[],
       };
     }
