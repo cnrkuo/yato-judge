@@ -20,11 +20,12 @@ import type { loader as rootLoader } from '~/root';
 import { type ButtonVariant, button } from './button';
 import { controlLink, spinner } from './button.css';
 import * as card from './card.css';
-import { css, overlay, type Tone, type VerdictKind } from './classes';
+import { css, type Tone, type VerdictKind } from './classes';
 import * as disclosure from './disclosure.css';
 import * as facts from './facts.css';
 import * as form from './form.css';
 import * as layout from './layout.css';
+import * as tabStyles from './overlays/tabs.css';
 import { Tip } from './overlays/tooltip';
 import * as page from './page.css';
 import * as settings from './settings.css';
@@ -576,7 +577,7 @@ export function LinkTabs({
   tabs: { to: string; label: ReactNode; current: boolean; title?: string; newTab?: boolean }[];
 }) {
   return (
-    <nav aria-label={label} className={overlay.linkTabs}>
+    <nav aria-label={label} className={tabStyles.linkTabs}>
       {tabs.map((tab) => (
         <Link
           key={tab.to}
@@ -585,7 +586,7 @@ export function LinkTabs({
           {...(tab.newTab && { target: '_blank', rel: 'noreferrer' })}
           aria-current={tab.current ? 'page' : undefined}
           data-active={tab.current ? '' : undefined}
-          className={overlay.tab}>
+          className={tabStyles.tab}>
           {tab.label}
         </Link>
       ))}

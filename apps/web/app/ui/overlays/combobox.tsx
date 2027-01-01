@@ -1,7 +1,8 @@
 import { Combobox as BaseCombobox } from '@base-ui/react/combobox';
 import type { ReactNode } from 'react';
-import { overlay as css } from '../classes';
 import { input } from '../form.css';
+import * as css from './combobox.css';
+import * as menu from './menu.css';
 
 /**
  * A search box with a list of matches to pick from. The caller searches
@@ -58,12 +59,12 @@ export function Combobox<T>({
         }}
       />
       <BaseCombobox.Portal>
-        <BaseCombobox.Positioner className={css.popLayer} align="start" sideOffset={4}>
-          <BaseCombobox.Popup className={`${css.menu} ${css.comboboxPopup}`}>
-            <BaseCombobox.Empty className={css.comboboxEmpty}>{empty}</BaseCombobox.Empty>
+        <BaseCombobox.Positioner className={menu.popLayer} align="start" sideOffset={4}>
+          <BaseCombobox.Popup className={css.popup}>
+            <BaseCombobox.Empty className={css.empty}>{empty}</BaseCombobox.Empty>
             <BaseCombobox.List>
               {(item: T) => (
-                <BaseCombobox.Item key={itemKey(item)} value={item} className={css.menuItem}>
+                <BaseCombobox.Item key={itemKey(item)} value={item} className={menu.item}>
                   {renderItem(item)}
                 </BaseCombobox.Item>
               )}

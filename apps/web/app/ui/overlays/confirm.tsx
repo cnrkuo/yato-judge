@@ -2,7 +2,7 @@ import { AlertDialog } from '@base-ui/react/alert-dialog';
 import type { ReactElement, ReactNode } from 'react';
 import { m } from '~/paraglide/messages';
 import { button } from '../button';
-import { overlay as css } from '../classes';
+import * as css from './dialog.css';
 
 /**
  * Asks before something irreversible happens. `trigger` is the button the
@@ -25,12 +25,12 @@ export function Confirm({
     <AlertDialog.Root>
       <AlertDialog.Trigger render={trigger} />
       <AlertDialog.Portal>
-        <AlertDialog.Backdrop className={css.dialogOverlay} />
+        <AlertDialog.Backdrop className={css.overlay} />
         <AlertDialog.Popup className={css.dialog}>
-          <div className={css.dialogBody}>
-            <AlertDialog.Title className={css.dialogTitle}>{title}</AlertDialog.Title>
+          <div className={css.body}>
+            <AlertDialog.Title className={css.title}>{title}</AlertDialog.Title>
             <AlertDialog.Description render={<div />}>{children}</AlertDialog.Description>
-            <div className={css.dialogActions}>
+            <div className={css.actions}>
               <AlertDialog.Close className={button({ variant: 'danger' })} onClick={onConfirm}>
                 {confirmLabel}
               </AlertDialog.Close>

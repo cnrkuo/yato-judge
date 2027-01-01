@@ -43,20 +43,6 @@ export const VERDICT_KINDS: readonly VerdictKind[] = [
 ];
 
 /**
- * One height per size, shared by every control: buttons, inputs, selects,
- * menu triggers and the file picker. md sits in forms, page headers and
- * toolbars; sm in table rows and the listing footer. The text is centred
- * by the box, so no vertical padding.
- */
-const control = { md: 'h-[2.25rem] px-[0.75rem] py-0', sm: 'h-[1.875rem] px-2 py-0' };
-/** The input look: also the Base UI select trigger's, which sizes to its content. */
-const inputLook = 'block w-full text-[1rem] leading-[1.5] bg-page text-body border border-control rounded-control';
-const popup =
-  'min-w-[11rem] max-h-[20rem] overflow-y-auto py-2 bg-raised border border-line rounded-panel shadow-[0_0.5rem_1rem_var(--oj-shadow)]';
-/** A native popover's panel: the popup look, placed by `oj-popover` in app.css. */
-const popoverPanel =
-  'oj-popover min-w-[12rem] py-2 bg-raised text-body border border-line rounded-panel shadow-[0_0.5rem_1rem_var(--oj-shadow)]';
-/**
  * A header nav item: a row in the phone menu, plain text in the bar from 768px.
  */
 const navItem = 'flex items-center h-[2.25rem] px-4 md:px-2 whitespace-nowrap hover:no-underline';
@@ -115,69 +101,6 @@ export const table = {
   scoreCell: dataTable.scoreCell,
   scoreCellSub: dataTable.scoreCellSub,
   scoreLink: dataTable.scoreLink,
-};
-
-/**
- * What is raised above the page (ui/overlays/): menus, select lists,
- * tooltips, dialogs, tabs. Most are Base UI's, which handles focus, keyboard
- * and screen readers; the wrappers there give them the kit's look and trim
- * the API down to what the app uses. Each has a file of its own, so a page
- * loads only those it shows.
- *
- * Rule of thumb: controls inside a <form> that must work without JavaScript
- * stay native; Base UI is for toolbars and one-click actions. The header's
- * menus must work without it too, so they are native popovers.
- */
-export const overlay = {
-  menu: popup,
-  /** The positioner around a menu or select list. */
-  popLayer: 'oj-pop-layer',
-  // The highlight shows where the keyboard is, in place of the focus ring.
-  menuItem:
-    'flex items-center gap-2 px-4 py-1 text-body cursor-pointer select-none data-[highlighted]:outline-none data-[highlighted]:bg-hover data-[highlighted]:text-strong',
-  menuItemDanger: '!text-danger',
-  menuIndicator: 'inline-flex w-4 justify-center text-link',
-  menuLabel: 'px-4 py-1 text-[0.875rem] text-muted',
-  /** Says that a menu or select list did not load: the last line of the control's row, so what is there stays put. */
-  loadFailed: 'order-1 w-0 min-w-full text-end text-[0.875rem] text-danger',
-  /** A native popover's panel, under the header at the content column's end or start. */
-  popover: { end: `${popoverPanel} oj-popover-end`, start: `${popoverPanel} oj-popover-start` },
-  /** A popover's entry, link or button: one full-width row. */
-  popoverItem:
-    'flex items-center w-full h-[2rem] px-4 bg-transparent text-body text-start [font:inherit] whitespace-nowrap cursor-pointer hover:bg-hover hover:text-strong hover:no-underline',
-  /** The line between a popover's groups of entries. */
-  popoverRule: 'my-2',
-  /** The triangle on a button that opens a menu. */
-  caret: 'oj-caret',
-  /** A name on a trigger: cut short with an ellipsis, so a long one never widens the header. */
-  triggerName: `max-w-[8rem] lg:max-w-[12rem] ${text.truncate}`,
-  /** The phone menu: a popover below 768px, the bar's inline nav from there (`oj-nav-menu`). */
-  navMenu: `${popoverPanel} oj-popover-end oj-nav-menu`,
-  /** The phone menu's trigger, at the end of the bar; hidden from 768px, where the nav is inline. */
-  navMenuTrigger: `${button({ variant: 'secondary' })} ms-auto md:!hidden`,
-  /** The account entries in the phone menu; from 768px the bar shows its own. */
-  navMenuAccount: 'md:hidden',
-  /** A combobox's list: at least as wide as its input. */
-  comboboxPopup: 'oj-combobox-pop',
-  /** Hidden by app.css while there are matches (Base UI keeps the element). */
-  comboboxEmpty: 'block px-4 py-1 text-muted oj-combobox-empty',
-  selectTrigger: `${inputLook} ${control.md} !w-auto oj-select text-start`,
-  selectSmall: '!h-[1.875rem] !pl-2 !text-[0.875rem]',
-  selectContent: popup,
-  dialogOverlay: 'oj-dialog-backdrop',
-  dialog: 'oj-dialog bg-raised border border-line rounded-panel shadow-[0_0.5rem_1rem_var(--oj-shadow)]',
-  /** A native dialog: centred by the browser's popover defaults, over a `::backdrop` (app.css). */
-  dialogPanel:
-    'oj-dialog-panel p-0 text-body bg-raised border border-line rounded-panel shadow-[0_0.5rem_1rem_var(--oj-shadow)]',
-  dialogHead: 'flex items-start justify-between gap-4 mb-2',
-  dialogBody: 'p-4',
-  dialogTitle: 'm-0 text-[1.25rem] font-medium text-strong',
-  dialogActions: 'flex justify-end gap-2 mt-6',
-  /** Folder tabs: the active one is boxed and opens onto the surface below. */
-  tabList: 'flex flex-wrap -mb-px',
-  tabListWrap: 'px-2 pt-2 bg-head border-b border-line',
-  linkTabs: 'flex whitespace-nowrap',
-  tab: 'px-4 py-2 border border-transparent rounded-t-control text-muted hover:text-strong hover:no-underline data-[active]:text-strong data-[active]:bg-page data-[active]:border-rule data-[active]:!border-b-page',
 };
 
 export const code = {

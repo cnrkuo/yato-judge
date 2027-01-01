@@ -1,6 +1,7 @@
 import { Select } from '@base-ui/react/select';
 import type { ReactNode } from 'react';
-import { overlay as css } from '../classes';
+import * as menu from './menu.css';
+import * as css from './select.css';
 
 export interface Option<T extends string> {
   value: T;
@@ -36,15 +37,15 @@ export function SelectBox<T extends string>({
       onValueChange={(next) => {
         if (next !== null) onChange(next);
       }}>
-      <Select.Trigger className={`${css.selectTrigger} ${size === 'sm' ? css.selectSmall : ''}`} aria-label={label}>
+      <Select.Trigger className={`${css.trigger} ${size === 'sm' ? css.small : ''}`} aria-label={label}>
         <Select.Value />
       </Select.Trigger>
       <Select.Portal>
-        <Select.Positioner className={css.popLayer} align="start" sideOffset={6} alignItemWithTrigger={false}>
-          <Select.Popup className={css.selectContent}>
+        <Select.Positioner className={menu.popLayer} align="start" sideOffset={6} alignItemWithTrigger={false}>
+          <Select.Popup className={menu.menu}>
             {options.map((option) => (
-              <Select.Item key={option.value} value={option.value} className={css.menuItem}>
-                <span className={css.menuIndicator}>
+              <Select.Item key={option.value} value={option.value} className={menu.item}>
+                <span className={menu.indicator}>
                   <Select.ItemIndicator>✓</Select.ItemIndicator>
                 </span>
                 <Select.ItemText>{option.label}</Select.ItemText>
