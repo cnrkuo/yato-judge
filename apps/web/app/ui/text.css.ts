@@ -12,8 +12,8 @@ export const truncate = style({ overflow: 'hidden', textOverflow: 'ellipsis', wh
 export const preWrap = style({ margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' });
 /** What a card or a page says when it has nothing to show. */
 export const empty = style({ margin: 0, paddingBlock: space.xl, color: color.muted, textAlign: 'center' });
-/** Read aloud, never seen. */
-export const srOnly = style({
+/** Off the screen, yet read by screen readers. Shared with the class that Markdown's footnotes bring. */
+export const visuallyHidden = {
   position: 'absolute',
   width: 1,
   height: 1,
@@ -23,4 +23,6 @@ export const srOnly = style({
   overflow: 'hidden',
   clip: 'rect(0,0,0,0)',
   whiteSpace: 'nowrap',
-});
+} as const;
+/** Read aloud, never seen. */
+export const srOnly = style(visuallyHidden);

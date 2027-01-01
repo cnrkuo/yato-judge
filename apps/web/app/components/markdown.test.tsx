@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { renderMarkdown } from '~/lib/markdown.server';
 import { stubClipboard } from '~/testing/clipboard';
 import { rulesOf } from '~/testing/styles';
 import { box, frame } from '~/ui/code.css';
@@ -20,6 +21,20 @@ const statement = [
 ].join('');
 
 describe('Markdown', () => {
+  it('keeps the heading of the footnotes for screen readers only', async () => {
+    const html = await renderMarkdown('Fast[^1].\n\n[^1]: Under a second.', {
+      sampleLabels: { input: 'Input', output: 'Output' },
+    });
+    render(<Markdown html={html} />);
+    const { position, width, height, overflow } = getComputedStyle(screen.getByRole('heading', { name: 'Footnotes' }));
+    expect({ position, width, height, overflow }).toEqual({
+      position: 'absolute',
+      width: '1px',
+      height: '1px',
+      overflow: 'hidden',
+    });
+  });
+
   it('looks for one class name in the HTML of the server, not for several', () => {
     expect([box, sample, samples].filter((name) => name.includes(' '))).toEqual([]);
   });

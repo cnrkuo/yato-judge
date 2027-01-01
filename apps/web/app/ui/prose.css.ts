@@ -2,6 +2,7 @@ import { globalStyle, style } from '@vanilla-extract/css';
 import { color, font, height, media, radius, space, text } from '../styles/tokens';
 import { link } from './button.css';
 import { box, frame } from './code.css';
+import { visuallyHidden } from './text.css';
 
 /** Rendered Markdown. Its elements have no classes of ours, so they are styled from here. */
 export const prose = style({ lineHeight: 1.7, overflowWrap: 'break-word' });
@@ -15,6 +16,8 @@ globalStyle(`${prose} table`, { width: 'auto', marginBottom: space.md, fontSize:
 globalStyle(`${prose} :is(th, td)`, { padding: `0.375rem ${space.control}`, border: `1px solid ${color.line}` });
 globalStyle(`${prose} th`, { backgroundColor: color.head, color: color.muted });
 globalStyle(`${prose} img`, { maxWidth: '100%' });
+// The heading above footnotes: remark-rehype gives it this class, and leaves the rule to the site.
+globalStyle(`${prose} .sr-only`, visuallyHidden);
 
 globalStyle(`${prose} ${box}`, { marginBottom: space.md });
 // The frame takes over the box's spacing, as much as the server's HTML gave it, so nothing moves.
